@@ -50,6 +50,10 @@ func _show(screen_name: String) -> void:
 			_screen = editor
 		_:
 			_screen = _title()
+	# Title and team select use the original font; data screens keep the system font.
+	if screen_name in ["title", "teams"]:
+		_screen.theme = GoalFont.menu_theme()
+		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_screen)
 
 

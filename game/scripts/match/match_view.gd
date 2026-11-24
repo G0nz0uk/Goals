@@ -27,6 +27,18 @@ var curr_camera := Vector2.ZERO
 var interpolate := true
 ## F3: original look - whole pixels, updated only at the 50 Hz tick, like the Amiga.
 var original_look := false
+
+## Action replay: the last REPLAY_TICKS draw lists, played back through the same
+## interpolation (so slow motion stays smooth). The simulation pauses meanwhile.
+const REPLAY_TICKS := 500  # 10 s at 50 Hz
+var history: Array = []    # [{list, camera, frame}]
+var replaying := false
+var replay_pos := 0.0
+var replay_speed := 1.0
+var replay_label: Label
+var replay_text := "REPLAY"  # as the original shows it (text.eng, InGameMessages)
+var replay_test_at := 0
+var replay_test_done := false
 var zoom := 1.0
 var hud: Label
 var pitch: PitchMap
@@ -50,6 +62,7 @@ func _ready() -> void:
 		if arg.begins_with("--shot="): shot_path = arg.get_slice("=", 1)
 		if arg == "--no-interpolation": interpolate = false
 		if arg == "--original-look": original_look = true
+		if arg.begins_with("--replay-at="): replay_test_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--zoom="): zoom = clampf(float(arg.get_slice("=", 1)), 0.5, 4.0)
 		if arg.begins_with("--motion-log="): motion_log_path = arg.get_slice("=", 1)
 	for key in ["s1a", "s1b", "s2a", "s2b", "ball", "shadow"]:
@@ -70,18 +83,35 @@ func _ready() -> void:
 	home = OriginalAssets.side_team(0)
 	away = OriginalAssets.side_team(1)
 	scoreboard = Label.new()
-	scoreboard.add_theme_font_size_override("font_size", 26)
+	scoreboard.add_theme_font_override("font", GoalFont.get_font(GoalFont.Style.BIG_SILVER))
+	scoreboard.add_theme_font_size_override("font_size", 30)  # 3x the original 10-px font
+	scoreboard.add_theme_constant_override("line_spacing", 6)
+	scoreboard.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	scoreboard.add_theme_color_override("font_outline_color", Color.BLACK)
 	scoreboard.add_theme_constant_override("outline_size", 6)
 	scoreboard.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	scoreboard.position = Vector2(14, get_viewport_rect().size.y - 76)
 	layer.add_child(scoreboard)
+	replay_label = Label.new()
+	replay_label.add_theme_font_override("font", GoalFont.get_font(GoalFont.Style.BIG_ORANGE))
+	replay_label.add_theme_font_size_override("font_size", 40)  # 4x
+	replay_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	replay_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	replay_label.add_theme_constant_override("outline_size", 8)
+	replay_label.visible = false
+	layer.add_child(replay_label)
 	_snapshot()
 	prev = curr
 	prev_camera = curr_camera
 
 
 func _physics_process(_delta: float) -> void:
+	if replaying:
+		return
+	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
+		replay_test_done = true
+		_start_replay(0.25)
+		return
 	var direction := Vector2.ZERO
 	var fire := false
 	if smoke_frames > 0:
@@ -98,6 +128,9 @@ func _physics_process(_delta: float) -> void:
 	prev = curr
 	prev_camera = curr_camera
 	_snapshot()
+	history.append({"list": curr, "camera": curr_camera, "frame": model.frame})
+	if history.size() > REPLAY_TICKS:
+		history.pop_front()
 	if smoke_frames > 0 and model.frame >= smoke_frames:
 		if motion_log_path != "":
 			var f := FileAccess.open(motion_log_path, FileAccess.WRITE)
@@ -106,6 +139,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if replaying:
+		replay_pos += delta * Engine.physics_ticks_per_second * replay_speed
+		if replay_pos >= history.size() - 1:
+			_stop_replay()
+		else:
+			replay_label.text = "%s  %s" % [replay_text, "" if replay_speed == 1.0 else "x%s" % str(replay_speed)]
+			replay_label.position = Vector2(get_viewport_rect().size.x - replay_label.get_minimum_size().x - 20, 40)
 	_frames += 1
 	_fps_time += delta
 	if _fps_time >= 0.5:
@@ -122,7 +162,8 @@ func _process(delta: float) -> void:
 %s" % [home.name if home else "?", away.name if away else "?",
 		pitch.name if pitch else "?", _controlled_name()]
 	queue_redraw()
-	if shot_path != "" and not shot_done and model.frame >= 60:
+	var shot_now := (replaying and replay_pos > 60) if replay_test_at > 0 else model.frame >= 60
+	if shot_path != "" and not shot_done and shot_now:
 		shot_done = true
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_path)
@@ -157,7 +198,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F3: original_look = not original_look
 		KEY_EQUAL, KEY_KP_ADD: zoom = minf(zoom * 1.25, 4.0)
 		KEY_MINUS, KEY_KP_SUBTRACT: zoom = maxf(zoom / 1.25, 0.5)
-		KEY_ESCAPE: get_tree().change_scene_to_file("res://scenes/main.tscn")
+		KEY_ENTER, KEY_KP_ENTER: _stop_replay() if replaying else _start_replay(1.0)
+		KEY_1: replay_speed = 1.0
+		KEY_2: replay_speed = 0.5
+		KEY_3: replay_speed = 0.25
+		KEY_ESCAPE: _stop_replay() if replaying else get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _scale() -> float:
@@ -232,8 +277,36 @@ func _clamp_view(cam: Vector2, view: Vector2) -> Vector2:
 	return cam
 
 
+func _start_replay(speed: float) -> void:
+	if history.size() < 2:
+		return
+	replaying = true
+	replay_pos = 0.0
+	replay_speed = speed
+	replay_label.visible = true
+
+
+func _stop_replay() -> void:
+	if not replaying:
+		return
+	replaying = false
+	replay_label.visible = false
+	var last: Dictionary = history[history.size() - 1]
+	prev = last.list
+	curr = last.list
+	prev_camera = last.camera
+	curr_camera = last.camera
+
+
 func _draw() -> void:
 	var t := Engine.get_physics_interpolation_fraction()
+	if replaying:
+		var i := mini(int(replay_pos), history.size() - 2)
+		prev = history[i].list
+		curr = history[i + 1].list
+		prev_camera = history[i].camera
+		curr_camera = history[i + 1].camera
+		t = replay_pos - i
 	var s := _scale()
 	var view := get_viewport_rect().size / s
 	# v1's camera is the top-left of a 320x256 view; keep its centre for wider views.

@@ -18,4 +18,7 @@ if ($broken) { Write-Output "FAIL compile: $($broken -join ', ')"; $code = 1 } e
 # Match smoke test: 120 ticks of the v2 match view with scripted input, no script errors.
 $smoke = & $Godot --headless --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=120 2>&1 | Out-String
 if ($smoke -match 'SCRIPT ERROR') { Write-Output "FAIL match smoke:`n$smoke"; $code = 1 } else { Write-Output 'match smoke: 120 ticks OK' }
+# Replay smoke test: replay 50 ticks at quarter speed, then carry on.
+$replay = & $Godot --headless --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=60 --replay-at=50 2>&1 | Out-String
+if ($replay -match 'SCRIPT ERROR') { Write-Output "FAIL replay smoke:`n$replay"; $code = 1 } else { Write-Output 'replay smoke: OK' }
 exit $code

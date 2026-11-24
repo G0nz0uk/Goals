@@ -19,7 +19,8 @@ play buttons:
 
 - **Play match (v2 widescreen, smooth)**: v1's simulation drawn at your display's frame rate,
   interpolated between the original 50 Hz updates, with a wider view. F2 toggles
-  interpolation, -/= zoom, Esc returns.
+  interpolation, F3 the original look (whole pixels at 50 Hz), -/= zoom, Enter action replay
+  of the last 10 seconds (1/2/3 = full, half, quarter speed; Enter or Esc to return), Esc back.
 - **v1 research lab**: v1's own scene at the original 320x256 layout.
 
 Choose teams with command-line arguments, e.g.

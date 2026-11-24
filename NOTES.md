@@ -177,3 +177,29 @@ samples (needs the Paula rate from master.dex).
   (+$16c) that v1's lab doesn't use yet. Edits to roles in the editor therefore don't affect the
   lab match yet.
 - Team select shows each side's formation. 910 checks pass; equivalence PASS.
+
+## 24 November 2026: first commit, action replays
+
+- First commit 990c73d on master (owner asked); no remote, nothing pushed. Added .gitattributes
+  (LF) to stop CRLF warnings.
+- Action replay in the match view: a ring buffer of the last 500 ticks' draw lists and camera.
+  Enter replays them through the same interpolation, with 1/2/3 for full/half/quarter speed; the
+  simulation pauses meanwhile and resumes where it stopped. Presentation only; the simulation is
+  untouched (the equivalence check is unaffected).
+- Measured at quarter speed, 144 fps: 1,719 frames over 12 s, the player moves a median 0.37 px per
+  frame, 2/1,712 frames without movement. --replay-at=N starts one at tick N for tests.
+  run_tests.ps1 has a replay smoke stage.
+- Not saved to disk yet (the original saves replays to a data disk; could become user:// files later).
+
+## 24 November 2026: original fonts
+
+- fonts.dat (320x145, 3 planes) holds four fonts, each 4 rows of 20 glyphs in 16 px cells from
+  ASCII 32: small silver/orange (8 px rows at y 0 / 32) and large silver/orange (10 px rows at
+  y 64 / 104). Capitals only; codes # $ % & are arrows, and the slots after Z hold the "GF"/"GA"
+  logos, a dot, a box and a bar.
+- scripts/decode/goal_font.gd builds Godot FontFiles (integer scaling only, no antialiasing,
+  proportional widths measured from the pixels). Lowercase maps to the capitals, added after the
+  sheet's own codes 96-111, which are blank cells and would otherwise overwrite a-o. Missing
+  characters fall back to Godot's default font.
+- Used for the match HUD (large silver 3x), the replay label (large orange 4x), and the title and
+  team-select screens (menu_theme, 2x). The browser and editor keep the system font for dense data.

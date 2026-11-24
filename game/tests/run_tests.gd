@@ -130,6 +130,12 @@ func _init() -> void:
 	_check(home_t.roles[3][5] == [int(t424[3][5].x), int(t424[3][5].y)] and away_t.roles[3][5] == [int(t532[3][5].x), int(t532[3][5].y)],
 		"each side plays its team's default tactic (Leeds 4-2-4, Wimbledon 5-3-2)")
 	OriginalAssets.select_teams("", "")
+	for style in 4:
+		var f := GoalFont.build(OriginalBinary.file("fonts.dat"), style)
+		var h := 10 if style >= 2 else 8
+		var sz := Vector2i(h, 0)
+		_check(f != null and f.get_glyph_size(0, sz, 65).x >= 4 and f.get_glyph_uv_rect(0, sz, 97) == f.get_glyph_uv_rect(0, sz, 65)
+			and f.get_glyph_advance(0, h, 32).x > 0, "original font %d: glyphs, lowercase mapped to capitals" % style)
 	var fx := SoundBank.effects()
 	_check(fx.size() == 40 and fx[25].sample == 5 and fx[25].period == [226, 226, 4] and fx[6].sample == 3 and fx[9].sample == 4,
 		"sound effect records from master.dex (kick, whistle, bounce)")

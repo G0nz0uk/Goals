@@ -1,0 +1,2 @@
+# Keep source text as LF on every platform (Godot is happy with LF on Windows).
+* text=auto eol=lf
