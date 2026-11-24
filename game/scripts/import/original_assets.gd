@@ -43,12 +43,27 @@ static var selected := ["", ""]
 static var pitch_surface := "norm"
 
 
-static func pitch_file() -> String:
-	var surface := pitch_surface
+## Match length option 0-4 (2*1 ... 2*20); default 2*3. --length=N overrides.
+static var match_length_option := 1
+
+
+static func match_length() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--length="):
+			return clampi(int(a.substr(9)), 0, 4)
+	return match_length_option
+
+
+## The surface in use: --pitch= on the command line, else the chosen one.
+static func surface() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch="):
-			surface = a.substr(8)
-	return "v%s1" % surface
+			return a.substr(8)
+	return pitch_surface
+
+
+static func pitch_file() -> String:
+	return "v%s1" % surface()
 
 
 static func select_teams(home: String, away: String) -> void:

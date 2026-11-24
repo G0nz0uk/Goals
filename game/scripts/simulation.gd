@@ -25,6 +25,12 @@ var automatic_aftertouch_direction := -1
 var sample: Dictionary = {}
 
 const FIELD := Rect2(0, 0, 912, 1392) # Original vnorm1 markings, image offset (224,112).
+var v2_goal_frame := false # v2: set by scripts/match/match_view.gd only
+var v2_boundary := {"status": 0, "exit_position": Vector2i.ZERO, "hit_timer": 0}
+var v2_events: Array = []
+var v2_sounds: Array = []
+var v2_home_keeper := false # v2: set by scripts/match/match_view.gd only
+var v2_keeper := KeeperActor.new(1)
 const STEP := 1.0 / 50.0 # Laboratory clock, not verified original update frequency.
 var movement := Locomotion.new()
 var ball_motion := BallMotion.new()
@@ -231,15 +237,19 @@ func tick(direction: Vector2, fire: bool) -> void:
 		else:
 			BallControl.running_touch(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
 	aftertouch.tick(ball_motion,automatic_aftertouch_direction if automatic_aftertouch else input_direction)
+	var v2_previous_position := ball_motion.position_fixed
+	var v2_previous_velocity := ball_motion.velocity_fixed
 	ball_motion.tick()
+	var v2_in_goal_frame := v2_goal_frame and _v2_goal_frame(v2_previous_position, v2_previous_velocity)
 	# Laboratory edge handling until original throw-ins/corners/goal code is ported.
-	if ball.x < FIELD.position.x + 3 or ball.x > FIELD.end.x - 3:
-		ball_velocity.x *= -0.65
-	if ball.y < FIELD.position.y + 3 or ball.y > FIELD.end.y - 3:
-		ball_velocity.y *= -0.65
-	var bounded_ball := ball.clamp(FIELD.position + Vector2(3, 3), FIELD.end - Vector2(3, 3))
-	if bounded_ball != ball:
-		ball = bounded_ball
+	if not v2_in_goal_frame:
+		if ball.x < FIELD.position.x + 3 or ball.x > FIELD.end.x - 3:
+			ball_velocity.x *= -0.65
+		if ball.y < FIELD.position.y + 3 or ball.y > FIELD.end.y - 3:
+			ball_velocity.y *= -0.65
+		var bounded_ball := ball.clamp(FIELD.position + Vector2(3, 3), FIELD.end - Vector2(3, 3))
+		if bounded_ball != ball:
+			ball = bounded_ball
 	if opponents_enabled and not practice_mode: update_opponents()
 	keeper_events = []
 	if not practice_mode:
@@ -255,6 +265,17 @@ func tick(direction: Vector2, fire: bool) -> void:
 	if "clearance" in keeper_events:
 		last_kick_frame = frame
 		pass_kind = "keeper_clearance"
+	# v2: the human side's keeper (v1 has only the opposing one so far). KeeperActor is the
+	# original side-generic routine; side 1 defends the bottom goal. Off unless v2 sets the flag.
+	if v2_home_keeper and not practice_mode:
+		var home_events: Array = v2_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
+			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0},shooting)
+		if "contact" in home_events or "clearance" in home_events or "caught" in home_events:
+			last_touch_side = 1
+			has_ball = false
+			trapped = false
+		if "clearance" in home_events:
+			last_kick_frame = frame
 	check_pass_reception()
 	player_contact_cooldowns[controlled_index] = contact_cooldown
 	frame += 1
@@ -489,6 +510,21 @@ func check_pass_reception() -> void:
 func integer_ball_distance_squared() -> int:
 	var delta := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16) - Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)
 	return delta.x * delta.x + delta.y * delta.y
+
+## v2: v1's verified OriginalBallBoundaries handles the ball near the goal frame (posts, bar,
+## nets, goal detection). True while it owns the ball; end-line exits outside the posts go
+## back to the lab edge handling, because original restarts are not integrated yet.
+func _v2_goal_frame(previous_position: Vector2i, previous_velocity: Vector2i) -> bool:
+	var near := ball.x >= 396.0 and ball.x <= 516.0 and (ball.y < 8.0 or ball.y > 1384.0)
+	if not near and int(v2_boundary.status) < 3:
+		v2_boundary.status = 0
+		v2_boundary.hit_timer = 0
+		return false
+	v2_boundary = OriginalBallBoundaries.step(ball_motion, previous_position, previous_velocity, v2_boundary)
+	v2_events.append_array(v2_boundary.events)
+	for sound in v2_boundary.sounds:
+		v2_sounds.append([3, int(sound)])
+	return int(v2_boundary.status) != 2
 
 func state() -> Dictionary:
 	var team: Array = []

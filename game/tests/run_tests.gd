@@ -136,10 +136,28 @@ func _init() -> void:
 		var sz := Vector2i(h, 0)
 		_check(f != null and f.get_glyph_size(0, sz, 65).x >= 4 and f.get_glyph_uv_rect(0, sz, 97) == f.get_glyph_uv_rect(0, sz, 65)
 			and f.get_glyph_advance(0, h, 32).x > 0, "original font %d: glyphs, lowercase mapped to capitals" % style)
+	var MatchView: Script = load("res://scripts/match/match_view.gd")
+	_check(MatchView.turn_pose(0) == 2 and MatchView.turn_pose(6) == 0 and MatchView.turn_pose(8 + 0 * 8 + 3) == 8 + 2 * 8 + 3
+		and MatchView.turn_pose(8 + 7 * 8 + 5) == 8 + 1 * 8 + 5 and MatchView.turn_pose(100) == 100,
+		"horizontal view turns standing/running poses by two directions, leaves others")
 	var fx := SoundBank.effects()
-	_check(fx.size() == 40 and fx[25].sample == 5 and fx[25].period == [226, 226, 4] and fx[6].sample == 3 and fx[9].sample == 4,
+	_check(fx.size() == 54 and fx[25].sample == 5 and fx[25].period == [226, 226, 4] and fx[6].sample == 3 and fx[9].sample == 4,
 		"sound effect records from master.dex (kick, whistle, bounce)")
 	_test_team_edits()
+	var real_settings := Settings.PATH
+	Settings.PATH = "user://settings_test.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	Settings.reload()
+	_check(Settings.get_value("match", "length") == 1 and Settings.get_value("keys", "fire") == [], "settings defaults")
+	Settings.set_value("keys", "fire", [KEY_J])
+	Settings.set_value("match", "zoom", 1.5)
+	Settings.reload()
+	_check(Settings.get_value("keys", "fire") == [KEY_J] and is_equal_approx(float(Settings.get_value("match", "zoom")), 1.5), "settings saved and reloaded")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	Settings.PATH = real_settings
+	Settings.reload()
+	_check(MatchFlow.durations() == [3000, 9000, 15000, 30000, 60000] and MatchFlow.speeds() == [150, 200, 250, 300, 320],
+		"match lengths and speed options from master.dex")
 	var anim := OriginalAssets.keeper_animation()
 	_check(anim.tables.high_standing.poses.size() == 24 and anim.carry_offsets.running.size() == 56, "keeper animation tables from master.dex")
 	_finish(t0)

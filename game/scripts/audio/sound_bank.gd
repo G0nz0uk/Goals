@@ -16,7 +16,7 @@ extends Node
 
 const PAL_CLOCK := 3546895.0
 const POINTERS := 0x26dc0
-const EFFECTS := 40
+const EFFECTS := 54  # pointer table ends with a null at 54
 ## Load order of the samples (the original's file-name list after the tactics).
 const SAMPLES := ["score1", "chant4", "chant7", "whistle4", "bounce1", "kick1", "ouch", "nearclap",
 	"whistles", "horn5", "hitpost1", "hitpost3", "chant10", "cheersv2", "bongo1", "bongo3"]

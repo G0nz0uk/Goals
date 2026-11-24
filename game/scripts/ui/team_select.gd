@@ -15,6 +15,7 @@ var _icons: Array = []
 var _columns: Array = []  # per side: {files: OptionButton, list: ItemList, teams: Array}
 var _summary: Label
 var _pitch: OptionButton
+var _length: OptionButton
 const PITCHES := [["norm", "Normal"], ["wet", "Wet"], ["muddy", "Muddy"], ["wembl", "Wembley"]]
 
 
@@ -47,6 +48,14 @@ func _ready() -> void:
 		_pitch.add_item(p[1])
 	_pitch.select(maxi(0, PITCHES.map(func(p): return p[0]).find(OriginalAssets.pitch_surface)))
 	pitch_row.add_child(_pitch)
+	var length_label := Label.new()
+	length_label.text = "   Length"
+	pitch_row.add_child(length_label)
+	_length = OptionButton.new()
+	for n in MatchFlow.LENGTH_NAMES:
+		_length.add_item(n + " min")
+	_length.select(OriginalAssets.match_length_option)
+	pitch_row.add_child(_length)
 	_summary = Label.new()
 	root.add_child(_summary)
 	var note := Label.new()
@@ -173,5 +182,10 @@ func _play() -> void:
 	if _spec(0) == "" or _spec(1) == "":
 		return
 	OriginalAssets.pitch_surface = PITCHES[_pitch.selected][0]
+	OriginalAssets.match_length_option = _length.selected
+	Settings.set_value("match", "pitch", OriginalAssets.pitch_surface)
+	Settings.set_value("match", "length", _length.selected)
+	Settings.set_value("match", "home", _spec(0))
+	Settings.set_value("match", "away", _spec(1))
 	OriginalAssets.select_teams(_spec(0), _spec(1))
 	get_tree().change_scene_to_file("res://scenes/match.tscn")

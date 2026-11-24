@@ -21,4 +21,18 @@ if ($smoke -match 'SCRIPT ERROR') { Write-Output "FAIL match smoke:`n$smoke"; $c
 # Replay smoke test: replay 50 ticks at quarter speed, then carry on.
 $replay = & $Godot --headless --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=60 --replay-at=50 2>&1 | Out-String
 if ($replay -match 'SCRIPT ERROR') { Write-Output "FAIL replay smoke:`n$replay"; $code = 1 } else { Write-Output 'replay smoke: OK' }
+# Full 2*1 match at fixed 50 fps (runs as fast as possible): the original clock must reach half
+# time and full time at 3000 updates each, and a test shot at the top goal must score.
+$full = & $Godot --headless --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=20000 --length=0 --test-shot=40 2>&1 | Out-String
+if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! after \d+ clock updates, half 1, score 1-0' -or $full -notmatch 'HALF TIME after 3001 clock updates, half 1' -or $full -notmatch 'FULL TIME after 3001 clock updates, half 2') {
+    Write-Output "FAIL full match:`n$full"; $code = 1
+} else { Write-Output 'full match: goal; half and full time after 3001 updates (original strict deadline)' }
+# Saved replay round trip (in a test folder, so the player's replays are untouched).
+$save = & $Godot --headless --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String
+$file = ([regex]::Match($save, 'replay saved: (\S+)')).Groups[1].Value
+$watch = if ($file) { & $Godot --headless --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=1 --replay-at=1 "--watch-replay=$file" 2>&1 | Out-String } else { '' }
+if ($watch -notmatch 'replay watched: 120 ticks' -or $save -match 'SCRIPT ERROR' -or $watch -match 'SCRIPT ERROR') { Write-Output "FAIL saved replay:`n$save`n$watch"; $code = 1 }
+else { Write-Output 'saved replay: saved 120 ticks and watched them back' }
+$testDir = Join-Path $env:APPDATA 'Godot\app_userdata\Goal! v2\replays_test'
+Remove-Item -Recurse -Force $testDir -ErrorAction SilentlyContinue
 exit $code

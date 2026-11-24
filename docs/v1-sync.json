@@ -109,6 +109,10 @@
   "note original_locomotion.gd:VECTORS: 25 SPS matches, nearest used (SR $1161c -> SPS $12fc8)",
   "note original_thrower.gd:ROTATION: 21 SPS matches, nearest used (SR $b2e8 -> SPS $b32e)",
   "targeted rewrite: simulation.gd: opponents = OutfieldTeam.new(OriginalAssets.json(\"res://assets/origina",
-  "targeted rewrite: simulation.gd: formation = OriginalAssets.json(\"res://assets/original/tactics/home-ta"
+  "targeted rewrite: simulation.gd: formation = OriginalAssets.json(\"res://assets/original/tactics/home-ta",
+  "targeted rewrite: simulation.gd: const FIELD := Rect2(0, 0, 912, 1392) # Original vnorm1 markings, imag",
+  "targeted rewrite: simulation.gd: var v2_previous_position := ball_motion.position_fixed",
+  "targeted rewrite: simulation.gd: ## v2: v1's verified OriginalBallBoundaries handles the ball near the ",
+  "targeted rewrite: simulation.gd: if \"clearance\" in keeper_events:"
  ]
 }

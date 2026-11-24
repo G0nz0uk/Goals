@@ -13,6 +13,10 @@ Supported release: v1.1 (SPS 1817), Disk.1 + Disk.2. See `game/scripts/import/kn
 
 ## Run
 
+**Windows build:** run `tools/export.ps1`, then double-click `build\Goal-v2.exe`. No Godot needed.
+On first run it asks for your Goal! files.
+
+**From the editor:**
 Open `game/project.godot` in Godot 4.7 and press F5. On a first run, choose your Goal! files
 or drag them onto the window. The browser then lists every file on both disks and has two
 play buttons:
@@ -20,7 +24,11 @@ play buttons:
 - **Play match (v2 widescreen, smooth)**: v1's simulation drawn at your display's frame rate,
   interpolated between the original 50 Hz updates, with a wider view. F2 toggles
   interpolation, F3 the original look (whole pixels at 50 Hz), -/= zoom, Enter action replay
-  of the last 10 seconds (1/2/3 = full, half, quarter speed; Enter or Esc to return), Esc back.
+  of the last 10 seconds (1/2/3 = full, half, quarter speed; S saves it; Enter or Esc to return),
+  H horizontal/vertical view, Esc back. Matches have the original clock and match lengths,
+  goals and score, half/full time and sound effects. Options (title menu) covers display,
+  match defaults, volume, extra keys and the gamepad fire button. Replays (title menu) plays
+  saved ones.
 - **v1 research lab**: v1's own scene at the original 320x256 layout.
 
 Choose teams with command-line arguments, e.g.

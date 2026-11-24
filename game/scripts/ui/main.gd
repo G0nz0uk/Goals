@@ -5,16 +5,30 @@ extends Control
 const ImportScreen := preload("res://scripts/ui/import_screen.gd")
 const AssetBrowser := preload("res://scripts/ui/asset_browser.gd")
 const TeamSelect := preload("res://scripts/ui/team_select.gd")
+const OptionsScreen := preload("res://scripts/ui/options_screen.gd")
 
 var _screen: Control
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	Settings.apply()
+	# Remembered choices become this session's defaults.
+	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
+	OriginalAssets.match_length_option = int(Settings.get_value("match", "length"))
+	if OriginalAssets.selected == ["", ""]:
+		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
 	var start := "title"
+	if ReplayStore.return_screen != "":
+		start = ReplayStore.return_screen
+		ReplayStore.return_screen = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--screen="):
 			start = a.substr(9)
+		if a == "--match" and GameData.ready_to_play():
+			# Straight into a match (exported builds can't take a scene path).
+			get_tree().change_scene_to_file.call_deferred("res://scenes/match.tscn")
+			return
 	_show(start)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
@@ -38,6 +52,12 @@ func _show(screen_name: String) -> void:
 			var teams := TeamSelect.new()
 			teams.back.connect(func(): _show("title"))
 			_screen = teams
+		"replays":
+			_screen = _replays()
+		"options":
+			var options := OptionsScreen.new()
+			options.back.connect(func(): _show("title"))
+			_screen = options
 		"browser":
 			var browser := AssetBrowser.new()
 			browser.change_files.connect(func(): GameData.forget(); _show("import"))
@@ -51,7 +71,7 @@ func _show(screen_name: String) -> void:
 		_:
 			_screen = _title()
 	# Title and team select use the original font; data screens keep the system font.
-	if screen_name in ["title", "teams"]:
+	if screen_name in ["title", "teams", "options", "replays"]:
 		_screen.theme = GoalFont.menu_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_screen)
@@ -80,6 +100,8 @@ func _title() -> Control:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	for item in [["Play match", func(): _show("teams")],
+			["Replays", func(): _show("replays")],
+			["Options", func(): _show("options")],
 			["Asset browser", func(): _show("browser")],
 			["v1 research lab", func(): get_tree().change_scene_to_file("res://v1/play.tscn")],
 			["Change game files", func(): GameData.forget(); _show("import")],
@@ -88,4 +110,55 @@ func _title() -> Control:
 		b.text = item[0]
 		b.pressed.connect(item[1])
 		box.add_child(b)
+	return page
+
+
+func _replays() -> Control:
+	var page := VBoxContainer.new()
+	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
+	page.add_theme_constant_override("separation", 10)
+	var title := Label.new()
+	title.text = "Saved replays"
+	title.add_theme_font_size_override("font_size", 28)
+	page.add_child(title)
+	var hint := Label.new()
+	hint.text = "Save one during a match: Enter to replay, then S. Watching: 1/2/3 speed, Esc back."
+	page.add_child(hint)
+	var list := ItemList.new()
+	list.size_flags_vertical = SIZE_EXPAND_FILL
+	var files := ReplayStore.list()
+	for f in files:
+		list.add_item(f.get_file().get_basename().replace("_", " "))
+	if files.is_empty():
+		list.add_item("(no saved replays yet)")
+	page.add_child(list)
+	var row := HBoxContainer.new()
+	page.add_child(row)
+	var watch := func():
+		var sel := list.get_selected_items()
+		if sel.is_empty() or files.is_empty():
+			return
+		var data := ReplayStore.load_file(files[sel[0]])
+		if data.is_empty():
+			hint.text = "That replay could not be read."
+			return
+		ReplayStore.pending = data
+		get_tree().change_scene_to_file("res://scenes/match.tscn")
+	var b_watch := Button.new()
+	b_watch.text = "Watch"
+	b_watch.pressed.connect(watch)
+	list.item_activated.connect(func(_i): watch.call())
+	row.add_child(b_watch)
+	var b_del := Button.new()
+	b_del.text = "Delete"
+	b_del.pressed.connect(func():
+		var sel := list.get_selected_items()
+		if not sel.is_empty() and not files.is_empty():
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(files[sel[0]]))
+			_show("replays"))
+	row.add_child(b_del)
+	var b_back := Button.new()
+	b_back.text = "Back"
+	b_back.pressed.connect(func(): _show("title"))
+	row.add_child(b_back)
 	return page

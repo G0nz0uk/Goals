@@ -30,18 +30,7 @@ BASE = 0x5900
 ARRAY_START = re.compile(r'^(?P<indent>[ \t]*)(?:const|static var|var)\s+(?P<name>\w+)\s*(?::\s*[\w\[\]]+\s*)?:?=\s*\[', re.M)
 ASSET_LOAD = re.compile(r'\b(?:pre)?load\("(res://assets/original/[^"]+\.png)"\)')
 ASSET_JSON = re.compile(r'JSON\.parse_string\(FileAccess\.get_file_as_string\("(res://assets/original/[^"]+\.json)"\)\)')
-# Targeted rewrites beyond the mechanical ones. Each must match exactly once, or the sync stops,
-# so a v1 change is noticed. In --v1-reference mode the virtual paths map back to v1's files,
-# which keeps the equivalence check byte-for-byte.
-TARGETED = [
-    # v1 uses one sample team for both sides; give the opponents the away team's stats.
-    # ...and each side its own team's default tactic (v1 plays 4-4-2 for both).
-    ('simulation.gd', 'opponents = OutfieldTeam.new(formation.roles,sample)',
-     'opponents = OutfieldTeam.new(OriginalAssets.json("res://assets/original/tactics/away-tactic.json").roles,'
-     'OriginalAssets.json("res://assets/original/tactics/sample-team-away.json"))'),
-    ('simulation.gd', 'formation = OriginalAssets.json("res://assets/original/tactics/4-4-2.json")',
-     'formation = OriginalAssets.json("res://assets/original/tactics/home-tactic.json")'),
-]
+from sync_rewrites import TARGETED  # noqa: E402  (tools/sync_rewrites.py)
 SCENES = {'main.tscn': 'lab.tscn', 'throw_in_test.tscn': None, 'corner_test.tscn': None,
           'goal_kick_test.tscn': None, 'controlled_ball_test.tscn': None}
 
@@ -172,7 +161,7 @@ def main():
                 if text.count(old) != 1:
                     sys.exit(f'targeted rewrite no longer matches in {fname}: {old!r}')
                 text = text.replace(old, new)
-                report.append(f'targeted rewrite: {fname}: {new[:70]}')
+                report.append(f'targeted rewrite: {fname}: {new.strip().splitlines()[0][:70]}')
         text = text.replace('"res://main.tscn"', '"res://v1/lab.tscn"')
         text = re.sub(r'"res://(\w+_test)\.tscn"', r'"res://v1/\1.tscn"', text)
         if re.search(r'(?:load\(|get_file_as_string\()"res://assets/', text):

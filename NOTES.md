@@ -203,3 +203,59 @@ samples (needs the Paula rate from master.dex).
   characters fall back to Godot's default font.
 - Used for the match HUD (large silver 3x), the replay label (large orange 4x), and the title and
   team-select screens (menu_theme, 2x). The browser and editor keep the system font for dense data.
+
+## 24 November 2026: Windows build, match flow, home keeper
+
+- tools/export.ps1 builds build/Goal-v2.exe (105 MB, the engine plus v2's scripts; no game data)
+  and runs a 120-tick match smoke test on it. main.gd --match goes straight to a match (release
+  builds can't take a scene path).
+- Match lengths: SPS $2811c (SR $2658c) = u32 x5 updates per half 3000/9000/15000/30000/60000
+  (= 2*1 ... 2*20 minutes at 50 Hz), then u16 x5 match speed 150/200/250/300/320 (the team
+  loader's S; 250 = middle). The kick-off code ($150f6/$1537a) sets elapsed = length, deadline 0;
+  extra time uses length/3. Because the deadline test is strict, a period lasts length+1 updates.
+- Sound effect table has 54 entries (null pointer at 54). 39-42 are goal-frame hits; samples
+  16-18 aren't among the 16 known .abs names.
+- sync_rewrites.py (new; sync_v1.py imports it, so run `python tools/sync_v1.py` without -I) holds
+  the targeted rewrites. Two new flagged ones in simulation.gd, both off unless v2's match view
+  sets them, so the equivalence check stays byte-identical:
+  * v2_goal_frame: near the goal mouths, v1's verified OriginalBallBoundaries handles the ball
+    (posts, bar, nets, goal status 3 top / 4 bottom). Elsewhere the lab edge handling stays,
+    because original restarts aren't integrated.
+  * v2_home_keeper: a second OriginalKeeperActor for side 1 (bottom goal, y 1386), stepped like the
+    opposing one with mirrored context (last_touch_side 1 = own team; opponent_owner = opponents
+    own the ball). Without it the scripted full match ended 0-20 (open goal); with it, 0-0.
+- scripts/match/match_flow.gd: the OriginalMatchClock kernel with original lengths, half/full time
+  (messages HALF TIME / FULL TIME / GOAL!), score, sound requests ([3,8] whistle; goal [2,0],[3,1]
+  as OriginalGoalEvent requests them) through SoundBank. Simplified: after a goal or at half time,
+  model.reset() repositions (no original kick-off, no change of ends); full time stops play.
+  The minute display scales the half to 45 minutes (v2 presentation).
+- The human team attacks the top goal (the opposing keeper starts at y 6).
+- Fixed: the HUD's controlled player was off by one (players[] are roles 1-10, so slot = index + 1).
+- Team select: match length option (original 2*1 ... 2*20). --length=, --test-shot=, --test-save=.
+- run_tests.ps1 full-match stage: --fixed-fps 50 runs a whole 2*1 match in seconds; asserts the
+  goal, and half and full time after exactly 3001 clock updates. 915 checks; equivalence PASS.
+
+## 24 November 2026: options, saved replays, horizontal view
+
+- Settings (scripts/data/settings.gd, user://settings.cfg): display (fullscreen, v-sync, fps cap),
+  match (view, zoom, look, interpolation, pitch, length, last teams), volume, extra keys on top of
+  v1's built-ins. The pad fire button is written to v1's user://joystick.cfg format, so the lab
+  shares it. The match view passes input events to GoalPlayerInput (pad selection) and adds the
+  extra keys. F2/F3/zoom/H in a match are remembered. Options screen on the title menu.
+- Saved replays (scripts/match/replay_store.gd): S during a replay saves the 10 s buffer plus
+  teams, pitch and score (zstd-compressed var, user://replays). Replays screen to watch (looping,
+  1/2/3 speed) or delete. Format 2 (draw entries now hold world point + screen offset).
+  --save-replay-at / --watch-replay / --replay-dir for tests; run_tests.ps1 round-trips one in a
+  test folder.
+- Horizontal view (H / Options / --view=horizontal): the h*.pit images are the vertical pitch
+  turned a quarter clockwise. Measured lines give world (x, y) -> image (1503 - y, x + 224), so
+  the human side attacks to the right. Standing (0-7) and running (8 + dir*8 + phase) poses turn
+  by +2 directions. Action and keeper poses keep their facing (an approximation). The original's
+  horizontal mode also passes a `rotated` flag to its goal-frame code (see
+  OriginalBallBoundaries), so a faithful version needs v1's research. Physics come from the h file
+  (same header values as v).
+- Zoomed-out original look NOT done: tiny1/tiny2/tinykp(wb) are 16x12-cell sheets (2 kit sheets, no
+  action set) and the original's mapping of poses to them is untraced. v2's zoom already shows
+  the whole pitch width.
+- run_tests.ps1 stages: unit (918), compile, match smoke, replay smoke, full match, saved replay.
+  Equivalence PASS. Export OK.
