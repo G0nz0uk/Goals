@@ -1,0 +1,199 @@
+class_name OriginalAssets
+extends RefCounted
+## Stands in for v1's bundled res://assets/original/* files. tools/sync_v1.py rewrites
+## v1's loads to these functions, so the same scripts run on assets decoded at runtime
+## from the player's disks.
+
+static var _cache := {}
+
+## Keeper animation tables in SPS 1817 master.dex (SR address + $1cf2; v1 export_keeper_assets.py).
+const KEEPER_TABLES := {
+	"high_standing": {"count": 24, "poses": 0x2872c, "anchors": 0x2875c, "ball": 0x28e2c},
+	"low_diving": {"count": 16, "poses": 0x287bc, "anchors": 0x287dc, "ball": 0x28e8c},
+	"high_diving": {"count": 16, "poses": 0x2887c, "anchors": 0x2889c, "ball": 0x28ecc},
+	# Distribution poses 808-831 are computed in code ($1231a-$1243c), not stored.
+	"throw": {"count": 24, "poses": -1, "anchors": 0x286cc, "ball": 0x28f8c},
+}
+const KEEPER_CARRY := {"standing": [0x28d2c, 8], "running": [0x28d4c, 56]}
+const KEEPER_SHEETS := [["keeper", 560], ["keeperwb", 720]]
+
+## Match speed passed to the team loader (A5-$155e). Callers use 200, 300 or a
+## variable; 250 reproduces v1's captured Aberdeen speeds most closely.
+const DEFAULT_SPEED := 250
+
+
+static func texture(v1_path: String) -> Texture2D:
+	if not _cache.has(v1_path):
+		var image := image_for(v1_path)
+		_cache[v1_path] = ImageTexture.create_from_image(image) if image else null
+	return _cache[v1_path]
+
+
+## v1 draws its two sides with sheets s1a/s1b and s2a/s2b. v2 maps them to real teams
+## in their kits: "-- --home=european.tms:Aberdeen --away=english.tms:Arsenal".
+const DEFAULT_HOME := "european.tms:Aberdeen"
+const DEFAULT_AWAY := "english.tms:Arsenal"
+
+
+## Set by the team-select screen ("file.tms:Team Name"); overrides the command line.
+static var selected := ["", ""]
+
+
+## Pitch surface: "norm", "wet", "muddy" or "wembl" (files v<surface>1.pit etc.).
+static var pitch_surface := "norm"
+
+
+static func pitch_file() -> String:
+	var surface := pitch_surface
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pitch="):
+			surface = a.substr(8)
+	return "v%s1" % surface
+
+
+static func select_teams(home: String, away: String) -> void:
+	selected = [home, away]
+	_cache.clear()  # kit-coloured sheets depend on the teams
+
+
+static func side_spec(side: int) -> String:
+	if selected[side] != "":
+		return selected[side]
+	var spec := DEFAULT_HOME if side == 0 else DEFAULT_AWAY
+	var flag := "--home=" if side == 0 else "--away="
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(flag):
+			spec = a.substr(flag.length())
+	return spec
+
+
+static func side_team(side: int) -> TeamFile.Team:
+	var spec := side_spec(side)
+	var t := _find_team(spec)
+	if t == null:
+		var fallback := DEFAULT_HOME if side == 0 else DEFAULT_AWAY
+		push_warning("Team %s not found; using %s" % [spec, fallback])
+		t = _find_team(fallback)
+	return t
+
+
+static func _find_team(spec: String) -> TeamFile.Team:
+	return Teams.find(spec)  # includes the player's edits (user://packs)
+
+
+## Kit each side wears. The away side changes to its second kit when the main colours
+## share a colour group (the original's clash rule is not yet traced).
+static func side_kit(side: int) -> Dictionary:
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	var home := side_team(0)
+	var away := side_team(1)
+	if home == null or away == null or pal.size() != Kits.COLOURS:
+		return {}
+	if side == 0:
+		return home.kit_of(0)
+	var a := away.kit_of(0)
+	if pal[a.main & 15].group == pal[home.kit_of(0).main & 15].group:
+		a = away.kit_of(1)
+	return a
+
+
+static func image_for(v1_path: String) -> Image:
+	var stem := v1_path.get_file().get_basename()
+	if stem.length() == 3 and stem[0] == "s" and stem[1] in "12" and stem[2] in "ab":
+		var kit := side_kit(int(stem[1]) - 1)
+		if not kit.is_empty():
+			var pal := Kits.palette(OriginalBinary.file("master.dex"))
+			return Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [mini(kit.style, 5) + 1, stem[2]]),
+				pal[kit.main & 15].colour, pal[kit.second & 15].colour)
+	if "/pitches/" in v1_path:
+		var pit := PitchMap.decode(OriginalBinary.file(stem + ".pit"))
+		return pit.to_image() if pit.ok() else null
+	if stem == "ball" or stem == "shadow":
+		return AmigaSprites.decode_spr(OriginalBinary.file(stem + ".spr"))
+	return AmigaSprites.decode_sheet(OriginalBinary.file(stem + ".iff"))
+
+
+## Test-only: with "-- --v1-reference=<v1 game/assets/original dir>" JSON data is read from
+## v1's own exported files (in place, nothing copied), to prove v2 runs v1's code identically.
+static func reference_dir() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--v1-reference="):
+			return a.substr(15)
+	return ""
+
+
+static func json(v1_path: String) -> Variant:
+	if _cache.has(v1_path):
+		return _cache[v1_path]
+	var out: Variant = null
+	var stem := v1_path.get_file().get_basename()
+	var ref := reference_dir()
+	if ref != "":
+		# v1 has a single sample team; the away path added by sync_v1.py maps back to it.
+		var rel := v1_path.trim_prefix("res://assets/original/").replace("sample-team-away.json", "sample-team.json")
+		rel = rel.replace("home-tactic.json", "4-4-2.json").replace("away-tactic.json", "4-4-2.json")
+		out = JSON.parse_string(FileAccess.get_file_as_string(ref.path_join(rel)))
+	elif "/tactics/" in v1_path and stem == "sample-team":
+		out = sample_from(side_team(0))
+	elif "/tactics/" in v1_path and stem == "sample-team-away":
+		out = sample_from(side_team(1))
+	elif "/tactics/" in v1_path:
+		var tactic := stem
+		if stem == "home-tactic" or stem == "away-tactic":
+			# Each side's default tactic from its team record (record +40; $164f0).
+			var t := side_team(0 if stem == "home-tactic" else 1)
+			tactic = TeamFile.TACTICS[t.default_tactic] if t else "4-4-2"
+		var roles := []
+		for r in TacticFile.decode(OriginalBinary.file(tactic + ".tac")):
+			var pts := []
+			for p in r:
+				pts.append([int(p.x), int(p.y)])
+			roles.append(pts)
+		out = {"roles": roles}
+	elif v1_path.ends_with("keeper/animation.json"):
+		out = keeper_animation()
+	else:
+		push_error("No runtime equivalent for %s" % v1_path)
+	_cache[v1_path] = out
+	return out
+
+
+## v1's sample-team.json layout (match slots in shirt order), built from a team file.
+static func sample_team(file_name: String, team_name: String, speed := DEFAULT_SPEED) -> Dictionary:
+	return sample_from(_find_team("%s:%s" % [file_name, team_name]), speed)
+
+
+static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED) -> Dictionary:
+	if team == null:
+		push_error("No team for sample")
+		return {}
+	var out := {"team": team.name, "speed_setting": speed}
+	var keys := {"stamina_skills": 1, "resilience_skills": 2, "aerial_skills": 3, "passing_skills": 4,
+		"shooting_skills": 5, "contact_skills": 6, "keeping_skills": 7}
+	for k in keys:
+		out[k] = []
+	out["maximum_speeds"] = []
+	out["maximum_speeds_fixed"] = []
+	for p in team.lineup():
+		var s := TeamFile.max_speed(p.skills[0], speed)
+		out.maximum_speeds.append(s)
+		out.maximum_speeds_fixed.append(s << 16)
+		for k in keys:
+			out[k].append(p.skills[keys[k]] >> 1)
+	return out
+
+
+static func keeper_animation() -> Dictionary:
+	var tables := {}
+	for name in KEEPER_TABLES:
+		var t: Dictionary = KEEPER_TABLES[name]
+		var poses: Array = range(808, 832) if t.poses < 0 else OriginalBinary.values(t.poses, "u16", t.count)
+		tables[name] = {"address": "$%x" % t.anchors, "poses": poses,
+			"anchors": OriginalBinary.pairs(t.anchors, t.count), "ball_offsets": OriginalBinary.pairs(t.ball, t.count)}
+	var carry := {}
+	for name in KEEPER_CARRY:
+		carry[name] = OriginalBinary.pairs(KEEPER_CARRY[name][0], KEEPER_CARRY[name][1])
+	var sheets := []
+	for s in KEEPER_SHEETS:
+		sheets.append({"asset": s[0] + ".png", "grid": [20, 8], "cell": [16, 24], "pose_base": s[1]})
+	return {"tables": tables, "carry_offsets": carry, "sheets": sheets}

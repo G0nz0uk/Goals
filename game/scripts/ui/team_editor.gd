@@ -1,0 +1,238 @@
+extends Control
+## Edits one team: names, kits, default tactic and the squad. Saves only the changes to
+## user://packs/edits.json (see Teams); "Export .tms" writes the whole file in the original
+## format for use with the Amiga game.
+
+signal closed
+
+var file_name := ""
+var original_name := ""
+var _orig: TeamFile.Team
+var _team: TeamFile.Team
+var _index := -1
+var _pal: Array
+var _icons: Array = []
+var _name: LineEdit
+var _manager: LineEdit
+var _tactic: OptionButton
+var _kit_controls: Array = []  # [main, second, style] OptionButtons per kit
+var _badge: TextureRect
+var _strip: TextureRect
+var _grid: Tree
+var _status: Label
+
+
+func setup(p_file: String, p_original_name: String) -> void:
+	file_name = p_file
+	original_name = p_original_name
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var originals := Teams.original(file_name)
+	var edited := Teams.load_file(file_name)
+	for i in originals.size():
+		if originals[i].name == original_name:
+			_index = i
+	if _index < 0:
+		closed.emit()
+		return
+	_orig = originals[_index]
+	_team = edited[_index]
+	_pal = Kits.palette(OriginalBinary.file("master.dex"))
+	for i in 6:
+		_icons.append(OriginalBinary.file("kit%dico.iff" % (i + 1)))
+
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
+	root.add_theme_constant_override("separation", 8)
+	add_child(root)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	root.add_child(top)
+	_name = _line(top, "Team", _team.name, 19)
+	_manager = _line(top, "Manager", _team.manager, 19)
+	var tl := Label.new()
+	tl.text = "Default tactic"
+	top.add_child(tl)
+	_tactic = OptionButton.new()
+	for t in TeamFile.TACTICS:
+		_tactic.add_item(t)
+	_tactic.select(_team.default_tactic)
+	_tactic.item_selected.connect(func(i): _team.default_tactic = i; _changed())
+	top.add_child(_tactic)
+
+	var kits := HBoxContainer.new()
+	kits.add_theme_constant_override("separation", 10)
+	root.add_child(kits)
+	for k in 2:
+		var l := Label.new()
+		l.text = "First kit" if k == 0 else "   Second kit"
+		kits.add_child(l)
+		var row := []
+		for part in 3:
+			var ob := OptionButton.new()
+			if part < 2:
+				for c in Kits.COLOURS:
+					var sw := Image.create_empty(16, 12, false, Image.FORMAT_RGBA8)
+					sw.fill(_pal[c].colour if _pal.size() == Kits.COLOURS else Color.MAGENTA)
+					ob.add_icon_item(ImageTexture.create_from_image(sw), "colour %d" % c)
+			else:
+				for st in TeamFile.KIT_STYLES:
+					ob.add_item(st)
+			ob.select(_team.kit[k * 3 + part])
+			ob.item_selected.connect(func(i): _team.kit[k * 3 + part] = i; _changed())
+			kits.add_child(ob)
+			row.append(ob)
+		_kit_controls.append(row)
+	_badge = TextureRect.new()
+	_badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_badge.stretch_mode = TextureRect.STRETCH_KEEP
+	kits.add_child(_badge)
+	_strip = TextureRect.new()
+	_strip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_strip.stretch_mode = TextureRect.STRETCH_KEEP
+	root.add_child(_strip)
+
+	_grid = Tree.new()
+	_grid.size_flags_vertical = SIZE_EXPAND_FILL
+	_grid.columns = 4 + TeamFile.SKILLS.size()
+	_grid.column_titles_visible = true
+	_grid.hide_root = true
+	var titles := ["Player", "Pos", "Shirt", "Role"]
+	for s in TeamFile.SKILLS:
+		titles.append(s.label)
+	for c in titles.size():
+		_grid.set_column_title(c, titles[c])
+		_grid.set_column_expand(c, c == 0)
+		if c > 0:
+			_grid.set_column_custom_minimum_width(c, 86)
+	_grid.item_edited.connect(_cell_edited)
+	root.add_child(_grid)
+	_fill_grid()
+
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_status)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	root.add_child(buttons)
+	_button(buttons, "Save", _save)
+	_button(buttons, "Revert to original", _revert)
+	_button(buttons, "Export .tms", _export)
+	_button(buttons, "Close", func(): closed.emit())
+	_changed()
+
+
+func _line(parent: Node, label: String, value: String, max_len: int) -> LineEdit:
+	var l := Label.new()
+	l.text = label
+	parent.add_child(l)
+	var e := LineEdit.new()
+	e.text = value
+	e.max_length = max_len
+	e.custom_minimum_size = Vector2(220, 0)
+	e.text_changed.connect(func(_t): _team.name = _name.text; _team.manager = _manager.text; _changed())
+	parent.add_child(e)
+	return e
+
+
+func _button(parent: Node, text: String, action: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(action)
+	parent.add_child(b)
+
+
+func _fill_grid() -> void:
+	_grid.clear()
+	var root := _grid.create_item()
+	for i in _team.players.size():
+		var p := _team.players[i]
+		var it := _grid.create_item(root)
+		it.set_metadata(0, i)
+		it.set_editable(0, true)
+		it.set_text(0, p.name)
+		_range(it, 1, p.position, 0, 3, "G,D,M,F")
+		_range(it, 2, p.shirt, 0, 99)
+		_range(it, 3, p.role, 0, 11)
+		for s in 8:
+			_range(it, 4 + s, p.skills[s], 0, TeamFile.SKILL_MAX)
+
+
+func _range(it: TreeItem, col: int, value: int, lo: int, hi: int, options := "") -> void:
+	it.set_cell_mode(col, TreeItem.CELL_MODE_RANGE)
+	if options != "":
+		it.set_text(col, options)
+	it.set_range_config(col, lo, hi, 1)
+	it.set_range(col, value)
+	it.set_editable(col, true)
+
+
+func _cell_edited() -> void:
+	var it := _grid.get_edited()
+	var col := _grid.get_edited_column()
+	var p := _team.players[int(it.get_metadata(0))]
+	match col:
+		0: p.name = it.get_text(0).left(15)
+		1: p.position = int(it.get_range(1))
+		2: p.shirt = int(it.get_range(2))
+		3: p.role = int(it.get_range(3))
+		_: p.skills[col - 4] = int(it.get_range(col))
+	_changed()
+
+
+func _changed() -> void:
+	if _pal.size() == Kits.COLOURS:
+		var b := Kits.team_badge(_team, _pal, _icons)
+		b.resize(120, 46, Image.INTERPOLATE_NEAREST)
+		_badge.texture = ImageTexture.create_from_image(b)
+		var frames := [0, 1, 2, 3, 40, 60, 100]
+		var strip := Image.create_empty(2 * frames.size() * 16 + 8, 24, false, Image.FORMAT_RGBA8)
+		strip.fill(Color(0.18, 0.45, 0.18))
+		for k in 2:
+			var kit := _team.kit_of(k)
+			var sheet := Kits.player_sheet(OriginalBinary.file("s%da.iff" % (mini(kit.style, 5) + 1)),
+				_pal[kit.main].colour, _pal[kit.second].colour)
+			for f in frames.size():
+				var cell: int = frames[f]
+				strip.blend_rect(sheet, Rect2i((cell % 20) * 16, (cell / 20) * 24, 16, 24),
+					Vector2i(k * (frames.size() * 16 + 8) + f * 16, 0))
+		strip.resize(strip.get_width() * 2, 48, Image.INTERPOLATE_NEAREST)
+		_strip.texture = ImageTexture.create_from_image(strip)
+	var warnings := Teams.validate(_team)
+	var changes := Teams.diff(_orig, _team)
+	_status.text = ("%d changed field groups. " % changes.size() if not changes.is_empty() else "Unchanged from the original. ") \
+		+ (" ".join(warnings) if not warnings.is_empty() else "Squad is valid for the original game.")
+
+
+func _save() -> void:
+	Teams.save_team(file_name, _orig, _team)
+	_status.text = "Saved to %s. " % ProjectSettings.globalize_path(Teams.EDITS) + _status.text
+
+
+func _revert() -> void:
+	_team = Teams.original(file_name)[_index]
+	Teams.save_team(file_name, _orig, _team)
+	_name.text = _team.name
+	_manager.text = _team.manager
+	_tactic.select(_team.default_tactic)
+	for k in 2:
+		for part in 3:
+			_kit_controls[k][part].select(_team.kit[k * 3 + part])
+	_fill_grid()
+	_changed()
+
+
+## Whole team file in the original format, edits included, for the Amiga game.
+func _export() -> void:
+	var teams := Teams.load_file(file_name)
+	teams[_index] = _team
+	var out := Teams.DIR.path_join("export")
+	DirAccess.make_dir_recursive_absolute(out)
+	var path := out.path_join(file_name)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(TeamFile.encode(teams))
+	f.close()
+	_status.text = "Exported %s (original format). " % ProjectSettings.globalize_path(path) + _status.text

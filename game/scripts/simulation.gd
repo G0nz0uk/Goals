@@ -1,0 +1,505 @@
+class_name GoalSimulation
+extends RefCounted
+## Original locomotion, ball motion and contact calculations; incomplete match
+## state machine. Field-edge handling remains provisional.
+const Locomotion = preload("res://scripts/original_locomotion.gd")
+const BallMotion = preload("res://scripts/original_ball_motion.gd")
+const BallControl = preload("res://scripts/original_ball_control.gd")
+const Tactics = preload("res://scripts/original_tactics.gd")
+const Shooting = preload("res://scripts/original_shooting.gd")
+const Aftertouch = preload("res://scripts/original_aftertouch.gd")
+const Pursuit = preload("res://scripts/original_pursuit.gd")
+const KeeperActor = preload("res://scripts/original_keeper_actor.gd")
+const FormationMotion = preload("res://scripts/original_formation.gd")
+const OwnerContact = preload("res://scripts/original_owner_contact.gd")
+const ControllerChoice = preload("res://scripts/original_controller_choice.gd")
+const OutfieldTeam = preload("res://scripts/outfield_team.gd")
+const OutfieldActor = preload("res://scripts/original_outfield_actor.gd")
+var opponents_enabled := false
+var practice_mode := false
+var opponents: OutfieldTeam
+var player_actors: Array = []
+var opponent_events: Array = []
+var automatic_aftertouch := false
+var automatic_aftertouch_direction := -1
+var sample: Dictionary = {}
+
+const FIELD := Rect2(0, 0, 912, 1392) # Original vnorm1 markings, image offset (224,112).
+const STEP := 1.0 / 50.0 # Laboratory clock, not verified original update frequency.
+var movement := Locomotion.new()
+var ball_motion := BallMotion.new()
+var player := Vector2(456, 696)
+var ball: Vector2:
+	get: return Vector2(ball_motion.position_fixed) / 65536.0
+	set(value): ball_motion.position_fixed = Vector2i(roundi(value.x * 65536.0), roundi(value.y * 65536.0))
+var ball_velocity: Vector2:
+	get: return Vector2(ball_motion.velocity_fixed) / 65536.0 / STEP
+	set(value): ball_motion.velocity_fixed = Vector2i(roundi(value.x * STEP * 65536.0), roundi(value.y * STEP * 65536.0))
+var facing := Vector2.DOWN
+var frame := 0
+var trapped := false
+var was_fire := false
+var pose := 4
+var contact_cooldown := 0
+var player_contact_cooldowns: Array = []
+var raised_contact_timer := 0
+var raised_contact_direction := 0
+var raised_contact_speed := 0
+var players: Array = []
+var controlled_index := 1 # Captured Aberdeen role 2, maximum speed 235.
+var passing_target := -1
+var pass_kind := "none"
+var formation: Dictionary = {}
+var shooting := Shooting.new()
+var aftertouch := Aftertouch.new()
+var shooting_skills: Array = []
+var fire_ticks := 0
+var previous_input_direction := -1
+var has_ball := true # Research reset starts with the ball at this player's feet.
+var pursuit_states: Array = []
+var receive_timer := 0
+var opposing_keeper := KeeperActor.new(0)
+var last_touch_side := 1
+var last_kick_frame := -25
+var keeper_events: Array = []
+var control_switch_reason := "reset"
+
+func _init(include_opponents: bool = false) -> void:
+	opponents_enabled = include_opponents
+	formation = OriginalAssets.json("res://assets/original/tactics/home-tactic.json")
+	reset()
+
+func reset() -> void:
+	sample = OriginalAssets.json("res://assets/original/tactics/sample-team.json")
+	opponents = OutfieldTeam.new(OriginalAssets.json("res://assets/original/tactics/away-tactic.json").roles,OriginalAssets.json("res://assets/original/tactics/sample-team-away.json"))
+	opponent_events.clear()
+	automatic_aftertouch = false
+	automatic_aftertouch_direction = -1
+	player_actors.clear()
+	shooting_skills = sample.shooting_skills
+	shooting = Shooting.new()
+	aftertouch = Aftertouch.new()
+	fire_ticks = 0
+	previous_input_direction = -1
+	has_ball = true
+	players.clear()
+	player_contact_cooldowns.clear()
+	pursuit_states.clear()
+	receive_timer = 0
+	opposing_keeper = KeeperActor.new(0)
+	last_touch_side = 1
+	last_kick_frame = -25
+	keeper_events.clear()
+	controlled_index = 1
+	passing_target = -1
+	pass_kind = "none"
+	for role in range(1,11):
+		var actor := Locomotion.new()
+		actor.maximum_speed = int(sample.maximum_speeds[role])
+		actor.fixed_position = Tactics.target(formation.roles,role,6,1) * 65536
+		players.append(actor)
+		var action_actor := OutfieldActor.new()
+		action_actor.movement = actor
+		action_actor.owner = -1
+		player_actors.append(action_actor)
+		player_contact_cooldowns.append(0)
+		pursuit_states.append({"desired_direction": actor.direction, "quadrant": -1, "timer": 0})
+	movement = players[controlled_index]
+	movement.fixed_position = Vector2i(456 << 16,696 << 16)
+	ball_motion = BallMotion.new()
+	player = Vector2(456, 696)
+	ball = Vector2(456, 706)
+	ball_velocity = Vector2.ZERO
+	facing = Vector2.DOWN
+	frame = 0
+	trapped = false
+	was_fire = false
+	pose = 4
+	contact_cooldown = 0
+	raised_contact_timer = 0
+
+func set_practice_mode(enabled: bool) -> void:
+	if practice_mode == enabled: return
+	practice_mode = enabled
+	# Test adapter only: clear opposition ownership without moving the ball
+	# or players. Resuming must not reattach a ball collected during practice.
+	opponents.owner = -1
+	for actor in opponents.actors:
+		actor.owner = -1
+		actor.receive_countdown = 0
+	if opposing_keeper.holds_ball():
+		opposing_keeper.mode = "normal_entry"
+		opposing_keeper.save_caught = false
+	opponent_events.clear()
+	keeper_events.clear()
+
+func opposition_keeper_holds() -> bool:
+	return not practice_mode and opposing_keeper.holds_ball()
+
+func tick(direction: Vector2, fire: bool) -> void:
+	var input_direction := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x,-direction.y)/(TAU/8.0)),8)
+	if fire:
+		fire_ticks += 1
+	player_contact_cooldowns[controlled_index] = contact_cooldown
+	for index in range(players.size()):
+		if int(player_contact_cooldowns[index]) > 0: player_contact_cooldowns[index] -= 1
+	contact_cooldown = int(player_contact_cooldowns[controlled_index])
+	auto_activate_nearest(input_direction)
+	update_teammates()
+	var interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"
+	if interrupted:
+		has_ball = false
+		trapped = false
+	var distance_squared := integer_ball_distance_squared()
+	var ball_available := not opposition_keeper_holds()
+	if not ball_available: has_ball = false
+	if distance_squared > 2500 or (ball_motion.height_fixed >> 16) > 22:
+		has_ball = false
+	elif ball_available and contact_cooldown == 0 and distance_squared <= 81 and (ball_motion.height_fixed >> 16) <= 17:
+		has_ball = true
+	var raised_wait := false
+	if raised_contact_timer > 0:
+		raised_contact_timer -= 1
+		raised_wait = true
+	elif not interrupted and ball_available and fire and was_fire and contact_cooldown == 0 and distance_squared <= 121 and (ball_motion.height_fixed>>16) > 10 and (ball_motion.height_fixed>>16) <= 22:
+		var desired := movement.direction if input_direction < 0 else input_direction
+		var result := OwnerContact.high_contact(ball_motion,movement.fixed_position,{"direction":movement.direction,"desired_direction":desired,
+			"speed_fixed":movement.speed_fixed,"requested_speed":0 if input_direction < 0 else movement.maximum_speed,"cooldown":contact_cooldown,"receive_countdown":0})
+		movement.speed_fixed = int(result.speed_fixed)
+		contact_cooldown = int(result.cooldown)
+		has_ball = not bool(result.get("clear_owner",false))
+		trapped = false
+		last_touch_side = 1
+		raised_contact_timer = int(result.timer)
+		raised_contact_direction = int(result.desired_direction)
+		raised_contact_speed = int(result.requested_speed)
+		raised_wait = true
+	# Possession survives the gap between running touches. A fresh fire press
+	# must shoot during that gap, rather than require another foot contact.
+	var shoot_on_press := not interrupted and not raised_wait and fire and not was_fire and has_ball and contact_cooldown == 0
+	var chip_direction := previous_input_direction if not raised_wait and ball_available and not fire and not was_fire and contact_cooldown == 0 and input_direction >= 0 and previous_input_direction >= 0 and ((input_direction-previous_input_direction)&7) == 4 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10 else -1
+	# Controlled-player proximity $1acea uses $79; ordinary low-ball acquisition
+	# $1a3b8 uses $51. The complete team/action state machine is still pending.
+	if trapped and (distance_squared > 2500 or (ball_motion.height_fixed >> 16) > 22):
+		trapped = false
+	if not ball_available: trapped = false
+	if not interrupted and not raised_wait and ball_available and fire and not shoot_on_press and contact_cooldown == 0 and (trapped or (distance_squared <= 121 and (ball_motion.height_fixed >> 16) <= 10)):
+		trapped = true
+		has_ball = true
+	if interrupted:
+		player_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})
+		player_actors[controlled_index].animate()
+	elif raised_wait: movement.tick_direction(raised_contact_direction,raised_contact_speed)
+	else:
+		player_actors[controlled_index].desired_direction = movement.direction if input_direction < 0 else input_direction
+		player_actors[controlled_index].requested_speed = 0 if direction == Vector2.ZERO or (trapped and fire) else movement.maximum_speed
+		movement.tick(direction, trapped and fire)
+	player = movement.position_pixels()
+	var bounded := player.clamp(FIELD.position + Vector2(6, 6), FIELD.end - Vector2(6, 6))
+	if bounded != player:
+		player = bounded
+		movement.fixed_position = Vector2i(roundi(player.x * 65536.0), roundi(player.y * 65536.0))
+	facing = movement.facing_vector()
+	pose = movement.pose
+	# The laboratory moves the controlled player before handling the touch.
+	# Recheck held-fire contact after that move, so stepping into reach cannot
+	# accidentally perform a running touch that kicks the ball away.
+	if not interrupted and not raised_wait and ball_available and fire and not shoot_on_press and contact_cooldown == 0 and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed>>16) <= 10:
+		trapped = true
+		has_ball = true
+	if interrupted:
+		has_ball = false
+	elif raised_wait:
+		pass # The original short contact callback owns movement during recovery.
+	elif shoot_on_press:
+		kick_ball(movement.direction,false)
+	elif chip_direction >= 0:
+		kick_ball(chip_direction,true)
+	elif trapped:
+		last_touch_side = 1
+		BallControl.close_control(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
+		if not fire and was_fire:
+			trapped = false
+			# This is a trap acquired with fire already down. Release aims a pass;
+			# shooting uses a fresh press in possession, never a release timer.
+			if direction != Vector2.ZERO:
+				attempt_pass()
+	elif ball_available and contact_cooldown == 0 and integer_ball_distance_squared() <= 81 and (ball_motion.height_fixed >> 16) <= 17:
+		last_touch_side = 1
+		if direction == Vector2.ZERO:
+			BallControl.close_control(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
+		else:
+			BallControl.running_touch(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
+	aftertouch.tick(ball_motion,automatic_aftertouch_direction if automatic_aftertouch else input_direction)
+	ball_motion.tick()
+	# Laboratory edge handling until original throw-ins/corners/goal code is ported.
+	if ball.x < FIELD.position.x + 3 or ball.x > FIELD.end.x - 3:
+		ball_velocity.x *= -0.65
+	if ball.y < FIELD.position.y + 3 or ball.y > FIELD.end.y - 3:
+		ball_velocity.y *= -0.65
+	var bounded_ball := ball.clamp(FIELD.position + Vector2(3, 3), FIELD.end - Vector2(3, 3))
+	if bounded_ball != ball:
+		ball = bounded_ball
+	if opponents_enabled and not practice_mode: update_opponents()
+	keeper_events = []
+	if not practice_mode:
+		keeper_events = opposing_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
+			"last_touch_side":last_touch_side,"opponent_owner":has_ball},shooting)
+	if "contact" in keeper_events or "clearance" in keeper_events:
+		last_touch_side = 0
+		has_ball = false
+		trapped = false
+	if "caught" in keeper_events:
+		passing_target = -1
+		receive_timer = 0
+	if "clearance" in keeper_events:
+		last_kick_frame = frame
+		pass_kind = "keeper_clearance"
+	check_pass_reception()
+	player_contact_cooldowns[controlled_index] = contact_cooldown
+	frame += 1
+	was_fire = fire
+	if not fire:
+		fire_ticks = 0
+	previous_input_direction = input_direction
+
+func cancel_held_input() -> void:
+	# Losing focus/disconnecting must not be mistaken for a deliberate shot.
+	was_fire = false
+	fire_ticks = 0
+	trapped = false
+	previous_input_direction = -1
+
+func kick_ball(direction: int, chip: bool) -> void:
+	automatic_aftertouch = false
+	has_ball = false
+	last_touch_side = 1
+	last_kick_frame = frame
+	if chip:
+		Shooting.chip(ball_motion,direction)
+		pass_kind = "chip"
+	else:
+		shooting.shoot(ball_motion,movement,direction,int(shooting_skills[controlled_index+1]))
+		pass_kind = "shot"
+	contact_cooldown = 10
+	passing_target = -1
+	receive_timer = 0
+	trapped = false
+	aftertouch.begin(direction)
+
+func attempt_pass() -> void:
+	var candidates: Array = []
+	var indices: Array = []
+	for index in range(players.size()):
+		if index == controlled_index:
+			continue
+		candidates.append({"position_fixed":players[index].fixed_position})
+		indices.append(index)
+	var selected := BallControl.select_recipient(movement.fixed_position,ball_motion.position_fixed,candidates,movement.direction)
+	if selected >= 0:
+		var recipient: OriginalLocomotion = players[indices[selected]]
+		if BallControl.pass_to(ball_motion,movement.fixed_position,recipient.fixed_position,recipient.speed_fixed >> 16,recipient.direction):
+			passing_target = int(indices[selected])
+			receive_timer = 100 # $13faa sets recipient +$17a to one hundred.
+			pass_kind = "original_recipient"
+			has_ball = false
+			last_touch_side = 1
+			last_kick_frame = frame
+			contact_cooldown = 10 # Original pass $13fb0 sets +$174 to ten.
+			return
+	# $1af58 returns to ordinary control if no recipient is available. Releasing
+	# a sustained hold must not invent a forward shot.
+	passing_target = -1
+	receive_timer = 0
+	pass_kind = "no_recipient"
+
+func update_opponents() -> void:
+	var xy := Vector2i(ball_motion.position_fixed.x>>16,ball_motion.position_fixed.y>>16)
+	# Own goalkeeper actor is still pending; exclude its placeholder from AI
+	# recipient/opponent searches rather than presenting a nonexistent player.
+	var other: Array = [{"position":Vector2i.ZERO,"position_fixed":Vector2i.ZERO,"distance_squared":4000000,"active":false,
+		"action_state":0,"quadrant":-1,"role":0,"speed":0,"speed_fixed":0,"direction":0,"stat188":int(sample.contact_skills[0])}]
+	var nearest_distance := 4000000
+	for index in range(players.size()):
+		var row := OutfieldTeam.record(players[index],index+1,xy,int(player_contact_cooldowns[index]),player_actors[index].interruption.action_state)
+		row.stat188 = int(sample.contact_skills[index+1])
+		row.requested_speed = player_actors[index].requested_speed
+		other.append(row)
+		nearest_distance = mini(nearest_distance,int(row.distance_squared))
+	var own_owner := controlled_index+1 if has_ball else passing_target+1 if passing_target >= 0 else -1
+	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
+		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),
+		"enemy_keeper_x":456,"opponents":other,"opponent_owner":own_owner >= 0,"opponent_index":own_owner,
+		"opponent_nearest_distance":nearest_distance,"last_touch_side":last_touch_side})
+	opponent_events = opponents.events.duplicate(true)
+	for collision in opponents.collisions:
+		var index := int(collision.index)-1
+		if index < 0: continue
+		var result: Dictionary = collision.state
+		players[index].speed_fixed = int(result.speed_fixed)
+		player_actors[index].requested_speed = int(result.requested_speed)
+		player_actors[index].desired_direction = players[index].direction
+		if result.interruption != "none": player_actors[index].interrupt(str(result.interruption))
+		if not bool(result.owner):
+			if index == controlled_index:
+				has_ball = false
+				trapped = false
+			if index == passing_target:
+				passing_target = -1
+				receive_timer = 0
+	for event in opponent_events:
+		if event.kind == "automatic_aftertouch":
+			automatic_aftertouch = true
+			automatic_aftertouch_direction = opponents.actors[int(event.player)-1].automatic_direction
+		if event.kind in ["contact","acquired","kick","pass","header"]:
+			last_touch_side = 0
+		if event.kind in ["acquired","header"]:
+			has_ball = false
+			trapped = false
+			passing_target = -1
+			receive_timer = 0
+		if event.kind in ["kick","pass","header"]: last_kick_frame = frame
+	# Keep the controlled player's cached visual state in sync after contact.
+	pose = movement.pose
+
+func update_teammates() -> void:
+	var sector := Tactics.ball_sector(ball_motion.position_fixed)
+	if passing_target >= 0:
+		# $1a420 decrements the designated owner's receiver countdown before
+		# contact/pursuit. Expiry clears the owner; it does not fabricate a catch.
+		receive_timer -= 1
+		if receive_timer <= 0:
+			passing_target = -1
+			pass_kind = "expired_recipient"
+	var owner_role := controlled_index + 1 if has_ball else (passing_target + 1 if passing_target >= 0 else -1)
+	var moved_count := 0
+	for index in range(players.size()):
+		if index == controlled_index:
+			continue
+		var actor: OriginalLocomotion = players[index]
+		if player_actors[index].interruption.mode != "normal":
+			player_actors[index].tick_action(ball_motion,shooting,aftertouch,{})
+			player_actors[index].animate()
+			continue
+		if index == passing_target:
+			var state: Dictionary = pursuit_states[index].duplicate()
+			state.direction = actor.direction
+			state.speed = actor.speed_fixed >> 16
+			state.maximum = actor.maximum_speed
+			state.requested_speed = actor.maximum_speed
+			var position := Vector2i(actor.fixed_position.x >> 16, actor.fixed_position.y >> 16)
+			var ball_pixels := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+			var delta := ball_pixels - position
+			var metrics := Pursuit.ball_metrics(ball_motion.velocity_fixed)
+			state = Pursuit.update(position, ball_motion.position_fixed, ball_motion.velocity_fixed,
+				ball_motion.height_fixed, delta.x * delta.x + delta.y * delta.y,
+				int(metrics.direction), int(metrics.speed_word), state)
+			pursuit_states[index] = state
+			actor.tick(Vector2(Locomotion.VECTORS[int(state.desired_direction)]), false, int(state.requested_speed))
+			continue
+		var enemy_possession := opposition_keeper_holds() or (opponents_enabled and not practice_mode and opponents.owner >= 0)
+		var destination := Tactics.target(formation.roles,index+1,sector,1,owner_role,enemy_possession)
+		var position := Vector2i(actor.fixed_position.x>>16,actor.fixed_position.y>>16)
+		var ball_pixels := Vector2i(ball_motion.position_fixed.x>>16,ball_motion.position_fixed.y>>16)
+		var delta := ball_pixels-position
+		var state: Dictionary = pursuit_states[index].duplicate()
+		state.speed = actor.speed_fixed>>16
+		state.maximum = actor.maximum_speed
+		state.player_index = index+1
+		state.tested_index = frame%25
+		state.moved_count = moved_count
+		state = FormationMotion.ordinary(position,destination,ball_pixels,ball_motion.height_fixed,last_touch_side == 1,state,
+			Vector2i(BallMotion.signed_word(delta.x*delta.x),BallMotion.signed_word(delta.x*delta.x+delta.y*delta.y)))
+		moved_count = int(state.moved_count)
+		pursuit_states[index] = state
+		actor.tick_direction(int(state.desired_direction),int(state.requested_speed))
+		player_actors[index].desired_direction = int(state.desired_direction)
+		player_actors[index].requested_speed = int(state.requested_speed)
+
+func auto_activate_nearest(input_direction: int = -1) -> bool:
+	if integer_ball_distance_squared() > 2500 or (ball_motion.height_fixed>>16) > 22:
+		has_ball = false
+		trapped = false
+	if has_ball or trapped:
+		control_switch_reason = "retained possession"
+		return false
+	if raised_contact_timer > 0 or passing_target >= 0 or opposition_keeper_holds():
+		control_switch_reason = "contact/pass/keeper state"
+		return false
+	var ball_pixels := Vector2i(ball_motion.position_fixed.x>>16,ball_motion.position_fixed.y>>16)
+	var candidates: Array = []
+	var ordered: Array = []
+	var contact := -1
+	var contact_distance := 0x7fffffff
+	var height := ball_motion.height_fixed>>16
+	var radius := 81 if height <= 17 else 64
+	for index in range(players.size()):
+		var position := Vector2i(players[index].fixed_position.x>>16,players[index].fixed_position.y>>16)
+		var distance := (ball_pixels-position).length_squared()
+		var action_state: int = player_actors[index].interruption.action_state
+		candidates.append({"position":position,"distance_squared":distance,"active":action_state == 0,"action_state":action_state,"field_40e":false})
+		ordered.append(index)
+		if action_state == 0 and height <= 22 and distance <= radius and int(player_contact_cooldowns[index]) == 0 and distance < contact_distance:
+			contact = index
+			contact_distance = distance
+	ordered.sort_custom(func(a,b):
+		if candidates[a].active != candidates[b].active: return candidates[a].active
+		return int(candidates[a].distance_squared) < int(candidates[b].distance_squared))
+	var selected: int
+	if contact >= 0:
+		selected = contact # Normal low-ball acquisition also hands over control.
+		control_switch_reason = "reachable loose ball"
+	else:
+		var metrics := Pursuit.ball_metrics(ball_motion.velocity_fixed)
+		selected = ControllerChoice.select(candidates,controlled_index,int(ordered[0]),int(ordered[1]),ball_pixels,input_direction,int(metrics.direction))
+		control_switch_reason = "original controller selection"
+	if selected == controlled_index: return false
+	controlled_index = selected
+	movement = players[selected]
+	player = movement.position_pixels()
+	facing = movement.facing_vector()
+	pose = movement.pose
+	contact_cooldown = int(player_contact_cooldowns[selected])
+	previous_input_direction = -1
+	return true
+
+func check_pass_reception() -> void:
+	if passing_target < 0 or opposition_keeper_holds():
+		return
+	if player_actors[passing_target].interruption.action_state != 0: return
+	var recipient: OriginalLocomotion = players[passing_target]
+	var delta := Vector2i(ball_motion.position_fixed.x >> 16,ball_motion.position_fixed.y >> 16) - Vector2i(recipient.fixed_position.x >> 16,recipient.fixed_position.y >> 16)
+	var height := ball_motion.height_fixed >> 16
+	var radius_squared := 81 if height <= 17 else 64
+	if delta.x * delta.x + delta.y * delta.y > radius_squared or height > 22:
+		return
+	# $1a44e/$1ac32: low-ball recipient acquires possession and the team's
+	# controller. Full opponent interception/action-state arbitration is pending.
+	controlled_index = passing_target
+	passing_target = -1
+	receive_timer = 0
+	movement = recipient
+	player = movement.position_pixels()
+	facing = movement.facing_vector()
+	pose = movement.pose
+	contact_cooldown = 0
+	has_ball = true
+	last_touch_side = 1
+
+func integer_ball_distance_squared() -> int:
+	var delta := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16) - Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)
+	return delta.x * delta.x + delta.y * delta.y
+
+func state() -> Dictionary:
+	var team: Array = []
+	for actor in players:
+		team.append([actor.fixed_position.x,actor.fixed_position.y,actor.speed_fixed,actor.direction,actor.pose])
+	return {"automatic_aftertouch":automatic_aftertouch,"automatic_aftertouch_direction":automatic_aftertouch_direction,"opponents":opponents.state() if opponents_enabled else {},"opponent_events":opponent_events.duplicate(true),"frame": frame, "player": [player.x, player.y], "ball": [ball.x, ball.y],
+		"ball_velocity": [ball_velocity.x, ball_velocity.y], "direction": movement.direction,
+		"speed_fixed": movement.speed_fixed, "position_fixed": [movement.fixed_position.x, movement.fixed_position.y], "pose": pose, "trapped": trapped,
+		"ball_fixed": [ball_motion.position_fixed.x,ball_motion.position_fixed.y], "ball_velocity_fixed": [ball_motion.velocity_fixed.x,ball_motion.velocity_fixed.y],
+		"ball_height_fixed": ball_motion.height_fixed,"ball_vertical_velocity_fixed": ball_motion.vertical_velocity_fixed,"contact_cooldown":contact_cooldown,
+		"controlled_index":controlled_index,"passing_target":passing_target,"pass_kind":pass_kind,"team":team,
+		"fire_ticks":fire_ticks,"has_ball":has_ball,"aftertouch_remaining":aftertouch.remaining,"random_words":[shooting.random_words.x,shooting.random_words.y,shooting.random_words.z],
+		"receive_timer": receive_timer, "pursuit_states": pursuit_states.duplicate(true),"keeper":opposing_keeper.state(),
+		"keeper_events":keeper_events.duplicate(),"last_touch_side":last_touch_side,"last_kick_frame":last_kick_frame}

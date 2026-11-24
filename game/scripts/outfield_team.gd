@@ -1,0 +1,167 @@
+class_name GoalOutfieldTeam
+extends RefCounted
+## Playable ground/header adapter. Full original two-team scheduler, set pieces
+## and aerial kick remain separate; deferred routes are explicit.
+const Actor = preload("res://scripts/original_outfield_actor.gd")
+const Decision = preload("res://scripts/original_team_decision.gd")
+const OffBall = preload("res://scripts/original_off_ball.gd")
+const Collision = preload("res://scripts/original_collision.gd")
+const Formation = preload("res://scripts/original_formation.gd")
+const Tactics = preload("res://scripts/original_tactics.gd")
+const Pursuit = preload("res://scripts/original_pursuit.gd")
+const Motion = preload("res://scripts/original_ball_motion.gd")
+var actors: Array = [] # Role 1..10; external records retain goalkeeper slot zero.
+var owner := -1
+var nearest := 1
+var side := 0
+var difficulty := 25 # Captured chip-wet A5-$2db6.
+var sample: Dictionary
+var roles: Array
+var events: Array = []
+var deferred: Array = []
+var collisions: Array = []
+
+func _init(formation_roles: Array, statistics: Dictionary) -> void:
+	roles = formation_roles
+	sample = statistics
+	for index in range(10):
+		var actor := Actor.new()
+		actor.movement.fixed_position = Tactics.target(roles,index+1,6,side)*65536
+		actor.movement.direction = 4
+		actor.movement.maximum_speed = int(sample.maximum_speeds[index+1])
+		actor.desired_direction = 4
+		actor.owner = -1
+		actors.append(actor)
+	var best := 0x7fffffff
+	for index in range(10):
+		var distance: int = (actors[index]._position()-Vector2i(456,706)).length_squared()
+		if distance < best:
+			best = distance
+			nearest = index+1
+
+static func record(movement: OriginalLocomotion, role: int, ball: Vector2i, cooldown: int, action_state: int = 0) -> Dictionary:
+	var position := Vector2i(movement.fixed_position.x>>16,movement.fixed_position.y>>16)
+	return {"position":position,"position_fixed":movement.fixed_position,"distance_squared":(position-ball).length_squared(),
+		"speed":movement.speed_fixed>>16,"speed_fixed":movement.speed_fixed,"direction":movement.direction,"role":role,
+		"active":true,"controlled":false,"action_state":action_state,"cooldown":cooldown,"receive_timer":0,"quadrant":-1}
+
+func records(ball: Vector2i, keeper_position: Vector2i) -> Array:
+	var result: Array = [{"position":keeper_position,"position_fixed":keeper_position*65536,"distance_squared":(keeper_position-ball).length_squared(),
+		"speed":0,"speed_fixed":0,"direction":4,"role":0,"active":true,"controlled":false,"action_state":0,"cooldown":0,"receive_timer":0,"quadrant":-1}]
+	for index in range(actors.size()):
+		var actor: OriginalOutfieldActor = actors[index]
+		var row := record(actor.movement,index+1,ball,actor.cooldown,actor.action_state())
+		row.receive_timer = actor.receive_countdown
+		result.append(row)
+	return result
+
+func _formation(actor: OriginalOutfieldActor, index: int, ball: OriginalBallMotion, clock: int, own_contact: bool, contested: bool, moved: int) -> int:
+	var position := actor._position()
+	var xy := Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
+	var delta := xy-position
+	var target := Tactics.target(roles,index,Tactics.ball_sector(ball.position_fixed),side,owner,contested)
+	var state := Formation.ordinary(position,target,xy,ball.height_fixed,own_contact,
+		{"speed":actor.movement.speed_fixed>>16,"maximum":actor.movement.maximum_speed,"desired_direction":actor.desired_direction,
+		"requested_speed":actor.requested_speed,"quadrant":actor.quadrant,"player_index":index,"tested_index":clock%25,"moved_count":moved},
+		Vector2i(Motion.signed_word(delta.x*delta.x),Motion.signed_word(delta.length_squared())))
+	actor.desired_direction = int(state.desired_direction)
+	actor.requested_speed = int(state.requested_speed)
+	actor.quadrant = int(state.quadrant)
+	return int(state.moved_count)
+
+func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAftertouch, context: Dictionary) -> void:
+	events.clear()
+	deferred.clear()
+	collisions.clear()
+	if bool(context.keeper_holds): owner = 0
+	elif owner == 0 or bool(context.opponent_owner): owner = -1
+	var ball_xy := Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
+	var own := records(ball_xy,context.keeper_position)
+	var next_nearest := nearest
+	var best := 4000000
+	var moved := 0
+	for index in range(1,11):
+		var actor: OriginalOutfieldActor = actors[index-1]
+		if actor.cooldown > 0: actor.cooldown -= 1
+		ball_xy = Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
+		own[index] = record(actor.movement,index,ball_xy,actor.cooldown,actor.action_state())
+		own[index].receive_timer = actor.receive_countdown
+		if actor.action_state() == 0 and int(own[index].distance_squared) < best:
+			best = int(own[index].distance_squared)
+			next_nearest = index
+		var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
+		var env := {"side":side,"self_index":index,"clock":int(context.clock),"difficulty":difficulty,
+			"goal_y":1391,"preference_goal_y":1415,"keeper_x":int(context.enemy_keeper_x),"skill":int(sample.shooting_skills[index]),
+			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
+			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO}
+		actor.owner = owner
+		actor.events.clear()
+		var skip_action := false
+		if actor.mode == "normal" and actor.interruption.mode == "normal" and not actor.header.active:
+			var selected := Decision.dispatch(own,index,ball_xy,ball.height_fixed>>16,owner,bool(context.opponent_owner),nearest,int(context.clock)%25,int(metrics.direction),int(metrics.speed_word),0)
+			var route: String = selected.route
+			if route == "primary_pursuit":
+				var enemy: Dictionary = {}
+				if int(context.opponent_index) >= 0: enemy = context.opponents[int(context.opponent_index)]
+				var state: Dictionary = own[index].duplicate()
+				state.merge({"ball":ball_xy,"height":ball.height_fixed>>16,"speed_word":int(metrics.speed_word),"side":side,
+					"stat184":int(sample.aerial_skills[index]),"stat188":int(sample.contact_skills[index]),"difficulty":difficulty,
+					"opponent":enemy,"opponent_nearest_distance":int(context.opponent_nearest_distance)},true)
+				var choice := OffBall.choose(state,random)
+				route = str(choice.route)
+				if route == "collision":
+					var other: Dictionary = enemy.duplicate()
+					other.owner = true
+					other.interruption = "none"
+					state.requested_speed = actor.requested_speed
+					var result := Collision.resolve(int(choice.outcome),state,other,random)
+					actor.movement.speed_fixed = int(result.actor.speed_fixed)
+					actor.requested_speed = int(result.actor.requested_speed)
+					collisions.append({"index":int(context.opponent_index),"state":result.opponent})
+					events.append({"kind":"collision","player":index,"interruption":str(result.opponent.interruption)})
+					route = str(result.route)
+					if route == "collision_wait":
+						actor.timer = int(result.actor.timer)
+						actor.mode = "control_wait"
+						skip_action = true
+			match route:
+				"acquire", "steal":
+					actor.acquire(env)
+					owner = index
+					events.append({"kind":"acquired","player":index,"distance_squared":int(own[index].distance_squared),"height":ball.height_fixed>>16,"cooldown":actor.cooldown})
+				"owner":
+					actor.mode = "recipient" if actor.receive_countdown > 0 else "owner"
+				"formation": moved = _formation(actor,index,ball,int(context.clock),int(context.last_touch_side)==side,bool(context.opponent_owner),moved)
+				"pursuit", "secondary_pursuit":
+					# $1ab7e difficulty gate; secondary entry already calls $1b106.
+					# The original computes its speed request BEFORE the RNG gate.
+					var turn := (actor.desired_direction-actor.movement.direction)&7
+					if turn > 4: turn = 8-turn
+					actor.requested_speed = actor.movement.maximum_speed>>turn
+					if route == "secondary_pursuit" or Motion.signed_word((random.next_word()&255)*difficulty) <= 5000:
+						var motion := Pursuit.update(actor._position(),ball.position_fixed,ball.velocity_fixed,ball.height_fixed,int(own[index].distance_squared),int(metrics.direction),int(metrics.speed_word),
+							{"speed":actor.movement.speed_fixed>>16,"direction":actor.movement.direction,"maximum":actor.movement.maximum_speed,"desired_direction":actor.desired_direction,"requested_speed":actor.requested_speed,"quadrant":actor.quadrant,"timer":actor.pursuit_timer},
+							context.opponents[int(context.opponent_index)] if int(context.opponent_index) >= 0 else {})
+						actor.desired_direction = int(motion.desired_direction)
+						actor.requested_speed = int(motion.requested_speed)
+						actor.quadrant = int(motion.quadrant)
+						actor.pursuit_timer = int(motion.timer)
+				"header": actor.begin_header()
+				"aerial_kick": deferred.append({"kind":route,"player":index})
+		if not skip_action: actor.tick_action(ball,random,touch,env)
+		owner = actor.owner
+		for event in actor.events:
+			events.append({"kind":event,"player":index})
+			if event == "pass" and owner > 0:
+				var recipient: OriginalOutfieldActor = actors[owner-1]
+				recipient.receive_countdown = actor.receiver_timer
+				recipient.cooldown = actor.receiver_cooldown
+		actor.animate()
+	nearest = next_nearest
+
+func state() -> Dictionary:
+	var result: Array = []
+	for actor in actors:
+		result.append({"position":[actor.movement.fixed_position.x,actor.movement.fixed_position.y],"direction":actor.movement.direction,
+			"speed_fixed":actor.movement.speed_fixed,"pose":actor.movement.pose,"mode":actor.mode,"cooldown":actor.cooldown,"interruption":actor.interruption.mode})
+	return {"owner":owner,"nearest":nearest,"actors":result,"events":events.duplicate(true),"deferred":deferred.duplicate(true)}

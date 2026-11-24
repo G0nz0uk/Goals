@@ -1,0 +1,22 @@
+# Godot
+game/.godot/
+*.import
+export/
+build/
+
+# Original game data must never be committed
+*.adf
+*.ADF
+*.adz
+*.dms
+*.ipf
+*.hdf
+*.lha
+*.lzh
+*.zip
+Disk.*
+disk.*
+*.rom
+kick*
+extracted/
+captures/
