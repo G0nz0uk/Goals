@@ -789,6 +789,13 @@ Changes from session 6 (same evening):
   goal kicks only for shots wide of the post. run_tests.ps1 checks a diving save on the line.
   v1 equivalence PASS; sync dry run OK.
 
+FIRST (26 November): owner to merge and push. From C:\ports\goal-v2-port:
+  git stash push -u -m "old copy of tonight's work"
+  git merge --ff-only worktree-session6-fixes
+  git remote add origin https://github.com/G0nz0uk/Goal-Port.git
+  git push -u origin master
+(Repo name may change later to Goals! or OpenGoal!; GitHub redirects the old URL.)
+
 Next (owner's list for 26 November; compare each against a WinUAE run of the original):
 1. Main menu at start: the ball is black and hardly moves around (title screen ball).
 2. Players don't celebrate when they score.
