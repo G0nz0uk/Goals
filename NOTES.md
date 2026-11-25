@@ -830,5 +830,13 @@ Later (owner, 25 Nov night; see docs/ROADMAP.md items 3, 4, 6):
 - Owner can record SWOS (WinUAE or the Windows version) so its career/cup screens and flow can
   be studied. Reference for features and flow only: no SWOS database, ratings or artwork.
 - Online multiplayer, one day (needs the deterministic simulation: lockstep over 50 Hz ticks).
+- Releases (when the owner says it's ready): version tags (v0.1.0 ...) and GitHub releases with
+  the Windows exe and the Linux x86_64 build (Steam Deck), both from tools/export.ps1. They
+  hold no original game data (players import their own disks). Owner creates the tag and
+  release (Claude gives the commands), e.g.
+    git tag -a v0.1.0 -m "First playable release"; git push origin v0.1.0
+    gh release create v0.1.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "v0.1.0" --notes-file <notes>
+  Before the first release: version number in project.godot, Steam Deck checks (docs/STEAM-DECK.md),
+  a short README section on importing disks.
 Method: run the same situations in v2 and in WinUAE (tools/winuae) and compare frame by frame.
 - Tests: 949 checks (own goal; full-time buttons), all passing.
