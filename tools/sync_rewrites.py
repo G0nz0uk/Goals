@@ -32,20 +32,21 @@ LAB_EDGES_WITH_GOAL_FRAME = '''\tvar v2_previous_position := ball_motion.positio
 \t\tif bounded_ball != ball:
 \t\t\tball = bounded_ball'''
 
-GOAL_FRAME_FUNC = '''## v2: v1's verified OriginalBallBoundaries handles the ball near the goal frame (posts, bar,
-## nets, goal detection). True while it owns the ball; end-line exits outside the posts go
-## back to the lab edge handling, because original restarts are not integrated yet.
+GOAL_FRAME_FUNC = '''## v2: v1's verified OriginalBallBoundaries handles the ball at every line: touchlines,
+## end lines, posts, bar, nets and goals. Its events (touchline, end_line, goal) drive v2's
+## simplified restarts (scripts/match/match_flow.gd) until the original restart sequences are
+## integrated. The lab edge handling is then off.
+## A ball in a keeper's hands is carried, not in play at the lines: a keeper standing on his
+## line holds it at y 0-1, which would otherwise give a corner, goal kick or goal after a
+## catch (owner playtest 25 Nov). Assumed from the footage, where saves give no restart.
 func _v2_goal_frame(previous_position: Vector2i, previous_velocity: Vector2i) -> bool:
-\tvar near := ball.x >= 396.0 and ball.x <= 516.0 and (ball.y < 8.0 or ball.y > 1384.0)
-\tif not near and int(v2_boundary.status) < 3:
-\t\tv2_boundary.status = 0
-\t\tv2_boundary.hit_timer = 0
-\t\treturn false
-\tv2_boundary = OriginalBallBoundaries.step(ball_motion, previous_position, previous_velocity, v2_boundary)
-\tv2_events.append_array(v2_boundary.events)
-\tfor sound in v2_boundary.sounds:
-\t\tv2_sounds.append([3, int(sound)])
-\treturn int(v2_boundary.status) != 2
+	if opposing_keeper.holds_ball() or v2_keeper.holds_ball():
+		return true
+	v2_boundary = OriginalBallBoundaries.step(ball_motion, previous_position, previous_velocity, v2_boundary)
+	v2_events.append_array(v2_boundary.events)
+	for sound in v2_boundary.sounds:
+		v2_sounds.append([3, int(sound)])
+	return true
 
 func state() -> Dictionary:'''
 
@@ -85,4 +86,41 @@ TARGETED = [
     ('simulation.gd', 'func state() -> Dictionary:', GOAL_FRAME_FUNC),
     # v2: the human side's goalkeeper (flagged).
     ('simulation.gd', KEEPER_CLEARANCE, HOME_KEEPER),
+    # v2: slide tackles for the controlled player (scripts/match/v2_slide.gd; off unless enabled).
+    ('simulation.gd',
+     'var v2_keeper := KeeperActor.new(1)',
+     'var v2_keeper := KeeperActor.new(1)\nvar v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)'),
+    ('simulation.gd',
+     '\tauto_activate_nearest(input_direction)',
+     '\tif not v2_slide.active(): auto_activate_nearest(input_direction) # v2: no switching mid-slide'),
+    ('simulation.gd',
+     '\tvar interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"',
+     '\tvar interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"\n\tif v2_slide.update(self, fire, was_fire, interrupted): interrupted = true # v2: sliding'),
+    ('simulation.gd',
+     '\tif interrupted:\n\t\tplayer_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})',
+     '\tif interrupted and v2_slide.handled:\n\t\tpass # v2: the slide moved the player this update\n\telif interrupted:\n\t\tplayer_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})'),
+    # v2: the original controlled owner dribble (off unless the match view enables it).
+    ('simulation.gd',
+     'var v2_keeper := KeeperActor.new(1)',
+     'var v2_keeper := KeeperActor.new(1)\nvar v2_dribble := false # v2: original owner dribble $1ac52/$1af68 (off unless the match view enables it)\nvar v2_dribble_frame := -2\nvar v2_dribble_direction := -1'),
+    ('simulation.gd',
+     '\telif ball_available and contact_cooldown == 0 and integer_ball_distance_squared() <= 81 and (ball_motion.height_fixed >> 16) <= 17:\n\t\tlast_touch_side = 1\n\t\tif direction == Vector2.ZERO:',
+     '\telif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed >> 16) <= 10:\n\t\tlast_touch_side = 1\n\t\t_v2_dribble_touch(input_direction)\n\telif ball_available and contact_cooldown == 0 and integer_ball_distance_squared() <= 81 and (ball_motion.height_fixed >> 16) <= 17:\n\t\tlast_touch_side = 1\n\t\tif direction == Vector2.ZERO:'),
+    ('simulation.gd',
+     'func integer_ball_distance_squared() -> int:',
+     "## v2: the original controlled owner's dribble ($1ac52 close test, $1af68 move). Within 11 px:\n## no stick traps the ball at the feet; while already on the ball with the stick unchanged, the\n## player only runs until the ball is back within 8 px; the stick within one direction of the\n## facing touches it ahead in the stick's direction; a sharper turn pulls it back to the feet.\nfunc _v2_dribble_touch(input_direction: int) -> void:\n\tvar speed := movement.speed_fixed >> 16\n\tvar previous := v2_dribble_frame == frame - 1\n\tv2_dribble_frame = frame\n\tif input_direction < 0:\n\t\tBallControl.close_control(ball_motion, movement.fixed_position, speed, movement.direction)\n\telif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > 64:\n\t\tpass\n\telif ((input_direction - movement.direction + 1) & 7) < 3:\n\t\tBallControl.running_touch(ball_motion, movement.fixed_position, speed, input_direction)\n\telse:\n\t\tBallControl.pull_back(ball_motion, movement.fixed_position, speed, movement.direction)\n\tv2_dribble_direction = input_direction\n\n\nfunc integer_ball_distance_squared() -> int:"),
+    # v2: the pass receiver takes the ball on arrival (with the original dribble).
+    ('simulation.gd',
+     '\tcheck_pass_reception()\n\tplayer_contact_cooldowns[controlled_index] = contact_cooldown',
+     '\tvar v2_receiver := passing_target\n\tcheck_pass_reception()\n\tif v2_dribble and v2_receiver >= 0 and passing_target < 0 and has_ball and controlled_index == v2_receiver:\n\t\t# v2: $1abe8 acquisition clears the owner flag and the owner body ($1ac52) runs in the\n\t\t# same update, so the receiver traps, touches or pulls back the ball as it arrives.\n\t\tv2_dribble_frame = -2\n\t\t_v2_dribble_touch(input_direction)\n\tplayer_contact_cooldowns[controlled_index] = contact_cooldown'),
+    # v2: computer slide tackles (scripts/match/v2_ai_slide.gd; off unless enabled).
+    ('simulation.gd',
+     'var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)',
+     'var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)\nvar v2_ai_slide = preload("res://scripts/match/v2_ai_slide.gd").new() # v2: computer slide tackles (off unless enabled)'),
+    ('simulation.gd',
+     '\topponents.step(ball_motion,shooting,aftertouch,{"clock":frame,',
+     '\tv2_ai_slide.before(self)\n\topponents.step(ball_motion,shooting,aftertouch,{"clock":frame,'),
+    ('simulation.gd',
+     '\topponent_events = opponents.events.duplicate(true)\n',
+     '\topponent_events = opponents.events.duplicate(true)\n\tv2_ai_slide.after(self)\n'),
 ]

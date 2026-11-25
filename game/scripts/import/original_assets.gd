@@ -37,6 +37,21 @@ const DEFAULT_AWAY := "english.tms:Arsenal"
 
 ## Set by the team-select screen ("file.tms:Team Name"); overrides the command line.
 static var selected := ["", ""]
+## League match in play: the fixture's index in League.load_from() (-1: not a league match), and
+## whether the human team is the fixture's away side (v2 always gives the human side 0).
+static var league_fixture := -1
+static var league_swapped := false
+## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
+static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
+
+
+## Toss winner decided on the match screen (0 home, 1 away); -1 lets the match toss.
+## The match uses it once, then resets it.
+static var toss_winner := -1
+## The match's referee (index into Referees) and wind (16.16), chosen on the match screen.
+## Shown again at half time; not used in play yet (see Referees, NOTES.md).
+static var match_referee := -1
+static var match_wind := Vector2i.ZERO
 
 
 ## Pitch surface: "norm", "wet", "muddy" or "wembl" (files v<surface>1.pit etc.).
@@ -68,7 +83,43 @@ static func pitch_file() -> String:
 
 static func select_teams(home: String, away: String) -> void:
 	selected = [home, away]
+	match_team = [null, null]
 	_cache.clear()  # kit-coloured sheets depend on the teams
+
+
+## This match's copy of each side's team, made when PICK/VIEW TEAMS changes the tactic or the
+## line-up (the original lets you do both before kick-off). The team files and the player's
+## edits are untouched; select_teams() drops the copies.
+static var match_team: Array = [null, null]
+
+
+static func match_team_copy(side: int) -> TeamFile.Team:
+	if match_team[side] == null:
+		var t := side_team(side)
+		if t == null:
+			return null
+		var c := TeamFile.Team.new()
+		c.name = t.name
+		c.manager = t.manager
+		c.index_name = t.index_name
+		c.default_tactic = t.default_tactic
+		c.kit = t.kit.duplicate()
+		for p in t.players:
+			var q := TeamFile.Player.new()
+			q.name = p.name
+			q.position = p.position
+			q.shirt = p.shirt
+			q.role = p.role
+			q.skills = p.skills.duplicate()
+			q.pad = p.pad
+			c.players.append(q)
+		match_team[side] = c
+	return match_team[side]
+
+
+## The match copy changed: drop data built from the old tactic or line-up.
+static func match_team_changed() -> void:
+	_cache.clear()
 
 
 static func side_spec(side: int) -> String:
@@ -83,6 +134,8 @@ static func side_spec(side: int) -> String:
 
 
 static func side_team(side: int) -> TeamFile.Team:
+	if match_team[side] != null:
+		return match_team[side]
 	var spec := side_spec(side)
 	var t := _find_team(spec)
 	if t == null:
@@ -149,9 +202,9 @@ static func json(v1_path: String) -> Variant:
 		rel = rel.replace("home-tactic.json", "4-4-2.json").replace("away-tactic.json", "4-4-2.json")
 		out = JSON.parse_string(FileAccess.get_file_as_string(ref.path_join(rel)))
 	elif "/tactics/" in v1_path and stem == "sample-team":
-		out = sample_from(side_team(0))
+		out = sample_from(side_team(0), side_speed[0])
 	elif "/tactics/" in v1_path and stem == "sample-team-away":
-		out = sample_from(side_team(1))
+		out = sample_from(side_team(1), side_speed[1])
 	elif "/tactics/" in v1_path:
 		var tactic := stem
 		if stem == "home-tactic" or stem == "away-tactic":

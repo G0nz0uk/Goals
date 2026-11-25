@@ -259,3 +259,569 @@ samples (needs the Paula rate from master.dex).
   the whole pitch width.
 - run_tests.ps1 stages: unit (918), compile, match smoke, replay smoke, full match, saved replay.
   Equivalence PASS. Export OK.
+
+## 24 November 2026: horizontal action poses; owner's new list
+
+- scripts/match/pose_turn.gd: map of raw pose -> pose two directions on, plus its anchor, built
+  from the same tables v1 uses (header dir*8+f, overhead dir*6+f, aerial dir, FALL/GETUP dir*3+f)
+  and the formulas (outfield 0-71; keeper 560+d, 568+d*7+p, 808+d*3+f). Draw entries now hold the
+  raw pose + anchor and are resolved per view (replay format 3).
+- An edit removed _lerp from match_view by accident. That broke parsing, and run_tests.gd's _init
+  then waited forever on the error. Fixed, and every Godot stage in run_tests.ps1 now has
+  --quit-after so a script error can't hang the suite. 919 checks; all stages pass.
+- Owner asked for: Steam Deck fullscreen, career mode, real 2026/27 Premier League/EFL squads with
+  correct names (suggested SWOS / OpenSWOS). Decided: names from public squad lists, not SWOS's
+  database; skills are v2 estimates; kept as a data pack outside the public repo. Restarts are
+  deferred until v1's engine work (see docs/ROADMAP.md "Next").
+- GitHub: the owner created github.com/G0nz0uk/Goal-Port (public, empty at the time). They push by
+  hand. I suggested making it private because of the transcribed original routines.
+
+## 24 November 2026: owner playtest fixes (goal freeze, out of play, kick-offs), Steam Deck
+
+Owner tested: scoring froze play, the ball never went out for throw-ins or corners, and
+kick-offs were wrong (should be one side at the centre, the other outside the circle).
+- Kick-offs are now the original's: the .tac files hold 152 cells per role = 144 sector/
+  possession targets + 8 restart cells. Team states 5/6 (kick-off kicking/receiving) use cells
+  150/151 (OriginalTactics.state_target, $142fe). In 4-4-2 the kicking side's roles 8 and 10 stand
+  19 and 27 px from the spot; every receiving player is at least 161 px away (outside the circle).
+  The whistle [3, 7] sounds and the clock stays stopped until the kick (OriginalKickoffEvent). v2
+  holds all but the kicker in place until the ball moves (OriginalKickoffActor runs on v1's
+  roster engine). The home side kicks off first, the away side second; the side that conceded
+  after a goal. The previous reset (controlled player on the spot holding the ball) was v1's lab
+  placeholder.
+- Goals: play runs on for 3 s without controls, so the ball goes into the net (original net
+  physics). There's no original celebration animation yet.
+- Out of play: OriginalBallBoundaries now judges every line in v2 mode (the lab walls are off).
+  Touchline -> throw-in to the side that didn't touch it last; end line -> corner or goal kick by
+  who touched last and which goal. Messages use the original words. Simplified restart: ball on
+  the spot, nearest player of that team takes it (the human gets it at his feet), the other side
+  moved back 48 px. Not the original throw/corner/goal-kick routines.
+- Steam Deck: Settings.is_steam_deck() (SteamDeck=1 or --steam-deck) -> fullscreen by default;
+  focus on the first control of every menu; B = back; match pad buttons Y/X/L1/R1/Back; "Find my
+  Goal! files" searches Downloads/Desktop/Documents/home/(run/)media (0.6 s here, found the
+  WHDLoad .lha in Downloads). docs/STEAM-DECK.md. Linux build in build/Goal-v2.x86_64. Not tried
+  on real Deck hardware.
+- Owner also noted the menus aren't the original's and teams/players/stats can't be browsed.
+  Next: decode the .men menu files and rebuild the original menus, including Pick/View Teams and
+  Player Statistics.
+
+## 24 November 2026: watching the original (owner played it in WinUAE)
+
+The owner played the original (goal-sr-mixed.uae) while a passive recorder captured the WinUAE
+window 4x a second (only while it was in front; no input sent). 654 frames. Observed:
+- Menus: language choice (French/German/English/Spanish/Italian), then the main menu (green
+  framed panel, bevelled buttons, orange gradient big font, a ball in the middle that points
+  to the chosen button). Single Match screen (team/name/speed per side, J/C markers,
+  Play/Quit; a small ball pointer moved by the joystick). Match screen: kits, PLAYER 1 v
+  COMPUTER, Pick/View Teams, referee name (R.HART, R.MILFORD), pitch, wind, "<X> WINS TOSS,
+  DIRECTION OF PLAY", Continue, then "PRESS FIRE TO START" with Joystick/Computer buttons.
+- Before the kick-off the teams walk out beside the track and line up in two rows across the
+  halfway line (keepers first), with "FIRST HALF" in the bar, then run to their places.
+- Kick-off: two players of the kicking side at the spot (matches cell 150 data), the other side
+  outside the circle. "KICK-OFF" shows in the bar for a few seconds after the kick. The toss
+  winner chose ends; the other side (COMPUTER) kicked off.
+- Clock: time left in real time, m:ss (5:00 for 2*5); it starts at the kick (5:00 -> 4:59). This
+  confirms 50 updates a second.
+- Bottom bar (about 36 of 256 lines): controlled player's number and name (small font, team
+  colour), scores as large digits with up/down direction-of-play arrows, clock (small, yellow),
+  and messages below in the large orange font: "GOAL! - COMPUTER", then "SCORER - P.TEN CAAT".
+- Radar top-left (about 48x74 at 13,15): pitch lines and a dot per player in team colours.
+- Controlled player: a short dark line under his feet.
+- Auto scale: after a keeper save (keeper holding), the view switches to the zoomed-out scale
+  (half-size pitch and small sprites).
+Implemented in v2: countdown clock from the kick, bottom bar (names, arrows, scores, clock,
+messages in the original fonts, PLAYER 1 / COMPUTER naming), radar, underline marker, toss (the
+loser kicks off, the winner in the second half; --toss= for tests), F1 debug overlay, and
+smooth pad zoom on L1/R1 and the analog triggers (owner's request).
+Still to do from the footage: walk-out and line-up, SCORER message, auto zoom-out on keeper
+possession, the original menus. A second session (menus, restarts, fouls, half/full time,
+computer v computer) is being recorded.
+
+## 24 November 2026: recordings of the original game (reference footage)
+
+The owner played the original in WinUAE (working/winuae/goal-sr-mixed.uae, write-protected SR
+disk 1 + disk 2) while tools/winuae/uae_watch.ps1 recorded the window 4 frames a second, only
+while WinUAE was in front and with no input sent. Frames are kept in reference/ (gitignored:
+they show the original's graphics and must never be committed). Contact sheets are in
+reference/sheets/.
+
+### What has been captured
+
+Session 1, reference/session1 (655 frames, about 3 min), Aberdeen v Aberdeen, Normal pitch:
+- 0-190 boot (Dini and Dini logo), 192-220 language choice, 224-236 main menu (the ball in the
+  middle points at the chosen button), 240-310 Single Match setup, 316-420 match screen (kits,
+  Pick/View Teams, referee, pitch, wind, toss "PLAYER 1 WINS TOSS", Press Fire To Start,
+  Joystick/Computer).
+- 424-444 walk-out: both teams line up in two rows across the halfway line ("FIRST HALF").
+- 448-472 kick-off: two players of the kicking side (COMPUTER) at the spot, the others outside
+  the circle; 476-510 play ("KICK-OFF" in the bar, clock counting from 5:00).
+- 512-556 computer goal: "GOAL! - COMPUTER", then "SCORER - P.TEN CAAT"; play runs on.
+- 564-588 kick-off by the side that conceded.
+- 640-653 keeper save, then the zoomed-out (auto scale) view.
+
+Session 2, reference/session2 (1,788 frames, about 7.5 min of foreground time):
+- 112 main menu, 128-224 Options screen (all settings), 336-352 team picker ("The Teams"),
+  368-416 Single Match Inter Milan v Real Madrid, 432 match screen, 448 squad/formation,
+  464 Pick Players, 480 Player Statistics (skill bars), 512-528 Press Fire To Start.
+- 544-1780 a long match: goals, SCORER messages, kick-offs, throw-ins, zoomed-out views around
+  1392-1520. The owner says the muddy pitch was used and the ball behaves differently from
+  Normal/Wet (to verify by tracking the ball).
+
+Session 3, reference/session3 (930 frames; the stuck tail was dropped because the joystick ran
+out of power on "Press Fire To Start"):
+- 50 team picker, 75-275 Pick/View Teams (squads; tactics choice with the formation on a green
+  pitch), 275 and 525 Player Statistics, 325 KIT DESIGN, 350-475 team lists and editing dialogs,
+  575 League menu (New Competition, Restart, Load, Continue, Exit), 600-650 Design League,
+  625 Options, 725-775 and 850-875 the Goal! League table and fixtures, 800 warning dialog,
+  900-925 league match screen.
+
+### Still to record (owner)
+
+Use the numeric keypad if the joystick is flat (8/2/4/6 move, 0 fire). Ask Claude to "record
+me" and it opens WinUAE and starts the recorder. Or run these yourself:
+`& 'C:\Program Files\WinUAE\winuae64.exe' -f 'C:\goal!-port\working\winuae\goal-sr-mixed.uae'`
+and `powershell -File tools/winuae/uae_watch.ps1 -OutDir reference/session4 -Seconds 1800`.
+1. A short match (Options: 2*1) played to the end: half time, second-half kick-off (and whether
+   the teams change ends), full time, and the match report screen.
+2. Throw-in, corner and goal kick, each taken by you and by the computer, with a few seconds
+   before and after each.
+3. Fouls if they happen: the referee, free kick, any card or penalty.
+4. Cup: the Design Cup screen and the first round.
+5. Practice, Arcade Challenge and Action Replays: their screens.
+6. Demo mode: leave the title screen or main menu untouched for 2 minutes (the code has a
+   `demo` flag; a computer v computer demo may start).
+7. One match each on Wet and Wembley, to compare ball behaviour with Muddy and Normal.
+
+### Next for Claude, from the footage
+
+1. Rebuild the original menus: main menu (pointing ball), Single Match, match screen (toss,
+   referee, pitch, wind), Pick/View Teams (squad, formation, Pick Players, Player Statistics),
+   Options, team picker, kit designer, League screens. Decode the .men files against these
+   frames.
+2. Match presentation: walk-out and line-up before each half, SCORER message, auto zoom-out on
+   keeper possession, keeper positioning (owner: some keepers should come off their line;
+   measure in the footage).
+3. Check v2's ball against the footage on muddy and normal (deceleration and bounce).
+4. Then the owner's list in docs/ROADMAP.md (Steam Deck testing, real 2026/27 leagues, career
+   mode, presentation extras).
+
+## 24 November 2026: original menus, part 1
+
+- tools/winuae/measure_screen.py: converts a WinUAE capture to Amiga pixels and lists flat-colour
+  regions (colour, OCS value, rectangle). Used to measure each menu screen.
+- testopt.men ("MainMenu") has 8 buttons in a ring plus adiball.iff, but the real main menu in the
+  recordings has 7 (Options alone at the top). So it's an earlier or test layout, and the footage
+  is the reference for layouts, with the .men files as a cross-check.
+- Main menu measured (session1 s1 capture): panel $464 x 9-311 with $ADD/$333 bevels; button
+  faces $465 95x22 at Options (111,52), Single (24,92), Practice (202,90), Arcade (23,137),
+  League (202,137), Replays (51,184), Edit (176,184); adiball 59x59 centred near (162,137) with a
+  dark spot pointing at the selection.
+- scripts/ui/amiga/amiga_screen.gd (320x256 virtual screen, bevel panels/buttons, original fonts,
+  mouse in Amiga coordinates) and main_menu.gd (mouse, joystick/keys turn the spot, fire selects).
+  It is now the title screen; F10 opens v2's extras (browser, v1 lab, change files). Choices not
+  rebuilt yet open v2's screens.
+- Single Match measured: panel $676 (12,34,297,184); title bar (21,37,281,17); fields $458:
+  team (54,68,164,14) and (54,137); name (54,101) and (54,171); J/C boxes (32,84,18,15) and
+  (31,154); speed boxes (223,84,75,15) and (223,154); Play (30,196,111,16) and Quit
+  (181,196,111,16), faces $458 with $78C highlight. Each side's Speed (Novice..Ace) is the
+  150/200/250/300/320 table: the pace formula's S, per side.
+Next: Single Match screen, The Teams picker, match screen (toss/referee/pitch/wind),
+Pick/View Teams, Player Statistics, Options, then kit designer and League.
+- Single Match screen (scripts/ui/amiga/single_match.gd) and THE TEAMS picker (teams_picker.gd)
+  rebuilt from the measurements. The picker: $567 panel, blue $35B bar, 3x11 magenta $A26 team
+  buttons (x 12/113/213, rows from y 64 every ~11.4) with tick boxes, CANCEL / TEAMS TO SELECT /
+  DONE. Team names use the SMALL font (measured ~4.7 px a character); AmigaScreen.label squeezes
+  lines wider than their box so long names fit as in the original. v2 addition: "< >" in the bar,
+  L1/R1 or PageUp/PageDown switch team files (the original's Single Match lists european.tms only).
+- Flow: main menu > Single Match > team field > picker > back; PLAY sets each side's team and
+  SPEED (Novice..Ace -> 150..320 from master.dex, OriginalAssets.side_speed, used in the pace
+  formula per side) and starts the match. J/C stays J v C (v1's engine: one human side).
+  Choices are remembered (Settings match/home, away, speeds).
+
+## 25 November 2026: original menus, part 2 (match screen)
+
+- Match screen rebuilt (scripts/ui/amiga/match_screen.gd) from session 1 frames 316-420. Measured:
+  panel $555 (10,31,302,190) with $ABA/$ADD/$333 bevels; title box face (69,37,179,27); kit icons
+  at (35,40) and (255,40); name boxes black (33,73,114,12) and (169,73,114,12), names in the kit's
+  main colour; score boxes (33,90,37,25) and (245,90,37,25); middle slot (75,89,165,28); REFEREE
+  field (124,122,179,13), PITCH up/down (124,140,28,13) and field (155,140,148,13), WIND
+  (124,157,179,14); toss bar (17,177,287,18) with the direction box (178,180,122,12); CONTINUE
+  face $458 (116,203,84,11); JOYSTICK 1 (59,192,92,14), COMPUTER (172,192,92,14); fire line
+  (56,213,97,5).
+- Two states, as in the footage: TOSS ("PLAYER 1 WINS TOSS. DIRECTION OF PLAY:", PICK/VIEW
+  TEAMS, CONTINUE), then FIRE ("PRESS FIRE TO START"). In FIRE the player holds fire until the
+  line under JOYSTICK 1 fills with their kit colour (text.eng's auto-fire warning describes this;
+  the 0.5 s fill time is unverified). Strings come from text.eng MatchState, InGameMessages,
+  SingleMatch and Options.
+- Flow: Single Match PLAY > match screen > match. Esc goes back to Single Match. The screen's toss
+  is handed to the match (OriginalAssets.toss_winner, used once), so the side that lost the toss
+  kicks off as in MatchFlow. The PITCH choice is saved (Settings match/pitch).
+  `--screen=match_screen [--match-screen=fire]` opens it for screenshots.
+- Referee table found in master.dex (SPS 1817 file offset $24754): 16 entries, 4 bytes then a
+  name (David Nigg ... R.Hart), decoded by scripts/decode/referees.gd and tested. Byte 0 is
+  50-95 in steps of 5; S.Lodge's 85 equals v1's captured foul threshold (A5-$4b0), so byte 0 is
+  probably the foul threshold. Unverified: where the game copies the entry and what bytes 1-3
+  mean. The referee is picked at random (the original's default, PickRef "Random") and can be
+  changed, but is shown only: play still uses threshold 85.
+- Not done yet: wind is always NONE (wind_fixed is never set; the original's wind values aren't
+  traced); ends are fixed, so the arrows show v2's direction and can't be changed; PICK/VIEW TEAMS
+  and the two side buttons do nothing yet.
+
+Next:
+1. Trace the referee entry's use in the code (where byte 0 reaches A5-$4b0; bytes 1-3), then ask
+   the owner about letting the chosen referee set the foul threshold (an option toggle).
+2. Pick/View Teams (squad, formation, Pick Players, Player Statistics), Options, then kit
+   designer and League.
+3. Wind: find where the original sets the ball's wind vector and how the Options Wind On/Off
+   chooses it.
+
+## 25 November 2026: session 4 recording (owner, about 30 min)
+
+reference/session4 (11,448 frames, ~8 a second), overview in reference/sheets/s4_overview.png.
+Recording continues in reference/session5.
+- 720-1320 match screen, computer wins toss: arrows point down (v2's screen already does this).
+  Clicking the fields (840-960):
+  - PITCH cycles NORMAL > WET > MUDDY on each click.
+  - WIND flips between NONE and a new value on each click ("2▼ 4◄", "0▼ 2◄", "2▼ 4◄"): two
+    numbers, each with an arrow, the first up/down and the second left/right. Looks random.
+  - REFEREE opens "SELECT REFEREE" (frame 944): blue panel, the 16 names in two columns of eight
+    in master.dex order (confirms Referees.decode), and RANDOM below.
+- 1080-1200 Pick/View Teams (squad list and formation on a green pitch).
+- 1320 PRESS FIRE TO START with the red fire line filled.
+- 1440 walk-out, then a match on Muddy: goals, "FOUL: P.TEN CAAT ON D.DESCHAMPS", SCORER, INJURY
+  TIME, zoomed views.
+- 6600 match report; 6720 Practice screen; 6840-7320 penalty practice ("PENALTY 1 COMPUTER").
+- 7560-7920 Player 1 v Player 2: JOYSTICK 1 and JOYSTICK 2, each with its own fire line in its
+  kit colour (red, white).
+- 8040-10680 computer v computer match on Wet, R.Milford, wind "0▼ 4◄" before kick-off.
+- 10800-11447 half time: the same match screen with "HALF TIME" in the middle slot, scores
+  (0-7), and three buttons CONTINUE / MATCH REPORT / QUIT. The wind reads "4▼ 0►" here, not the
+  "0▼ 4◄" set before kick-off, so wind changes during the match or at half time (to check).
+
+## 25 November 2026: match screen, part 2 (referee list, wind)
+
+- reference/session5 (4,015 frames) is only the half-time screen left open: nothing new.
+- REFEREE now opens SELECT REFEREE inside the match screen, measured from session 4 frame 944:
+  $159 panels with $8CF light and $130 shadow bevels, title bar (12,35,297,11), 16 buttons 120x8
+  at x 29/172 and y 58,73,89,104,119,134,150,165, RANDOM (102,181,120,8), empty bar
+  (12,198,296,21). Mouse, or pad (up/down in a column, left/right between columns); Esc closes it.
+- WIND flips between NONE and a random wind on each click, drawn as "2▼ 4◄". Strengths 0/2/4 are
+  only what the footage shows (unverified). Display only: the ball's wind_fixed stays zero.
+- Screenshots: `--screen=match_screen --match-screen=toss|fire|referee|wind`.
+
+Next:
+1. Trace the wind in the code: how the match screen's two numbers become the ball's wind vector,
+   whether it changes during a match (session 4 showed "0▼ 4◄" before kick-off and "4▼ 0►" at
+   half time), and the range. Also where the referee entry's bytes go. Both need the owner's
+   agreement before they change play (option toggle).
+2. Half-time screen (session 4 frame 10800): HALF TIME in the middle slot, scores, and
+   CONTINUE / MATCH REPORT / QUIT; then the match report (frame 6600).
+3. Pick/View Teams (session 4 frames 1080-1200; sessions 2 and 3).
+4. J v J: JOYSTICK 2 with its own fire line (frame 7920) once v2's engine takes two human sides.
+
+## 25 November 2026: wind and referee traced; half time, match report, Pick/View Teams
+
+Traced in v1's SR listing (extracted/analysis/sr-annotated.lst):
+- Wind. Match wind A5-$60fe (x) / -$60fa (y), 16.16 fixed. Rolled once per match by the match
+  setup ($15016 calls $14f9a at $150dc): each part = (rand % 100 + rand % 100 - 100) * 1000,
+  so -100000..98000, mostly near calm; zero when Options Wind is Off (A5-$4c60 = 1, the default
+  set at $e65e). Clicking WIND ($1621e) rolls a new wind if it's calm, else sets it calm.
+  The screen ($15d20) shows NONE (string $12f) or |y / $3d70| with ▲/▼ then |x / $3d70| with
+  ◄/►; on a horizontal pitch (A5-$6cb2, set by the pitch loader at $7b0a) the arrows turn.
+  $9e3c copies the match wind into the ball's air wind (A5-$184c/-$1848, used by
+  OriginalBallMotion above height 4) at kick-offs and restarts; $9e32 clears it (set pieces).
+  Nothing changes it mid-match ($17360 only saves/loads it). Correction to the session 4 note:
+  the half-time frame was a different match (C v C, set up again), not a mid-match change.
+- Referee. $1646c takes the SELECT REFEREE choice (-1 = RANDOM: rand % 16) and copies the
+  entry: byte 0 -> A5-$4b0 foul threshold ($180d6: foul given when rand % 100 < it), bytes 1-3
+  -> A5-$4ae/-$4ac/-$4aa, the red / yellow / warning multipliers in discipline $18af4
+  (rand % A5-$308 < foul pressure * byte). v2's OriginalReferee already takes both as inputs.
+- Not applied to play: v2 keeps threshold 85 and zero wind. Both are original behaviour, but they
+  change gameplay, so they wait for the owner's go-ahead (with an option toggle).
+
+Built (scripts/ui/amiga/):
+- match_screen.gd: the wind now uses the original roll and display rule. New BREAK state for
+  half time and full time (session 4 frame 10800): HALF TIME / FULL TIME in the middle slot,
+  score, the match's referee/pitch/wind, CONTINUE / MATCH REPORT / QUIT. The match's referee and
+  wind are kept in OriginalAssets.match_referee/match_wind.
+- match_report.gd: MATCH REPORT (frame 6600). v2 fills corners, throw-ins, goal kicks, score and
+  percentage play (ticks with each side on the ball; the original's measure isn't traced).
+  Other rows show "-"; scorers aren't recorded yet.
+- MatchFlow.hold_for_screen (set in play, not in scripted runs): half time waits on the screen
+  until CONTINUE; full time shows it too (not in the footage: CONTINUE goes to Single Match, QUIT
+  to the main menu). Checked by a probe run: screen at the whistle, held, report opens, CONTINUE
+  starts the second half.
+- squad_screen.gd: PICK/VIEW TEAMS (frames 1100, 1146, 1158): squad list in shirt order, kit,
+  formation (tactic cell 5 by role: matches frame 1100 for 9 of 10 outfield players, shirts 8 and
+  11 swapped there, possibly SR vs SPS 1817 data), ◄ tactic ►, PICK PLAYERS (two clicks swap shirt
+  and role; unverified), PLAYER STATISTICS (click a squad name; right-click / pad Y on PICK
+  PLAYERS; unverified) with eight skill bars (40 segments = 200, unverified scale).
+  The side buttons beside PICK/VIEW TEAMS open each side's team (unverified).
+  Changes go into OriginalAssets.match_team (a copy for this match; team files and edits are
+  untouched); side_team() returns the copy, so the match uses the chosen tactic and line-up.
+- Screenshots: `--screen=match_screen --match-screen=toss|fire|referee|wind|half|report|squad|pick|stats`.
+- Tests: 924 checks (half-time hold, report figures, match team copy), all passing.
+
+Owner's playtest (25 November, build of 24 November 20:07): no slide tackles or fouls, corners
+a mess, slow dribbling doesn't keep the ball close, passes can bounce off the receiver. All are
+v1 engine behaviour (not menu work); added to docs/ROADMAP.md item 8.
+
+Next:
+1. The owner's playtest list (ROADMAP 8): check each against the original before changing play.
+2. Owner's decision: let the chosen referee and wind affect play (option toggle).
+3. Scorers for SCORER messages and the report; then Options and the League screens.
+
+## 25 November 2026: referee and wind in play; slide tackles and fouls (owner's list, item 1)
+
+Owner: yes to the referee and wind affecting play; work through the playtest list in order.
+- Options (v2 screen): "Wind" (the original's Options Wind; Off by default as in the original;
+  On rolls a wind at each match's setup, $150dc) and "Referee and wind affect play" (On).
+- Wind in play: MatchFlow.wind goes on the ball at every kick-off and restart ($9e3c);
+  OriginalBallMotion applies it above height 4. Test: wind on the ball at kick-off, calm by
+  default; the roll stays in the original range.
+- Referee in play: MatchFlow.referee holds the chosen referee's four bytes; byte 0 sets the slide
+  foul threshold (v2_slide.referee_threshold). Cards (bytes 1-3) wait for the discipline step.
+- Slide tackles (scripts/match/v2_slide.gd, enabled by the match view only): $b08c-style fire
+  clock and $1a6f2 decision (tap held < 10, released < 5, ball below 12) start
+  OriginalAerialAction ($1b3d6): entry x3 speed (cap 520), $1b5fa decay, $126bc pose 96 and
+  translation. Contact with the opponent on the ball: he falls (interruption "fall") and loses it;
+  head-on (within one direction sector) it's a foul request, from the side a clean tackle. The
+  referee ($180aa, match threshold) gives it or waves play on. MatchFlow shows
+  "FOUL: <FOULER> ON <VICTIM>" and restarts with v2's simplified restart: free kick at the spot,
+  or a penalty when $18a0a says so (v2 spot 11 m out, unverified). The report counts fouls and
+  penalties. Assumption: a press used on the ball (trap/pass/shot) can't also start a slide.
+- simulation.gd hooks: four targeted rewrites in tools/sync_rewrites.py (sync dry run applies all
+  ten); v1 equivalence check PASS (byte-for-byte with v2 features off).
+- Tests: 928 checks, all passing (slide with threshold 100 gives the foul, 0 waves it on).
+- Not done: computer players don't slide; no cards or injuries; the original foul sequence
+  ($1854e), free-kick wall and penalty routines aren't run (v2 restart stands in).
+
+Next (owner's list, in order): 2 corners, 3 dribbling at low speed, 4 passes bouncing off the
+receiver. Then computer slides and cards.
+
+## 25 November 2026: corners, dribbling, pass reception (owner's list, items 2-4)
+
+- Corners (MatchFlow State.CORNER): after "CORNER TO ...", the ball goes on the original spot
+  ($176c0: x 4/908, y 4/1388), both teams on their corner cells (team states 1/2,
+  OriginalTactics.state_target cells 144-147), the taker just outside the flag. Whistle [3, 6].
+  Human taker: OriginalModalAim ($1e3a8-$1e604) with CornerKick.human_parameters: left/right
+  aim, up/down power, up/down with fire held loft, a short press kicks; the four preview marks
+  are drawn with the ball-shadow sprite (the original's marks look different). Computer taker
+  (and every taker in scripted runs): CornerKick.automatic_plan after 37 updates. Kick: original
+  impulse ($1e3c0), kick sound [3, 28], 25 updates of aftertouch for the human, wind restored.
+  v2 simplifications: players are placed, not walked; no taker walk-back/run-up; no team states
+  7/8 marking after the kick; setup wait 40 updates (approximate). `--test-corner=N` and
+  `--shot-on-corner` for checks. Tests: a corner for each side (8+ players in the area, kicked in).
+- Dribbling: v2_dribble (match view only; simulation.gd rewrite) uses the original owner rule
+  ($1ac52 close test 11 px, $1af68 move): no stick traps; same stick while already on the ball
+  waits until the ball is back within 8 px; stick within one direction of the facing touches the
+  ball on in the stick's direction; a sharper turn pulls it back. Probe: slow dribble turned 90
+  degrees keeps the ball within 17 px (lab rule: lost, 84-168 px). Letting go of the stick at
+  full speed loses the ball in v2 and in v1's verified owner routine alike (ball ~55 px ahead), so
+  that case already matches the original kernels.
+- Pass reception: the original acquisition ($1abe8) runs the owner body in the same update, so
+  the receiver now traps / touches / pulls back as the ball arrives. Probe, 12 updates after the
+  pass arrives: 5-14 px with the original rule for every stick input (lab rule: 39 px carrying on
+  in the pass direction, 26 px turning).
+- sync_rewrites.py: 14 simulation.gd rewrites, all applied by the sync dry run; v1 equivalence
+  check PASS. Tests: 932 checks, all passing.
+
+Next: owner playtest of slides, corners, dribbling and receiving. Then computer slides, cards and
+injuries; goal kicks and throw-ins with the same set-piece approach as corners.
+
+## 25 November 2026: goal kicks, throw-ins, computer slides, cards and injuries, free kicks, penalties
+
+Owner: "do them all" (the follow-up list), carrying on while away.
+- Fix: v2_slide.gd ran the slide's $1b5fa decay twice per update (OriginalAerialAction.step
+  already calls it), so slides were half as long as the original's.
+- Goal kicks (MatchFlow.GOAL_KICK): $183b6 team states 3/4 (cells 148/149); the keeper's
+  $1a1b0 routine (OriginalGoalKickActor) walks to the six-yard line, places the ball at
+  x 348/564, y 66/1326, waits 50 and clears with the original kernel (aftertouch for the human
+  keeper). restart_for now keeps the exit point and gives the original ball spot.
+- Throw-ins (MatchFlow.THROW_IN): $1c876 whistle; the thrower $1c3f6 (OriginalThrower) on the
+  line with the $1245e throw animation; human: modal aim after 5 + 75 updates (preview marks);
+  computer: $1c838 throw_choice to a free team-mate after 5 + 50. Supporting players near the
+  ball at the $13bfa radius points (60 px own side, 132 px other). Boundary status stays 1
+  until the ball comes back in. Assumptions: thrower = nearest player; attacking support test
+  uses the player's own x distance.
+- Computer slides (scripts/match/v2_ai_slide.gd, simulation.gd rewrites 15-17): v1's team
+  adapter already returned the original $1a7ae "aerial_kick" choice as a deferred request;
+  it now starts OriginalAerialAction for that player (the team adapter's own move of him is
+  undone that update). Contact knocks the human owner down; head-on fouls go to the referee.
+  Probe: 2 slides in 40 dribbling runs of 400 updates (the original's skill/difficulty roll).
+- Foul sequence (MatchFlow.FOUL): v1's OriginalFoulEvent ($1854e-$189e8) and OriginalFoulActor
+  (protest $12da4, send-off $12eb2) with live state per player: pressure $1a0 and points $1a2,
+  team fouls $74, yellow cards $7a, dismissals $78, victim resilience $18a and the fouler's
+  aerial skill $184 (read from $18af4/$18bae in the SR listing). Referee bytes 1-3 are the
+  red/yellow/warning multipliers. Messages from text.eng: $a2 "FOUL:", $a3 "-WARNING!",
+  $a4 "-YELLOW CARD!", $a5 "-RED CARD!", $b3 "IS HURT", $b4 "IS INJURED" (which injury gets
+  which message is assumed). Sent-off players stay at x -10000 and aren't drawn; injured
+  players keep their reduced speed after kick-offs. The report shows cards and injuries.
+  Unverified: denominator A5-$308 = max(updates per half / 150, 100) ($18c0e's input register
+  at $15104 is assumed to be the match length). No substitutions (gate $66 passed as 0).
+- Free kicks (MatchFlow.FREE_KICK): $1d3ce direct range (420 px); direct: team states 9/10,
+  wall $1d2e8 (human defending side 5 players at 144 px, the wall-size input $1d61e skipped;
+  computer 4-6 at 120-167), human modal aim with the $1cffc parameters and 25 updates of
+  aftertouch, computer $1ce3a wait and $1cf86 pass. Indirect: computer as above; a human taker
+  gets the ball at his feet (simplified; the original's human body isn't traced).
+- Penalties (MatchFlow.PENALTY): $1ddf2 spot y 136/1256 (replaces v2's estimate), height 12;
+  taker OriginalPenaltyActor: human press-and-release sets the height (5-25), stick steers;
+  computer $1d95c. The keeper uses his normal routine (penalty-keeper save choice $19202 not
+  joined). Others placed outside the area; taker = nearest player (kicker role untraced).
+- Tests: goal kick and throw-in for each side, computer slide (threshold 100/0), computer
+  foul penalty, foul sequence with a red-card and a lenient referee, penalty for each side,
+  direct free kick with wall. 944 checks, all passing; out-of-play smoke now checks the
+  throw; v1 equivalence PASS; sync dry run applies all 17 rewrites.
+
+Presentation (same day):
+- SCORER: MatchFlow.last_toucher (the human side's player on the ball, computer touches/kicks/
+  passes/headers, keepers, set-piece takers); after "GOAL! - X" the bar shows
+  "SCORER - NAME" (60 updates later; v2 timing). An own goal names nobody (v2 choice). The
+  match report lists "NAME(goals)" two to a line, as session 4 frame 6600.
+- Auto zoom-out (Options: on by default): while either keeper holds the ball the view eases to
+  half its zoom, and back 100 updates after he lets go. Stand-in for the original's Scale: Auto
+  (text.eng $4e); its own switching rule isn't traced.
+- Walk-out (Options: on by default; not in scripted runs): MatchFlow.WALK_OUT before each half.
+  Teams come from the tunnel on the left at the halfway line, line up at y 681 (away) and 712
+  (home), keepers at x 13, players 18 px apart (measured from session 1 frames 424-446);
+  "PLAYER 1 V COMPUTER", then "FIRST HALF"/"SECOND HALF" lined up for 100 updates; then they run
+  to their kick-off cells. The camera looks at the tunnel side until they run. Screenshot:
+  `--smoke=2000 --shot-on-walkout --shot=<png>`. Whether the original repeats it for the second
+  half isn't checked (v2 does).
+- Tests: 946 checks, all passing.
+
+Options and League screens (same day):
+- GOAL! OPTIONS (scripts/ui/amiga/options_menu.gd; session 2 frames 128-224, measured): the
+  main menu's OPTIONS now opens it (v2's own settings page stays on the F10 extras page). Rows
+  and what they do in v2: PITCH (RANDOM picks one per match), DURATION, WIND, VIEW: v2 settings;
+  SCALE: AUTO = the keeper zoom-out, ZOOMED IN/OUT set the zoom; SCANNER: OFF hides the radar
+  (AUTO/FIXED both show it, difference untraced); REFEREE: RANDOM or a name (cycles; the match
+  screen starts with it). KEEPER LEVEL, COMPUTER LEVEL, SINGLE MATCH, REPLAYS, CROWD FX are
+  kept but not used by v2 play yet. SAVE/LOAD SETUP save/reload v2's settings; CLEAR DISK does
+  nothing. The text is v2's big font, a little wider than the original's.
+- LEAGUE (session 3 frames 575-875, measured): league_menu.gd (NEW COMPETITION / RESTART /
+  LOAD / CONTINUE / EXIT), design_league.gd (name typed on the keyboard; teams 2-16, plays
+  1-4, points for a win 1-5, computer/human level NOVICE..ACE; matches per team), the teams
+  picker in league mode (C / J marks, "TEAMS TO SELECT:n"), league_table.gd (POS TEAM P W D L
+  GF GA PTS, scroll, next fixture, last result, PLAY / SKIP / SAVE / EXIT). scripts/data/
+  league.gd: round robin x plays (first round as in the recording), table by points, goal
+  difference, goals; current league in user://league_current.json, SAVE/LOAD use
+  league_saved.json. PLAY on a fixture with a human team goes through the match screen to the
+  match, and full time records the score (the human team is always side 0 in v2; the score
+  goes back the right way round). Computer v computer fixtures and SKIP get a v2 quick result
+  (Poisson goals from the teams' total skills, small home advantage), not a played match.
+  Levels aren't applied. Screenshot switch: `--screen=league_table --league-demo`.
+- Tests: 947 checks (league fixtures/table/save), all passing; v1 equivalence PASS; sync dry
+  run applies 17 rewrites; build/Goal-v2.exe rebuilt, exported smoke OK.
+
+Next: owner playtest of everything above. Open items: wall-size input, substitutions, the
+penalty keeper's save choice, the original keeper/computer levels, the original's own scale
+switch rule, computer v computer league matches played out, the Cup competition.
+
+Owner requests (same evening):
+- Aim previews (corners, throw-ins, free kicks) are clean white dots with a dark edge, not the
+  ball-shadow sprite.
+- Radar: in the window's top-left corner (13, 15 original pixels from the corner, as on the
+  Amiga screen) rather than inside the centred 4:3 area; R / right-stick click cycles its size
+  1x, 1.5x, 2x, 2.5x (setting match/radar_size).
+- Test hooks: `--test-restart=kind,team,x,y` (throw_in, goal_kick, free_kick, penalty, foul) at
+  tick 120, `--human-set-pieces`, `--shot-on-state=<state>,<updates>`.
+- Seen in the screenshots: the penalty camera takes about 35 updates to reach the spot (it eases
+  as in play); the free-kick wall stands 144 px towards goal, below the view at the kick.
+
+
+## 25 November 2026: session 6 recording, computer v computer (owner)
+
+reference/session6 (12,263 frames, ~8 a second, 20:14-20:47), contact sheets
+reference/sheets/s6_00..03.png. Aberdeen (red) v Aberdeen (white), both COMPUTER, R.Hart,
+Wembley, wind "3▼ 3►", computer won the toss (arrows up). The recorder stopped at 20:47:38 on the
+main menu (exit 255, no message; WinUAE was still running), so it was restarted into
+reference/session6b.
+Verified from the footage:
+- First half red ↑ / white ↓ in the bar (frame 480); second half red ↓ / white ↑ (3360): the
+  teams change ends at half time. The second half starts with a fresh walk-out ("COMPUTER V
+  COMPUTER", clock 5:00).
+- Half time (3000): HALF TIME 1-3 with CONTINUE / MATCH REPORT / QUIT. The wind still reads
+  "3▼ 3►", so here it did not change at half time (session 4's change stays unexplained).
+- Injury time (12120), then "FULL TIME" in the bar with play frozen (12160, 3-7).
+- Full-time match screen (12200-12212, 12232-12235): FULL TIME in the middle slot, score, and
+  only two buttons, CONTINUE and MATCH REPORT (no QUIT). The pressed button turns bright blue.
+  CONTINUE goes to the main menu (12238). v2 currently shows QUIT at full time and sends
+  CONTINUE to Single Match: change to match.
+- Match report (12214-12230), full values: corners 0/0, throw-ins 4/4, goal kicks 2/4, fouls
+  2/2, penalties 0/2, red 0/0, yellow 0/0, injuries 0/0, "SUBTITUTIONS" 0/0, saves 9/7, shots on
+  goal 11/10, percentage play 49/50 (sums to 99, so each side looks truncated). Scorers:
+  "P.KANE(2) A.MCLEISH(1)" and "G.FERGUSON(1 OG) L.RICHARDSON(1) E.JESS(5)".
+- Own goal: red's no. 7 G.Ferguson scored for white. In play the bar showed "GOAL! - COMPUTER"
+  and then "SCORER - G.FERGUSON" (no OG), and the report lists him under the side that got the
+  goal with "(1 OG)". v2 currently names nobody for an own goal: change to match.
+- Action replays: "R" in the top-left corner, no radar, the clock as it was. Short replays after
+  goals (around 1080, 1560, 3600). 5040-11040 (about 13 min) is the Ferguson own goal replayed
+  over and over, clock 1:52-2:01. Unverified why it looped (owner input, or a replay that repeats
+  until fire is pressed); ask the owner.
+- Fouls: "FOUL: G.FERGUSON ON P.TEN CAAT" (11520).
+- reference/session6b: 1 frame only (main menu at 20:55, as WinUAE was closed). Demo mode
+  (menu left alone for 2 minutes) is still not recorded.
+
+Changes from session 6 (same evening):
+- Full-time match screen: CONTINUE and MATCH REPORT only, in the half-time slots (QUIT's slot
+  empty, frame 12205); CONTINUE goes to the main menu. League matches still go back to the
+  league table (v2; the original's league full time isn't recorded). Escape = CONTINUE there.
+- Own goals: the last toucher is credited even when he's on the other side. The bar shows
+  "SCORER - NAME" and the report lists him under the side that got the goal as "NAME(1 OG)",
+  in scoring order. Unverified: "(2 OG)" for two own goals by one player.
+- Auto zoom-out (owner: too quick, and a save shouldn't zoom out). Rechecked the footage: the
+  original's Scale: Auto zooms out for goal kicks (session 1 frame 653, session 6 frame 950)
+  and penalties (session 6 frame 830), and is back to normal right after the kick (session 6
+  frame 965). Saves stay zoomed in (session 6 frames 1200, 2040). Session 1 frames 640-653 were
+  a ball going wide and the goal kick, not a save (the old notes above misread them). v2 now
+  zooms out in the out-of-play pause before a goal kick and during the penalty, and back when
+  play restarts. The original switches scale at once; v2 eases over 1.5 s (was 0.33 s linear).
+  Not seen yet: corners, free kicks, throw-ins (v2 stays at normal zoom).
+- Bug (owner playtest): after a save the match gave a corner or a goal, and the ball then
+  jumped back to the keeper, who kicked it upfield. The computer's keeper stands on his line
+  (y 6), and after a diving catch he holds the ball at y 0-1, so OriginalBallBoundaries saw it
+  cross the end line while it was in his hands. Fix (simulation.gd, also in sync_rewrites.py):
+  _v2_goal_frame skips the line check while either keeper holds the ball. Assumption: the
+  original doesn't check a held ball (consistent with the footage, where saves give no restart).
+  Probe: `--test-save=200 --test-save-top=dx,height,speed --log-keeper` (top goal, logs keeper
+  mode and ball every update); a sweep of 12 shots now gives catches and distributions, and
+  goal kicks only for shots wide of the post. run_tests.ps1 checks a diving save on the line.
+  v1 equivalence PASS; sync dry run OK.
+
+Next (owner's list for 26 November; compare each against a WinUAE run of the original):
+1. Main menu at start: the ball is black and hardly moves around (title screen ball).
+2. Players don't celebrate when they score.
+3. Keeper saves: check in play that the zoom and restart fix above holds (done in code).
+   The owner's 22:49 retest (screenshot: zoomed-out corner after a diving save) ran from the
+   Godot editor on C:/ports/goal-v2-port/game, which still had the old code; the fix was only
+   in the session6-fixes worktree. Retest with the worktree build or after copying the files.
+   Owner, later that night, on the worktree build: "nicer".
+4. Passing: holding fire before the ball reaches the receiver sometimes fails and the receiver
+   kicks the ball instead (first-time shot/pass timing on receive).
+5. Player selection: sometimes the player nearest the ball isn't selected.
+6. Radar size button. R / right-stick click already cycles 1x-2.5x in matches (setting
+   match/radar_size); the owner may want it more visible: an Options entry and/or a
+   pad button shown on screen. Ask which.
+7. Zoom smoother (auto zoom eases over 1.5 s now; check for camera judder while zooming,
+   e.g. the camera clamp at the pitch edge fighting the zoom).
+8. Frame rate: check the game's fps in matches (interpolated drawing over the 50 Hz
+   simulation) and any stutter; maybe an fps display option.
+9. Dribbling at low speed: the player should keep the ball when running slowly (the original
+   owner dribble $1af68 is in; check against WinUAE at low speed).
+10. In-game menu: make its black background more transparent (v2 presentation).
+11. Keepers: white gloves (v2 presentation; recolour the keeper sheet's hand pixels, option).
+12. Look at the Mega Drive version (Dino Dini's Soccer) as a visual reference: varied skin and
+    hair colours, keeper kit colours. Reference only: v2 picks its own colours and recolours
+    the player's own Amiga sprites; nothing is taken from that game's data. Option toggle.
+(6. Radar size button: owner asked again; this is wanted.)
+
+Later (owner, 25 Nov night; see docs/ROADMAP.md items 3, 4, 6):
+- 2026/27 player and team data (data pack, public squad lists; v2 skill estimates).
+- Career mode and cup competitions, along the lines of Sensible World of Soccer: player
+  transfers, top scorers tables, save/load of a career.
+- Owner can record SWOS (WinUAE or the Windows version) so its career/cup screens and flow can
+  be studied. Reference for features and flow only: no SWOS database, ratings or artwork.
+- Online multiplayer, one day (needs the deterministic simulation: lockstep over 50 Hz ticks).
+Method: run the same situations in v2 and in WinUAE (tools/winuae) and compare frame by frame.
+- Tests: 949 checks (own goal; full-time buttons), all passing.

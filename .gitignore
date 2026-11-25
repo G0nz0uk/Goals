@@ -20,3 +20,10 @@ disk.*
 kick*
 extracted/
 captures/
+
+# Recordings of the original game (screenshots of copyrighted graphics): never commit
+reference/
+
+# Python cache
+__pycache__/
+*.pyc

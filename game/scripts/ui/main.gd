@@ -6,8 +6,19 @@ const ImportScreen := preload("res://scripts/ui/import_screen.gd")
 const AssetBrowser := preload("res://scripts/ui/asset_browser.gd")
 const TeamSelect := preload("res://scripts/ui/team_select.gd")
 const OptionsScreen := preload("res://scripts/ui/options_screen.gd")
+const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
+const LeagueMenu := preload("res://scripts/ui/amiga/league_menu.gd")
+const DesignLeague := preload("res://scripts/ui/amiga/design_league.gd")
+const LeagueTable := preload("res://scripts/ui/amiga/league_table.gd")
+## DESIGN LEAGUE's choices while OPTIONS is open from it.
+static var _design := {}
+const AmigaMainMenu := preload("res://scripts/ui/amiga/main_menu.gd")
+const AmigaSingleMatch := preload("res://scripts/ui/amiga/single_match.gd")
+const AmigaTeamsPicker := preload("res://scripts/ui/amiga/teams_picker.gd")
+const AmigaMatchScreen := preload("res://scripts/ui/amiga/match_screen.gd")
 
 var _screen: Control
+var _current := ""
 
 
 func _ready() -> void:
@@ -15,6 +26,8 @@ func _ready() -> void:
 	Settings.apply()
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
+	if OriginalAssets.pitch_surface == "random":  # Options: RANDOM picks one per match
+		OriginalAssets.pitch_surface = "norm"
 	OriginalAssets.match_length_option = int(Settings.get_value("match", "length"))
 	if OriginalAssets.selected == ["", ""]:
 		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
@@ -56,8 +69,19 @@ func _show(screen_name: String) -> void:
 			_screen = _replays()
 		"options":
 			var options := OptionsScreen.new()
-			options.back.connect(func(): _show("title"))
+			options.back.connect(func(): _show("extras"))
 			_screen = options
+		"original_options", "league_options":
+			var original := AmigaOptions.new()
+			var back_to := "league_design" if screen_name == "league_options" else "title"
+			original.back.connect(func(): _show(back_to))
+			_screen = original
+		"league":
+			_screen = _league_menu()
+		"league_design":
+			_screen = _league_design()
+		"league_table":
+			_screen = _league_table()
 		"browser":
 			var browser := AssetBrowser.new()
 			browser.change_files.connect(func(): GameData.forget(); _show("import"))
@@ -68,13 +92,40 @@ func _show(screen_name: String) -> void:
 			editor.setup(parts[1], parts[2])
 			editor.closed.connect(func(): _show("teams"))
 			_screen = editor
-		_:
+		"single":
+			_screen = _single_match()
+		"picker":  # for tests and screenshots
+			var picker := AmigaTeamsPicker.new()
+			picker.setup(Settings.get_value("match", "home"))
+			picker.cancelled.connect(func(): _show("single"))
+			_screen = picker
+		"match_screen":  # for tests and screenshots
+			_screen = _match_screen()
+		"extras":
 			_screen = _title()
+		_:
+			# The original's main menu (rebuilt from recordings); F10 opens v2's extras.
+			var menu := AmigaMainMenu.new()
+			menu.activated.connect(_main_menu_choice)
+			_screen = menu
+			screen_name = "title"
 	# Title and team select use the original font; data screens keep the system font.
-	if screen_name in ["title", "teams", "options", "replays"]:
+	if screen_name in ["extras", "teams", "options", "replays"]:
 		_screen.theme = GoalFont.menu_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_screen)
+	_current = screen_name
+	_focus_first.call_deferred(_screen)
+
+
+## Main menu choices. Screens not rebuilt from the original yet open v2's equivalents.
+func _main_menu_choice(id: String) -> void:
+	match id:
+		"single": _show("single")
+		"edit", "practice", "arcade": _show("teams")
+		"options": _show("original_options")
+		"replays": _show("replays")
+		"league": _show("league")
 
 
 func _title() -> Control:
@@ -162,3 +213,216 @@ func _replays() -> Control:
 	b_back.pressed.connect(func(): _show("title"))
 	row.add_child(b_back)
 	return page
+
+
+## Pad and keyboard users: focus the first usable control on each screen.
+func _focus_first(node: Node) -> void:
+	if not is_instance_valid(node):
+		return
+	for c in node.get_children():
+		if c is Control and c.visible and (c is BaseButton or c is ItemList or c is Tree or c is OptionButton) and c.focus_mode != Control.FOCUS_NONE:
+			c.grab_focus()
+			return
+		_focus_first(c)
+		if get_viewport().gui_get_focus_owner() != null:
+			return
+
+
+## B on a pad (ui_cancel) goes back to the title from any menu screen.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F10:
+		_show("extras" if _current == "title" else "title")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel") and _current not in ["title", "import"] and not _current.begins_with("edit:"):
+		_show("title")
+		get_viewport().set_input_as_handled()
+
+
+## The original Single Match screen; teams and speeds are remembered in Settings.
+func _single_match() -> Control:
+	var screen := AmigaSingleMatch.new()
+	screen.teams = [Settings.get_value("match", "home"), Settings.get_value("match", "away")]
+	screen.speeds = Settings.get_value("match", "speeds").duplicate()
+	screen.quit.connect(func(): _show("title"))
+	screen.pick_team.connect(func(side: int):
+		Settings.set_value("match", "speeds", screen.speeds)
+		var picker := AmigaTeamsPicker.new()
+		picker.setup(screen.teams[side])
+		picker.cancelled.connect(func(): _show("single"))
+		picker.picked.connect(func(spec: String):
+			Settings.set_value("match", "home" if side == 0 else "away", spec)
+			_show("single"))
+		_replace(picker))
+	screen.play.connect(func():
+		Settings.set_value("match", "speeds", screen.speeds)
+		var table := MatchFlow.speeds()
+		for side in 2:
+			OriginalAssets.side_speed[side] = int(table[screen.speeds[side]]) if table.size() == 5 else 250
+		OriginalAssets.select_teams(screen.teams[0], screen.teams[1])
+		_replace(_match_screen()))
+	return screen
+
+
+## LEAGUE: the original's league menu (session 3 frame 575).
+func _league_menu() -> Control:
+	var menu := LeagueMenu.new()
+	menu.chosen.connect(_league_choice)
+	return menu
+
+
+func _league_choice(id: String) -> void:
+	var current := League.load_from()
+	match id:
+		"new":
+			_design = {}
+			_show("league_design")
+		"restart":
+			if current:
+				current.restart()
+				current.save()
+				_show("league_table")
+		"load":
+			var saved := League.load_from(League.SAVED)
+			if saved:
+				saved.save()
+				_show("league_table")
+		"continue":
+			_show("league_table" if current else "league_design")
+		"exit":
+			_show("title")
+
+
+func _league_design() -> Control:
+	var design := DesignLeague.new()
+	if not _design.is_empty():
+		design.settings = _design
+	design.cancelled.connect(func(): _show("league"))
+	design.options.connect(func():
+		_design = design.settings
+		_show("league_options"))
+	design.play.connect(func(settings: Dictionary):
+		_design = settings
+		var picker := AmigaTeamsPicker.new()
+		picker.want = int(settings.teams)
+		picker.setup("national.tms:", settings.name)
+		picker.cancelled.connect(func(): _show("league_design"))
+		picker.picked_many.connect(func(teams: Array):
+			var l := League.new()
+			l.name = settings.name
+			l.teams = teams
+			l.plays = settings.plays
+			l.win_points = settings.win_points
+			l.computer_level = settings.computer_level
+			l.human_level = settings.human_level
+			l.make_fixtures()
+			l.save()
+			_show("league_table"))
+		_replace(picker))
+	return design
+
+
+func _league_table() -> Control:
+	var table := LeagueTable.new()
+	table.league = League.load_from()
+	if "--league-demo" in OS.get_cmdline_user_args():  # screenshots: a league in memory only
+		table.league = League.new()
+		for t in ["England", "Denmark", "Cyprus", "R.C.S."]:
+			table.league.teams.append({"spec": "national.tms:" + t, "name": t, "human": t == "England"})
+		table.league.make_fixtures()
+		table.league.record(0, 3, 1)
+	if table.league == null:
+		table.league = League.new()
+	table.chosen.connect(_table_choice.bind(table))
+	return table
+
+
+func _table_choice(id: String, table: Control) -> void:
+	var l: League = table.league
+	var next := l.next_index()
+	match id:
+		"play", "skip":
+			if next < 0:
+				return
+			if id == "play" and l.human_in(next):
+				_play_league_match(l, next)
+				return
+			var r := l.quick_result(next, RandomNumberGenerator.new())
+			l.record(next, r.x, r.y)
+			l.save()
+			table.queue_redraw()
+		"save":
+			l.save(League.SAVED)
+		"exit":
+			_show("league")
+
+
+## A league fixture with a human team: that team is side 0 (v2 controls side 0 only); the
+## result is put back the right way round at full time (match_view.gd).
+func _play_league_match(l: League, i: int) -> void:
+	var f: Dictionary = l.fixtures[i]
+	var swapped := not bool(l.teams[f.home].human)
+	var human: Dictionary = l.teams[f.away] if swapped else l.teams[f.home]
+	var other: Dictionary = l.teams[f.home] if swapped else l.teams[f.away]
+	OriginalAssets.league_fixture = i
+	OriginalAssets.league_swapped = swapped
+	OriginalAssets.select_teams(human.spec, other.spec)
+	_replace(_match_screen())
+
+
+## The original match screen: toss, referee, pitch, wind, then hold fire to start.
+func _match_screen() -> Control:
+	# A new match: the referee is picked afresh and the wind starts calm (the original's Options
+	# Wind default is Off, $e65e; v2 has no Wind option yet).
+	OriginalAssets.match_referee = int(Settings.get_value("match", "referee"))  # Options: -1 RANDOM
+	OriginalAssets.match_wind = Vector2i.ZERO
+	if Settings.get_value("match", "pitch") == "random":
+		OriginalAssets.pitch_surface = AmigaMatchScreen.SURFACES[randi() % AmigaMatchScreen.SURFACES.size()]
+	if Settings.get_value("match", "wind"):
+		OriginalAssets.match_wind = AmigaMatchScreen.roll_wind()  # $150dc: rolled at match setup
+	var args := OS.get_cmdline_user_args()
+	if "--match-screen=wind" in args or "--match-screen=half" in args:  # screenshots
+		OriginalAssets.match_wind = Vector2i(-4 * 0x3d70 - 100, 2 * 0x3d70 + 100)  # shows 2▼ 4◄
+	var screen := AmigaMatchScreen.new()
+	screen.toss_winner = randi() % 2
+	if "--match-screen=fire" in args:
+		screen.state = screen.State.FIRE
+	if "--match-screen=referee" in args:
+		screen.picking = true
+	if "--match-screen=squad" in args or "--match-screen=pick" in args or "--match-screen=stats" in args:
+		screen.ready.connect(func():
+			screen._open_squad(0)
+			var squad: Control = screen.get_child(screen.get_child_count() - 1)
+			if "--match-screen=pick" in args:
+				squad._press("pick")
+			elif "--match-screen=stats" in args:
+				squad._press("sq8"), CONNECT_DEFERRED)
+	if "--match-screen=report" in args:
+		screen.ready.connect(func():
+			var report: Control = load("res://scripts/ui/amiga/match_report.gd").new()
+			report.score = [5, 2]
+			report.stats = {"corners": [0, 1], "throw_ins": [0, 2], "goal_kicks": [1, 6], "percentage": [54, 46]}
+			screen.add_child(report), CONNECT_DEFERRED)
+	if "--match-screen=half" in args:
+		screen.state = screen.State.BREAK
+		screen.score = [0, 7]
+	screen.quit.connect(func():
+		var league_match := OriginalAssets.league_fixture >= 0
+		OriginalAssets.league_fixture = -1
+		_show("league_table" if league_match else "single"))
+	screen.start_match.connect(func():
+		OriginalAssets.toss_winner = screen.toss_winner
+		OriginalAssets.match_referee = screen.referee
+		OriginalAssets.match_wind = screen.wind
+		OriginalAssets.pitch_surface = AmigaMatchScreen.SURFACES[screen.surface]
+		if Settings.get_value("match", "pitch") != "random":
+			Settings.set_value("match", "pitch", OriginalAssets.pitch_surface)
+		get_tree().change_scene_to_file("res://scenes/match.tscn"))
+	return screen
+
+
+func _replace(screen: Control) -> void:
+	if _screen:
+		_screen.queue_free()
+	_screen = screen
+	add_child(_screen)

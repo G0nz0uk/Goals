@@ -140,6 +140,397 @@ func _init() -> void:
 	_check(MatchView.turn_pose(0) == 2 and MatchView.turn_pose(6) == 0 and MatchView.turn_pose(8 + 0 * 8 + 3) == 8 + 2 * 8 + 3
 		and MatchView.turn_pose(8 + 7 * 8 + 5) == 8 + 1 * 8 + 5 and MatchView.turn_pose(100) == 100,
 		"horizontal view turns standing/running poses by two directions, leaves others")
+	var header: Script = load("res://scripts/original_header_tables.gd")
+	var turned_header: Array = PoseTurn.turned(int(header.POSES[0 * 8 + 3]))
+	_check(turned_header[0] == int(header.POSES[2 * 8 + 3]) and turned_header[1] == Vector2(header.ANCHORS[(2 * 8 + 3) * 2], header.ANCHORS[(2 * 8 + 3) * 2 + 1])
+		and PoseTurn.turned(560 + 7)[0] == 561 and PoseTurn.turned(568 + 1 * 7 + 4)[0] == 568 + 3 * 7 + 4,
+		"horizontal view turns action and keeper poses with their anchors (%d poses, %d shared)" % [PoseTurn.size(), PoseTurn.conflicts])
+	var mf := MatchFlow.new(0)  # 2*1: 3000 updates a half
+	mf.clock.elapsed_counter = 1500
+	var c1 := mf.clock_text("match")
+	var c2 := mf.clock_text("original")
+	mf.half = 2
+	mf.clock.elapsed_counter = 0
+	_check(c1 == "22:30" and c2 == "0:30" and mf.clock_text("match") == "90:00", "match clock %s / original %s" % [c1, c2])
+	# Half time in play waits on the match screen until CONTINUE.
+	var hf := MatchFlow.new(0)
+	hf.hold_for_screen = true
+	hf.state = MatchFlow.State.HALF_TIME
+	hf._timer = MatchFlow.HALF_PAUSE
+	for i in MatchFlow.SCREEN_AFTER + 50:
+		hf.before_tick(null)
+	var waited := hf._timer == MatchFlow.HALF_PAUSE - MatchFlow.SCREEN_AFTER and hf.screen_due()
+	hf.resume_after_screen()
+	_check(waited and not hf.screen_due() and hf._timer == 1, "half time holds for the match screen, CONTINUE releases it")
+	hf.restarts = [{"kind": "corner", "team": 1}, {"kind": "throw_in", "team": 0}, {"kind": "throw_in", "team": 1},
+		{"kind": "goal_kick", "team": 1}]
+	hf.possession = [54, 46]
+	var rs := hf.report_stats()
+	_check(rs.corners == [0, 1] and rs.throw_ins == [1, 1] and rs.goal_kicks == [0, 1] and rs.percentage == [54, 46]
+		and rs.fouls == [0, 0] and not rs.has("saves"), "match report counts restarts, fouls and possession, leaves uncounted rows out")
+	# The match wind goes on the ball at kick-off ($9e3c); calm by default.
+	var wm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var wf := MatchFlow.new(0)
+	wf.wind = Vector2i(30000, -20000)
+	wf.start(wm, 1)
+	var calm_flow := MatchFlow.new(0)
+	var cm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	calm_flow.start(cm, 1)
+	_check(wm.ball_motion.wind_fixed == Vector2i(30000, -20000) and cm.ball_motion.wind_fixed == Vector2i.ZERO,
+		"match wind is put on the ball at kick-off, calm by default")
+	var rolls := []
+	for i in 200:
+		rolls.append(load("res://scripts/ui/amiga/match_screen.gd").roll_wind())
+	var in_range := rolls.all(func(w): return w.x >= -100000 and w.x <= 98000 and w.y >= -100000 and w.y <= 98000 and w.x % 1000 == 0)
+	_check(in_range, "wind roll stays in the original's range ($14f9a)")
+	# Slide tackles (v2_slide.gd): a quick tap while running slides; into an opponent on the
+	# ball he falls, and the referee's threshold decides the foul.
+	for threshold in [100, 0]:
+		var sm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		sm.v2_slide.enabled = true
+		sm.v2_slide.referee_threshold = threshold
+		sm.has_ball = false
+		var me: OriginalLocomotion = sm.movement
+		me.fixed_position = Vector2i(456 << 16, 860 << 16)
+		me.direction = 0
+		var foe: OriginalOutfieldActor = sm.opponents.actors[0]
+		var slid := false
+		for t in 30:
+			if sm.v2_slide.active() and foe.action_state() == 0:
+				foe.movement.fixed_position = me.fixed_position + Vector2i(0, -10 * 65536)
+				foe.movement.speed_fixed = 0
+				sm.opponents.owner = 1
+				foe.owner = 1
+				sm.ball_motion.position_fixed = me.fixed_position + Vector2i(0, -18 * 65536)
+			sm.tick(Vector2.UP, t >= 10 and t < 13)
+			slid = slid or (sm.v2_slide.active() and me.pose == 96)
+		var fouled := "foul" in sm.v2_events
+		_check(slid and foe.action_state() == 1 and sm.opponents.owner == -1 and fouled == (threshold == 100),
+			"slide tackle: tap slides, opponent falls, referee threshold %d %s the foul" % [threshold, "gives" if threshold == 100 else "waves on"])
+	# Computer slides (v2_ai_slide.gd): the original choice's aerial_kick request starts a slide;
+	# from behind into the human player on the ball, he falls and the referee decides.
+	for threshold in [100, 0]:
+		var am: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		am.v2_ai_slide.enabled = true
+		am.v2_slide.referee_threshold = threshold
+		var mine: OriginalLocomotion = am.movement
+		mine.fixed_position = Vector2i(456 << 16, 700 << 16)
+		mine.direction = 0
+		mine.speed_fixed = 0
+		am.ball_motion.position_fixed = Vector2i(456 << 16, 694 << 16)  # beyond him: the slide meets the man first
+		am.has_ball = true
+		var slider: OriginalOutfieldActor = am.opponents.actors[4]
+		slider.movement.fixed_position = Vector2i(456 << 16, 760 << 16)
+		slider.movement.direction = 0
+		slider.movement.speed_fixed = 200 << 16
+		var started := OriginalAerialAction.new()
+		started.begin(slider.movement)
+		am.v2_ai_slide.slides[4] = started
+		var slid_pose := false
+		var fell := false
+		for t in 25:
+			am.tick(Vector2.ZERO, false)
+			slid_pose = slid_pose or (am.v2_ai_slide.active(4) and slider.movement.pose == 96)
+			fell = fell or am.player_actors[am.controlled_index].interruption.mode != "normal"
+			if "foul" in am.v2_events: break
+		var ai_foul := "foul" in am.v2_events
+		_check(slid_pose and fell and not am.has_ball and ai_foul == (threshold == 100) and (not ai_foul or am.v2_slide.foul.fouler_side == 1),
+			"computer slide: slides into the player on the ball, he falls, threshold %d %s the foul" % [threshold, "gives" if threshold == 100 else "waves on"])
+	var ff := MatchFlow.new(0)
+	var fm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	ff.start(fm, 1)
+	ff.state = MatchFlow.State.PLAY
+	fm.v2_slide.foul = {"fouler_side": 1, "fouler": 3, "victim": 9, "position": Vector2i(456, 120)}
+	fm.v2_events.append("foul")
+	ff.after_tick(fm)
+	for i in 2000:
+		if ff.state != MatchFlow.State.FOUL: break
+		ff.before_tick(fm)
+	_check(ff._restart.kind == "penalty" and int(ff._restart.team) == 0 and ff._restart.spot == MatchFlow.PENALTY_SPOTS[0],
+		"computer foul in its own box gives the home side a penalty")
+	# The original foul sequence ($1854e): protest, discipline with the referee's multipliers,
+	# injury check, then the restart. A red-card referee sends the fouler off; he walks off and
+	# stays off. Multipliers of zero give no card.
+	for ref in [[100, 255, 0, 0], [100, 0, 0, 0]]:
+		var dm2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var df := MatchFlow.new(0)
+		df.scripted = true
+		df.referee = ref
+		df.player_names = [["K", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J"], ["K2", "A2", "B2", "C2", "D2", "E2", "F2", "G2", "H2", "I2", "J2"]]
+		df.start(dm2, 1)
+		df.state = MatchFlow.State.PLAY
+		dm2.v2_slide.foul = {"fouler_side": 0, "fouler": 3, "victim": 5, "position": Vector2i(456, 500), "direction": 0}
+		dm2.v2_events.append("foul")
+		df.after_tick(dm2)
+		var seen := [df.message]
+		var fticks := 0
+		while df.state == MatchFlow.State.FOUL and fticks < 2000:
+			df.before_tick(dm2)
+			df.after_tick(dm2)
+			fticks += 1
+			if df.message != seen[-1]: seen.append(df.message)
+		var red: bool = int(ref[1]) > 0
+		var off_pitch: bool = dm2.players[2].position_pixels().x < -1000
+		var rs2 := df.report_stats()
+		_check(seen[0] == "FOUL: C ON E2" and df.state == MatchFlow.State.FREE_KICK and df._restart.kind == "free_kick"
+			and int(df._restart.team) == 1 and (("C-RED CARD!" in seen) == red) and off_pitch == red
+			and rs2.red_cards == ([1, 0] if red else [0, 0]) and rs2.fouls == [1, 0],
+			"foul sequence (%s): %s, restart after %d updates" % ["red-card referee" if red else "lenient referee", seen, fticks])
+	# League: every pair meets "plays" times (home and away swapped), the table adds up.
+	var lg := League.new()
+	lg.teams = [{"spec": "national.tms:England", "name": "England", "human": true}, {"spec": "national.tms:Denmark", "name": "Denmark", "human": false},
+		{"spec": "national.tms:Cyprus", "name": "Cyprus", "human": false}, {"spec": "national.tms:R.C.S.", "name": "R.C.S.", "human": false}, {"spec": "national.tms:Wales", "name": "Wales", "human": false}]
+	lg.plays = 2
+	lg.make_fixtures()
+	var meetings := {}
+	var per_team := [0, 0, 0, 0, 0]
+	for f in lg.fixtures:
+		var key := "%d-%d" % [mini(f.home, f.away), maxi(f.home, f.away)]
+		meetings[key] = int(meetings.get(key, 0)) + 1
+		per_team[f.home] += 1
+		per_team[f.away] += 1
+	var lrng := RandomNumberGenerator.new()
+	lrng.seed = 7
+	while lg.next_index() >= 0:
+		var qr := lg.quick_result(lg.next_index(), lrng)
+		lg.record(lg.next_index(), qr.x, qr.y)
+	var ltable := lg.table()
+	var games := 0
+	var goals_for := 0
+	var goals_against := 0
+	for row in ltable:
+		games += row.p
+		goals_for += row.gf
+		goals_against += row.ga
+	var reloaded := League.from_dict(JSON.parse_string(JSON.stringify(lg.to_dict())))
+	_check(lg.fixtures.size() == 20 and meetings.size() == 10 and meetings.values().all(func(n): return n == 2)
+		and per_team.all(func(n): return n == League.matches_per_team(5, 2)) and games == 40 and goals_for == goals_against
+		and lg.completed() and ltable[0].pts >= ltable[-1].pts and reloaded.table() == ltable,
+		"league: round robin x2 (%d fixtures, %d each), table adds up, saves and loads" % [lg.fixtures.size(), per_team[0]])
+	# Walk-out: both teams line up along the halfway line, then run to their kick-off places.
+	var wo := MatchFlow.new(0)
+	var wom: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	wo.walk_out = true
+	wo.start(wom, 1)
+	var walk_messages := [wo.message]
+	var lined := false
+	var wticks := 0
+	while wo.state == MatchFlow.State.WALK_OUT and wticks < 1200:
+		wo.before_tick(wom)
+		wticks += 1
+		if wo.message != walk_messages[-1]: walk_messages.append(wo.message)
+		if wo._walk.get("phase", "") == "lined_up" and not lined:
+			lined = wom.players[0].position_pixels().round() == Vector2(31, 712) and wom.opponents.actors[9].movement.position_pixels().round() == Vector2(193, 681)
+	_check(lined and wo.state == MatchFlow.State.KICK_OFF and walk_messages.slice(0, 2) == ["PLAYER 1 V COMPUTER", "FIRST HALF"] and wticks < MatchFlow.WALK_LIMIT,
+		"walk-out: teams line up on the halfway line, then kick-off after %d updates" % wticks)
+	# SCORER: the scoring side's last player on the ball, after "GOAL! -"; the report lists
+	# scorers with their goals, two to a line.
+	var sf := MatchFlow.new(0)
+	var sm2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	sf.scripted = true
+	sf.start(sm2, 1)
+	sf.player_names = [["K", "A.ONE", "B.TWO", "C.THREE", "D.FOUR", "E", "F", "G", "H", "I", "J"], []]
+	var scorer_seen := []
+	for goal_slot in [4, 2, 4]:
+		sf.state = MatchFlow.State.PLAY
+		sm2.has_ball = false
+		sf.last_toucher = [0, goal_slot]
+		sm2.v2_boundary = {"status": 3, "exit_position": Vector2i(456, -1), "hit_timer": 0}
+		sm2.v2_events.append("goal")
+		sf.after_tick(sm2)
+		var first := sf.message
+		for i in MatchFlow.SCORER_AFTER:
+			sf.before_tick(sm2)
+		scorer_seen.append([first, sf.message])
+	_check(scorer_seen[0] == ["GOAL! - PLAYER 1", "SCORER - D.FOUR"] and sf.scorers_text(0) == "D.FOUR(2) B.TWO(1)" and sf.scorers_text(1) == "",
+		"SCORER message after the goal; report scorers %s" % sf.scorers_text(0))
+	# Own goal (session 6): an away player's touch goes into the away goal. The bar names him
+	# with no OG; the report lists him under the home side as "NAME(1 OG)", in scoring order.
+	sf.player_names[1] = ["X", "G.FERGUSON", "Y"]
+	sf.state = MatchFlow.State.PLAY
+	sf.last_toucher = [1, 1]
+	sm2.v2_boundary = {"status": 3, "exit_position": Vector2i(456, -1), "hit_timer": 0}
+	sm2.v2_events.append("goal")
+	sf.after_tick(sm2)
+	for i in MatchFlow.SCORER_AFTER:
+		sf.before_tick(sm2)
+	_check(sf.message == "SCORER - G.FERGUSON" and sf.scorers_text(0) == "D.FOUR(2) B.TWO(1)\nG.FERGUSON(1 OG)" and sf.scorers_text(1) == "",
+		"own goal: bar %s, report %s" % [sf.message, sf.scorers_text(0).replace("\n", " / ")])
+	# Full time (session 6 frames 12200-12235): CONTINUE and MATCH REPORT only; half time has QUIT.
+	var ms: Control = load("res://scripts/ui/amiga/match_screen.gd").new()
+	ms.state = 2  # BREAK
+	var half_ids: Array = ms._areas().map(func(a): return a[1])
+	ms.full_time = true
+	var full_ids: Array = ms._areas().map(func(a): return a[1])
+	ms.free()
+	_check(half_ids == ["resume", "report", "quit"] and full_ids == ["resume", "report"],
+		"match screen buttons: half time %s, full time %s" % [half_ids, full_ids])
+	# Penalties ($1ddf2/$1d7fa): ball on the original spot, everyone else out of the area, the
+	# taker runs up and strikes it towards the goal.
+	for pen_team in [0, 1]:
+		var pm2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var pf := MatchFlow.new(0)
+		pf.scripted = true
+		pf.start(pm2, 1)
+		pf._restart = {"kind": "penalty", "team": pen_team, "spot": MatchFlow.PENALTY_SPOTS[pen_team]}
+		pf._start_penalty(pm2)
+		var pen_top: bool = pen_team == 0
+		var on_pen_spot := pm2.ball.round() == Vector2(456, 136 if pen_top else 1256)
+		var in_area := 0
+		for m in pm2.players + pm2.opponents.actors.map(func(a): return a.movement):
+			var q: Vector2 = m.position_pixels()
+			if q.x > 192 and q.x < 720 and (q.y < 216 if pen_top else q.y > 1176) and q.distance_to(pm2.ball) > 50: in_area += 1
+		var pticks := 0
+		while pf.state == MatchFlow.State.PENALTY and pticks < 400:
+			pf.before_tick(pm2)
+			pticks += 1
+		var pv := Vector2(pm2.ball_motion.velocity_fixed) / 65536.0
+		_check(on_pen_spot and in_area == 0 and pf.state == MatchFlow.State.PLAY and (pv.y < -5 if pen_top else pv.y > 5),
+			"penalty for side %d: ball on the spot, area clear, struck at goal after %d updates" % [pen_team, pticks])
+	# Direct free kick ($1d404/$1d2e8): a wall between the ball and the goal; the computer taker
+	# passes to a free team-mate.
+	var kf := MatchFlow.new(0)
+	var km: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	kf.scripted = true
+	kf.start(km, 1)
+	kf._restart = {"kind": "free_kick", "team": 1, "spot": Vector2(456, 1100)}
+	kf._start_free_kick(km)
+	var walled := 0
+	for m in km.players:
+		var q: Vector2 = m.position_pixels()
+		if q.y > 1100 and q.y < 1300 and absf(q.x - 456) < 60: walled += 1
+	var kticks := 0
+	while kf.state == MatchFlow.State.FREE_KICK and kticks < 600:
+		kf.before_tick(km)
+		kticks += 1
+	_check(kf._set_piece.is_empty() and kf.state == MatchFlow.State.PLAY and walled >= 4 and km.opponents.owner > 0
+		and km.ball_motion.velocity_fixed != Vector2i.ZERO,
+		"direct free kick: %d players in the wall, computer passes after %d updates" % [walled, kticks])
+	# Corners: both teams on their corner cells, ball on the original spot, then the kick
+	# (computer plan for scripted runs) sends it towards the box.
+	for corner_team in [0, 1]:
+		var cm2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		cm2.opponents_enabled = true
+		var cf := MatchFlow.new(0)
+		cf.scripted = true
+		cf.start(cm2, 1)
+		cf.state = MatchFlow.State.OUT
+		cf._timer = 1
+		var top: bool = corner_team == 0  # the home side attacks the top goal
+		cf._restart = {"kind": "corner", "team": corner_team, "spot": Vector2(906.0, 6.0 if top else 1386.0)}
+		cf.before_tick(cm2)
+		var on_spot := cm2.ball.round() == Vector2(908, 4 if top else 1388) and cf.state == MatchFlow.State.CORNER
+		var crowd := 0  # players of both sides within 250 px of that goal
+		for m in cm2.players + cm2.opponents.actors.map(func(a): return a.movement):
+			if m.position_pixels().distance_to(Vector2(456, 0 if top else 1392)) < 250: crowd += 1
+		var ticks := 0
+		while cf.state == MatchFlow.State.CORNER and ticks < 200:
+			cf.before_tick(cm2)
+			ticks += 1
+		var v := Vector2(cm2.ball_motion.velocity_fixed) / 65536.0
+		_check(on_spot and crowd >= 8 and cf.state == MatchFlow.State.PLAY and v.x < 0 and cm2.ball_motion.vertical_velocity_fixed > 0,
+			"corner for side %d: ball on the spot, %d players in the area, kicked in after %d updates" % [corner_team, crowd, ticks])
+	# Goal kicks ($183b6/$1a1b0): the keeper places the ball on the six-yard line and clears it
+	# upfield; the other players wait on their goal-kick cells.
+	for kick_team in [0, 1]:
+		var gm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var gf := MatchFlow.new(0)
+		gf.scripted = true
+		gf.start(gm, 1)
+		gf.state = MatchFlow.State.OUT
+		gf._timer = 1
+		var bottom: bool = kick_team == 0  # the home side defends the bottom goal
+		gf._restart = MatchFlow.restart_for({"exit_position": Vector2i(300, 1393 if bottom else -1)}, kick_team, false)
+		var right_kind: bool = gf._restart.kind == "goal_kick" and int(gf._restart.team) == kick_team
+		gf.before_tick(gm)
+		var placed := false
+		var gticks := 0
+		while gf.state == MatchFlow.State.GOAL_KICK and gticks < 600:
+			gf.before_tick(gm)
+			gticks += 1
+			placed = placed or gm.ball.round() == Vector2(348, 1326 if bottom else 66)
+		var gv := Vector2(gm.ball_motion.velocity_fixed) / 65536.0
+		_check(right_kind and placed and gf.state == MatchFlow.State.PLAY and (gv.y < 0 if bottom else gv.y > 0),
+			"goal kick for side %d: ball placed on the six-yard line, cleared upfield after %d updates" % [kick_team, gticks])
+	# Throw-ins ($1c876/$1c3f6): the thrower on the line with the ball in his hands, team-mates
+	# close by; the computer throws to a free team-mate and the ball comes back into play.
+	for throw_team in [0, 1]:
+		var tm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var tf := MatchFlow.new(0)
+		tf.scripted = true
+		tf.start(tm, 1)
+		tf.state = MatchFlow.State.OUT
+		tf._timer = 1
+		tf._restart = MatchFlow.restart_for({"exit_position": Vector2i(912, 500)}, throw_team, true)
+		var throw_kind: bool = tf._restart.kind == "throw_in" and int(tf._restart.team) == throw_team
+		tf.before_tick(tm)
+		var held := false
+		var tticks := 0
+		while tf.state == MatchFlow.State.THROW_IN and tticks < 400:
+			tf.before_tick(tm)
+			tticks += 1
+			held = held or (tm.ball_motion.height_fixed >> 16) == 24
+		var near := 0
+		var mates: Array = tm.players if throw_team == 0 else tm.opponents.actors.map(func(a): return a.movement)
+		for m in mates:
+			if m.position_pixels().distance_to(Vector2(912, 500)) < 140: near += 1
+		var tv := Vector2(tm.ball_motion.velocity_fixed) / 65536.0
+		var receiver := tm.passing_target >= 0 if throw_team == 0 else tm.opponents.owner > 0
+		_check(throw_kind and held and tf.state == MatchFlow.State.PLAY and tv.x < 0 and near >= 2 and receiver and tm.v2_boundary.status == 1,
+			"throw-in for side %d: ball in the thrower's hands, %d team-mates near, thrown in after %d updates" % [throw_team, near, tticks])
+	# Dribble ($1ac52/$1af68): a slow dribble turned through 90 degrees keeps the ball (pull-back),
+	# where v1's lab rule kicks it on in the old facing and loses it.
+	var kept_ball := []
+	for flag in [false, true]:
+		var dm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		dm.v2_dribble = flag
+		var dme: OriginalLocomotion = dm.movement
+		dme.fixed_position = Vector2i(456 << 16, 900 << 16)
+		dme.direction = 0
+		dme.speed_fixed = 0
+		dm.ball_motion.position_fixed = Vector2i(456 << 16, 893 << 16)
+		dm.has_ball = true
+		var far := 0.0
+		for t in 50:
+			dm.tick(Vector2.UP if t < 10 else Vector2.RIGHT, false)
+			if t >= 10: far = maxf(far, Vector2(dm.ball_motion.position_fixed - dme.fixed_position).length() / 65536.0)
+		kept_ball.append(far < 25.0 and dm.has_ball)
+	_check(kept_ball == [false, true], "original dribble keeps the ball on a slow turn (lab rule loses it)")
+	# Pass reception ($1abe8 -> $1ac52 in the same update): a receiver carrying on in the pass's
+	# direction keeps the ball close; the lab rule lets it run off him.
+	var received_gap := []
+	for flag in [false, true]:
+		var rm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		rm.v2_dribble = flag
+		rm.movement.fixed_position = Vector2i(456 << 16, 900 << 16)
+		rm.movement.direction = 0
+		rm.ball_motion.position_fixed = Vector2i(456 << 16, 893 << 16)
+		rm.has_ball = true
+		var mate_index := 3 if rm.controlled_index != 3 else 4
+		rm.players[mate_index].fixed_position = Vector2i(456 << 16, 780 << 16)
+		rm.players[mate_index].direction = 4
+		for i in rm.players.size():
+			if i != mate_index and i != rm.controlled_index:
+				rm.players[i].fixed_position = Vector2i((100 + i * 20) << 16, 1300 << 16)
+		rm.attempt_pass()
+		var got := -1
+		for t in 60:
+			rm.tick(Vector2.UP if got >= 0 else Vector2.ZERO, false)
+			if got < 0 and rm.controlled_index == mate_index and rm.has_ball: got = t
+			if got >= 0 and t == got + 12: break
+		received_gap.append(Vector2(rm.ball_motion.position_fixed - rm.movement.fixed_position).length() / 65536.0 if got >= 0 else 999.0)
+	_check(received_gap[0] > 20.0 and received_gap[1] < 12.0,
+		"pass receiver keeps the ball (%.0f px with the original rule, %.0f px lab)" % [received_gap[1], received_gap[0]])
+	# PICK/VIEW TEAMS changes a copy of the team for this match only.
+	var real_selected: Array = OriginalAssets.selected.duplicate()
+	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
+	var copy := OriginalAssets.match_team_copy(0)
+	copy.default_tactic = 1
+	copy.players[0].shirt = 99
+	var untouched: TeamFile.Team = Teams.find("european.tms:Aberdeen")
+	var copy_used := OriginalAssets.side_team(0) == copy and untouched != copy and untouched.players[0].shirt != 99
+	OriginalAssets.select_teams(real_selected[0], real_selected[1])
+	_check(copy_used and OriginalAssets.match_team == [null, null], "match team copy is used for the match and leaves the team file alone")
 	var fx := SoundBank.effects()
 	_check(fx.size() == 54 and fx[25].sample == 5 and fx[25].period == [226, 226, 4] and fx[6].sample == 3 and fx[9].sample == 4,
 		"sound effect records from master.dex (kick, whistle, bounce)")
@@ -224,6 +615,9 @@ func _test_data_files(d1: GoalDisk, v1: String) -> void:
 	_check(pal.size() == 16 and pal[9].colour == Kits.ocs(0xb20) and pal[4].colour == Kits.ocs(0xeee) and pal[15].group == 8,
 		"kit palette read from master.dex")
 	_check(Kits.icon(d1.read("kit4ico.iff"), Color.RED, Color.WHITE) != null, "kit icon recolours")
+	var refs := Referees.decode(d1.read("master.dex"))
+	_check(refs.size() == 16 and refs[0].name == "David Nigg" and refs[9].name == "R.Milford" and refs[15].name == "R.Hart"
+		and refs[9].values == [95, 1, 4, 11] and refs[5].values[0] == 85, "16 referees read from master.dex")
 	_check(TeamFile.max_speed(0, 250) == 125 and TeamFile.max_speed(200, 400) == 360 and TeamFile.max_speed(0, 100) == 120, "max speed clamps")
 
 	var sections := ""

@@ -12,6 +12,32 @@ const MAX_DEPTH := 6
 var found := {}
 var messages: PackedStringArray = []
 var _hashed := {}
+## Folder depth limit; search_common() lowers it so a home folder stays quick.
+var max_depth := MAX_DEPTH
+
+
+## Searches the usual places for Goal! files: Downloads, Desktop, Documents, the home folder,
+## and removable media (SD cards on the Steam Deck appear under /run/media). Shallow, and
+## hidden folders are skipped.
+func search_common() -> void:
+	max_depth = 3
+	var places := PackedStringArray()
+	for d in [OS.SYSTEM_DIR_DOWNLOADS, OS.SYSTEM_DIR_DESKTOP, OS.SYSTEM_DIR_DOCUMENTS]:
+		var p := OS.get_system_dir(d)
+		if p != "" and not p in places:
+			places.append(p)
+	var home := OS.get_environment("HOME") if OS.get_environment("HOME") != "" else OS.get_environment("USERPROFILE")
+	if home != "":
+		places.append(home)
+	for media in ["/run/media", "/media", "/mnt"]:
+		if DirAccess.dir_exists_absolute(media):
+			places.append(media)
+	for p in places:
+		if complete():
+			break
+		scan_path(p, 0)
+	if not complete():
+		messages.append("Searched: " + ", ".join(places))
 
 
 func scan_paths(paths: PackedStringArray) -> void:
@@ -24,7 +50,7 @@ func complete() -> bool:
 
 
 func scan_path(path: String, depth: int) -> void:
-	if depth > MAX_DEPTH or complete():
+	if depth > max_depth or complete():
 		return
 	if DirAccess.dir_exists_absolute(path):
 		var dir := DirAccess.open(path)
@@ -34,7 +60,8 @@ func scan_path(path: String, depth: int) -> void:
 		for f in dir.get_files():
 			scan_path(path.path_join(f), depth + 1)
 		for d in dir.get_directories():
-			scan_path(path.path_join(d), depth + 1)
+			if not d.begins_with(".") and not d in ["node_modules", "AppData", "Library", "proc", "sys"]:
+				scan_path(path.path_join(d), depth + 1)
 		return
 	if not FileAccess.file_exists(path):
 		messages.append("Not found: %s" % path)

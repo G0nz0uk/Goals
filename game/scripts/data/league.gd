@@ -1,0 +1,207 @@
+class_name League
+extends RefCounted
+## A Goal! League competition (main menu LEAGUE): the teams, the DESIGN LEAGUE settings, the
+## fixtures and their results. The table columns and words are the original's (text.eng
+## LeagueCup); v2 parts, not traced in the original code:
+##  - fixture order: a round robin (circle method; its first round matches the recording),
+##    repeated "number of plays" times with home and away swapped each time;
+##  - table order: points, then goal difference, then goals scored, then the order of entry;
+##  - computer v computer matches (and SKIP) get a quick result from the two teams' skills
+##    instead of being played out (quick_result).
+## The current league is kept in user://league_current.json; SAVE writes league_saved.json,
+## which LOAD reads.
+
+const CURRENT := "user://league_current.json"
+const SAVED := "user://league_saved.json"
+const MAX_TEAMS := 16      # v2 limit (the original's isn't traced)
+
+var name := "THE GOAL! LEAGUE"
+var teams: Array = []      # [{spec, name, human}]
+var plays := 2
+var win_points := 3
+var computer_level := 0    # DESIGN LEAGUE levels (kept; v2 play doesn't use them yet)
+var human_level := 2
+var fixtures: Array = []   # [{home, away, played, home_goals, away_goals}]
+var last_result := ""
+
+
+static func matches_per_team(team_count: int, play_count: int) -> int:
+	return maxi(team_count - 1, 0) * play_count
+
+
+func make_fixtures() -> void:
+	fixtures.clear()
+	# Arranged so the first round pairs teams 1 v 2, 4 v 3 (session 3 frames 750/850: ENGLAND V
+	# DENMARK, then R.C.S. V CYPRUS for teams entered England, Denmark, Cyprus, R.C.S.).
+	var ids: Array = range(teams.size())
+	if ids.size() % 2 == 1:
+		ids.append(-1)   # a bye each round
+	var rest := ids.slice(1)
+	rest.reverse()
+	ids = [ids[0]] + rest
+	var n := ids.size()
+	var rounds: Array = []
+	for r in n - 1:
+		var games := []
+		for i in n / 2:
+			var a: int = ids[i]
+			var b: int = ids[n - 1 - i]
+			if a < 0 or b < 0:
+				continue
+			games.append([a, b] if r % 2 == 0 else [b, a])
+		rounds.append(games)
+		ids.insert(1, ids.pop_back())   # rotate, the first stays put
+	for p in plays:
+		for games in rounds:
+			for g in games:
+				var home: int = g[0] if p % 2 == 0 else g[1]
+				var away: int = g[1] if p % 2 == 0 else g[0]
+				fixtures.append({"home": home, "away": away, "played": false, "home_goals": 0, "away_goals": 0})
+
+
+## The next fixture to play, or -1 when the league is complete.
+func next_index() -> int:
+	for i in fixtures.size():
+		if not fixtures[i].played:
+			return i
+	return -1
+
+
+func completed() -> bool:
+	return next_index() < 0 and not fixtures.is_empty()
+
+
+func team_name(i: int) -> String:
+	return String(teams[i].name).to_upper() if i >= 0 and i < teams.size() else "?"
+
+
+func fixture_text(i: int) -> String:
+	if i < 0 or i >= fixtures.size():
+		return ""
+	return "%s V %s" % [team_name(fixtures[i].home), team_name(fixtures[i].away)]
+
+
+func human_in(i: int) -> bool:
+	return bool(teams[fixtures[i].home].human) or bool(teams[fixtures[i].away].human)
+
+
+func record(i: int, home_goals: int, away_goals: int) -> void:
+	var f: Dictionary = fixtures[i]
+	f.played = true
+	f.home_goals = home_goals
+	f.away_goals = away_goals
+	last_result = "%s %d %s %d" % [team_name(f.home), home_goals, team_name(f.away), away_goals]
+
+
+## v2 stand-in for a match nobody plays: goals drawn from each side's attacking strength
+## against the other's defence (team file skills), with a small home advantage.
+func quick_result(i: int, rng: RandomNumberGenerator) -> Vector2i:
+	var f: Dictionary = fixtures[i]
+	var h := _strength(teams[f.home].spec)
+	var a := _strength(teams[f.away].spec)
+	return Vector2i(_goals(1.45 * h / maxf(a, 1.0), rng), _goals(1.15 * a / maxf(h, 1.0), rng))
+
+
+static func _strength(spec: String) -> float:
+	var t: TeamFile.Team = Teams.find(spec)
+	if t == null:
+		return 100.0
+	var total := 0.0
+	for p in t.lineup():
+		for s in p.skills:
+			total += float(s)
+	return maxf(total, 1.0)
+
+
+static func _goals(mean: float, rng: RandomNumberGenerator) -> int:
+	# Poisson draw (Knuth), capped.
+	var limit := exp(-clampf(mean, 0.1, 6.0))
+	var k := 0
+	var p := 1.0
+	while true:
+		p *= rng.randf()
+		if p <= limit or k >= 9:
+			break
+		k += 1
+	return k
+
+
+## Table rows: {team, name, p, w, d, l, gf, ga, pts}, best first.
+func table() -> Array:
+	var rows := []
+	for i in teams.size():
+		rows.append({"team": i, "name": team_name(i), "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0})
+	for f in fixtures:
+		if not f.played:
+			continue
+		var h: Dictionary = rows[f.home]
+		var a: Dictionary = rows[f.away]
+		h.p += 1
+		a.p += 1
+		h.gf += f.home_goals
+		h.ga += f.away_goals
+		a.gf += f.away_goals
+		a.ga += f.home_goals
+		if f.home_goals > f.away_goals:
+			h.w += 1
+			a.l += 1
+			h.pts += win_points
+		elif f.home_goals < f.away_goals:
+			a.w += 1
+			h.l += 1
+			a.pts += win_points
+		else:
+			h.d += 1
+			a.d += 1
+			h.pts += 1
+			a.pts += 1
+	rows.sort_custom(func(x, y):
+		if x.pts != y.pts: return x.pts > y.pts
+		if x.gf - x.ga != y.gf - y.ga: return x.gf - x.ga > y.gf - y.ga
+		if x.gf != y.gf: return x.gf > y.gf
+		return x.team < y.team)
+	return rows
+
+
+## RESTART: the same league from the first fixture.
+func restart() -> void:
+	for f in fixtures:
+		f.played = false
+		f.home_goals = 0
+		f.away_goals = 0
+	last_result = ""
+
+
+func to_dict() -> Dictionary:
+	return {"name": name, "teams": teams, "plays": plays, "win_points": win_points, "computer_level": computer_level,
+		"human_level": human_level, "fixtures": fixtures, "last_result": last_result}
+
+
+static func from_dict(d: Dictionary) -> League:
+	var l := League.new()
+	l.name = d.get("name", l.name)
+	l.teams = d.get("teams", [])
+	l.plays = int(d.get("plays", 2))
+	l.win_points = int(d.get("win_points", 3))
+	l.computer_level = int(d.get("computer_level", 0))
+	l.human_level = int(d.get("human_level", 2))
+	l.last_result = d.get("last_result", "")
+	for f in d.get("fixtures", []):
+		l.fixtures.append({"home": int(f.home), "away": int(f.away), "played": bool(f.played),
+			"home_goals": int(f.home_goals), "away_goals": int(f.away_goals)})
+	return l
+
+
+func save(path := CURRENT) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(to_dict(), "\t"))
+	return true
+
+
+static func load_from(path := CURRENT) -> League:
+	if not FileAccess.file_exists(path):
+		return null
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return from_dict(d) if d is Dictionary else null

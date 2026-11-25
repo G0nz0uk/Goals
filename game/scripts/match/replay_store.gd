@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Overridable for tests.
 static var DIR := "user://replays"
-const FORMAT := 2  # 2: draw entries hold world point + screen offset (both views)
+const FORMAT := 3  # 3: player entries hold raw pose + anchor (resolved per view)
 
 ## A replay chosen on the Replays screen, for the match view to play on load.
 static var pending: Dictionary = {}

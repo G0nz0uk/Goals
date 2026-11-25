@@ -31,6 +31,11 @@ var v2_events: Array = []
 var v2_sounds: Array = []
 var v2_home_keeper := false # v2: set by scripts/match/match_view.gd only
 var v2_keeper := KeeperActor.new(1)
+var v2_dribble := false # v2: original owner dribble $1ac52/$1af68 (off unless the match view enables it)
+var v2_dribble_frame := -2
+var v2_dribble_direction := -1
+var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)
+var v2_ai_slide = preload("res://scripts/match/v2_ai_slide.gd").new() # v2: computer slide tackles (off unless enabled)
 const STEP := 1.0 / 50.0 # Laboratory clock, not verified original update frequency.
 var movement := Locomotion.new()
 var ball_motion := BallMotion.new()
@@ -150,9 +155,10 @@ func tick(direction: Vector2, fire: bool) -> void:
 	for index in range(players.size()):
 		if int(player_contact_cooldowns[index]) > 0: player_contact_cooldowns[index] -= 1
 	contact_cooldown = int(player_contact_cooldowns[controlled_index])
-	auto_activate_nearest(input_direction)
+	if not v2_slide.active(): auto_activate_nearest(input_direction) # v2: no switching mid-slide
 	update_teammates()
 	var interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"
+	if v2_slide.update(self, fire, was_fire, interrupted): interrupted = true # v2: sliding
 	if interrupted:
 		has_ball = false
 		trapped = false
@@ -192,7 +198,9 @@ func tick(direction: Vector2, fire: bool) -> void:
 	if not interrupted and not raised_wait and ball_available and fire and not shoot_on_press and contact_cooldown == 0 and (trapped or (distance_squared <= 121 and (ball_motion.height_fixed >> 16) <= 10)):
 		trapped = true
 		has_ball = true
-	if interrupted:
+	if interrupted and v2_slide.handled:
+		pass # v2: the slide moved the player this update
+	elif interrupted:
 		player_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})
 		player_actors[controlled_index].animate()
 	elif raised_wait: movement.tick_direction(raised_contact_direction,raised_contact_speed)
@@ -230,6 +238,9 @@ func tick(direction: Vector2, fire: bool) -> void:
 			# shooting uses a fresh press in possession, never a release timer.
 			if direction != Vector2.ZERO:
 				attempt_pass()
+	elif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed >> 16) <= 10:
+		last_touch_side = 1
+		_v2_dribble_touch(input_direction)
 	elif ball_available and contact_cooldown == 0 and integer_ball_distance_squared() <= 81 and (ball_motion.height_fixed >> 16) <= 17:
 		last_touch_side = 1
 		if direction == Vector2.ZERO:
@@ -276,7 +287,13 @@ func tick(direction: Vector2, fire: bool) -> void:
 			trapped = false
 		if "clearance" in home_events:
 			last_kick_frame = frame
+	var v2_receiver := passing_target
 	check_pass_reception()
+	if v2_dribble and v2_receiver >= 0 and passing_target < 0 and has_ball and controlled_index == v2_receiver:
+		# v2: $1abe8 acquisition clears the owner flag and the owner body ($1ac52) runs in the
+		# same update, so the receiver traps, touches or pulls back the ball as it arrives.
+		v2_dribble_frame = -2
+		_v2_dribble_touch(input_direction)
 	player_contact_cooldowns[controlled_index] = contact_cooldown
 	frame += 1
 	was_fire = fire
@@ -348,11 +365,13 @@ func update_opponents() -> void:
 		other.append(row)
 		nearest_distance = mini(nearest_distance,int(row.distance_squared))
 	var own_owner := controlled_index+1 if has_ball else passing_target+1 if passing_target >= 0 else -1
+	v2_ai_slide.before(self)
 	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
 		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),
 		"enemy_keeper_x":456,"opponents":other,"opponent_owner":own_owner >= 0,"opponent_index":own_owner,
 		"opponent_nearest_distance":nearest_distance,"last_touch_side":last_touch_side})
 	opponent_events = opponents.events.duplicate(true)
+	v2_ai_slide.after(self)
 	for collision in opponents.collisions:
 		var index := int(collision.index)-1
 		if index < 0: continue
@@ -507,24 +526,44 @@ func check_pass_reception() -> void:
 	has_ball = true
 	last_touch_side = 1
 
+## v2: the original controlled owner's dribble ($1ac52 close test, $1af68 move). Within 11 px:
+## no stick traps the ball at the feet; while already on the ball with the stick unchanged, the
+## player only runs until the ball is back within 8 px; the stick within one direction of the
+## facing touches it ahead in the stick's direction; a sharper turn pulls it back to the feet.
+func _v2_dribble_touch(input_direction: int) -> void:
+	var speed := movement.speed_fixed >> 16
+	var previous := v2_dribble_frame == frame - 1
+	v2_dribble_frame = frame
+	if input_direction < 0:
+		BallControl.close_control(ball_motion, movement.fixed_position, speed, movement.direction)
+	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > 64:
+		pass
+	elif ((input_direction - movement.direction + 1) & 7) < 3:
+		BallControl.running_touch(ball_motion, movement.fixed_position, speed, input_direction)
+	else:
+		BallControl.pull_back(ball_motion, movement.fixed_position, speed, movement.direction)
+	v2_dribble_direction = input_direction
+
+
 func integer_ball_distance_squared() -> int:
 	var delta := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16) - Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)
 	return delta.x * delta.x + delta.y * delta.y
 
-## v2: v1's verified OriginalBallBoundaries handles the ball near the goal frame (posts, bar,
-## nets, goal detection). True while it owns the ball; end-line exits outside the posts go
-## back to the lab edge handling, because original restarts are not integrated yet.
+## v2: v1's verified OriginalBallBoundaries handles the ball at every line: touchlines,
+## end lines, posts, bar, nets and goals. Its events (touchline, end_line, goal) drive v2's
+## simplified restarts (scripts/match/match_flow.gd) until the original restart sequences are
+## integrated. The lab edge handling is then off.
+## A ball in a keeper's hands is carried, not in play at the lines: a keeper standing on his
+## line holds it at y 0-1, which would otherwise give a corner, goal kick or goal after a
+## catch (owner playtest 25 Nov). Assumed from the footage, where saves give no restart.
 func _v2_goal_frame(previous_position: Vector2i, previous_velocity: Vector2i) -> bool:
-	var near := ball.x >= 396.0 and ball.x <= 516.0 and (ball.y < 8.0 or ball.y > 1384.0)
-	if not near and int(v2_boundary.status) < 3:
-		v2_boundary.status = 0
-		v2_boundary.hit_timer = 0
-		return false
+	if opposing_keeper.holds_ball() or v2_keeper.holds_ball():
+		return true
 	v2_boundary = OriginalBallBoundaries.step(ball_motion, previous_position, previous_velocity, v2_boundary)
 	v2_events.append_array(v2_boundary.events)
 	for sound in v2_boundary.sounds:
 		v2_sounds.append([3, int(sound)])
-	return int(v2_boundary.status) != 2
+	return true
 
 func state() -> Dictionary:
 	var team: Array = []

@@ -35,6 +35,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
+	_add_button(row, "Find my Goal! files", func(): _start(PackedStringArray(["*common*"])))
 	_add_button(row, "Choose files…", func(): _files_dialog.popup_centered_ratio(0.7))
 	_add_button(row, "Choose folder…", func(): _dir_dialog.popup_centered_ratio(0.7))
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_dir_dialog.dir_selected.connect(func(d): _start(PackedStringArray([d])))
 	get_window().files_dropped.connect(_start)
 	_refresh_status()
+	_buttons[0].grab_focus.call_deferred()  # pad users: A on the first button
 
 
 func _add_button(parent: Node, text: String, action: Callable) -> void:
@@ -94,7 +96,10 @@ func _scan(paths: PackedStringArray) -> GoalImporter:
 	for n in GameData.disks:
 		imp.found[n] = {"data": GameData.disks[n].image, "sha1": GameData.manifest["disk%d" % n].sha1,
 			"source": GameData.manifest["disk%d" % n].source, "release": GameData.manifest["disk%d" % n].release}
-	imp.scan_paths(paths)
+	if paths == PackedStringArray(["*common*"]):
+		imp.search_common()
+	else:
+		imp.scan_paths(paths)
 	_finish.call_deferred()
 	return imp
 

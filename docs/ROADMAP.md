@@ -62,3 +62,50 @@ deliberately changes gameplay, and gameplay changes sit behind an option.
 v1 (`C:\goal!-port`) remains the place for faithful reverse engineering and CPU
 comparisons. v2 imports v1 modules as they become verified and records the v1 commit
 each one came from. v1 bundles extracted assets in `game/assets/original`. v2 must not.
+
+
+## Next (24 November 2026, owner's list)
+
+1. ✅ Horizontal view poses: every direction-indexed pose (locomotion, aerial, header,
+   overhead, falls, keeper standing/running/throw) turned with its anchor (PoseTurn).
+2. Steam Deck: Linux build that starts fullscreen on the Deck, menus fully usable with the
+   pad (focus, A/B, Start/Back in matches), import screen usable without a mouse.
+3. Real 2026/27 English leagues as a data pack: Premier League, Championship, League One,
+   League Two. Club names, kits and squads (player names, positions, shirt numbers) from
+   public squad lists. Goal! skill values are v2 estimates by position, editable in the team
+   editor. Not copied from SWOS (its database and ratings are its own work); OpenSWOS is
+   only a format reference. Kept outside the public repository unless the owner decides
+   otherwise.
+4. Career mode: manage a club through seasons in those leagues (fixtures, tables, promotion
+   and relegation, squad changes), playing your matches and resolving the rest.
+5. Restarts (throw-ins, corners, goal kicks) and kick-offs: v1's verified kernels run on its
+   newer roster engine, whose normal-play comparison is unfinished (v1 NOTES, 17 Nov). Doing
+   this in v2 would mean writing hand-over code between two engines, so it waits for v1's
+   match integration, or for a decision to do that work (in v1, from here).
+6. Fatigue and substitutions; cups and leagues from the original menus. League done (25 Nov):
+   the original league screens with a v2 quick result for computer v computer fixtures; the
+   original Options screen too. Still to do: the Cup, substitutions, the levels.
+
+8. Owner's playtest (25 November 2026), in match play:
+   - No slide tackles or fouls: the player can't slide-tackle, and fouls are never given.
+     Part done (25 Nov): the human side slides (v1's $1a6f2/$1b3d6 kernels), knocks the
+     opponent on the ball down, and the match referee gives fouls (free kick / penalty).
+     Done (25 Nov, later): computer players slide (the original $1a7ae choice), the original
+     foul sequence $1854e with warnings/yellow/red cards ($18af4) and injuries ($18bae), and
+     the original free-kick (with wall) and penalty routines. Not yet: the wall-size input,
+     substitutions, the penalty keeper's save choice ($19202).
+   - Corners are a mess (v2 still uses its simplified restart, see 5). Goal kicks and throw-ins
+     now also run the original taker routines (25 Nov).
+     Done (25 Nov): original corner cells, spot, human modal aim with preview marks, computer
+     plan and kick impulse. Players are placed rather than walking; no taker run-up yet.
+   - Dribbling at low speed: the ball should stay closer to the player when slowing down.
+     Done (25 Nov): the original owner dribble ($1af68: trap / touch in the stick's direction /
+     pull back on sharp turns). Letting go at full speed still loses the ball, as v1's verified
+     owner routine does too.
+   - Passes can bounce off the receiving player, who then loses the ball.
+     Done (25 Nov): the receiver takes the ball on the update it arrives ($1abe8 -> $1ac52).
+   Each needs checking against the original (v1's kernels and the recordings) before any
+   change, as they are gameplay.
+7. Presentation (owner, later): an on-pitch referee, more pitch surfaces, animated crowds,
+   stadiums without a running track, better goal nets, rain, stadium shadows, better sound.
+   New artwork must be original (not copied from SWOS or other games).

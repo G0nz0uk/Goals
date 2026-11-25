@@ -10,7 +10,20 @@ const JOYSTICK := "user://joystick.cfg"
 
 const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0},
-	"match": {"view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
+	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
+		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
+		"wind": false, "conditions_in_play": true,
+		# The original's Scale: Auto (zoom out for goal kicks and penalties, from the footage).
+		"auto_zoom": true,
+		# The original's walk-out and line-up before each half.
+		"walk_out": true,
+		# The original Options screen's other rows (options_menu.gd). Referee -1 = RANDOM;
+		# keeper/computer level 0 hard, 1 medium, 2 easy. Kept for the screen, not used by v2
+		# play yet: keeper_level, computer_level, single_match, replays, crowd.
+		"keeper_level": 1, "computer_level": 1, "single_match": "normal", "replays": "auto",
+		"scanner": "auto", "crowd": true, "referee": -1,
+		# Radar size in the match (R / right-stick click cycles 1x, 1.5x, 2x, 2.5x).
+		"radar_size": 1.0,
 		"home": "european.tms:Aberdeen", "away": "english.tms:Arsenal"},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
@@ -34,7 +47,15 @@ static func cfg() -> ConfigFile:
 
 
 static func get_value(section: String, key: String) -> Variant:
-	return cfg().get_value(section, key, DEFAULTS[section][key])
+	var fallback: Variant = DEFAULTS[section][key]
+	if section == "display" and key == "fullscreen" and is_steam_deck():
+		fallback = true  # the Deck runs games fullscreen unless the player chooses otherwise
+	return cfg().get_value(section, key, fallback)
+
+
+## Steam sets SteamDeck=1 on the Deck (and in its Game Mode); --steam-deck simulates it.
+static func is_steam_deck() -> bool:
+	return OS.get_environment("SteamDeck") == "1" or "--steam-deck" in OS.get_cmdline_user_args()
 
 
 static func set_value(section: String, key: String, value: Variant) -> void:

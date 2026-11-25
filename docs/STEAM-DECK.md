@@ -1,0 +1,36 @@
+# Playing Goal! v2 on the Steam Deck
+
+The Deck runs the Linux build. It needs your own Goal! files (WHDLoad .lha/.zip, ADF disk
+images or an .hdf), the same as on a PC.
+
+## Install
+
+1. On the PC: `powershell -File tools/export.ps1` builds `build/Goal-v2.x86_64`.
+2. Copy `Goal-v2.x86_64` and your Goal! files to the Deck (USB stick, SD card, or network
+   share), for example into `~/Games/Goal-v2/` and `~/Downloads/`.
+3. In Desktop Mode, right-click the file > Properties > Permissions > "Is executable".
+4. In Steam (Desktop Mode): Games > Add a Non-Steam Game > Browse > choose `Goal-v2.x86_64`.
+5. Back in Game Mode, start it from your library. It runs fullscreen automatically on the Deck
+   (Steam sets `SteamDeck=1`; Options > Fullscreen changes it).
+
+## First run
+
+Press A on **Find my Goal! files**. It looks in Downloads, Desktop, Documents, your home folder
+and SD cards (`/run/media`). "Choose folder…" also works if your files are elsewhere.
+
+## Controls
+
+| Pad | Menus | Match |
+|---|---|---|
+| D-pad / left stick | move | move / steer |
+| A | select | fire (shoot, pass, tackle; hold to trap) |
+| B | back | |
+| Y | | action replay |
+| X | | save the replay (while replaying) |
+| L1 / R1 | | zoom out / in (replay: quarter / full speed) |
+| View (Back) | | leave the match |
+
+A different fire button: Options > Set pad fire button.
+
+Not yet tested on real Deck hardware. The fullscreen switch, pad layout and folder search were
+checked on Windows with the Deck's 1280x800 resolution and a simulated Deck flag.

@@ -33,6 +33,9 @@ func _ready() -> void:
 		func(i): Settings.set_value("display", "max_fps", Settings.FPS_CHOICES[i]); Settings.apply())
 
 	_title(root, "Match", 18)
+	_choice(root, "Clock", PackedStringArray(["Match time (0-90 minutes)", "Original (time left, real minutes)"]),
+		1 if Settings.get_value("match", "clock") == "original" else 0,
+		func(i): Settings.set_value("match", "clock", "original" if i == 1 else "match"))
 	_choice(root, "View", PackedStringArray(["Vertical (original)", "Horizontal (pitch across the screen)"]),
 		1 if Settings.get_value("match", "view") == "horizontal" else 0,
 		func(i): Settings.set_value("match", "view", "horizontal" if i == 1 else "vertical"))
@@ -50,6 +53,10 @@ func _ready() -> void:
 		lengths.append(n + " min")
 	_choice(root, "Match length", lengths, int(Settings.get_value("match", "length")),
 		func(i): Settings.set_value("match", "length", i))
+	_check(root, "Wind (each match starts with a random wind, as the original's Wind On)", "match", "wind")
+	_check(root, "Referee and wind affect play (original; off: no wind, fixed foul threshold)", "match", "conditions_in_play")
+	_check(root, "Zoom out for goal kicks and penalties (the original's Scale: Auto)", "match", "auto_zoom")
+	_check(root, "Teams walk out and line up before each half (as the original)", "match", "walk_out")
 
 	_title(root, "Sound", 18)
 	var vol_row := HBoxContainer.new()
