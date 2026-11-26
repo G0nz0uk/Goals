@@ -13,6 +13,30 @@ Words used below:
 - **remote**: the copy on GitHub (`origin`).
 - **push / pull**: send your commits to GitHub / fetch GitHub's commits into yours.
 
+## How git works, in two minutes
+
+Your work lives in three places, and most commands move changes from one to the next:
+
+```
+ your files          staging area          your commits            GitHub
+ (the folder)   -->  (what goes in    -->  (history on     -->    (origin)
+                      the next commit)      your PC)
+          git add -A           git commit -m "..."     git push
+                                                  <--  git pull
+```
+
+- **Your files** are just the folder you edit. Git notices changes but saves nothing on its own.
+- **Staging** (`git add`) picks which changes go into the next commit.
+- **A commit** is a snapshot of the whole project with a message, an author and an ID
+  (like `05dac9c`). Commits are permanent history: you can always go back to one.
+- **Pushing** copies your commits to GitHub; until then they're only on your PC.
+- **A branch** is just a name pointing at the latest commit of one line of work. Making a commit
+  moves the branch forward. `master` is the main one.
+- **GitHub** is a copy of the repository online, plus extras git doesn't have: the website,
+  releases with downloadable files, and issues.
+
+`git status` tells you where you are in all this at any time; when unsure, run it first.
+
 Nothing from the original game (disks, decoded graphics, recordings in `reference/`) ever goes
 into the repository or a release. `.gitignore` keeps `reference/` and `build/` out.
 
