@@ -11,4 +11,6 @@
   the 8287 Hz sample preview rate).
 - Run `powershell -File tools/run_tests.ps1` after changes to importers or decoders.
 - Don't commit or push unless asked. Never push; give andre the commands.
+- Git and GitHub commands live in docs/GITHUB.md: when andre is given a command that isn't
+  there yet (branches, tags, releases ...), add it with a plain explanation.
 - Record progress and next steps in NOTES.md.

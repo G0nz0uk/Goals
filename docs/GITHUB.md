@@ -1,0 +1,197 @@
+# Git and GitHub guide
+
+The commands we use for Goal! v2, what they do, and when to use them. Claude adds to this as we
+use new ones. Claude never pushes: it gives andre the commands, and andre runs them.
+
+- Repository: https://github.com/G0nz0uk/Goal-Port (remote name `origin`)
+- Local copy: `C:\ports\goal-v2-port`, main branch `master`
+- Run every command from `C:\ports\goal-v2-port` unless it says otherwise.
+
+Words used below:
+- **commit**: a saved snapshot of the files, with a message.
+- **branch**: a line of commits with a name (`master`, `worktree-session6-fixes`).
+- **remote**: the copy on GitHub (`origin`).
+- **push / pull**: send your commits to GitHub / fetch GitHub's commits into yours.
+
+Nothing from the original game (disks, decoded graphics, recordings in `reference/`) ever goes
+into the repository or a release. `.gitignore` keeps `reference/` and `build/` out.
+
+
+## Looking around (safe, changes nothing)
+
+| Command | What it shows |
+|---|---|
+| `git status` | Changed and new files, and whether you're ahead of or behind GitHub. |
+| `git status -sb` | The same, short. The first line reads like `## master...origin/master [ahead 2]`. |
+| `git log --oneline -10` | The last 10 commits, one line each. |
+| `git log --oneline master..some-branch` | Commits on `some-branch` that master doesn't have yet. |
+| `git diff` | Exactly what changed in files you haven't committed yet. |
+| `git branch -a` | All branches, local and on GitHub. |
+| `git remote -v` | Where `origin` points. |
+| `git stash list` | Work you've put aside with `git stash` (see below). |
+
+
+## Saving work: commit and push
+
+Claude normally makes the commits when you say "commit". To do it yourself:
+
+```
+git add -A
+git commit -m "Short summary of the change"
+git push
+```
+
+- `git add -A` stages every change, including new and deleted files, for the next commit.
+  Check `git status` first, so nothing unexpected goes in.
+- `git commit -m "..."` saves the snapshot locally. Nothing leaves your PC yet.
+- `git push` sends your new commits to GitHub. Plain `git push` works because of the
+  `-u` used the first time (below).
+
+
+## First-time setup (done 26 Nov 2026, for reference)
+
+```
+git remote add origin https://github.com/G0nz0uk/Goal-Port.git
+git push -u origin master
+```
+
+- `git remote add origin <url>` tells the local repository where the GitHub copy lives,
+  under the usual name `origin`. Only ever needed once.
+- `git push -u origin master` uploads master and links your local master to GitHub's
+  (`-u` = "upstream"), so later `git push`, `git pull` and `git status` know what to compare with.
+
+
+## Getting GitHub's changes
+
+```
+git pull
+```
+
+Fetches new commits from GitHub and adds them to your branch. Only needed if something changed
+on GitHub (for example an edit made on the website, or work from another PC).
+
+
+## Putting work aside: stash
+
+```
+git stash push -u -m "what this is"
+git stash list
+git stash show -p stash@{0}
+git stash pop
+git stash drop
+```
+
+- `stash push` takes your uncommitted changes off the working files and keeps them to one side,
+  so the folder is clean. `-u` includes new files git wasn't tracking; `-m` is a label.
+- `stash list` shows what's put aside (`stash@{0}` is the newest).
+- `stash show -p stash@{0}` shows what's in one, in full.
+- `stash pop` puts the newest back into your files and removes it from the list.
+- `stash drop` deletes the newest one for good. Only once you're sure it's not needed.
+
+Used on 26 Nov to move master's old uncommitted copy of the 25 Nov work aside before the merge.
+That stash (`old copy of tonight's work`) is now redundant: everything in it is in the commits.
+
+
+## Branches
+
+A branch lets a piece of work go on without touching master until it's ready.
+
+```
+git switch -c new-feature
+git switch master
+git merge --ff-only new-feature
+git push
+git branch -d new-feature
+```
+
+- `git switch -c new-feature` makes a new branch from where you are and moves onto it.
+- `git switch master` goes back to master (commit or stash your changes first).
+- `git merge --ff-only new-feature` brings the branch's commits into master. "Fast-forward
+  only" means git just moves master forward to the branch's latest commit. It refuses if the
+  two have split apart (both have new commits), so it can never make a tangled merge; if it
+  refuses, ask Claude.
+- `git branch -d new-feature` deletes the branch once it's merged (git refuses if it isn't).
+
+To share a branch on GitHub before it's merged: `git push -u origin new-feature`.
+
+### Claude's worktrees
+
+Claude often works in a separate folder, a **worktree**, on its own branch, so master stays
+untouched while you test. The current one:
+
+- Folder: `C:\ports\goal-v2-port\.claude\worktrees\session6-fixes`
+- Branch: `worktree-session6-fixes`
+- Its build: `...\session6-fixes\build\Goal-v2.exe`
+
+When Claude says a worktree's work is ready, bring it into master (from `C:\ports\goal-v2-port`):
+
+```
+git merge --ff-only worktree-session6-fixes
+git push
+```
+
+Then rebuild master's exe if you want it there too: `powershell -File tools/export.ps1`.
+
+```
+git worktree list
+```
+
+shows every worktree folder and its branch.
+
+
+## Tags and versions
+
+A tag is a permanent name for one commit, used for version numbers (`v0.1.0`, `v0.2.0`, ...).
+
+```
+git tag -a v0.1.0 -m "First playable release"
+git push origin v0.1.0
+git tag
+```
+
+- `git tag -a v0.1.0 -m "..."` tags the current commit, with a message (`-a` = annotated, the
+  kind GitHub shows properly).
+- `git push origin v0.1.0` sends the tag to GitHub. Tags don't go up with a plain `git push`.
+- `git tag` lists all tags.
+
+Numbering (suggested): `v0.x.y` while it's in testing; the middle number for new features, the
+last for fixes only. `v1.0.0` when you call it finished.
+
+Before tagging a release: version number in `game/project.godot` (`config/version`), all tests
+passing (`powershell -File tools/run_tests.ps1`), fresh builds (`powershell -File tools/export.ps1`),
+Steam Deck checks (`docs/STEAM-DECK.md`).
+
+
+## Releases
+
+A GitHub release is a tag plus downloadable files and notes, on the repository's Releases page.
+They use the `gh` command (GitHub CLI, installed in `C:\Program Files\GitHub CLI`).
+
+```
+gh auth login
+gh release create v0.1.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "v0.1.0" --notes-file release-notes.md
+gh release list
+gh release view v0.1.0 --web
+```
+
+- `gh auth login` signs `gh` in to your GitHub account (once; it asks questions in the terminal).
+- `gh release create` makes the release for an existing tag (push the tag first) and uploads
+  the Windows exe and the Linux build (Steam Deck). `--notes-file` takes the release notes from a
+  file; Claude can write them from NOTES.md. Add `--draft` to check it on GitHub before anyone
+  can see it, or `--prerelease` to mark a test version.
+- `gh release list` lists releases; `gh release view v0.1.0 --web` opens one in the browser.
+
+Releases hold only the port: players import their own Goal! disks.
+
+
+## Undoing things
+
+| Situation | Command |
+|---|---|
+| Throw away uncommitted changes to one file | `git restore path/to/file` |
+| Unstage a file you added by mistake (keeps the changes) | `git restore --staged path/to/file` |
+| Change the last commit's message (not pushed yet) | `git commit --amend -m "New message"` |
+| Undo a pushed commit safely (adds a new commit that reverses it) | `git revert <commit>` then `git push` |
+
+Avoid `git reset --hard` and `git push --force`: they throw work away. Ask Claude first if
+something needs undoing.
