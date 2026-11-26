@@ -24,6 +24,11 @@ const DEFAULTS := {
 		"scanner": "auto", "crowd": true, "referee": -1,
 		# Radar size in the match (R / right-stick click cycles 1x, 1.5x, 2x, 2.5x).
 		"radar_size": 1.0,
+		# v2 presentation (owner, 25 Nov): screens over a match let it show through (1.0 = the
+		# original's black); keepers' white gloves; varied skin and hair; an fps readout.
+		"overlay_alpha": 0.6,
+		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false,
 		"home": "european.tms:Aberdeen", "away": "english.tms:Arsenal"},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
@@ -92,6 +97,26 @@ static func set_pad_fire(device: int, button: int) -> void:
 		c.load(JOYSTICK)
 	c.set_value(Input.get_joy_guid(device), "fire_button", button)
 	c.save(JOYSTICK)
+
+
+## Godot 4.7's built-in ui_accept and ui_cancel have no pad buttons, so menus moved with the
+## d-pad or stick but A and B did nothing. Pads: A (and each pad's chosen fire button) accepts,
+## B cancels. Matches read pad buttons themselves, so this only affects menus.
+static func add_pad_menu_buttons() -> void:
+	var add := func(action: String, button: int, device: int) -> void:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button as JoyButton
+		e.device = device
+		for old in InputMap.action_get_events(action):
+			if old is InputEventJoypadButton and old.button_index == button and old.device == device:
+				return
+		InputMap.action_add_event(action, e)
+	add.call("ui_accept", JOY_BUTTON_A, -1)
+	add.call("ui_cancel", JOY_BUTTON_B, -1)
+	for pad in Input.get_connected_joypads():
+		var fire := pad_fire(pad)
+		if fire != JOY_BUTTON_A and fire != JOY_BUTTON_B:
+			add.call("ui_accept", fire, pad)
 
 
 static func pad_fire(device: int) -> int:

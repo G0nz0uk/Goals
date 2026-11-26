@@ -46,3 +46,27 @@ static func decode_sheet(data: PackedByteArray) -> Image:
 		if rgba[o] == bgr and rgba[o + 1] == bgg and rgba[o + 2] == bgb:
 			rgba[o + 3] = 0
 	return Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, rgba)
+
+
+## The menu pointer: a small football in 16 roll positions, hardware sprite 0 in master.dex
+## (SPS 1817 A5-$2466 = $2a872; SR A5-$268c). 16 records of $48 bytes (4 control bytes,
+## 16 rows x 2 words, 4-byte terminator), colours 17-19 set to $000/$AAA/$FFF by SPS $2086a.
+## The frame shown is ((x roll & 6) << 1) | ((y roll & 6) >> 1) (SPS $20a9c). Returns a
+## 256x16 atlas, frame n at x = n * 16; colour 0 is transparent.
+const POINTER_ADDRESS := 0x2a872
+const POINTER_FRAMES := 16
+
+static func decode_pointer(payload: PackedByteArray, offset: int) -> Image:
+	if offset < 0 or offset + POINTER_FRAMES * 0x48 > payload.size():
+		return null
+	var pal := [Color(0, 0, 0, 0), Color8(0, 0, 0), Color8(0xaa, 0xaa, 0xaa), Color8(0xff, 0xff, 0xff)]
+	var img := Image.create_empty(POINTER_FRAMES * 16, 16, false, Image.FORMAT_RGBA8)
+	for frame in POINTER_FRAMES:
+		var base := offset + frame * 0x48
+		for y in 16:
+			var w0 := ByteUtil.be16(payload, base + 4 + y * 4)
+			var w1 := ByteUtil.be16(payload, base + 6 + y * 4)
+			for x in 16:
+				var index := ((w0 >> (15 - x)) & 1) | (((w1 >> (15 - x)) & 1) << 1)
+				img.set_pixel(frame * 16 + x, y, pal[index])
+	return img

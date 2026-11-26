@@ -15,6 +15,7 @@ var _status: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # pad / keys: the page scrolls to the focused option
 	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
 	add_child(scroll)
 	var root := VBoxContainer.new()
@@ -53,10 +54,24 @@ func _ready() -> void:
 		lengths.append(n + " min")
 	_choice(root, "Match length", lengths, int(Settings.get_value("match", "length")),
 		func(i): Settings.set_value("match", "length", i))
+	_choice(root, "Player selection", PackedStringArray(["Nearest to the ball (v2)", "Original (keeps your man within 60 px)"]),
+		1 if Settings.get_value("match", "control") == "original" else 0,
+		func(i): Settings.set_value("match", "control", "original" if i == 1 else "nearest"))
 	_check(root, "Wind (each match starts with a random wind, as the original's Wind On)", "match", "wind")
 	_check(root, "Referee and wind affect play (original; off: no wind, fixed foul threshold)", "match", "conditions_in_play")
 	_check(root, "Zoom out for goal kicks and penalties (the original's Scale: Auto)", "match", "auto_zoom")
 	_check(root, "Teams walk out and line up before each half (as the original)", "match", "walk_out")
+	var radar_sizes := [1.0, 1.5, 2.0, 2.5]
+	_choice(root, "Radar size (R or right-stick click in a match)", PackedStringArray(["1x (original)", "1.5x", "2x", "2.5x"]),
+		maxi(0, radar_sizes.find(float(Settings.get_value("match", "radar_size")))),
+		func(i): Settings.set_value("match", "radar_size", radar_sizes[i]))
+	var alphas := [1.0, 0.8, 0.6, 0.4]
+	_choice(root, "Half/full-time screen backdrop", PackedStringArray(["Black (original)", "Dark", "See-through", "Light"]),
+		maxi(0, alphas.find(snappedf(float(Settings.get_value("match", "overlay_alpha")), 0.01))),
+		func(i): Settings.set_value("match", "overlay_alpha", alphas[i]))
+	_check(root, "Keepers wear white gloves (v2)", "match", "keeper_gloves")
+	_check(root, "Varied skin, hair and eye colours, and blinking (v2; the original's players all look alike)", "match", "varied_looks")
+	_check(root, "Show frames per second in matches", "match", "show_fps")
 
 	_title(root, "Sound", 18)
 	var vol_row := HBoxContainer.new()

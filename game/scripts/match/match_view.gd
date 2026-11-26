@@ -50,6 +50,8 @@ const REPLAY_TICKS := 500  # 10 s at 50 Hz
 var history: Array = []    # [{list, camera, frame}]
 var replaying := false
 var replay_pos := 0.0
+var replay_end := -1       # last history index to show (-1: to the end)
+var _replay_after_snapshot := false
 var replay_speed := 1.0
 var replay_label: Label
 var replay_text := "REPLAY"  # as the original shows it (text.eng, InGameMessages)
@@ -74,6 +76,21 @@ var shot_done := false
 var _fps_time := 0.0
 var _frames := 0
 var _fps := 0.0
+var varied_looks := false
+## v2 test (owner, 26 Nov): a chip button, L or pad B. It plays the original's own chip gesture
+## for you (stick one way, then straight to the opposite way, without fire: simulation.gd
+## chip_direction, within 20 px of a low ball), so the simulation is unchanged and replays
+## record it as ordinary stick input.
+var _chip_pending := false
+var _chip_step := 0
+var _chip_dir := 0
+var _hair_masks := {}     # sheet name -> [Looks.hair_mask, Looks.eye_mask]
+var _looks := {}          # movement instance id -> Vector4i look (Looks.look_for)
+var _worst_ms := 0.0      # slowest frame in the last half second (stutter), for the fps readout
+var _worst_now := 0.0
+var _shown_worst := 0.0
+var _toast := ""          # a short notice in the top-right corner (radar size)
+var _toast_time := 0.0
 var motion_log_path := ""
 var motion_log: Array = []
 
@@ -111,6 +128,12 @@ func _ready() -> void:
 		tex[key] = OriginalAssets.texture("res://assets/original/%s.png" % key)
 	tex["keeper"] = OriginalAssets.texture("res://assets/original/keeper/keeper.png")
 	tex["keeperwb"] = OriginalAssets.texture("res://assets/original/keeper/keeperwb.png")
+	var args := OS.get_cmdline_user_args()  # screenshots: --gloves, --varied-looks
+	if Settings.get_value("match", "keeper_gloves") or "--gloves" in args:  # v2 option (Looks)
+		for key in ["keeper", "keeperwb"]:
+			if tex[key]:
+				tex[key] = ImageTexture.create_from_image(Looks.gloves(tex[key].get_image()))
+	varied_looks = bool(Settings.get_value("match", "varied_looks")) or "--varied-looks" in args
 	horizontal = Settings.get_value("match", "view") == "horizontal"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--view="): horizontal = arg.get_slice("=", 1) == "horizontal"
@@ -164,11 +187,16 @@ func _ready() -> void:
 	model.v2_slide.enabled = true
 	model.v2_ai_slide.enabled = true  # computer slides (v2_ai_slide.gd)
 	model.v2_dribble = true  # the original owner dribble ($1ac52/$1af68)
+	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
+	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	if flow.referee.size() == 4:
 		model.v2_slide.referee_threshold = int(flow.referee[0])
 	for side in 2:
 		var t := OriginalAssets.side_team(side)
 		flow.player_names[side] = t.lineup().map(func(p): return p.name.to_upper()) if t else []
+	# The original Options screen's Replays row: auto / auto save / off. Smoke tests skip it
+	# unless --goal-replay.
+	flow.auto_replay = Settings.get_value("match", "replays") != "off" and (smoke_frames == 0 or "--goal-replay" in OS.get_cmdline_user_args())
 	flow.walk_out = (smoke_frames == 0 or "--shot-on-walkout" in OS.get_cmdline_user_args()) and saved.is_empty() and Settings.get_value("match", "walk_out")
 	flow.start(model, toss)
 	for request in flow.sounds:
@@ -203,6 +231,7 @@ func _open_break_screen() -> void:
 	_break_layer.layer = 10
 	add_child(_break_layer)
 	var screen := MatchScreen.new()
+	screen.backdrop = _overlay_backdrop()
 	screen.state = MatchScreen.State.BREAK
 	screen.score = flow.score.duplicate()
 	screen.break_text = flow.message if flow.message != "" else "HALF TIME"
@@ -224,6 +253,7 @@ func _open_break_screen() -> void:
 		_leave("title"))
 	screen.report.connect(func():
 		var report := MatchReport.new()
+		report.backdrop = _overlay_backdrop()
 		report.names = flow.names.duplicate()
 		report.score = flow.score.duplicate()
 		report.stats = flow.report_stats()
@@ -232,6 +262,12 @@ func _open_break_screen() -> void:
 		report.done.connect(func():
 			report.queue_free()
 			screen.grab_focus()))
+
+
+## v2: the screens that open over a match let it show through (owner's request; the original
+## replaces the display with a black screen). Settings match/overlay_alpha: 1.0 = black.
+func _overlay_backdrop() -> Color:
+	return Color(0, 0, 0, clampf(float(Settings.get_value("match", "overlay_alpha")), 0.0, 1.0))
 
 
 ## Full time in a league match: the score goes into the league (home, away as the fixture
@@ -326,6 +362,15 @@ func _physics_process(_delta: float) -> void:
 		var top := ""
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--test-save-top"): top = a.get_slice("=", 1) if "=" in a else "0,0,10"
+		# Clear the goalmouth so no outfield player gets in the way (where they stand depends on
+		# how the kick-off went).
+		var outfield: Array = model.players + model.opponents.actors.map(func(x): return x.movement)
+		for m in outfield:
+			var y: int = m.fixed_position.y >> 16
+			if top != "" and y < 260:
+				m.fixed_position.y = 360 << 16
+			elif top == "" and y > 1132:
+				m.fixed_position.y = 1032 << 16
 		if top != "":
 			# --test-save-top=dx,height,speed: from 150 px out, aimed dx px to the keeper's side.
 			var p := top.split(",")
@@ -343,6 +388,15 @@ func _physics_process(_delta: float) -> void:
 	if test_shot_at > 0 and model.frame == test_shot_at:
 		test_shot_at = 0  # once: the frame number stands still during pauses
 		_test_shot()
+	if _chip_pending and flow.controls_active():
+		_chip_pending = false
+		_chip_step = 2
+		_chip_dir = model.movement.direction if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
+	if _chip_step > 0:
+		var a := float(_chip_dir if _chip_step == 2 else (_chip_dir + 4) & 7) * PI / 4.0
+		direction = Vector2(roundf(sin(a)), roundf(-cos(a)))
+		fire = false
+		_chip_step -= 1
 	flow.input_direction = -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
 	flow.input_fire = fire
 	var advance := flow.before_tick(model)
@@ -356,6 +410,9 @@ func _physics_process(_delta: float) -> void:
 		flow.after_tick(model)
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
+	if flow.replay_due:
+		flow.replay_due = false
+		_replay_after_snapshot = true
 	var focus = flow.camera_focus()
 	camera_motion.tick(model.ball_motion.position_fixed if focus == null else Vector2i(focus) * 65536)
 	prev = curr
@@ -364,6 +421,9 @@ func _physics_process(_delta: float) -> void:
 	history.append({"list": curr, "camera": curr_camera, "frame": model.frame})
 	if history.size() > REPLAY_TICKS:
 		history.pop_front()
+	if _replay_after_snapshot:
+		_replay_after_snapshot = false
+		_start_goal_replay()
 	if smoke_frames > 0 and _last_state == MatchFlow.State.THROW_IN and flow.state == MatchFlow.State.PLAY:
 		print("match: throw-in taken from %s, ball moving %s" % [model.ball.round(), (Vector2(model.ball_motion.velocity_fixed) / 65536.0).round()])
 	_last_state = flow.state
@@ -392,7 +452,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if replaying:
 		replay_pos += delta * Engine.physics_ticks_per_second * replay_speed
-		if replay_pos >= history.size() - 1:
+		if replay_pos >= (history.size() - 1 if replay_end < 0 else replay_end):
 			_stop_replay()
 		else:
 			replay_label.text = "%s  %s%s" % [replay_text, "" if replay_speed == 1.0 else "x%s" % str(replay_speed), replay_note]
@@ -401,10 +461,14 @@ func _process(delta: float) -> void:
 	_auto_zoom(delta)
 	_frames += 1
 	_fps_time += delta
+	_worst_now = maxf(_worst_now, delta * 1000.0)
 	if _fps_time >= 0.5:
 		_fps = _frames / _fps_time
+		_shown_worst = _worst_now
+		_worst_now = 0.0
 		_frames = 0
 		_fps_time = 0.0
+	_toast_time = maxf(_toast_time - delta, 0.0)
 	var size := get_viewport_rect().size
 	hud.text = "%d fps   sim %d Hz   %s   view %dx%d original px   -/= zoom   H: view   Esc: back" % [
 		roundi(_fps), Engine.physics_ticks_per_second,
@@ -449,6 +513,7 @@ func _test_shot() -> void:
 	model.ball_motion.position_fixed = Vector2i(440 << 16, 40 << 16)
 	model.ball_motion.height_fixed = 0
 	model.ball_motion.velocity_fixed = Vector2i(0, -(6 << 16))
+	flow.last_toucher = [0, model.controlled_index + 1]  # credited, so the scorer celebrates
 
 
 ## Ball physics come from the displayed pitch's header, as in the original ($9c82 copies
@@ -486,6 +551,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_SHOULDER: key = KEY_1 if replaying else KEY_NONE
 			JOY_BUTTON_BACK: key = KEY_ESCAPE
 			JOY_BUTTON_RIGHT_STICK: key = KEY_R  # radar size
+			JOY_BUTTON_B: key = KEY_L  # v2 test: chip
 		if key != KEY_NONE:
 			var k := InputEventKey.new()
 			k.keycode = key
@@ -509,7 +575,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_R:
 			var sizes := [1.0, 1.5, 2.0, 2.5]
 			var i := sizes.find(float(Settings.get_value("match", "radar_size")))
-			Settings.set_value("match", "radar_size", sizes[(i + 1) % sizes.size()])
+			var next: float = sizes[(i + 1) % sizes.size()]
+			Settings.set_value("match", "radar_size", next)
+			_toast = "RADAR %sX" % str(next)
+			_toast_time = 1.5
+		KEY_L:
+			if not replaying:
+				_chip_pending = true
+		KEY_F4:
+			Settings.set_value("match", "show_fps", not Settings.get_value("match", "show_fps"))
 		KEY_F3:
 			original_look = not original_look
 			Settings.set_value("match", "original_look", original_look)
@@ -602,6 +676,13 @@ func _snapshot() -> void:
 			anchor = flow.set_piece_anchor(actor)
 		list[id] = {"raw": actor.pose, "side": "s2" if enemy else "s1", "anchor": anchor, "at": location,
 			"marker": actor == model.movement}
+		if varied_looks:
+			if not _looks.has(id):
+				var slot: int = (enemy_movements.find(actor) if enemy else model.players.find(actor)) + 1
+				var side := 1 if enemy else 0
+				_looks[id] = Looks.look_for("%d:%s:%s" % [side, flow.names_fallback(side) if flow else "", flow._player_name(side, slot) if flow else str(slot)])
+			var look: Vector4i = _looks[id]
+			list[id]["look"] = Vector4i(look.x, look.y, look.z, 1 if Looks.blinking(look, model.frame) else 0)
 	var height: int = model.ball_motion.height_fixed
 	if (height >> 16) > 1:
 		list["shadow"] = {"tex": "shadow", "src": Rect2(0, 0, 16, 16), "layer": -1,
@@ -653,7 +734,29 @@ func _sprite(e: Dictionary) -> Array:
 		if extra:
 			cell -= 140
 		tex_name = e.side + ("b" if extra else "a")
+		var look: Vector4i = e.get("look", Vector4i.ZERO)
+		if look != Vector4i.ZERO:
+			tex_name = _look_texture(tex_name, look)
 	return [tex_name, Rect2((cell % 20) * 16, (cell / 20) * 24, width, 24), -anchor]
+
+
+## A recoloured copy of a player sheet for a look (Looks), made the first time it's needed.
+## look: skin, hair, eye colour, eyes shut (1).
+func _look_texture(sheet: String, look: Vector4i) -> String:
+	var key := "%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, look.w]
+	if not tex.has(key):
+		var base: Texture2D = tex.get(sheet)
+		if base == null:
+			return sheet
+		var img := base.get_image()
+		if not _hair_masks.has(sheet):
+			var eyes := Looks.eye_mask(img)
+			_hair_masks[sheet] = [Looks.hair_mask(img, eyes), eyes]
+		var masks: Array = _hair_masks[sheet]
+		for shut in 2:  # open and shut together, so a first blink doesn't hitch
+			tex["%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, shut]] = ImageTexture.create_from_image(Looks.recolour(img,
+				masks[0], Looks.SKINS[look.x], Looks.HAIRS[look.y], masks[1], Looks.EYES[look.z], shut == 1))
+	return key
 
 
 func _lerp(a: Vector2, b: Vector2, t: float) -> Vector2:
@@ -683,8 +786,29 @@ func _start_replay(speed: float) -> void:
 		return
 	replaying = true
 	replay_pos = 0.0
+	replay_end = -1
 	replay_speed = speed
 	replay_label.visible = true
+
+
+## The original's automatic goal replay (MatchFlow.REPLAY_AT): the history from REPLAY_BEFORE
+## updates before the goal to REPLAY_AFTER after it, at normal speed; play carries on after.
+func _start_goal_replay() -> void:
+	var first := -1
+	var last := -1
+	for i in history.size():
+		var f: int = history[i].frame
+		if first < 0 and f >= flow.goal_frame - MatchFlow.REPLAY_BEFORE:
+			first = i
+		if f <= flow.goal_frame + MatchFlow.REPLAY_AFTER:
+			last = i
+	if first < 0 or last <= first:
+		return
+	_start_replay(1.0)
+	replay_pos = first
+	replay_end = last
+	if smoke_frames > 0:
+		print("goal replay: %d updates" % (last - first))
 
 
 func _stop_replay() -> void:
@@ -722,7 +846,9 @@ func _draw() -> void:
 	var cam := _clamp_view(_world(centre) - view / 2, view)
 	if original_look:
 		cam = cam.floor()
-	draw_set_transform(-cam * s, 0.0, Vector2(s, s))
+	# Whole screen pixels: at fractional zoom (auto zoom easing, pad zoom) a fractional offset
+	# makes the nearest-pixel pitch shimmer and crawl as the camera moves.
+	draw_set_transform((-cam * s).round(), 0.0, Vector2(s, s))
 	draw_texture(tex["pitch"], _pitch_offset())
 	var placed := []
 	for id in curr:
@@ -743,7 +869,17 @@ func _draw() -> void:
 			draw_rect(Rect2(p.floor() - Vector2(2, 2), Vector2(4, 4)), Color(0.05, 0.05, 0.05))
 			draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(2, 2)), Color.WHITE)
 			continue
-		draw_texture_rect_region(tex[item[3][0]], Rect2(p, src.size), src)
+		var sheet: Texture2D = tex[item[3][0]]
+		if src.end.x > sheet.get_width():
+			# A 32 px pose in a row's last cell (slide pose 99): the original's sheet is one
+			# strip of 16 px cells, so its right half is the next cell, at the start of the
+			# next row. Reading past the edge drew a stray line.
+			var left := Rect2(src.position, Vector2(16, src.size.y))
+			draw_texture_rect_region(sheet, Rect2(p, left.size), left)
+			var right := Rect2(Vector2(0, src.position.y + 24), Vector2(src.size.x - 16, src.size.y))
+			draw_texture_rect_region(sheet, Rect2(p + Vector2(16, 0), right.size), right)
+		else:
+			draw_texture_rect_region(sheet, Rect2(p, src.size), src)
 		if e.get("marker", false) and motion_log_path != "":
 			motion_log.append([model.frame, p.x - cam.x, p.y - cam.y])
 		if e.get("marker", false):
@@ -789,6 +925,14 @@ func _draw_hud() -> void:
 		# in the window's corner on wide screens. R / right-stick click changes its size.
 		var rk := k * float(Settings.get_value("match", "radar_size"))
 		_draw_radar(Vector2(13.0 * k, 15.0 * k), rk, colours)
+	# v2: top-right corner notices (radar size) and the fps readout (F4 / Options). The
+	# readout shows frames per second and the slowest frame of the last half second.
+	var corner_y := 15.0 * k
+	if _toast_time > 0.0:
+		draw_string(small, Vector2(0, corner_y + 8.0 * k), _toast, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 1, 1, minf(_toast_time * 2.0, 1.0)))
+		corner_y += 10.0 * k
+	if Settings.get_value("match", "show_fps"):
+		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
 
 
 func _draw_radar(at: Vector2, k: float, colours: Array) -> void:

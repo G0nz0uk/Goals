@@ -840,3 +840,240 @@ Later (owner, 25 Nov night; see docs/ROADMAP.md items 3, 4, 6):
   a short README section on importing disks.
 Method: run the same situations in v2 and in WinUAE (tools/winuae) and compare frame by frame.
 - Tests: 949 checks (own goal; full-time buttons), all passing.
+
+## 26 November 2026: the menu pointer (owner's list, item 1)
+
+Owner: "the ball is black and hardly moves around" on the main menu.
+- Rechecked session 1 frames 222-239: the big adidas ball never changes. The small ball that
+  moves about (language menu, main menu, Single Match) is the menu pointer, a hardware sprite.
+  v2's "dark spot on the ball's rim pointing at the selection" was a misreading of the pointer
+  sitting over the big ball in frame 226; it's gone.
+- Traced (SR $1ee8a / SPS $20932 interrupt, $20a9c draw, $2086a set-up): sprite 0, colours
+  17-19 $000/$AAA/$FFF, graphics at SPS A5-$2466 ($2a872), 16 frames of $48 bytes. The frame is
+  ((x roll & 6) << 1) | ((y roll & 6) >> 1), where the roll counters add the pointer's actual
+  movement, so the ball rolls as it moves (a new frame every 2 pixels). Mouse: counter delta / 2.
+  Joystick (SPS $b338): speed +$40 per update from 0 (minimum $a), at most $800, times $80 per
+  axis as 16.16 pixels: 0.125 px per update rising to 4 px, diagonals not normalised, stops
+  dead on release. Position kept between screens; centred only the first time.
+- v2: AmigaSprites.decode_pointer; AmigaScreen draws the pointer on every original screen and
+  hides the system cursor there. The mouse moves it directly. Keys, d-pad and stick still jump
+  between buttons (v2), and the pointer rolls to the chosen button with the original joystick
+  acceleration (each screen has focus_rect()). Not original: the original's joystick moves
+  the pointer freely and fire clicks where it is. Unverified: the hotspot (sprite drawn 1 px
+  left and 3 up of it, assuming the usual $2c81 display window).
+- Screenshot hook: `--press=<action>` before `--shot=` (e.g. `--screen=title --press=ui_up`).
+- Tests: 951 checks (pointer frames), all passing.
+
+## 26 November 2026: the rest of the owner's list (items 2-12)
+
+2. Goal celebrations. Traced the scorer's routine (SPS $14b5c, SR $131b0; the goal event gives
+   it to the scorer only when he is on the side that scored, so own goals get none). It picks one
+   of three celebrations (SPS $14216 / $142b8 / $1435a, verified tables at A5-$40cc / -$406c /
+   -$400c: 16 poses, then 16 anchor pairs): fist pump (236-241, 249-256), arms waving (242-247),
+   somersault (260-273, 248, 254). Phase +$30 an update through 8 frames (about 43 updates), two
+   facings ((direction + 2) & 7) >> 2, sliding on along his direction at his entry speed. Then he
+   runs normally for a random 25-124 updates and picks again. Choices 2 and 3 only when his
+   direction is straight (bit 0 clear). v2: MatchFlow._celebrate_tick. Unverified: record bytes
+   $18e/$190/$191 that bias the choice (v2 picks at random, deterministic per goal), the -$6bea
+   direction remap (taken as off), keepers (not given the routine in v2: no such poses in their
+   sheets). The other players keep v2's goal-state play, not the original's formation return
+   ($2355a). The horizontal view draws these poses unturned. v2's goal pause is still 150
+   updates; the original's goal event runs 6 + 100 + 100 + 50 updates before the centre reset.
+   Test: celebration tables; probe with `--test-shot=100` (the shot is now credited to the
+   controlled player so he celebrates).
+3. Keeper saves: fixed last night, owner confirmed ("nicer"). Nothing more.
+4. Passing (fire held as the ball arrives): not changed (original behaviour; needs the owner's
+   agreement). What the code does: fire held as the ball comes within 11 px and at most 10 px up
+   traps it; releasing fire with a direction passes, a fresh press shoots. A ball arriving
+   between 10 and 22 px up with fire held takes the original raised-ball contact ($1acea path,
+   OwnerContact.high_contact), which knocks it on: the likely "receiver kicks it instead". To
+   check in WinUAE: a bouncing pass received with fire held.
+5. Player selection: not changed. It's the original rule ($1be92-$1bfda, verified): the current
+   man stays while within 60 px of the ball (80 px when he's nearest and the next man is beyond
+   120 px); with the stick held it prefers men in the stick's direction (others get +200000 on
+   distance squared); only with no stick does it take the nearest. A v2 "always nearest" option
+   is possible if the owner wants one.
+6. Radar size: Options (v2 page) "Radar size" 1x-2.5x; in a match R / right-stick click still
+   cycles it and now shows "RADAR 1.5X" in the top-right corner for 1.5 s.
+7. Zoom: easing and the edge clamp were already continuous. The camera translation is now
+   rounded to whole screen pixels, so the nearest-pixel pitch no longer crawls at fractional
+   zoom (auto zoom easing, pad zoom). Owner to retest.
+8. Frame rate: F4 or Options "Show frames per second" draws "60 FPS  17 MS" top right (fps and
+   the slowest frame of the last half second, for stutter). Setting match/show_fps.
+9. Slow dribbling: probe (no opponents, stick held from standstill, pace 40-236) keeps the ball
+   10-25 px ahead and never loses it, so not reproduced in a straight line. (A first probe lost
+   it at pace 120-160, but that was an opponent tackling him.) Need the owner's exact situation
+   (turning? stop-start? a tired or injured player?) and a WinUAE run of the same.
+10. Half/full-time screen and match report over a match: the backdrop is now see-through
+    (AmigaScreen.backdrop; setting match/overlay_alpha, default 0.6; Options: Black (original) /
+    Dark / See-through / Light).
+11. Keeper white gloves (option, off by default): Looks.gloves whitens small skin patches (6 px
+    or fewer) that touch no black, i.e. hands, not the face (touches hair) or knees (shorts,
+    boots). Some frames where a hand touches the shorts stay skin-coloured. `--gloves` for shots.
+12. Varied skin and hair (option, off by default): Looks.look_for(name) picks one of 5 skin
+    tones and 5 hair colours (v2's own OCS-style picks) per player, stable by name. Hair is the
+    largest black patch (8+ px) in each frame (boots are smaller); a few dive/fall frames get it
+    slightly wrong. Sheets are recoloured from the player's own decoded sheets, the first time a
+    look is drawn. `--varied-looks` for shots. Mega Drive version: reference only, nothing taken.
+- New settings: match/overlay_alpha, keeper_gloves, varied_looks, show_fps (all on the v2
+  Options page, F10 extras).
+- Tests: 955 checks (celebrations, looks, gloves, pointer), all passing; match/replay smokes OK.
+
+Next: owner playtest of 1, 2, 6-8, 10-12; answers on 4, 5 (option?) and 9 (exact situation).
+- Chip button (owner, as a test): L or pad B in a match. v2 plays the original chip gesture
+  (stick in the facing/stick direction, then the opposite, no fire) over two updates, so the
+  simulation is unchanged. Probe: chips from a run and from standing (ball up 32 px, ~180 px on).
+  It only works when the original's chip would (ball within 20 px and at most 10 px up).
+
+## 26 November 2026: pad buttons in menus; console Tween errors (owner playtest)
+
+- Menus with a pad: the d-pad and stick moved the selection but A and B did nothing, because
+  Godot 4.7's built-in ui_accept and ui_cancel only have Enter/Space and Escape. GameData now
+  calls Settings.add_pad_menu_buttons() at start and when a pad is plugged in: A (and each pad's
+  chosen fire button) accepts, B cancels. Matches read pad buttons themselves, so play is
+  unchanged. Probe (synthetic pad events on the real main scene): d-pad moves, A opens Options,
+  B returns to the main menu.
+- "Tween ... started with no Tweeners" in the console: SoundBank made a tween for every effect,
+  even ones with no pitch or volume slide. Now only when something slides. Harmless before.
+
+## 26 November 2026: kick-offs wait for everyone (owner playtest)
+
+Owner: "a few glitches with kick off and no pausing for everyone to be ready". Checked against
+the original's goal event (v1 port OriginalGoalEvent, $18ec0-$191ac) and session 1 frames
+548-594 (goal, SCORER, players running back, the two kickers standing at the spot about 2-3 s
+before "KICK-OFF"):
+- The original sets team states 5/6 at the goal, so everyone runs back to his kick-off cell
+  during the 6 + 100 + 100 + 50 updates; then the ball goes to the centre, it waits until
+  nobody moves, then 100 more updates, then the kick-off event.
+- v2 used to jump everyone to the kick-off cells when the goal pause ended and let the kick
+  happen at once. Now (MatchFlow._return_to_places) the ball goes to the centre and everyone
+  runs back (the walk-out's "places" phase), then a new "ready" phase holds them still, facing
+  play, for KICK_OFF_READY = 100 updates, then the kick-off. The same ready wait follows the
+  walk-out at the start of each half; with walk-out off, the second half also runs back to
+  places instead of jumping.
+- Still v2: the 150-update goal pause (the original's is 256 and players head back during it);
+  the ball is placed, not dropped from 32 px.
+- Test: after a goal, largest step 3.8 px an update (no jumps), 100 ready updates, kick-off
+  after 449 updates. 956 checks.
+- Owner retest: players jogged on the spot near their cells, the camera slid left while they
+  waited, and the animation stepped. Causes: the original's off-ball request ($14398) crawls at
+  speed 10 inside its braking distance and stops up to 8 px short (so they also jumped onto
+  their cells at the kick-off); the heading flicked between two sectors; camera_focus looked at
+  the tunnel in every walk-out phase but "places". Now v2's own run (_places_step): speed eases
+  with distance (min 48), the heading changes only when the cell is more than 35 degrees off,
+  within 3 px he stands exactly on his cell; the camera follows the ball except while lined up.
+  Probe: settled at 396 updates instead of 492, nobody moving during the wait.
+
+## 26 November 2026: owner playtest, round 2
+
+- v2 menus with a pad: Start or Back (View) opens and closes the extras page (as F10); focusing
+  the first control now waits a frame (it was lost when the old screen was freed, so nothing
+  was focused); the Options page scrolls to the focused row. Probe: Start, d-pad to Options, A,
+  d-pad to "Keepers wear white gloves", A -> setting saved.
+- Gloves and looks "not working": they were never switched on (the owner's settings.cfg has
+  neither), because the Options page couldn't be used with a pad. Fixed by the above.
+- Stray line on slide tackles: slide pose 99 is 32 px wide in the last cell of a sheet row, so
+  the draw read past the sheet's edge. The original sheet is one strip of 16 px cells: the
+  right half is cell 100 (next row, first cell). MatchView now draws the two halves; checked by
+  rendering cells 99+100 (a clean slide).
+- Player selection (owner: "more responsive if the player is near the ball"): new option
+  match/control, "nearest" (default, v2) or "original" ($1be92). v2: control goes to the man
+  nearest the ball once he is 12 px nearer than the current man (no flicking between two men).
+  Possession, passes and the loose-ball pickup rule are unchanged. Test: original keeps his
+  man; v2 switches at 30 px nearer, not at 6.
+- Eyes and blinking (owner's idea), part of the varied-looks option: the camera-facing frames
+  have one-pixel black eyes (black with skin left and right, the highest such row; the mouth is
+  lower). Each player gets an eye colour (black, brown, blue, green; darker skins dark eyes)
+  and blinks for 4 updates every 150-249 updates at his own time (presentation only, from the
+  match frame). One eye touched the hair, so blonde/ginger hair used to colour it: eyes now come
+  out of the hair mask first. Recolour 6 ms a sheet; open and shut sheets are made together.
+- Tests: eyes found and kept out of hair, blink rate, selection rule, after-goal walk back.
+- Full test run takes several minutes: the match smokes run at real time (50 updates a second)
+  and the full 2*1 match now has walk-backs after each goal.
+- Owner on looks (26 Nov): each player must keep his look (he does: picked from his name), and
+  eventually look like the real player. Plan: per-player skin, hair and eye fields in the
+  2026/27 data pack and the team editor, with the name pick as the fallback. Source: public
+  squad information only (no SWOS/OpenSWOS data).
+- Session 7 recording: WinUAE started (goal-sr-mixed.uae); uae_watch.ps1 recording to
+  reference/session7 (10 frames a second while WinUAE is in front, 30 min). Owner to test
+  item 4 (bouncing pass received with fire held), item 9 (slow dribbling) and kick-offs.
+
+## 26 November 2026: session 7 recording (owner played the original, tests A-F)
+
+reference/session7, 2,417 frames (about 7.5 a second while WinUAE was in front). Owner: dribbling
+was nice, passing always worked, and shooting then pulling back to lift the ball was easier
+than in v2.
+- First kick-off (frames 770-900): line-up with "FIRST HALF" (770-791), run to places
+  (794-821; "FIRST HALF" gone by 809), all still about 5-6 s (821-863), then "KICK-OFF" at the
+  start of the kick-off (866); the computer kicks at once; the clock starts at 2:59 after the kick.
+- After a goal (frames 1752-1928): GOAL 0 s with the clock running (1:03 -> 1:00), SCORER at
+  2.2 s, the automatic action replay ("R", no radar) at 4.3 s for about 7.3 s (the goal from
+  about 6 s before to 1 s after), back to play with players at or going to their cells, the
+  clock still running (0:59 -> 0:55), then "KICK-OFF" shows about 3.6-3.8 s while the clock
+  stops at 0:55 until the human kicks (1928).
+- Matches the goal event: 6 + 100 (cheer) + 100 (credit, SCORER) + replay request + 50, centre,
+  wait settled, 100, kick-off event (stops the clock).
+Changes:
+- MatchFlow: CELEBRATE 256, SCORER_AFTER 106, REPLAY_AT 206 (were v2's 150 and 60). The clock
+  runs during the goal and the walk back after a goal (_step_clock); only the kick-off stops it.
+- "KICK-OFF" shows from the start of the kick-off for KICK_OFF_MESSAGE = 185 updates (measured,
+  unverified), not after the kick. "FIRST/SECOND HALF" clears when the players stand waiting.
+- Automatic goal replay (the original Options screen's Replays row; off = none): MatchView
+  replays history from REPLAY_BEFORE = 300 updates before the goal to REPLAY_AFTER = 60 after
+  (measured, unverified), at normal speed, then play carries on. Smoke runs skip it unless
+  --goal-replay. Probe: 353-update replay of the second goal.
+- Out-of-play smoke no longer expects "FIRST HALF" (that's the walk-out's message; smokes run
+  without the walk-out).
+Open: shot lift. v2's aftertouch is the original routine ($9e4a: lift only if the pull starts
+within the first 10 of 25 updates and is held). The difference is likely input (stick dead
+zone, diagonals). Next: a probe of lift against when the pull starts, and a recording of the
+owner shooting in both versions.
+- Shot lift probe (v2 simulation, run-up then shot, stick straight back from update k): peak
+  height 70 px (k 0), 59 (1), 49 (2), 33 (4), 22 (6), 14 (8), 8 = none (10+). No re-kick after
+  the shot (contact cooldown 10). Holding forward after the shot dips the ball (LIFT -5500),
+  as in the original. So the simulation matches $9e4a; the difference the owner felt is likely
+  input-to-screen delay (smooth look draws up to one update behind; V-sync). Owner to try F3
+  (Original look) and V-sync off. If still harder: a v2 "easier aftertouch" option (longer
+  window), off by default.
+
+## 26 November 2026: menu pointer, fire on release, original kick-off routine (owner playtest 3)
+
+- Gloves and varied looks are now on by default (owner expected them; they were never ticked).
+- Menus: the d-pad, stick and arrow keys move the ball pointer freely, as the original's joystick
+  does ($b338 acceleration), and fire (pad A, Enter, Space) clicks under it. AmigaScreen feeds
+  the screens mouse events, so every original-style screen works the same. Exceptions: PRESS
+  FIRE TO START takes fire anywhere (fire_anywhere()); league-name typing is left alone. The old
+  jump between buttons is gone. Probe: hold up 0.7 s from the centre -> OPTIONS, A opens it.
+  The base class now has an empty _gui_input (the exported build refused to compile without it;
+  the tests' compile check skips UI scripts, so only the export smoke caught it).
+- Receiving and shooting (owner: holding fire before receiving felt off). Traced the original's
+  human owner routine ($1acea-$1b0e2): the controller record's press timer ($6) is reset to
+  20000 when the ball first comes within 20 px ($1ad32); within 11 px and at most 10 px up, fire
+  down traps the ball (loop $1aeee, the stick turns him); on release, a press shorter than 10
+  updates kicks in the facing direction ($1af1c -> $1afd0/$1af84: a shot near goal, else a kick
+  with 25 updates of aftertouch), a longer one with the stick passes to a team-mate in that
+  direction ($139b0/$13c4c/$13ef2), without the stick keeps the ball. A tap released with the
+  ball within 20 px but not trapped also kicks ($1ad44). A raised ball (11-22 px up) within
+  11 px takes the raised contact whatever the fire button ($1adaa). v2 used to shoot on the
+  press, so a press as the ball arrived kicked it away. Now GoalSimulation.v2_release_fire (on
+  in matches): press traps, release decides. v2 kicks at once on the untrapped tap (the
+  original sets up a kick action) and uses its normal shot for both of $1af84's kicks.
+  Test: tap -> shot, hold + stick -> pass, hold alone -> kept.
+- sync_rewrites.py: the nearest-to-ball selection and fire-on-release are now targeted
+  rewrites (the nearest option had been edited into simulation.gd only and would have been lost
+  at the next v1 sync). Checked: a sync into a scratch copy reproduces every script exactly
+  (apart from line endings: sync_v1 writes CRLF, the repo has LF).
+- Kick-off (owner: the kicker should pass to the man beside him, not boot it): v2 now runs the
+  original kicker routine ($132ca-$134c8, v1 OriginalKickoffActor) in MatchFlow._kick_off_tick;
+  the simulation waits meanwhile and everyone else holds his cell. The human's kicker walks onto
+  the ball, brakes and aims: stick left/right gives the table's soft tap (about 1.5 px an
+  update) to the man beside him, forward or no stick a hard kick upfield (5 px an update), fire
+  kicks. The computer picks one of the eight table kicks at random (about half are taps).
+  Test: stick right -> (1.49, -0.13), no stick -> (0, -5.0).
+- Not done: "a second player comes in and boots it" after the computer's kick-off is the
+  partner's normal AI on receiving; the original's kick-off event keeps the receiving side in
+  its kick-off state until the first contact (OriginalKickoffEvent "wait_contact"), which v2
+  doesn't model yet. Next to look at.
+- Test changes: the keeper-save smoke clears the goalmouth before its shot (where players stand
+  now depends on the kick-off); the saved-replay check accepts 120+ updates (kick-off updates
+  don't advance the frame counter). 961 checks; all match smokes pass.

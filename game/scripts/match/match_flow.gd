@@ -21,8 +21,8 @@ extends RefCounted
 ##    kick-off whistle [3, 7] sounds and the clock stays stopped until the kick, as in
 ##    OriginalKickoffEvent. v2 holds every player but the kicker in place until the ball
 ##    moves (the original's kicker routine, OriginalKickoffActor, runs on v1's roster engine).
-##  - after a goal, play runs on without your controls (the ball goes into the net); no
-##    original celebration yet. The side that conceded kicks off.
+##  - after a goal, play runs on without your controls (the ball goes into the net); the
+##    scorer celebrates as in the original (_celebrate_tick). The side that conceded kicks off.
 ##  - corners, goal kicks and throw-ins run the original taker routines (see _start_corner,
 ##    _start_goal_kick, _start_throw_in); the other players are placed rather than walked.
 ##    Free kicks and penalties still use the simplified restart (_do_restart).
@@ -31,10 +31,19 @@ extends RefCounted
 const DURATIONS := 0x2811c       # 5 x u32, updates per half
 const SPEEDS := 0x2811c + 20     # 5 x u16, match speed option (150 200 250 300 320)
 const LENGTH_NAMES := ["2*1", "2*3", "2*5", "2*10", "2*20"]  # menu text (text.eng, Options)
-const CELEBRATE := 150           # v2: 3 s of play after a goal
-## v2: "GOAL! - X" shows this long before "SCORER - NAME" (session 1 frames 512-556 show the
-## order; the timing is approximate).
-const SCORER_AFTER := 60
+## The original's goal event ($18ec0, v1 OriginalGoalEvent): 6 updates, the cheer, 100 more,
+## the scorer credit ("SCORER - NAME"), 100 more, the action replay request, 50 more, then the
+## ball goes to the centre. Session 7 (owner, 26 Nov): GOAL 0 s, SCORER 2.2 s, replay 4.3 s.
+const CELEBRATE := 256
+const SCORER_AFTER := 106
+const REPLAY_AT := 206
+## The automatic replay shows the goal from this many updates before it to this many after
+## (session 7: about 6 s before to 1 s after, at normal speed; measured, unverified).
+const REPLAY_BEFORE := 300
+const REPLAY_AFTER := 60
+## "KICK-OFF" shows from the start of the kick-off for about 3.6-3.8 s (session 7 frames
+## 866-896 and 1872-1898, measured; unverified), whether or not the ball has been kicked.
+const KICK_OFF_MESSAGE := 185
 const OUT_PAUSE := 60            # v2: 1.2 s before a restart
 const HALF_PAUSE := 150
 ## v2: ticks the HALF TIME / FULL TIME message shows before the match screen opens.
@@ -72,6 +81,10 @@ const WALK_GAP := 18
 const WALK_SPEED := 200
 const WALK_HOLD := 100             # updates lined up before running to places
 const WALK_LIMIT := 900            # v2 safety net
+## Once everyone is on his kick-off cell the original waits 100 more updates before the
+## kick-off ($18ec0 goal event: "wait_settled" until nobody moves, then _wait(100) to
+## "kickoff_return"; session 1 frames 566-578 show the kickers standing at the spot ~2-3 s).
+const KICK_OFF_READY := 100
 const SetPieces = preload("res://scripts/original_set_pieces.gd")
 const PenaltyActor = preload("res://scripts/original_penalty_actor.gd")
 const DirectActor = preload("res://scripts/original_free_kick_direct_actor.gd")
@@ -87,6 +100,11 @@ var score := [0, 0]
 var names := ["PLAYER 1", "COMPUTER"]
 var toss_winner := 0
 var message_timer := 0           # >0: message clears after this many ticks of play
+## The original's Replays option ("auto" default): the match view replays each goal when
+## replay_due is set, from goal_frame - REPLAY_BEFORE to goal_frame + REPLAY_AFTER.
+var auto_replay := true
+var replay_due := false
+var goal_frame := -1
 var message := ""
 var finished := false
 var state := State.PLAY
@@ -135,6 +153,14 @@ var _screen_done := false
 var _break_ticks := 0
 var _pins: Array = []            # [movement, Vector2i position] held during a kick-off
 var _kicker: OriginalLocomotion
+## The original kicker routine ($132ca-$134c8, v1 OriginalKickoffActor): he walks onto the ball;
+## the computer kicks one of the eight table kicks at random; the human brakes, aims with the
+## stick (left/right: a soft tap of about 1.5 px an update to the man beside him; forward or
+## no stick: a hard kick upfield) and kicks with fire. Owner, 26 Nov: v2 just booted it.
+var _ko_actor: OriginalKickoffActor
+var _ko_index := -1              # kicker's slot in players[] or opponents.actors[]
+var _ko_held := 20000
+var _ko_was_fire := false
 
 
 static func durations() -> Array:
@@ -181,7 +207,9 @@ func before_tick(model: GoalSimulation) -> bool:
 			_break_ticks += 1
 			return false
 		State.KICK_OFF:
-			return true  # the clock waits for the kick (OriginalKickoffEvent clears clock_enabled)
+			_count_message()
+			_kick_off_tick(model)
+			return false  # the clock waits for the kick (OriginalKickoffEvent clears clock_enabled)
 		State.HALF_TIME:
 			if hold_for_screen and not _screen_done and HALF_PAUSE - _timer >= SCREEN_AFTER:
 				return false  # the match screen is up
@@ -193,15 +221,22 @@ func before_tick(model: GoalSimulation) -> bool:
 				if walk_out:
 					_start_walk_out(model)
 				else:
-					_kick_off(model)
+					_return_to_places(model)
 			return false
 		State.GOAL, State.OUT:
 			_timer -= 1
 			if state == State.GOAL and _timer == CELEBRATE - SCORER_AFTER and not goals.is_empty() and int(goals[-1].scorer) >= 0:
 				message = "SCORER - %s" % _player_name(int(goals[-1].get("scorer_side", goals[-1].side)), int(goals[-1].scorer))
+			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT and auto_replay:
+				replay_due = true
+			# The clock runs on through the goal (session 7: 1:03 to 1:00 before the replay);
+			# only the kick-off event stops it.
+			if state == State.GOAL and _step_clock():
+				return false
 			if _timer <= 0:
 				if state == State.GOAL:
-					_kick_off(model)
+					_return_to_places(model, true)
+					return false
 				elif _restart.kind == "corner":
 					_start_corner(model)
 					return false
@@ -228,6 +263,8 @@ func before_tick(model: GoalSimulation) -> bool:
 			return false
 		State.WALK_OUT:
 			_walk_out_tick(model)
+			if _walk.get("after_goal", false) and _step_clock():
+				return false  # after a goal the clock runs until the kick-off (session 7)
 			return false
 		State.FREE_KICK:
 			_free_kick_tick(model)
@@ -235,10 +272,21 @@ func before_tick(model: GoalSimulation) -> bool:
 		State.PENALTY:
 			_penalty_tick(model)
 			return false
+	_count_message()
+	if _step_clock():
+		return false
+	return true
+
+
+func _count_message() -> void:
 	if message_timer > 0:
 		message_timer -= 1
 		if message_timer == 0:
 			message = ""
+
+
+## One update of the match clock; true when the period ended (half or full time begins).
+func _step_clock() -> bool:
 	clock = OriginalMatchClock.step(clock)
 	sounds.append_array(clock.sounds)
 	if clock.end_period:
@@ -251,8 +299,9 @@ func before_tick(model: GoalSimulation) -> bool:
 			message = "FULL TIME"
 			finished = true
 			_break_ticks = 0
-		return false
-	return true
+		_walk = {}
+		return true
+	return false
 
 
 ## An accepted foul by a slide of either side (v2_slide.gd, v2_ai_slide.gd) runs the original
@@ -510,6 +559,8 @@ func after_tick(model: GoalSimulation) -> void:
 	if state == State.KICK_OFF:
 		_hold_kick_off(model)
 		return
+	if state == State.GOAL:
+		_celebrate_tick(model)
 	if state != State.PLAY:
 		return
 	if "foul" in events:
@@ -536,6 +587,8 @@ func after_tick(model: GoalSimulation) -> void:
 		state = State.GOAL
 		message = "GOAL! - %s" % names[side]
 		_timer = CELEBRATE
+		goal_frame = model.frame
+		_start_celebration(model, side, scorer_side, scorer)
 	elif "touchline" in events or "end_line" in events:
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
 		restarts.append(_restart)
@@ -555,6 +608,17 @@ func _everyone(model: GoalSimulation) -> Array:
 	for i in model.opponents.actors.size():
 		out.append([1, i + 1, model.opponents.actors[i].movement, null])
 	return out
+
+
+## After a goal: the ball goes to the centre spot and everyone runs back to his kick-off cell
+## (the original's goal event sets team states 5/6 at the goal), then waits KICK_OFF_READY.
+func _return_to_places(model: GoalSimulation, after_goal := false) -> void:
+	state = State.WALK_OUT
+	message = ""
+	_celebration = {}
+	_dead_ball(model, Vector2(456, 696))
+	_init_walk_targets(model)
+	_walk = {"phase": "places", "timer": 0, "ticks": 0, "after_goal": after_goal}
 
 
 func _start_walk_out(model: GoalSimulation) -> void:
@@ -602,14 +666,17 @@ func _walk_out_tick(model: GoalSimulation) -> void:
 		if sent_off(side).has(slot):
 			continue
 		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
-		var target: Vector2i = Vector2i(WALK_X0 + slot * WALK_GAP, WALK_ROWS[side]) if _walk.phase != "places" else _walk_targets.get(m, here)
+		var to_places: bool = _walk.phase in ["places", "ready"]
+		var target: Vector2i = _walk_targets.get(m, here) if to_places else Vector2i(WALK_X0 + slot * WALK_GAP, WALK_ROWS[side])
 		var delta := target - here
 		var direction := m.direction
 		var speed := 0
-		if _walk.phase == "places":
-			speed = OriginalTactics.requested_speed(m.fixed_position, target, m.speed_fixed >> 16, m.maximum_speed)
-			if speed != 0:
-				direction = OriginalBallControl.direction_sector(delta)
+		if _walk.phase == "ready":
+			direction = 4 if side == 1 else 0   # facing play, as _kick_off places them
+		elif _walk.phase == "places":
+			var step := _places_step(m, delta)
+			speed = step.x
+			direction = step.y
 		elif delta.x > 1:
 			speed = WALK_SPEED
 			direction = 2
@@ -625,7 +692,7 @@ func _walk_out_tick(model: GoalSimulation) -> void:
 			p[3].desired_direction = direction
 		else:
 			m.tick_direction(direction, speed)
-		if speed == 0 and _walk.phase != "places":
+		if speed == 0 and not to_places:
 			m.fixed_position = target * 65536   # on his spot in the line
 			m.speed_fixed = 0
 	match _walk.phase:
@@ -640,16 +707,42 @@ func _walk_out_tick(model: GoalSimulation) -> void:
 				_walk.phase = "places"
 		"places":
 			if settled or int(_walk.ticks) > WALK_LIMIT:
+				_walk.phase = "ready"
+				_walk.timer = KICK_OFF_READY
+				if message in ["FIRST HALF", "SECOND HALF"]:
+					message = ""  # session 7: gone while they stand waiting
+		"ready":
+			_walk.timer -= 1
+			if _walk.timer <= 0:
 				_walk = {}
 				_kick_off(model)
-	if int(_walk.get("ticks", 0)) > WALK_LIMIT and state == State.WALK_OUT:
+	if int(_walk.get("ticks", 0)) > WALK_LIMIT + KICK_OFF_READY and state == State.WALK_OUT:
 		_walk = {}
 		_kick_off(model)
 
 
+## v2's run to the kick-off cells (the original's own off-ball request, $14398, crawls at speed
+## 10 inside its braking distance, which looked like jogging on the spot, and stops up to 8 px
+## short, so players jumped onto their cells at the kick-off). Speed eases with distance
+## (about speed/64 px an update), the heading only changes when the cell is more than 35
+## degrees off it (no 7/0 flicker), and within 3 px the player stands exactly on his cell.
+## Returns Vector2i(speed, direction).
+func _places_step(m: OriginalLocomotion, delta: Vector2i) -> Vector2i:
+	var d := Vector2(delta).length()
+	if d < 3.0 or (m.speed_fixed == 0 and d < 6.0):
+		m.fixed_position += delta * 65536
+		m.speed_fixed = 0
+		return Vector2i(0, m.direction)
+	var direction := m.direction
+	var heading := Vector2(sin(direction * PI / 4.0), -cos(direction * PI / 4.0))
+	if absf(heading.angle_to(Vector2(delta))) > deg_to_rad(35.0) or d < 6.0:
+		direction = OriginalBallControl.direction_sector(delta)
+	return Vector2i(clampi(int(d * 3.0), 48, m.maximum_speed), direction)
+
+
 ## Where the camera looks during the walk-out (the tunnel side), or null.
 func camera_focus() -> Variant:
-	if state == State.WALK_OUT and _walk.get("phase", "") != "places":
+	if state == State.WALK_OUT and _walk.get("phase", "") in ["in", "lined_up"]:
 		return Vector2i(96, 696)
 	return null
 
@@ -722,7 +815,7 @@ func _kick_off(model: GoalSimulation) -> void:
 	model.v2_keeper = OriginalKeeperActor.new(1)
 	_hold_sent_off(model)
 	state = State.KICK_OFF
-	message = "FIRST HALF" if half == 1 else "SECOND HALF"
+	_show("KICK-OFF", KICK_OFF_MESSAGE)  # from the start of the kick-off (session 7)
 	sounds.append([3, 7])
 	model.has_ball = false
 	model.passing_target = -1
@@ -750,6 +843,51 @@ func _kick_off(model: GoalSimulation) -> void:
 			best = m.position_pixels().distance_to(model.ball)
 			_kicker = m
 	model.last_touch_side = 1 if kicking_team == 0 else 0
+	_ko_actor = OriginalKickoffActor.new()
+	_ko_actor.side = 1 if kicking_team == 0 else 0   # table side: 1 attacks up the screen (home)
+	_ko_actor.controlled = kicking_team == 0 and not scripted
+	_ko_actor.desired_direction = _kicker.direction if _kicker else 0
+	_ko_index = (model.players.find(_kicker) if kicking_team == 0 else model.opponents.actors.map(func(a): return a.movement).find(_kicker))
+	_ko_held = 20000
+	_ko_was_fire = false
+
+
+## One update of the kick-off: everyone else holds his cell; the kicker runs the original
+## kicker routine until he strikes the ball, then play starts.
+func _kick_off_tick(model: GoalSimulation) -> void:
+	for pin in _pins:
+		if pin[0] != _kicker:
+			pin[0].fixed_position = pin[1]
+			pin[0].speed_fixed = 0
+	if _ko_actor == null or _kicker == null:
+		state = State.PLAY
+		return
+	if input_fire:
+		_ko_held = 0 if not _ko_was_fire else mini(_ko_held + 1, 20000)
+	_ko_was_fire = input_fire
+	var to_ball := Vector2i(model.ball_motion.position_fixed.x >> 16, model.ball_motion.position_fixed.y >> 16) - Vector2i(_kicker.fixed_position.x >> 16, _kicker.fixed_position.y >> 16)
+	_ko_actor.tick_action(model.ball_motion, _kicker, model.aftertouch, model.shooting,
+		input_direction if _ko_actor.controlled else -1, input_fire and _ko_actor.controlled, _ko_held,
+		to_ball.length_squared(), 0, false)
+	if not _ko_actor.struck:
+		_ko_actor.animate(_kicker)
+		return
+	sounds.append_array(_ko_actor.sounds)
+	model.ball_motion.wind_fixed = wind  # $9e3c
+	model.last_kick_frame = model.frame
+	if kicking_team == 0:
+		last_toucher = [0, _ko_index + 1]
+		model.player_contact_cooldowns[_ko_index] = 10
+		model.contact_cooldown = 10
+		model.last_touch_side = 1
+		model.has_ball = false
+	else:
+		last_toucher = [1, _ko_index + 1]
+		model.opponents.actors[_ko_index].cooldown = 10
+		model.last_touch_side = 0
+	_ko_actor = null
+	_pins.clear()
+	state = State.PLAY  # "KICK-OFF" keeps its time from the start of the kick-off
 
 
 func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
@@ -762,8 +900,7 @@ func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
 ## Until the ball is played, everyone but the kicker stays on their kick-off cell.
 func _hold_kick_off(model: GoalSimulation) -> void:
 	if model.ball.distance_to(Vector2(456, 696)) > 3.0:
-		state = State.PLAY
-		_show("KICK-OFF", 100)  # observed: shown for a few seconds after the kick
+		state = State.PLAY  # "KICK-OFF" keeps its time from the start of the kick-off
 		_pins.clear()
 		return
 	for pin in _pins:
@@ -898,6 +1035,8 @@ func aim_preview(model: GoalSimulation) -> Array:
 
 ## The thrower's anchor while his throw animation plays (the view draws him with it), or null.
 func set_piece_anchor(m: OriginalLocomotion) -> Variant:
+	if state == State.GOAL and _celebration.get("movement") == m and _celebration.mode == "dance":
+		return Vector2(_celebration.anchor)
 	if state == State.THROW_IN and _set_piece.get("movement") == m and _set_piece.actor.animation == "throw":
 		return Vector2(_set_piece.actor.anchor)
 	return null
@@ -1447,3 +1586,85 @@ func clock_text(style := "match") -> String:
 func minute() -> int:
 	var done := duration - int(clock.get("elapsed_counter", duration))
 	return clampi(done * 45 / maxi(duration, 1), 0, 45) + (45 if half == 2 else 0)
+
+
+## Goal celebration: the scorer's own routine (SPS $14b5c, SR $131b0), which the goal event
+## gives him when he is on the side that scored ($18ec0; an own goal's scorer gets none).
+## It picks a celebration, ($18e ^ $190 ^ $191) & 3 of his record or, when that is 0, a random
+## 1-3; 2 and 3 only when he faces straight along an axis (direction bit 0 clear), otherwise
+## he just runs on. Each celebration (SPS $14216 / $142b8 / $1435a) steps its phase by $30 an
+## update through 8 frames (about 43 updates), in one of two facings ((direction + 2) & 7) >> 2,
+## with poses and anchors from A5-$40cc / -$406c / -$400c, while he slides on along his
+## direction at the speed he had. Then he runs normally (-$7d34) for a random 25-124 updates
+## and picks again. v2: the other players keep v2's goal-state play rather than the original's
+## formation return ($2355a); keepers don't celebrate (their sheets have no such poses).
+## Unverified: what record bytes $18e/$190/$191 hold (v2 picks at random), and the -$6bea
+## direction remap (taken as off). The horizontal view shows these poses unturned.
+const CELEBRATIONS := [-0x40cc, -0x406c, -0x400c]   # A5 offsets: 16 poses, 16 anchor pairs
+var _celebration := {}
+var _celebration_rng := 0
+
+
+static func celebration_frame(kind: int, direction: int, phase: int) -> Array:
+	var address: int = OriginalBinary.A5 + CELEBRATIONS[kind]
+	var index: int = (((direction + 2) & 7) >> 2) * 8 + (mini(phase, 0x7ff) >> 8)
+	var pose: int = OriginalBinary.values(address + index * 2, "s16", 1)[0]
+	var anchor: Array = OriginalBinary.values(address + 32 + index * 4, "s16", 2)
+	return [pose, Vector2i(anchor[0], anchor[1])]
+
+
+func _start_celebration(model: GoalSimulation, side: int, scorer_side: int, scorer: int) -> void:
+	_celebration = {}
+	if scorer <= 0 or scorer_side != side:
+		return
+	var m := _mover(model, side, scorer)
+	if m == null:
+		return
+	_celebration_rng = (goals.size() * 7919 + int(clock.elapsed_counter)) & 0xffff
+	_celebration = {"movement": m, "mode": "choose", "timer": 0, "kind": 0, "phase": 0,
+		"anchor": Vector2i(8, 21)}
+
+
+## v2's stand-in for the original's random number ($21cc2): a small LCG, deterministic per goal.
+func _celebration_random(n: int) -> int:
+	_celebration_rng = (_celebration_rng * 25173 + 13849) & 0xffff
+	return _celebration_rng % n
+
+
+func _celebrate_tick(model: GoalSimulation) -> void:
+	if _celebration.is_empty():
+		return
+	var c := _celebration
+	var m: OriginalLocomotion = c.movement
+	if c.mode == "run":
+		c.timer -= 1
+		if c.timer >= 0:
+			return
+		c.mode = "choose"
+	if c.mode == "choose":
+		var choice := 1 + _celebration_random(3)
+		if choice != 1 and m.direction & 1:
+			_start_run(c)
+			return
+		c.kind = choice - 1
+		c.phase = 0
+		c.mode = "dance"
+		c.direction = m.direction
+		c.speed = m.speed_fixed >> 16
+		c.position = m.fixed_position
+	# Dance: the original's routine owns him; v2's AI step this update is undone.
+	m.direction = c.direction
+	m.speed_fixed = c.speed << 16
+	var frame := celebration_frame(c.kind, c.direction, c.phase)
+	m.pose = frame[0]
+	c.anchor = frame[1]
+	c.position += OriginalLocomotion.VECTORS[c.direction] * int(c.speed)
+	m.fixed_position = c.position
+	c.phase += 0x30
+	if c.phase >= 0x800:
+		_start_run(c)
+
+
+func _start_run(c: Dictionary) -> void:
+	c.mode = "run"
+	c.timer = 25 + _celebration_random(100)

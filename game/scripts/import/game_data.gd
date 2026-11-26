@@ -14,6 +14,9 @@ var _cache := {}
 
 func _ready() -> void:
 	load_cached()
+	# Pad A/B in menus (Settings.add_pad_menu_buttons); again when a pad is plugged in.
+	Settings.add_pad_menu_buttons()
+	Input.joy_connection_changed.connect(func(_d, _c): Settings.add_pad_menu_buttons())
 
 
 func ready_to_play() -> bool:

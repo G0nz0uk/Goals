@@ -76,6 +76,66 @@ func _init() -> void:
 		for s in ["ball", "shadow"]:
 			_compare(AmigaSprites.decode_spr(d1.read(s + ".spr")), v1.path_join(s + ".png"), "sprite " + s)
 
+	# Menu pointer: 16 rolling-ball frames in master.dex, each a 16x16 ball (mostly opaque).
+	var master_payload := d1.read("master.dex").slice(OriginalBinary.PAYLOAD_OFFSET)
+	var ptr_offset := AmigaSprites.POINTER_ADDRESS - OriginalBinary.BASE
+	var ptr := AmigaSprites.decode_pointer(master_payload, ptr_offset)
+	_check(ptr != null and ptr.get_size() == Vector2i(256, 16), "menu pointer decodes to 16 frames")
+	if ptr:
+		var frames_ok := true
+		for f in AmigaSprites.POINTER_FRAMES:
+			if ByteUtil.be32(master_payload, ptr_offset + f * 0x48) != 0:
+				frames_ok = false
+			var opaque := 0
+			for y in 16:
+				for x in 16:
+					if ptr.get_pixel(f * 16 + x, y).a > 0.5:
+						opaque += 1
+			if opaque < 150:
+				frames_ok = false
+		_check(frames_ok, "menu pointer frames are whole balls with empty control words")
+
+	# Goal celebrations (SPS A5-$40cc/-$406c/-$400c): first and last frames of each facing.
+	var celeb_ok: bool = MatchFlow.celebration_frame(0, 0, 0) == [236, Vector2i(8, 21)] \
+		and MatchFlow.celebration_frame(0, 4, 0x7ff) == [241, Vector2i(8, 21)] \
+		and MatchFlow.celebration_frame(1, 2, 0x100) == [247, Vector2i(8, 19)] \
+		and MatchFlow.celebration_frame(2, 0, 0x300) == [270, Vector2i(8, 24)]
+	_check(celeb_ok, "goal celebration poses and anchors")
+
+	# v2 looks: stable per name, hair found in most frames, gloves change only skin pixels.
+	_check(Looks.look_for("0:Aberdeen:E.JESS") == Looks.look_for("0:Aberdeen:E.JESS"), "player look is stable per name")
+	var sheet := AmigaSprites.decode_sheet(d2.read("s1a.iff"))
+	if sheet:
+		var hair := Looks.hair_mask(sheet)
+		var hair_px := 0
+		for b in hair:
+			hair_px += b
+		_check(hair_px > 1500, "hair found in the player sheet (%d pixels)" % hair_px)
+		# Eyes: the camera-facing frame (cell 4) has two one-pixel eyes at (5,4) and (7,4); the
+		# right one touches the hair, so it must come out of the hair mask.
+		var eyes := Looks.eye_mask(sheet)
+		var w := sheet.get_width()
+		var hair2 := Looks.hair_mask(sheet, eyes)
+		_check(eyes[4 * w + 69] == 1 and eyes[4 * w + 71] == 1 and hair2[4 * w + 71] == 0 and hair[4 * w + 71] == 1,
+			"eyes found in the face and kept out of the hair")
+		var lk := Looks.look_for("0:Aberdeen:E.JESS")
+		var shut := 0
+		for f in 1000:
+			shut += int(Looks.blinking(lk, f))
+		_check(shut >= 12 and shut <= 28, "blinks: eyes shut %d of 1000 updates" % shut)
+	var kp := AmigaSprites.decode_sheet(d1.read("keeper.iff"))
+	if kp:
+		var gl := Looks.gloves(kp)
+		var changed := 0
+		var bad := 0
+		for y in kp.get_height():
+			for x in kp.get_width():
+				if kp.get_pixel(x, y) != gl.get_pixel(x, y):
+					changed += 1
+					if not kp.get_pixel(x, y).is_equal_approx(Looks.SKIN):
+						bad += 1
+		_check(changed > 50 and bad == 0, "keeper gloves recolour only hand pixels (%d)" % changed)
+
 	_test_data_files(d1, v1)
 
 	# Install/verify round trip through the autoload's storage format.
@@ -356,6 +416,102 @@ func _init() -> void:
 		sf.before_tick(sm2)
 	_check(sf.message == "SCORER - G.FERGUSON" and sf.scorers_text(0) == "D.FOUR(2) B.TWO(1)\nG.FERGUSON(1 OG)" and sf.scorers_text(1) == "",
 		"own goal: bar %s, report %s" % [sf.message, sf.scorers_text(0).replace("\n", " / ")])
+	# After a goal (original goal event $18ec0): the ball goes to the centre, everyone runs back
+	# to his kick-off cell (no jump), then KICK_OFF_READY updates still before the kick-off.
+	var rf := MatchFlow.new(0)
+	var kom: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	rf.scripted = true  # the computer's kick-off routine kicks for both sides
+	rf.start(kom, 1)
+	var kick_wait := 0
+	while rf.state != MatchFlow.State.PLAY and kick_wait < 2000:
+		if rf.before_tick(kom):
+			kom.tick(Vector2.ZERO, false)
+			rf.after_tick(kom)
+		kick_wait += 1
+	kom.players[3].fixed_position = Vector2i(100, 1200) * 65536
+	kom.v2_boundary = {"status": 3, "exit_position": Vector2i(456, -1), "hit_timer": 0}
+	kom.v2_events.append("goal")
+	rf.after_tick(kom)
+	var biggest_jump := 0.0
+	var ready_ticks := 0
+	var rticks := 0
+	while rf.state != MatchFlow.State.KICK_OFF and rticks < 2000:
+		var before: Vector2 = kom.players[3].position_pixels()
+		if rf.before_tick(kom):
+			kom.tick(Vector2.ZERO, false)
+		rf.after_tick(kom)
+		if rf.state == MatchFlow.State.WALK_OUT:
+			biggest_jump = maxf(biggest_jump, before.distance_to(kom.players[3].position_pixels()))
+			if rf._walk.get("phase", "") == "ready":
+				ready_ticks += 1
+		rticks += 1
+	_check(rf.state == MatchFlow.State.KICK_OFF and biggest_jump < 4.0 and ready_ticks == MatchFlow.KICK_OFF_READY and kom.ball == Vector2(456, 696),
+		"after a goal: run back to places (largest step %.1f px), %d updates ready, then kick-off (%d updates)" % [biggest_jump, ready_ticks, rticks])
+	# v2 nearest-to-ball selection: control moves to a clearly nearer man, not to one only a
+	# little nearer; the original rule keeps the current man within 60 px.
+	var picks := []
+	for nearest_on in [false, true]:
+		for gap in [30, 6]:
+			var ns: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+			ns.v2_nearest_control = nearest_on
+			ns.has_ball = false
+			ns.trapped = false
+			ns.passing_target = -1
+			ns.controlled_index = 1
+			ns.movement = ns.players[1]
+			for i in ns.players.size():
+				ns.players[i].fixed_position = Vector2i(100 + i * 70, 300) * 65536
+			ns.ball = Vector2(500, 696)
+			ns.ball_velocity = Vector2.ZERO
+			ns.players[1].fixed_position = Vector2i(500, 696 + 50) * 65536
+			ns.players[5].fixed_position = Vector2i(500, 696 - 50 + gap) * 65536
+			ns.auto_activate_nearest(-1)
+			picks.append(ns.controlled_index)
+	_check(picks == [1, 1, 5, 1], "player selection: original keeps his man %s; v2 nearest switches only when clearly nearer %s" % [picks.slice(0, 2), picks.slice(2)])
+	# Kick-off ($132ca): the human kicker walks onto the ball, aims with the stick and kicks with
+	# fire; right is the table's soft tap to the man beside him, no stick a hard kick upfield.
+	var ko_kicks := []
+	for stick in [2, -1]:
+		var kf2 := MatchFlow.new(0)
+		var km2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		kf2.start(km2, 1)  # PLAYER 1 loses the toss and kicks off
+		var ko_waited := 0
+		while kf2.state == MatchFlow.State.KICK_OFF and ko_waited < 400:
+			kf2.input_direction = stick
+			kf2.input_fire = ko_waited > 120
+			if kf2.before_tick(km2):
+				km2.tick(Vector2.ZERO, false)
+				kf2.after_tick(km2)
+			ko_waited += 1
+		ko_kicks.append(Vector2(km2.ball_motion.velocity_fixed) / 65536.0)
+	_check(ko_kicks[0].x > 1.0 and ko_kicks[0].x < 2.0 and absf(ko_kicks[0].y) < 0.5 and ko_kicks[1].y < -4.0,
+		"kick-off: stick right taps it %s to the man beside him, no stick kicks it upfield %s" % ko_kicks)
+	# Fire on release ($1aeba): a tap kicks when let go, a long hold with the stick passes,
+	# a long hold without it keeps the ball.
+	var release_results := []
+	for case in [[4, Vector2.UP], [23, Vector2.RIGHT], [23, Vector2.ZERO]]:
+		var frs: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		frs.opponents_enabled = false
+		frs.v2_dribble = true
+		frs.v2_release_fire = true
+		for i in 40:
+			frs.tick(Vector2.UP, false)
+		var what := "kept"
+		var kicked_while_held := false
+		for t in 40:
+			var held: bool = t >= 2 and t < 2 + int(case[0])
+			var k0 := frs.last_kick_frame
+			frs.tick(Vector2.UP if t < 2 else case[1], held)
+			if frs.last_kick_frame != k0:
+				kicked_while_held = kicked_while_held or held
+				what = frs.pass_kind if frs.pass_kind in ["shot", "chip"] else "pass"
+				break
+			if frs.passing_target >= 0:
+				what = "pass"
+				break
+		release_results.append(what if not kicked_while_held else "kicked on press")
+	_check(release_results[0] == "shot" and release_results[1] == "pass" and release_results[2] == "kept",
+		"fire on release: tap %s, hold + stick %s, hold alone %s" % release_results)
 	# Full time (session 6 frames 12200-12235): CONTINUE and MATCH REPORT only; half time has QUIT.
 	var ms: Control = load("res://scripts/ui/amiga/match_screen.gd").new()
 	ms.state = 2  # BREAK

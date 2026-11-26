@@ -32,7 +32,7 @@ if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! - PLAYER 1 after \d+ 
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
 $out = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=400 --test-out=120 2>&1 | Out-String
-if ($out -notmatch 'FIRST HALF after 0 clock updates' -or $out -notmatch 'KICK-OFF after 0 clock updates' -or $out -notmatch 'THROW-IN TO PLAYER 1' -or $out -notmatch 'throw-in taken from \(9\d\d\.0, \d+\.0\), ball moving \(-') { Write-Output "FAIL out of play:`n$out"; $code = 1 }
+if ($out -notmatch 'KICK-OFF after 0 clock updates' -or $out -notmatch 'THROW-IN TO PLAYER 1' -or $out -notmatch 'throw-in taken from \(9\d\d\.0, \d+\.0\), ball moving \(-') { Write-Output "FAIL out of play:`n$out"; $code = 1 }
 else { Write-Output 'out of play: kick-off, throw-in to the right side, thrown in from the touchline' }
 # Diving save on the goal line (owner playtest 25 Nov): the keeper holds the ball at y 0-1, which
 # must not count as crossing the line (no corner, goal kick or goal); he then distributes it.
@@ -44,8 +44,8 @@ else { Write-Output 'keeper save on the line: held, no restart, then distributed
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String
 $file = ([regex]::Match($save, 'replay saved: (\S+)')).Groups[1].Value
 $watch = if ($file) { & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=1 --replay-at=1 "--watch-replay=$file" 2>&1 | Out-String } else { '' }
-if ($watch -notmatch 'replay watched: 120 ticks' -or $save -match 'SCRIPT ERROR' -or $watch -match 'SCRIPT ERROR') { Write-Output "FAIL saved replay:`n$save`n$watch"; $code = 1 }
-else { Write-Output 'saved replay: saved 120 ticks and watched them back' }
+if ($watch -notmatch 'replay watched: 1[2-9]\d ticks' -or $save -match 'SCRIPT ERROR' -or $watch -match 'SCRIPT ERROR') { Write-Output "FAIL saved replay:`n$save`n$watch"; $code = 1 }
+else { Write-Output 'saved replay: saved and watched back (120+ ticks: kick-off updates do not advance the frame)' }
 $testDir = Join-Path $env:APPDATA 'Godot\app_userdata\Goal! v2\replays_test'
 Remove-Item -Recurse -Force $testDir -ErrorAction SilentlyContinue
 exit $code

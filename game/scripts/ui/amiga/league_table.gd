@@ -149,3 +149,8 @@ func _hit(p: Vector2) -> int:
 		if (BUTTONS[i][2] as Rect2).grow(2).has_point(p):
 			return i
 	return -1
+
+
+## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	return BUTTONS[_hover][2] if _hover >= 0 and _hover < BUTTONS.size() else Rect2()

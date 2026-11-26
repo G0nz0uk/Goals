@@ -223,3 +223,14 @@ func _move(action: String) -> void:
 		var count: int = BOTTOM.size() if _hover.x == ROWS.size() else _choices(_hover.x).size()
 		_hover.y = posmod(_hover.y + (1 if action == "ui_right" else -1), count)
 	queue_redraw()
+
+
+## The pointer rolls to the choice made by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	if _hover.x == ROWS.size() and _hover.y >= 0 and _hover.y < BOTTOM.size():
+		return BOTTOM[_hover.y]
+	if _hover.x >= 0 and _hover.x < ROWS.size():
+		var rects := _choices(_hover.x)
+		if _hover.y >= 0 and _hover.y < rects.size():
+			return rects[_hover.y]
+	return Rect2()

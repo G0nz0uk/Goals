@@ -123,3 +123,8 @@ func _gui_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
 		done.emit()
 		accept_event()
+
+
+## The pointer rolls to CONTINUE when keys or pad are used (AmigaScreen).
+func focus_rect() -> Rect2:
+	return CONTINUE_B

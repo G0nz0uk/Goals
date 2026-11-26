@@ -1,8 +1,8 @@
 extends AmigaScreen
 ## The original's main menu, rebuilt from the recording (reference/session1 frames 224-236,
 ## session2 112): a $464 panel with corner studs, seven 95x22 buttons around the adidas ball,
-## labels from text.eng (MainMenu) in the large orange font. The ball's dark spot points at
-## the chosen option; the joystick turns it, fire selects (mouse works too).
+## labels from text.eng (MainMenu) in the large orange font. The rolling pointer (AmigaScreen)
+## moves over the buttons; keys and pad choose one by angle from the centre, fire selects.
 
 ## Measured button faces (Amiga pixels) and the item each opens.
 const BUTTONS := [
@@ -59,12 +59,9 @@ func draw_screen() -> void:
 		button(face, i == _pressed)
 		label(face, fit_lines(_labels.get(b[0], b[1].to_upper()), face.size.x - 4))
 	if _ball:
+		# The big ball never changes (session 1 frames 226-236); the small rolling ball that
+		# moves about is the menu pointer, drawn by AmigaScreen.
 		draw_texture(_ball, BALL_CENTRE - _ball.get_size() / 2.0)
-		# The dark spot on the ball's rim, facing the chosen button.
-		var face: Rect2 = BUTTONS[_selected][2]
-		var dir := (face.get_center() - BALL_CENTRE).normalized()
-		draw_circle(BALL_CENTRE + dir * 18.0, 6.0, Color(0.05, 0.05, 0.05))
-		draw_circle(BALL_CENTRE + dir * 18.0 - Vector2(1.5, 1.5), 1.5, Color(0.35, 0.35, 0.35))
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -96,7 +93,7 @@ func _hit(p: Vector2) -> int:
 	return -1
 
 
-## Joystick: point the ball's spot in that direction and take the nearest button by angle.
+## Keys and pad: take the button nearest that direction by angle from the big ball.
 func _turn(stick: Vector2) -> void:
 	if stick == Vector2.ZERO:
 		return
@@ -119,3 +116,8 @@ func _choose() -> void:
 	_pressed = -1
 	queue_redraw()
 	activated.emit(BUTTONS[_selected][0])
+
+
+## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	return BUTTONS[_selected][2]

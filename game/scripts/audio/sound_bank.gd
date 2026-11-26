@@ -75,13 +75,16 @@ func play(channel: int, effect: int) -> void:
 	player.pitch_scale = rate_of.call(e.period[0])
 	player.volume_db = linear_to_db(maxf(e.volume[0], 0.5) / 64.0)
 	player.play(float(e.start) / (PAL_CLOCK / maxi(e.period[0], 1)))
+	# Only make a tween when something slides (an empty one logs "started with no Tweeners").
+	var slide_pitch: bool = e.period[2] > 0 and e.period[0] != e.period[1]
+	var slide_volume: bool = e.volume[2] > 0 and e.volume[0] != e.volume[1]
+	if not (slide_pitch or slide_volume):
+		return
 	var tween := create_tween().set_parallel()
-	if e.period[2] > 0 and e.period[0] != e.period[1]:
+	if slide_pitch:
 		tween.tween_property(player, "pitch_scale", rate_of.call(e.period[1]), e.period[2] / 50.0)
-	if e.volume[2] > 0 and e.volume[0] != e.volume[1]:
+	if slide_volume:
 		tween.tween_property(player, "volume_db", linear_to_db(maxf(e.volume[1], 0.5) / 64.0), e.volume[2] / 50.0)
-	if not tween.is_running():
-		tween.kill()
 
 
 func describe(effect: int) -> String:

@@ -503,3 +503,11 @@ func _back() -> void:
 		View.STATS: _press("done")
 		View.PICK: _press("pk_ok")
 		_: closed.emit()
+
+
+## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	for a in _areas():
+		if a[1] == _hover:
+			return a[0]
+	return Rect2()

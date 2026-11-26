@@ -31,9 +31,24 @@ var v2_events: Array = []
 var v2_sounds: Array = []
 var v2_home_keeper := false # v2: set by scripts/match/match_view.gd only
 var v2_keeper := KeeperActor.new(1)
+## v2 option (owner, 26 Nov: "more responsive if the player is near the ball"): control goes
+## to the man nearest the ball once he is NEAREST_MARGIN px nearer than the current man
+## (stops it flicking between two men at about the same distance). Off: the original
+## controller choice ($1be92, ControllerChoice). Set by the match view from Settings.
+var v2_nearest_control := false
+const NEAREST_MARGIN := 12
 var v2_dribble := false # v2: original owner dribble $1ac52/$1af68 (off unless the match view enables it)
 var v2_dribble_frame := -2
 var v2_dribble_direction := -1
+## v2 (owner, 26 Nov: receiving with fire held felt off): the original decides on fire RELEASE
+## ($1aeba/$1aeee/$1af1c). Fire down with the ball at the feet traps it (turn with the stick);
+## a tap (released within 10 updates) kicks in the facing direction ($1afd0); a longer hold
+## released with the stick passes, without it keeps the ball. The press timer restarts at 20000
+## when the ball first comes within 20 px ($1ad32), so fire held before the ball arrives always
+## counts as a long hold. Off: v1's lab rule (a fresh press in possession shoots at once).
+var v2_release_fire := false
+var v2_fire_hold := 20000
+var v2_ball_near := false
 var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)
 var v2_ai_slide = preload("res://scripts/match/v2_ai_slide.gd").new() # v2: computer slide tackles (off unless enabled)
 const STEP := 1.0 / 50.0 # Laboratory clock, not verified original update frequency.
@@ -186,9 +201,21 @@ func tick(direction: Vector2, fire: bool) -> void:
 		raised_contact_direction = int(result.desired_direction)
 		raised_contact_speed = int(result.requested_speed)
 		raised_wait = true
+	if v2_release_fire:
+		var near := distance_squared <= 400
+		if near and not v2_ball_near:
+			v2_fire_hold = 20000 # $1ad32: the ball within 20 px restarts the press timer
+		v2_ball_near = near
+		if fire and not was_fire:
+			v2_fire_hold = 0
+		elif fire:
+			v2_fire_hold = mini(v2_fire_hold + 1, 20000)
+	# v2: a tap released with the ball within 20 px, not trapped, kicks it ($1ad44 -> $1afd0;
+	# the original sets up a kick action there, v2 kicks at once).
+	var v2_tap_kick := v2_release_fire and not interrupted and not raised_wait and ball_available and not fire and was_fire and not trapped and v2_fire_hold < 10 and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10
 	# Possession survives the gap between running touches. A fresh fire press
 	# must shoot during that gap, rather than require another foot contact.
-	var shoot_on_press := not interrupted and not raised_wait and fire and not was_fire and has_ball and contact_cooldown == 0
+	var shoot_on_press := not v2_release_fire and not interrupted and not raised_wait and fire and not was_fire and has_ball and contact_cooldown == 0
 	var chip_direction := previous_input_direction if not raised_wait and ball_available and not fire and not was_fire and contact_cooldown == 0 and input_direction >= 0 and previous_input_direction >= 0 and ((input_direction-previous_input_direction)&7) == 4 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10 else -1
 	# Controlled-player proximity $1acea uses $79; ordinary low-ball acquisition
 	# $1a3b8 uses $51. The complete team/action state machine is still pending.
@@ -229,6 +256,9 @@ func tick(direction: Vector2, fire: bool) -> void:
 		kick_ball(movement.direction,false)
 	elif chip_direction >= 0:
 		kick_ball(chip_direction,true)
+	elif v2_tap_kick:
+		last_touch_side = 1
+		kick_ball(movement.direction,false)
 	elif trapped:
 		last_touch_side = 1
 		BallControl.close_control(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
@@ -236,7 +266,9 @@ func tick(direction: Vector2, fire: bool) -> void:
 			trapped = false
 			# This is a trap acquired with fire already down. Release aims a pass;
 			# shooting uses a fresh press in possession, never a release timer.
-			if direction != Vector2.ZERO:
+			if v2_release_fire and v2_fire_hold < 10:
+				kick_ball(movement.direction,false) # v2: a tap kicks ($1af1c -> $1afd0)
+			elif direction != Vector2.ZERO:
 				attempt_pass()
 	elif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed >> 16) <= 10:
 		last_touch_side = 1
@@ -493,6 +525,15 @@ func auto_activate_nearest(input_direction: int = -1) -> bool:
 		var metrics := Pursuit.ball_metrics(ball_motion.velocity_fixed)
 		selected = ControllerChoice.select(candidates,controlled_index,int(ordered[0]),int(ordered[1]),ball_pixels,input_direction,int(metrics.direction))
 		control_switch_reason = "original controller selection"
+		if v2_nearest_control and candidates[int(ordered[0])].active:
+			var nearest := int(ordered[0])
+			var current_distance := sqrt(float(candidates[controlled_index].distance_squared))
+			var nearest_distance := sqrt(float(candidates[nearest].distance_squared))
+			if not candidates[controlled_index].active or nearest_distance + NEAREST_MARGIN < current_distance:
+				selected = nearest
+			else:
+				selected = controlled_index
+			control_switch_reason = "v2 nearest to the ball"
 	if selected == controlled_index: return false
 	controlled_index = selected
 	movement = players[selected]

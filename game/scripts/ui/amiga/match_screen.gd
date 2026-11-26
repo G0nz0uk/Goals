@@ -129,6 +129,7 @@ func _t(section: String, i: int, fallback: String) -> String:
 
 
 func _process(delta: float) -> void:
+	super._process(delta)
 	if state != State.FIRE:
 		return
 	var before := fill
@@ -375,6 +376,11 @@ func _hit(p: Vector2) -> String:
 	return ""
 
 
+## PRESS FIRE TO START: fire anywhere, as in the original.
+func fire_anywhere() -> bool:
+	return state == State.FIRE
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var id := _hit(to_amiga(event.position))
@@ -498,3 +504,11 @@ func _press(id: String, step: int) -> void:
 		"side1":
 			_open_squad(1)
 	queue_redraw()
+
+
+## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	for a in _areas():
+		if a[1] == _hover:
+			return a[0]
+	return Rect2()

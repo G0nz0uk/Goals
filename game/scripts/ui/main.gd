@@ -45,6 +45,15 @@ func _ready() -> void:
 	_show(start)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
+			for p in OS.get_cmdline_user_args():
+				if p.begins_with("--press="):  # screenshots: a key/pad action first (pointer glide)
+					await get_tree().process_frame
+					var ev := InputEventAction.new()
+					ev.action = p.substr(8)
+					ev.pressed = true
+					Input.parse_input_event(ev)
+					for i in 60:
+						await get_tree().process_frame
 			for i in 20:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(a.substr(7))
@@ -115,7 +124,7 @@ func _show(screen_name: String) -> void:
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_screen)
 	_current = screen_name
-	_focus_first.call_deferred(_screen)
+	_focus_later(_screen)
 
 
 ## Main menu choices. Screens not rebuilt from the original yet open v2's equivalents.
@@ -215,6 +224,14 @@ func _replays() -> Control:
 	return page
 
 
+## A frame later: focusing straight away was lost when the old screen was freed, so pad users
+## had nothing focused on the extras and Options pages.
+func _focus_later(screen: Node) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(screen) and screen == _screen and get_viewport().gui_get_focus_owner() == null:
+		_focus_first(screen)
+
+
 ## Pad and keyboard users: focus the first usable control on each screen.
 func _focus_first(node: Node) -> void:
 	if not is_instance_valid(node):
@@ -228,9 +245,13 @@ func _focus_first(node: Node) -> void:
 			return
 
 
-## B on a pad (ui_cancel) goes back to the title from any menu screen.
+## B on a pad (ui_cancel) goes back to the title from any menu screen; F10 or Start/Back
+## toggles v2's extras page.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F10:
+	# F10, or Start / Back (View) on a pad: v2's extras page (v2 Options and more).
+	var extras_key: bool = event is InputEventKey and event.pressed and event.keycode == KEY_F10
+	var extras_pad: bool = event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_START, JOY_BUTTON_BACK]
+	if extras_key or extras_pad:
 		_show("extras" if _current == "title" else "title")
 		get_viewport().set_input_as_handled()
 		return

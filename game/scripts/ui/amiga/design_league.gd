@@ -184,3 +184,11 @@ func _move(action: String) -> void:
 	var i := posmod(order.find(at) + (1 if action == "ui_down" else -1), order.size())
 	_hover = order[i] if not order[i].begins_with("row") else "right" + order[i].trim_prefix("row")
 	queue_redraw()
+
+
+## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	for a in _areas():
+		if a[1] == _hover:
+			return a[0]
+	return Rect2()

@@ -202,3 +202,8 @@ func _done() -> void:
 		return
 	if _selected >= 0:
 		picked.emit("%s:%s" % [FILES[file_index][0], _originals[_selected].name])
+
+
+## The pointer rolls to the team chosen by keys or pad (AmigaScreen).
+func focus_rect() -> Rect2:
+	return _slot(_hover) if _hover >= 0 else Rect2()
