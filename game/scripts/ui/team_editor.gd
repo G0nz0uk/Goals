@@ -97,17 +97,18 @@ func _ready() -> void:
 
 	_grid = Tree.new()
 	_grid.size_flags_vertical = SIZE_EXPAND_FILL
-	_grid.columns = 4 + TeamFile.SKILLS.size()
+	_grid.columns = 4 + TeamFile.SKILLS.size() + LOOK_COLUMNS.size()
 	_grid.column_titles_visible = true
 	_grid.hide_root = true
 	var titles := ["Player", "Pos", "Shirt", "Role"]
 	for s in TeamFile.SKILLS:
 		titles.append(s.label)
+	for c in LOOK_COLUMNS:
+		titles.append(c[1])
 	for c in titles.size():
 		_grid.set_column_title(c, titles[c])
 		_grid.set_column_expand(c, c == 0)
-		if c > 0:
-			_grid.set_column_custom_minimum_width(c, 86)
+		_grid.set_column_custom_minimum_width(c, 150 if c == 0 else 76)
 	_grid.item_edited.connect(_cell_edited)
 	root.add_child(_grid)
 	_fill_grid()
@@ -145,6 +146,16 @@ func _button(parent: Node, text: String, action: Callable) -> void:
 	parent.add_child(b)
 
 
+## v2 look columns (TeamFile.Player.look): key, title, choices. Auto = picked from the name.
+const LOOK_COLUMNS := [
+	["skin", "Skin", "Auto,1 light,2,3,4,5 dark"],
+	["hair", "Hair", "Auto,Black,Dark brown,Brown,Blond,Ginger"],
+	["eyes", "Eyes", "Auto,Dark,Brown,Blue,Green"],
+	["tail", "Ponytail", "Auto,No,Yes"],
+]
+const LOOK_FIRST := 4 + 8
+
+
 func _fill_grid() -> void:
 	_grid.clear()
 	var root := _grid.create_item()
@@ -159,6 +170,15 @@ func _fill_grid() -> void:
 		_range(it, 3, p.role, 0, 11)
 		for s in 8:
 			_range(it, 4 + s, p.skills[s], 0, TeamFile.SKILL_MAX)
+		for c in LOOK_COLUMNS.size():
+			var key: String = LOOK_COLUMNS[c][0]
+			var v: Variant = p.look.get(key)
+			var shown := 0
+			if v is bool:
+				shown = 2 if v else 1
+			elif v != null:
+				shown = int(v) + 1
+			_range(it, LOOK_FIRST + c, shown, 0, LOOK_COLUMNS[c][2].count(","), LOOK_COLUMNS[c][2])
 
 
 func _range(it: TreeItem, col: int, value: int, lo: int, hi: int, options := "") -> void:
@@ -179,6 +199,13 @@ func _cell_edited() -> void:
 		1: p.position = int(it.get_range(1))
 		2: p.shirt = int(it.get_range(2))
 		3: p.role = int(it.get_range(3))
+		_ when col >= LOOK_FIRST:
+			var key: String = LOOK_COLUMNS[col - LOOK_FIRST][0]
+			var v := int(it.get_range(col))
+			if v == 0:
+				p.look.erase(key)
+			else:
+				p.look[key] = (v == 2) if key == "tail" else v - 1
 		_: p.skills[col - 4] = int(it.get_range(col))
 	_changed()
 

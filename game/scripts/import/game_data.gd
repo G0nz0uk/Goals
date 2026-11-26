@@ -16,7 +16,17 @@ func _ready() -> void:
 	load_cached()
 	# Pad A/B in menus (Settings.add_pad_menu_buttons); again when a pad is plugged in.
 	Settings.add_pad_menu_buttons()
-	Input.joy_connection_changed.connect(func(_d, _c): Settings.add_pad_menu_buttons())
+	# A method, disconnected on exit: a lambda here made Godot crash on quit (0xC0000005).
+	Input.joy_connection_changed.connect(_on_joy_changed)
+
+
+func _exit_tree() -> void:
+	if Input.joy_connection_changed.is_connected(_on_joy_changed):
+		Input.joy_connection_changed.disconnect(_on_joy_changed)
+
+
+func _on_joy_changed(_device: int, _connected: bool) -> void:
+	Settings.add_pad_menu_buttons()
 
 
 func ready_to_play() -> bool:

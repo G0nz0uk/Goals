@@ -23,12 +23,9 @@ static func get_font(style: Style) -> FontFile:
 	return _fonts[style]
 
 
-## A theme using the large silver font at 2x for menus.
+## The theme of v2's own pages (V2Theme: the original's fonts, panels and bevels).
 static func menu_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font = get_font(Style.BIG_SILVER)
-	t.default_font_size = 20
-	return t
+	return V2Theme.get_theme()
 
 
 static func build(fonts_dat: PackedByteArray, style: Style) -> FontFile:

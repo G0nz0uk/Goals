@@ -112,6 +112,7 @@ static func match_team_copy(side: int) -> TeamFile.Team:
 			q.role = p.role
 			q.skills = p.skills.duplicate()
 			q.pad = p.pad
+			q.look = p.look.duplicate()
 			c.players.append(q)
 		match_team[side] = c
 	return match_team[side]
@@ -179,6 +180,19 @@ static func image_for(v1_path: String) -> Image:
 	if stem == "ball" or stem == "shadow":
 		return AmigaSprites.decode_spr(OriginalBinary.file(stem + ".spr"))
 	return AmigaSprites.decode_sheet(OriginalBinary.file(stem + ".iff"))
+
+
+## The same player sheet with the kit in two colours that are never hair or skin, for finding
+## hair, eyes and hands (Looks): a kit with black in it (black stripes) otherwise looked like
+## hair, and blond hair coloured the stripes (owner, 26 Nov). Null for other sheets.
+static func mask_sheet(v1_path: String) -> Image:
+	var stem := v1_path.get_file().get_basename()
+	if stem.length() == 3 and stem[0] == "s" and stem[1] in "12" and stem[2] in "ab":
+		var kit := side_kit(int(stem[1]) - 1)
+		var style: int = mini(kit.style, 5) + 1 if not kit.is_empty() else int(stem[1])
+		return Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [style, stem[2]]),
+			Color8(0x20, 0x40, 0xf0), Color8(0xf0, 0x20, 0xf0))
+	return null
 
 
 ## Test-only: with "-- --v1-reference=<v1 game/assets/original dir>" JSON data is read from

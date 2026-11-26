@@ -118,9 +118,13 @@ func _show(screen_name: String) -> void:
 			menu.activated.connect(_main_menu_choice)
 			_screen = menu
 			screen_name = "title"
-	# Title and team select use the original font; data screens keep the system font.
+	# v2's own pages share V2Theme: menus in the original font; data screens (team editor,
+	# asset browser, import) in the same colours with the clearer system font.
 	if screen_name in ["extras", "teams", "options", "replays"]:
 		_screen.theme = GoalFont.menu_theme()
+		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	elif screen_name in ["browser", "import"] or screen_name.begins_with("edit:"):
+		_screen.theme = V2Theme.get_data_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_screen)
 	_current = screen_name

@@ -122,10 +122,17 @@ func _init() -> void:
 		var shut := 0
 		for f in 1000:
 			shut += int(Looks.blinking(lk, f))
-		_check(shut >= 12 and shut <= 28, "blinks: eyes shut %d of 1000 updates" % shut)
+		_check(shut >= 30 and shut <= 70, "blinks: eyes shut %d of 1000 updates" % shut)
 	var kp := AmigaSprites.decode_sheet(d1.read("keeper.iff"))
 	if kp:
-		var gl := Looks.gloves(kp)
+		var gl := Looks.gloves(kp, Looks.KEEP_SKIN["keeper"])
+		# Lying-flat dive hand (cell 90), forward-dive hands (cell 92) white; cell 92's face and
+		# the front-facing face of cell 127 (eyes in it) stay skin.
+		var white_at := func(p: Vector2i) -> bool: return gl.get_pixelv(p).is_equal_approx(Looks.GLOVE)
+		_check(white_at.call(Vector2i(160 + 9, 96 + 4)) and white_at.call(Vector2i(192 + 7, 96 + 5))
+			and not white_at.call(Vector2i(203, 103)) and not white_at.call(Vector2i(112 + 2, 144 + 5))
+			and not white_at.call(Vector2i(130, 159)) and not white_at.call(Vector2i(184, 158)),
+			"keeper gloves: dive hands white, faces and crouching knees kept")
 		var changed := 0
 		var bad := 0
 		for y in kp.get_height():
@@ -402,7 +409,9 @@ func _init() -> void:
 		for i in MatchFlow.SCORER_AFTER:
 			sf.before_tick(sm2)
 		scorer_seen.append([first, sf.message])
-	_check(scorer_seen[0] == ["GOAL! - PLAYER 1", "SCORER - D.FOUR"] and sf.scorers_text(0) == "D.FOUR(2) B.TWO(1)" and sf.scorers_text(1) == "",
+	var gmin := sf.goals.map(func(g): return sf.goal_minute(g))
+	var want_scorers: String = "D.FOUR (%d, %d)\nB.TWO (%d)" % [gmin[0], gmin[2], gmin[1]]
+	_check(scorer_seen[0] == ["GOAL! - PLAYER 1", "SCORER - D.FOUR"] and sf.scorers_text(0) == want_scorers and sf.scorers_text(1) == "",
 		"SCORER message after the goal; report scorers %s" % sf.scorers_text(0))
 	# Own goal (session 6): an away player's touch goes into the away goal. The bar names him
 	# with no OG; the report lists him under the home side as "NAME(1 OG)", in scoring order.
@@ -414,7 +423,9 @@ func _init() -> void:
 	sf.after_tick(sm2)
 	for i in MatchFlow.SCORER_AFTER:
 		sf.before_tick(sm2)
-	_check(sf.message == "SCORER - G.FERGUSON" and sf.scorers_text(0) == "D.FOUR(2) B.TWO(1)\nG.FERGUSON(1 OG)" and sf.scorers_text(1) == "",
+	gmin = sf.goals.map(func(g): return sf.goal_minute(g))
+	want_scorers = "D.FOUR (%d, %d)  B.TWO (%d)\nG.FERGUSON (%d OG)" % [gmin[0], gmin[2], gmin[1], gmin[3]]
+	_check(sf.message == "SCORER - G.FERGUSON" and sf.scorers_text(0) == want_scorers and sf.scorers_text(1) == "",
 		"own goal: bar %s, report %s" % [sf.message, sf.scorers_text(0).replace("\n", " / ")])
 	# After a goal (original goal event $18ec0): the ball goes to the centre, everyone runs back
 	# to his kick-off cell (no jump), then KICK_OFF_READY updates still before the kick-off.
@@ -486,6 +497,40 @@ func _init() -> void:
 		ko_kicks.append(Vector2(km2.ball_motion.velocity_fixed) / 65536.0)
 	_check(ko_kicks[0].x > 1.0 and ko_kicks[0].x < 2.0 and absf(ko_kicks[0].y) < 0.5 and ko_kicks[1].y < -4.0,
 		"kick-off: stick right taps it %s to the man beside him, no stick kicks it upfield %s" % ko_kicks)
+	# After a goal nobody plays the ball until the kick-off: attackers and the keeper right by
+	# the ball in the net leave it, and the ball drops on the centre spot and bounces.
+	var gf2 := MatchFlow.new(0)
+	gf2.scripted = true
+	var gm2: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	gf2.start(gm2, 1)
+	var gw := 0
+	while gf2.state != MatchFlow.State.PLAY and gw < 2000:
+		if gf2.before_tick(gm2):
+			gm2.tick(Vector2.ZERO, false)
+			gf2.after_tick(gm2)
+		gw += 1
+	gm2.ball = Vector2(456, -6)
+	gm2.ball_velocity = Vector2.ZERO
+	gm2.players[8].fixed_position = Vector2i(458, 6) * 65536
+	gm2.opponents.actors[3].movement.fixed_position = Vector2i(462, 5) * 65536
+	gm2.v2_boundary = {"status": 3, "exit_position": Vector2i(456, -1), "hit_timer": 0}
+	gm2.v2_events.append("goal")
+	gf2.after_tick(gm2)
+	var kick_before := gm2.last_kick_frame
+	var ball_still := true
+	var peak := 0
+	gw = 0
+	while gf2.state != MatchFlow.State.KICK_OFF and gw < 2000:
+		if gf2.before_tick(gm2):
+			gm2.tick(Vector2.ZERO, false)
+			gf2.after_tick(gm2)
+		if gf2.state == MatchFlow.State.GOAL and (gm2.ball.distance_to(Vector2(456, -6)) > 12.0 or gm2.last_kick_frame != kick_before):
+			ball_still = false
+		if gf2.state == MatchFlow.State.WALK_OUT:
+			peak = maxi(peak, gm2.ball_motion.height_fixed >> 16)
+		gw += 1
+	_check(ball_still and peak >= 20 and gm2.ball.round() == Vector2(456, 696),
+		"after a goal the ball stays in the net untouched, then drops on the centre spot (bounce %d px)" % peak)
 	# Fire on release ($1aeba): a tap kicks when let go, a long hold with the stick passes,
 	# a long hold without it keeps the ball.
 	var release_results := []
@@ -512,6 +557,64 @@ func _init() -> void:
 		release_results.append(what if not kicked_while_held else "kicked on press")
 	_check(release_results[0] == "shot" and release_results[1] == "pass" and release_results[2] == "kept",
 		"fire on release: tap %s, hold + stick %s, hold alone %s" % release_results)
+	# v2 pitch condition: a poor pitch's goalmouth mud slows a rolling ball; the same club gives
+	# the same pitch; a good pitch has no patches.
+	var PitchWear = load("res://scripts/match/v2_pitch.gd")
+	var poor = PitchWear.new()
+	poor.setup(2, "Test Town")
+	var again = PitchWear.new()
+	again.setup(2, "Test Town")
+	var good = PitchWear.new()
+	good.setup(0, "Test Town")
+	var rolled := []
+	for pw in [good, poor]:
+		var bm := OriginalBallMotion.new()
+		bm.position_fixed = Vector2i(456 << 16, 70 << 16)
+		bm.velocity_fixed = Vector2i(0, -(3 << 16))
+		for i in 25:
+			bm.tick()
+			pw.after_tick(bm)
+		rolled.append(70 - (bm.position_fixed.y >> 16))
+	_check(poor.mud_at(Vector2(456, 40)) > 100 and good.mud.count(0) == good.mud.size() and poor.mud == again.mud and poor.bumps == again.bumps
+		and rolled[1] < rolled[0], "pitch condition: goalmouth mud %d; ball rolled %d px on a good pitch, %d on a poor one" % [poor.mud_at(Vector2(456, 40)), rolled[0], rolled[1]])
+	# Headers and overhead kicks ($1a6f2): a tap with the ball 12+ high starts a header; the stick
+	# reversed against a direction held 3+ updates, ball 12+ high within 84 px, an overhead kick.
+	var air_results := []
+	for case in ["header", "overhead"]:
+		var hs: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		hs.opponents_enabled = false
+		hs.v2_release_fire = true
+		hs.v2_slide.enabled = true
+		var steps := [[Vector2.ZERO, false], [Vector2.ZERO, true], [Vector2.ZERO, false]] if case == "header" else [[Vector2.UP, false], [Vector2.UP, false], [Vector2.UP, false], [Vector2.UP, false], [Vector2.DOWN, false]]
+		for i in steps.size():
+			hs.ball_motion.position_fixed = hs.movement.fixed_position + Vector2i(0, -(6 << 16))
+			hs.ball_motion.velocity_fixed = Vector2i.ZERO
+			hs.ball_motion.height_fixed = 28 << 16
+			hs.ball_motion.vertical_velocity_fixed = 0
+			hs.tick(steps[i][0], steps[i][1])
+		var began: bool = hs.v2_slide.active() or hs.v2_slide.touched
+		var struck: bool = hs.v2_slide.touched
+		for i in 40:
+			hs.tick(Vector2.ZERO, false)
+			struck = struck or hs.v2_slide.touched
+		air_results.append("%s %s" % ["began" if began else "no start", "struck" if struck else "no contact"])
+	_check(air_results == ["began struck", "began struck"], "header: %s; overhead kick: %s" % air_results)
+	# Near goal the tap is the original's aimed shot ($1af84 -> $14cfa): at the open side of the
+	# goal, lifted from the distance, no aftertouch; far out the ordinary kick with 25 updates.
+	var ts: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	ts.opponents_enabled = false
+	ts.v2_release_fire = true
+	ts.movement.fixed_position = Vector2i(430 << 16, 80 << 16)
+	ts.ball_motion.position_fixed = Vector2i(430 << 16, 76 << 16)
+	ts.v2_tap_shot()
+	var near_v := ts.ball_motion.velocity_fixed
+	var near_lift := ts.ball_motion.vertical_velocity_fixed
+	var near_touch := ts.aftertouch.remaining
+	ts.movement.fixed_position = Vector2i(456 << 16, 400 << 16)
+	ts.ball_motion.position_fixed = Vector2i(456 << 16, 396 << 16)
+	ts.v2_tap_shot()
+	_check(near_v.y < 0 and near_v.x > 0 and near_lift > 0 and near_touch == 0 and ts.aftertouch.remaining == 25,
+		"tap near goal: aimed shot (%d, %d) lift %d, aftertouch %d; far out aftertouch %d" % [near_v.x >> 16, near_v.y >> 16, near_lift, near_touch, ts.aftertouch.remaining])
 	# Full time (session 6 frames 12200-12235): CONTINUE and MATCH REPORT only; half time has QUIT.
 	var ms: Control = load("res://scripts/ui/amiga/match_screen.gd").new()
 	ms.state = 2  # BREAK
@@ -796,16 +899,22 @@ func _test_team_edits() -> void:
 	edited.name = "Gunners"
 	edited.kit[0] = 1
 	edited.players[2].skills[0] = 200
+	edited.players[2].look = {"hair": 4, "tail": true}
 	Teams.save_team("english.tms", orig, edited)
 	Teams.reload()
 	var stored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Teams.EDITS))
 	var entry: Dictionary = stored.teams["english.tms:Arsenal"]
-	_check(entry.keys().size() == 3 and entry.players.keys() == ["2"] and entry.players["2"].keys() == ["skills"],
+	_check(entry.keys().size() == 3 and entry.players.keys() == ["2"] and entry.players["2"].has("skills") and entry.players["2"].has("look") and entry.players["2"].size() == 2,
 		"edits store only changed fields %s" % entry)
 	var again := Teams.find("english.tms:Arsenal")
 	_check(again.name == "Gunners" and again.kit[0] == 1 and again.players[2].skills[0] == 200 and again.players[3].skills == orig.players[3].skills,
 		"edits applied on load, found by original name")
 	_check(Teams.find("english.tms:Gunners") != null, "edited team found by new name")
+	var picked := Looks.look_for("x")
+	var set_look := Looks.with_set(picked, again.players[2].look)
+	_check(again.players[2].look == {"hair": 4, "tail": true} and set_look == Vector4i(picked.x, 4, picked.z, picked.w)
+		and Looks.clean({"skin": 99, "eyes": "blue", "tail": 1}) == {"skin": Looks.SKINS.size() - 1},
+		"player looks: stored in the edits, override the name's pick, bad values limited or dropped")
 	again.players[0].shirt = 2
 	_check(Teams.validate(again).size() > 0 and Teams.validate(orig).is_empty(), "squad validation flags a duplicate shirt")
 	var exported := TeamFile.decode(TeamFile.encode(Teams.load_file("english.tms")))

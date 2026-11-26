@@ -27,8 +27,13 @@ const DEFAULTS := {
 		# v2 presentation (owner, 25 Nov): screens over a match let it show through (1.0 = the
 		# original's black); keepers' white gloves; varied skin and hair; an fps readout.
 		"overlay_alpha": 0.6,
+		# The score bar's see-through level over the pitch (1.0 = the original's solid bar).
+		"bar_alpha": 0.5,
+		# The score display: "floating" (v2, like the Mega Drive version; owner, 26 Nov) or "bar"
+		# (the original's bottom bar).
+		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false,
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": true, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": true,
 		"home": "european.tms:Aberdeen", "away": "english.tms:Arsenal"},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.

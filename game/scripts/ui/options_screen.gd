@@ -16,142 +16,221 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true  # pad / keys: the page scrolls to the focused option
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED  # never sideways
 	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
 	add_child(scroll)
 	var root := VBoxContainer.new()
-	root.size_flags_horizontal = SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 8)
+	root.size_flags_horizontal = SIZE_SHRINK_CENTER | SIZE_EXPAND
+	root.custom_minimum_size = Vector2(COLUMN, 0)
+	root.add_theme_constant_override("separation", 14)
 	scroll.add_child(root)
-	_title(root, "Options")
+	var title := Label.new()
+	title.text = "Options"
+	title.theme_type_variation = "Title"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(title)
 
-	_title(root, "Display", 18)
-	_check(root, "Fullscreen", "display", "fullscreen")
-	_check(root, "V-sync (smooth frame pacing; off allows frame rates above the monitor's)", "display", "vsync")
+	var display := _section(root, "Display")
+	_check(display, "Fullscreen", "display", "fullscreen")
+	_check(display, "V-sync (smooth frame pacing; off allows frame rates above the monitor's)", "display", "vsync")
 	var fps_names := PackedStringArray()
 	for f in Settings.FPS_CHOICES:
 		fps_names.append("Unlimited" if f == 0 else "%d fps" % f)
-	_choice(root, "Frame-rate cap", fps_names, Settings.FPS_CHOICES.find(int(Settings.get_value("display", "max_fps"))),
+	_choice(display, "Frame-rate cap", fps_names, Settings.FPS_CHOICES.find(int(Settings.get_value("display", "max_fps"))),
 		func(i): Settings.set_value("display", "max_fps", Settings.FPS_CHOICES[i]); Settings.apply())
 
-	_title(root, "Match", 18)
-	_choice(root, "Clock", PackedStringArray(["Match time (0-90 minutes)", "Original (time left, real minutes)"]),
-		1 if Settings.get_value("match", "clock") == "original" else 0,
-		func(i): Settings.set_value("match", "clock", "original" if i == 1 else "match"))
-	_choice(root, "View", PackedStringArray(["Vertical (original)", "Horizontal (pitch across the screen)"]),
+	var rules := _section(root, "Match")
+	var lengths := PackedStringArray()
+	for n in MatchFlow.LENGTH_NAMES:
+		lengths.append(n + " min")
+	_choice(rules, "Match length", lengths, int(Settings.get_value("match", "length")),
+		func(i): Settings.set_value("match", "length", i))
+	_choice(rules, "Player selection (nearest: control goes to the man nearest the ball; original: keeps your man within 60 px)", PackedStringArray(["Nearest (v2)", "Original"]),
+		1 if Settings.get_value("match", "control") == "original" else 0,
+		func(i): Settings.set_value("match", "control", "original" if i == 1 else "nearest"))
+	_check(rules, "Wind (each match starts with a random wind, as the original's Wind On)", "match", "wind")
+	_check(rules, "Referee and wind affect play (original; off: no wind, fixed foul threshold)", "match", "conditions_in_play")
+	_check(rules, "Walk-out (teams walk out and line up before each half, as the original)", "match", "walk_out")
+
+	var screen := _section(root, "Match screen")
+	_choice(screen, "View", PackedStringArray(["Vertical (original)", "Horizontal"]),
 		1 if Settings.get_value("match", "view") == "horizontal" else 0,
 		func(i): Settings.set_value("match", "view", "horizontal" if i == 1 else "vertical"))
 	var zooms := [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 	var zoom_names := PackedStringArray()
 	for z in zooms:
 		zoom_names.append("%sx" % str(z))
-	_choice(root, "Default zoom", zoom_names, maxi(0, zooms.find(float(Settings.get_value("match", "zoom")))),
+	_choice(screen, "Default zoom", zoom_names, maxi(0, zooms.find(float(Settings.get_value("match", "zoom")))),
 		func(i): Settings.set_value("match", "zoom", zooms[i]))
-	_choice(root, "Look", PackedStringArray(["Smooth (interpolated, sub-pixel)", "Original (whole pixels, 50 Hz)"]),
+	_check(screen, "Auto zoom (zoom out for goal kicks and penalties: the original's Scale: Auto)", "match", "auto_zoom")
+	_choice(screen, "Look (smooth: interpolated, sub-pixel; original: whole pixels at 50 Hz)", PackedStringArray(["Smooth", "Original"]),
 		1 if Settings.get_value("match", "original_look") else 0,
 		func(i): Settings.set_value("match", "original_look", i == 1))
-	var lengths := PackedStringArray()
-	for n in MatchFlow.LENGTH_NAMES:
-		lengths.append(n + " min")
-	_choice(root, "Match length", lengths, int(Settings.get_value("match", "length")),
-		func(i): Settings.set_value("match", "length", i))
-	_choice(root, "Player selection", PackedStringArray(["Nearest to the ball (v2)", "Original (keeps your man within 60 px)"]),
-		1 if Settings.get_value("match", "control") == "original" else 0,
-		func(i): Settings.set_value("match", "control", "original" if i == 1 else "nearest"))
-	_check(root, "Wind (each match starts with a random wind, as the original's Wind On)", "match", "wind")
-	_check(root, "Referee and wind affect play (original; off: no wind, fixed foul threshold)", "match", "conditions_in_play")
-	_check(root, "Zoom out for goal kicks and penalties (the original's Scale: Auto)", "match", "auto_zoom")
-	_check(root, "Teams walk out and line up before each half (as the original)", "match", "walk_out")
+	_choice(screen, "Clock", PackedStringArray(["Match time (0-90)", "Original (time left)"]),
+		1 if Settings.get_value("match", "clock") == "original" else 0,
+		func(i): Settings.set_value("match", "clock", "original" if i == 1 else "match"))
+	_choice(screen, "Score display (floating: no bar, like the Mega Drive version)", PackedStringArray(["Floating", "Bar (original)"]),
+		1 if Settings.get_value("match", "hud") == "bar" else 0,
+		func(i): Settings.set_value("match", "hud", "bar" if i == 1 else "floating"))
+	var bars := [1.0, 0.75, 0.5, 0.3]
+	_choice(screen, "Score bar", PackedStringArray(["Solid (original)", "Dark", "See-through", "Light"]),
+		maxi(0, bars.find(snappedf(float(Settings.get_value("match", "bar_alpha")), 0.01))),
+		func(i): Settings.set_value("match", "bar_alpha", bars[i]))
 	var radar_sizes := [1.0, 1.5, 2.0, 2.5]
-	_choice(root, "Radar size (R or right-stick click in a match)", PackedStringArray(["1x (original)", "1.5x", "2x", "2.5x"]),
+	_choice(screen, "Radar size (in a match: R, pad Start or right-stick click)", PackedStringArray(["1x (original)", "1.5x", "2x", "2.5x"]),
 		maxi(0, radar_sizes.find(float(Settings.get_value("match", "radar_size")))),
 		func(i): Settings.set_value("match", "radar_size", radar_sizes[i]))
 	var alphas := [1.0, 0.8, 0.6, 0.4]
-	_choice(root, "Half/full-time screen backdrop", PackedStringArray(["Black (original)", "Dark", "See-through", "Light"]),
+	_choice(screen, "Half/full-time backdrop", PackedStringArray(["Black (original)", "Dark", "See-through", "Light"]),
 		maxi(0, alphas.find(snappedf(float(Settings.get_value("match", "overlay_alpha")), 0.01))),
 		func(i): Settings.set_value("match", "overlay_alpha", alphas[i]))
-	_check(root, "Keepers wear white gloves (v2)", "match", "keeper_gloves")
-	_check(root, "Varied skin, hair and eye colours, and blinking (v2; the original's players all look alike)", "match", "varied_looks")
-	_check(root, "Show frames per second in matches", "match", "show_fps")
+	_check(screen, "Shirt number under your player (v2, after the Mega Drive version)", "match", "player_marker")
+	_check(screen, "Show frames per second", "match", "show_fps")
 
-	_title(root, "Sound", 18)
-	var vol_row := HBoxContainer.new()
-	root.add_child(vol_row)
-	var vl := Label.new()
-	vl.text = "Volume"
-	vl.custom_minimum_size = Vector2(220, 0)
-	vol_row.add_child(vl)
+	var looks := _section(root, "Players and ball (v2)")
+	_check(looks, "Varied looks (skin, hair and eye colours, and blinking; the original's players all look alike)", "match", "varied_looks")
+	_check(looks, "Keeper gloves (keepers wear white gloves)", "match", "keeper_gloves")
+	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
+	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
+	_check(rules, "Pitch condition (v2: smaller clubs' pitches are worn or poor, with mud that holds the ball up and bumps that knock it off line)", "match", "pitch_wear")
+	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
+
+	var sound := _section(root, "Sound")
+	var vol_row := _row(sound, "Volume", "")
 	var vol := HSlider.new()
 	vol.min_value = 0
 	vol.max_value = 1
 	vol.step = 0.05
 	vol.value = float(Settings.get_value("sound", "volume"))
-	vol.custom_minimum_size = Vector2(300, 0)
+	vol.custom_minimum_size = Vector2(CONTROL_WIDTH, 24)
+	vol.size_flags_vertical = SIZE_SHRINK_CENTER
 	vol.value_changed.connect(func(v): Settings.set_value("sound", "volume", v); Settings.apply())
 	vol_row.add_child(vol)
 
-	_title(root, "Controls", 18)
+	var controls := _section(root, "Controls")
 	var info := Label.new()
-	info.text = "Built in: WASD or arrows to move, K or Space for fire. Add your own keys below (click, then press a key; Backspace clears)."
+	info.text = "Built in: WASD or arrows to move, K or Space for fire. Add your own keys below: choose one, then press a key (Backspace clears)."
+	info.theme_type_variation = "Note"
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(info)
+	controls.add_child(info)
 	for a in KEY_ACTIONS:
-		var row := HBoxContainer.new()
-		root.add_child(row)
-		var l := Label.new()
-		l.text = a[1]
-		l.custom_minimum_size = Vector2(220, 0)
-		row.add_child(l)
+		var row := _row(controls, a[1], "")
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 0)
+		b.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
 		b.pressed.connect(func(): _waiting_key = a[0]; _waiting_pad = false; _refresh())
 		row.add_child(b)
 		_key_buttons[a[0]] = b
 	var pad_row := HBoxContainer.new()
-	root.add_child(pad_row)
+	pad_row.add_theme_constant_override("separation", 16)
+	controls.add_child(pad_row)
 	_pad_label = Label.new()
-	_pad_label.custom_minimum_size = Vector2(520, 0)
+	_pad_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	_pad_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pad_row.add_child(_pad_label)
 	var pad_button := Button.new()
-	pad_button.text = "Set pad fire button"
+	pad_button.text = "Set pad fire"
+	pad_button.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	pad_button.size_flags_vertical = SIZE_SHRINK_BEGIN
 	pad_button.pressed.connect(func(): _waiting_pad = true; _waiting_key = ""; _refresh())
 	pad_row.add_child(pad_button)
 
 	_status = Label.new()
+	_status.theme_type_variation = "Note"
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_status)
 	var back_button := Button.new()
 	back_button.text = "Back"
+	back_button.custom_minimum_size = Vector2(240, 0)
+	back_button.size_flags_horizontal = SIZE_SHRINK_CENTER
 	back_button.pressed.connect(func(): back.emit())
 	root.add_child(back_button)
-	Input.joy_connection_changed.connect(func(_d, _c): _refresh())
+	Input.joy_connection_changed.connect(_on_joy_changed)
+	tree_exiting.connect(func() -> void:
+		if Input.joy_connection_changed.is_connected(_on_joy_changed):
+			Input.joy_connection_changed.disconnect(_on_joy_changed))
 	_refresh()
 
 
-func _title(parent: Node, text: String, size := 28) -> void:
+const COLUMN := 900             # the page's width: readable lines; the scroll never goes sideways
+const CONTROL_WIDTH := 330      # every control in one column on the right
+
+
+func _on_joy_changed(_device: int, _connected: bool) -> void:
+	_refresh()
+
+
+## A green bevelled panel with an orange heading; returns the box its rows go in.
+func _section(parent: Node, heading: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	var h := Label.new()
+	h.text = heading
+	h.theme_type_variation = "Heading"
+	box.add_child(h)
+	return box
+
+
+## "Name (explanation)" or "Name: explanation" -> [name, explanation].
+func _split(text: String) -> PackedStringArray:
+	var paren := text.find(" (")
+	var colon := text.find(": ")
+	if paren >= 0 and (colon < 0 or paren < colon) and text.ends_with(")"):
+		return PackedStringArray([text.left(paren), text.substr(paren + 2, text.length() - paren - 3)])
+	if colon >= 0:
+		return PackedStringArray([text.left(colon), text.substr(colon + 2)])
+	return PackedStringArray([text, ""])
+
+
+## A row: the name, with a note under it in the small font, on the left; the caller adds the
+## control on the right.
+func _row(parent: Node, name_text: String, note: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	parent.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 2)
+	row.add_child(words)
 	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	parent.add_child(l)
+	l.text = name_text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(l)
+	if note != "":
+		var n := Label.new()
+		n.text = note
+		n.theme_type_variation = "Note"
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(n)
+	return row
 
 
 func _check(parent: Node, text: String, section: String, key: String) -> void:
+	var parts := _split(text)
+	var row := _row(parent, parts[0], parts[1])
 	var c := CheckBox.new()
-	c.text = text
-	c.button_pressed = bool(Settings.get_value(section, key))
-	c.toggled.connect(func(on): Settings.set_value(section, key, on); Settings.apply())
-	parent.add_child(c)
+	var on := bool(Settings.get_value(section, key))
+	c.text = "On" if on else "Off"
+	c.button_pressed = on
+	c.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	c.size_flags_vertical = SIZE_SHRINK_BEGIN
+	c.toggled.connect(func(now): c.text = "On" if now else "Off"; Settings.set_value(section, key, now); Settings.apply())
+	row.add_child(c)
 
 
 func _choice(parent: Node, text: String, items: PackedStringArray, selected: int, on_pick: Callable) -> void:
-	var row := HBoxContainer.new()
-	parent.add_child(row)
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(220, 0)
-	row.add_child(l)
+	var parts := _split(text)
+	var row := _row(parent, parts[0], parts[1])
 	var o := OptionButton.new()
 	for it in items:
 		o.add_item(it)
 	o.select(clampi(selected, 0, items.size() - 1))
+	o.fit_to_longest_item = false
+	o.clip_text = true
+	o.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	o.size_flags_vertical = SIZE_SHRINK_BEGIN
 	o.item_selected.connect(on_pick)
 	row.add_child(o)
 

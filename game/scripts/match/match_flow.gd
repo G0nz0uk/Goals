@@ -45,9 +45,13 @@ const REPLAY_AFTER := 60
 ## 866-896 and 1872-1898, measured; unverified), whether or not the ball has been kicked.
 const KICK_OFF_MESSAGE := 185
 const OUT_PAUSE := 60            # v2: 1.2 s before a restart
-const HALF_PAUSE := 150
-## v2: ticks the HALF TIME / FULL TIME message shows before the match screen opens.
-const SCREEN_AFTER := 100
+## Half and full time (session 7 frames 2340-2386): "HALF TIME", every player jogs off to the
+## tunnel on the left at the halfway line with the camera there (about 4.6 s), a short black,
+## then the match screen. v2 opens the screen over the pitch after the walk-off (owner likes it
+## over the pitch). Measured, unverified: the walk-off length.
+const WALK_OFF := 230
+const SCREEN_AFTER := WALK_OFF
+const HALF_PAUSE := WALK_OFF + 50  # scripted runs (no screen): the second half starts after this
 
 enum State { PLAY, GOAL, OUT, HALF_TIME, FULL_TIME, KICK_OFF, CORNER, GOAL_KICK, THROW_IN, FOUL, FREE_KICK, PENALTY, WALK_OUT }
 
@@ -205,12 +209,16 @@ func before_tick(model: GoalSimulation) -> bool:
 	match state:
 		State.FULL_TIME:
 			_break_ticks += 1
+			if _break_ticks <= WALK_OFF:
+				_walk_off_tick(model)
 			return false
 		State.KICK_OFF:
 			_count_message()
 			_kick_off_tick(model)
 			return false  # the clock waits for the kick (OriginalKickoffEvent clears clock_enabled)
 		State.HALF_TIME:
+			if HALF_PAUSE - _timer < WALK_OFF:
+				_walk_off_tick(model)
 			if hold_for_screen and not _screen_done and HALF_PAUSE - _timer >= SCREEN_AFTER:
 				return false  # the match screen is up
 			_timer -= 1
@@ -225,6 +233,8 @@ func before_tick(model: GoalSimulation) -> bool:
 			return false
 		State.GOAL, State.OUT:
 			_timer -= 1
+			if state == State.GOAL:
+				_goal_hold(model)
 			if state == State.GOAL and _timer == CELEBRATE - SCORER_AFTER and not goals.is_empty() and int(goals[-1].scorer) >= 0:
 				message = "SCORER - %s" % _player_name(int(goals[-1].get("scorer_side", goals[-1].side)), int(goals[-1].scorer))
 			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT and auto_replay:
@@ -561,6 +571,7 @@ func after_tick(model: GoalSimulation) -> void:
 		return
 	if state == State.GOAL:
 		_celebrate_tick(model)
+		_goal_return(model)
 	if state != State.PLAY:
 		return
 	if "foul" in events:
@@ -575,6 +586,7 @@ func after_tick(model: GoalSimulation) -> void:
 		var side := 0 if int(model.v2_boundary.status) == 3 else 1
 		score[side] += 1
 		kicking_team = 1 - side  # the side that conceded kicks off
+		_init_walk_targets(model)  # everyone heads back to these during the goal (_goal_return)
 		# The scorer: the last player on the ball. If he's on the other side it's an own goal:
 		# the bar still says "SCORER - NAME" (no OG) and the report lists him under the side
 		# that got the goal as "NAME(1 OG)" (session 6, Ferguson's own goal; report frame 12214).
@@ -617,6 +629,11 @@ func _return_to_places(model: GoalSimulation, after_goal := false) -> void:
 	message = ""
 	_celebration = {}
 	_dead_ball(model, Vector2(456, 696))
+	if after_goal:
+		# The goal event's "centre" step drops the ball on the spot from 32 px up ($18ec0:
+		# height 32 << 16, no velocity), so it bounces there while the teams walk back (also
+		# seen in the Mega Drive version; owner, 26 Nov).
+		model.ball_motion.height_fixed = 32 << 16
 	_init_walk_targets(model)
 	_walk = {"phase": "places", "timer": 0, "ticks": 0, "after_goal": after_goal}
 
@@ -658,6 +675,8 @@ var _walk_targets := {}
 
 func _walk_out_tick(model: GoalSimulation) -> void:
 	_walk.ticks += 1
+	if _walk.get("after_goal", false):
+		model.ball_motion.tick()  # the dropped ball bounces on the centre spot
 	var settled := true
 	for p in _everyone(model):
 		var side: int = p[0]
@@ -740,8 +759,41 @@ func _places_step(m: OriginalLocomotion, delta: Vector2i) -> Vector2i:
 	return Vector2i(clampi(int(d * 3.0), 48, m.maximum_speed), direction)
 
 
+## Half and full time: everyone jogs off to the tunnel (left of the halfway line), in his
+## walk-out row, and stops once off the pitch.
+func _walk_off_tick(model: GoalSimulation) -> void:
+	if model == null:
+		return
+	for p in _everyone(model):
+		var side: int = p[0]
+		var slot: int = p[1]
+		var m: OriginalLocomotion = p[2]
+		if sent_off(side).has(slot):
+			continue
+		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
+		var target := Vector2i(-24 - slot * 3, WALK_ROWS[side])
+		var delta := target - here
+		var speed := WALK_SPEED if delta.length_squared() > 64 else 0
+		var direction := OriginalBallControl.direction_sector(delta) if speed != 0 else m.direction
+		if p[3] != null:
+			m.tick(Vector2(OriginalLocomotion.VECTORS[direction]) / 1000.0, speed == 0, speed)
+			p[3].pose = m.pose
+			p[3].anchor = Vector2i(8, 17)
+			p[3].desired_direction = direction
+		else:
+			m.tick_direction(direction, speed)
+
+
 ## Where the camera looks during the walk-out (the tunnel side), or null.
 func camera_focus() -> Variant:
+	# From the scorer's credit ("SCORER - NAME") the camera follows him celebrating: the goal
+	# event's "credit" step sets focus_player ($18ec0); the Mega Drive version does the same
+	# (owner's recording, 26 Nov).
+	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE - SCORER_AFTER:
+		var m: OriginalLocomotion = _celebration.movement
+		return Vector2i(m.position_pixels().round())
+	if state in [State.HALF_TIME, State.FULL_TIME]:
+		return Vector2i(96, 696)  # the walk-off: the tunnel side
 	if state == State.WALK_OUT and _walk.get("phase", "") in ["in", "lined_up"]:
 		return Vector2i(96, 696)
 	return null
@@ -761,7 +813,7 @@ func _track_toucher(model: GoalSimulation) -> void:
 		last_toucher = [1, 0]
 	if model.v2_keeper.holds_ball():
 		last_toucher = [0, 0]
-	if model.v2_slide.active() and model.v2_slide.aerial.last_contact:
+	if (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched:
 		last_toucher = [0, model.players.find(model.v2_slide.movement) + 1]
 
 
@@ -770,22 +822,34 @@ func _track_toucher(model: GoalSimulation) -> void:
 ## Own goals go under the side that got them as "NAME(1 OG)" (session 6 frame 12214:
 ## "G.FERGUSON(1 OG) L.RICHARDSON(1) E.JESS(5)"). Unverified: "(2 OG)" for two own goals.
 func scorers_text(side: int) -> String:
+	# v2 (owner, 26 Nov): the minute of each goal, "S.BOOTH (34)", "K.CAMPBELL (12, 40)",
+	# "A.MCLEISH (44 OG)"; the original shows each scorer's count, "S.BOOTH(1)". One scorer a
+	# line while they fit the box's two lines, else two a line.
 	var order: Array = []
-	var counts := {}
+	var minutes := {}
 	for g in goals:
 		if int(g.side) != side or int(g.get("scorer", -1)) < 0:
 			continue
 		var from := int(g.get("scorer_side", side))
 		var key := [from, _player_name(from, int(g.scorer))]
-		if not counts.has(key):
+		if not minutes.has(key):
 			order.append(key)
-			counts[key] = 0
-		counts[key] += 1
+			minutes[key] = []
+		minutes[key].append(str(goal_minute(g)))
+	var entries := order.map(func(k): return "%s (%s%s)" % [k[1], ", ".join(minutes[k]), "" if k[0] == side else " OG"])
+	if entries.size() <= 2:
+		return "\n".join(entries)
 	var lines := []
-	for i in range(0, order.size(), 2):
-		var pair := order.slice(i, i + 2).map(func(k): return "%s(%d%s)" % [k[1], counts[k], "" if k[0] == side else " OG"])
-		lines.append(" ".join(pair))
+	for i in range(0, entries.size(), 2):
+		lines.append("  ".join(entries.slice(i, i + 2)))
 	return "\n".join(lines)
+
+
+## The football minute of a goal (1-45 in the first half, 46-90 in the second), from the
+## updates played in its half.
+func goal_minute(g: Dictionary) -> int:
+	var played := clampi(int(g.get("elapsed", 0)), 0, duration)
+	return mini(played * 45 / maxi(duration, 1) + 1, 45) + (45 if int(g.get("half", 1)) == 2 else 0)
 
 
 ## Which restart, for whom, and where. team 0 = home (human, attacks the top goal), 1 = away.
@@ -1623,6 +1687,67 @@ func _start_celebration(model: GoalSimulation, side: int, scorer_side: int, scor
 	_celebration_rng = (goals.size() * 7919 + int(clock.elapsed_counter)) & 0xffff
 	_celebration = {"movement": m, "mode": "choose", "timer": 0, "kind": 0, "phase": 0,
 		"anchor": Vector2i(8, 21)}
+
+
+## After a goal nobody plays the ball until the kick-off, and everyone but the celebrating
+## scorer heads back to his kick-off cell (the original's goal event sets team states 5/6 at
+## once, $18ec0; owner, 26 Nov: players ran into the net and kicked the ball). The simulation
+## still runs the ball and keepers; v2 holds every outfield player's touch with a cooldown and
+## replaces the AI's move with its own walk back (_places_step) after each update.
+var _goal_saved: Array = []
+var _goal_ball: Array = []
+
+
+func _goal_hold(model: GoalSimulation) -> void:
+	if model == null:
+		return
+	model.has_ball = false
+	model.trapped = false
+	model.passing_target = -1
+	model.contact_cooldown = maxi(model.contact_cooldown, 2)
+	for i in model.player_contact_cooldowns.size():
+		model.player_contact_cooldowns[i] = maxi(int(model.player_contact_cooldowns[i]), 2)
+	for a in model.opponents.actors:
+		a.cooldown = maxi(a.cooldown, 2)
+	var b := model.ball_motion
+	_goal_ball = [b.position_fixed, b.velocity_fixed, b.height_fixed, b.vertical_velocity_fixed, model.last_kick_frame]
+	_goal_saved = []
+	for p in _everyone(model):
+		var m: OriginalLocomotion = p[2]
+		if p[3] != null or (not _celebration.is_empty() and m == _celebration.movement):
+			continue  # keepers play on; the scorer celebrates
+		_goal_saved.append([m, m.fixed_position, m.speed_fixed, m.direction, m.phase, m.pose, m.turn_delay])
+
+
+func _goal_return(model: GoalSimulation) -> void:
+	for saved in _goal_saved:
+		var m: OriginalLocomotion = saved[0]
+		m.fixed_position = saved[1]
+		m.speed_fixed = saved[2]
+		m.direction = saved[3]
+		m.phase = saved[4]
+		m.pose = saved[5]
+		m.turn_delay = saved[6]
+		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
+		var step := _places_step(m, _walk_targets.get(m, here) - here)
+		m.tick_direction(step.y, step.x)
+	_goal_saved = []
+	# Keepers don't play the ball either (the goal event gives them $1a31e, not their
+	# goalkeeping): if one took it this update, put the ball back and give him a fresh actor.
+	if not _goal_ball.is_empty() and (model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball() or model.last_kick_frame != int(_goal_ball[4])):
+		var b := model.ball_motion
+		b.position_fixed = _goal_ball[0]
+		b.velocity_fixed = _goal_ball[1]
+		b.height_fixed = _goal_ball[2]
+		b.vertical_velocity_fixed = _goal_ball[3]
+		model.last_kick_frame = int(_goal_ball[4])
+		for which in ["opposing_keeper", "v2_keeper"]:
+			var old: OriginalKeeperActor = model.get(which)
+			if old.holds_ball():
+				var fresh := OriginalKeeperActor.new(0 if which == "opposing_keeper" else 1)
+				fresh.movement = old.movement
+				model.set(which, fresh)
+	_goal_ball = []
 
 
 ## v2's stand-in for the original's random number ($21cc2): a small LCG, deterministic per goal.

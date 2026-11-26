@@ -57,6 +57,9 @@ class Player:
 	var role := 0
 	var skills := PackedByteArray()
 	var pad := 0
+	## v2 only (not in the .tms format): the player's look, {"skin", "hair", "eyes": indices into
+	## Looks.SKINS/HAIRS/EYES, "tail": bool}. Missing keys are picked from his name (Looks).
+	var look := {}
 
 
 class Team:

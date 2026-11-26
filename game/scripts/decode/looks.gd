@@ -28,20 +28,57 @@ const HAIRS := [Color8(0, 0, 0), Color8(0x44, 0x22, 0x11), Color8(0x77, 0x44, 0x
 const EYES := [Color8(0, 0, 0), Color8(0x66, 0x33, 0x11), Color8(0x33, 0x66, 0xcc), Color8(0x44, 0x88, 0x44)]
 const GLOVE := Color8(0xee, 0xee, 0xee)
 const CELL := Vector2i(16, 24)
+## Largest hand patch: in forward dives both hands touch and make one patch of 11 pixels.
+const HAND_MAX := 12
+## Skin patches the rule would take for hands but aren't (sheet pixels, one inside each patch):
+## keeper.iff cell 92's face (beside its eyes, not joined to the hair) and the bare knees of
+## the sideways dives in cells 98 and 108, both knees of the front-on crouch (cells 128-131,
+## the keeper's ready pose: owner saw white legs) and of cell 146. Checked by eye on the rendered
+## sheets (26 Nov).
+const KEEP_SKIN := {"keeper": [Vector2i(203, 103), Vector2i(294, 103), Vector2i(134, 127),
+	Vector2i(130, 159), Vector2i(137, 159), Vector2i(148, 158), Vector2i(153, 158),
+	Vector2i(162, 159), Vector2i(169, 159), Vector2i(179, 158), Vector2i(184, 158), Vector2i(103, 180)]}
 
 
 ## A player's look from his name: (skin, hair, eyes, blink offset). Lighter skins and darker
-## hair are the most common; darker skins get dark eyes. The mix is v2's choice.
+## hair are the most common; ginger hair (HAIRS[4]) is rare (owner, 26 Nov); the two darkest
+## skins always have black hair and dark eyes. The mix is v2's choice.
 static func look_for(player_name: String) -> Vector4i:
 	var h := player_name.hash() & 0x7fffffff
 	var h2 := ("eyes:" + player_name).hash() & 0x7fffffff
 	var skin := _pick(h & 0xffff, [5, 3, 2, 2, 1])
+	var hair := 0 if skin >= 3 else _pick(h >> 16, [12, 10, 6, 4, 1])
 	var eye_weights := [4, 4, 3, 2] if skin < 2 else [3, 5, 0, 0]
-	return Vector4i(skin, _pick(h >> 16, [5, 4, 3, 2, 1]), _pick(h2 & 0xffff, eye_weights), h2 >> 16)
+	return Vector4i(skin, hair, _pick(h2 & 0xffff, eye_weights), h2 >> 16)
 
 
-## Blinking: eyes shut for BLINK updates every 150-249 updates, each player at his own time.
-const BLINK := 4
+
+## A look set in the team editor or a data pack ({"skin", "hair", "eyes", "tail"}; see
+## TeamFile.Player.look), checked and limited to the known colours; unknown keys are dropped.
+static func clean(look: Dictionary) -> Dictionary:
+	var out := {}
+	for key in [["skin", SKINS.size()], ["hair", HAIRS.size()], ["eyes", EYES.size()]]:
+		if look.has(key[0]) and (look[key[0]] is int or look[key[0]] is float):
+			out[key[0]] = clampi(int(look[key[0]]), 0, key[1] - 1)
+	if look.has("tail") and look.tail is bool:
+		out.tail = look.tail
+	return out
+
+
+## The name's look with the set fields of `look` (clean()) in place of the picked ones.
+static func with_set(picked: Vector4i, look: Dictionary) -> Vector4i:
+	return Vector4i(int(look.get("skin", picked.x)), int(look.get("hair", picked.y)), int(look.get("eyes", picked.z)), picked.w)
+
+
+## About one player in eight has a ponytail (owner, 26 Nov), drawn in his hair colour behind
+## his head (MatchView).
+static func ponytail(player_name: String) -> bool:
+	return (("tail:" + player_name).hash() & 0x7fffffff) % 8 == 0
+
+
+## Blinking: eyes shut for BLINK updates (about 0.15 s, a real blink; 4 was too quick to
+## notice) every 150-249 updates, each player at his own time.
+const BLINK := 8
 static func blinking(look: Vector4i, frame: int) -> bool:
 	var period := 150 + look.w % 100
 	return (frame + look.w) % period < BLINK
@@ -125,8 +162,13 @@ static func recolour(img: Image, mask: PackedByteArray, skin: Color, hair: Color
 	return Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d)
 
 
-## Keeper sheet with white gloves: small skin patches (6 pixels or fewer) that touch no black.
-static func gloves(img: Image) -> Image:
+## Keeper sheet with white gloves. Keeper frames have black hair, outlines and shorts, and the
+## hands touch the outline, so: the head is the black patch holding the frame's topmost black
+## pixel, the shorts are the row (lower two thirds) with the most black; a hand is a skin patch
+## of 8 pixels or fewer, ending above the shorts (knees are below), that isn't the face. The
+## face touches the head within its width and below its top; in dives the hands reach over or
+## past the head and touch it too, but outside its width or above it (owner saw pink hands).
+static func gloves(img: Image, keep_skin: Array = []) -> Image:
 	var d := _rgba(img)
 	var w := img.get_width()
 	var skins := _colour_mask(d, SKIN)
@@ -134,6 +176,31 @@ static func gloves(img: Image) -> Image:
 	for cy in img.get_height() / CELL.y:
 		for cx in w / CELL.x:
 			var cell := Rect2i(cx * CELL.x, cy * CELL.y, CELL.x, CELL.y)
+			var head := {}
+			var top := -1
+			for y in range(cell.position.y, cell.end.y):
+				for x in range(cell.position.x, cell.end.x):
+					if top < 0 and black[y * w + x]:
+						top = y * w + x
+			if top < 0:
+				continue
+			var head_box := Rect2i()
+			for i in _patch(black, w, top, cell, {}):
+				head[i] = true
+				var hp := Vector2i(i % w, i / w)
+				head_box = Rect2i(hp, Vector2i.ONE) if not head_box.has_area() else head_box.expand(hp).expand(hp + Vector2i.ONE)
+			var shorts_row := -1
+			var most := 0
+			for y in range(cell.position.y + CELL.y / 3, cell.end.y):
+				var n := 0
+				for x in range(cell.position.x, cell.end.x):
+					if black[y * w + x] and not head.has(y * w + x):
+						n += 1
+				if n > most:
+					most = n
+					shorts_row = y
+			if shorts_row < 0:
+				shorts_row = cell.end.y  # lying-flat dives: the hands' half has no shorts
 			var seen := {}
 			for y in range(cell.position.y, cell.end.y):
 				for x in range(cell.position.x, cell.end.x):
@@ -141,17 +208,45 @@ static func gloves(img: Image) -> Image:
 					if not skins[start] or seen.has(start):
 						continue
 					var comp := _patch(skins, w, start, cell, seen)
-					if comp.size() > 6:
+					if comp.size() > HAND_MAX:
 						continue
-					var touches_black := false
+					var by_head := false
+					var bottom := 0
+					var patch_top := 1 << 30
+					var sum_x := 0
 					for i in comp:
+						bottom = maxi(bottom, i / w)
+						patch_top = mini(patch_top, i / w)
+						sum_x += i % w
 						for q in _neighbours(i, w, cell):
-							if black[q]:
-								touches_black = true
-					if not touches_black:
+							if head.has(q):
+								by_head = true
+					var mid_x := float(sum_x) / comp.size()
+					var kept := false
+					for p in keep_skin:
+						if (p.y * w + p.x) in comp:
+							kept = true
+					if kept or _has_eyes(comp, black, w):
+						continue
+					var face := by_head and mid_x >= head_box.position.x and mid_x < head_box.end.x and patch_top > head_box.position.y
+					if not face and bottom < shorts_row:
 						for i in comp:
 							_put(d, i, GLOVE)
 	return Image.create_from_data(w, img.get_height(), false, Image.FORMAT_RGBA8, d)
+
+
+## A face seen from the front: in some row, black (eyes) with this patch's skin on both sides.
+static func _has_eyes(comp: PackedInt32Array, black: PackedByteArray, w: int) -> bool:
+	var mine := {}
+	for i in comp:
+		mine[i] = true
+	for i in comp:
+		var j := i + 1
+		while j % w != 0 and black[j]:
+			j += 1
+		if j > i + 1 and j % w != 0 and mine.has(j):
+			return true
+	return false
 
 
 static func _rgba(img: Image) -> PackedByteArray:

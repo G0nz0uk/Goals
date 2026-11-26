@@ -30,7 +30,7 @@ func _ready() -> void:
 	add_child(root)
 	var title := Label.new()
 	title.text = "Choose teams"
-	title.add_theme_font_size_override("font_size", 28)
+	title.theme_type_variation = "Title"
 	root.add_child(title)
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = SIZE_EXPAND_FILL
@@ -61,16 +61,20 @@ func _ready() -> void:
 	var note := Label.new()
 	note.text = "Kits, names and player abilities come from the team files on your disks. Each side's starting XI is shirts 1-11; speeds use the original formula at match speed 250."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.modulate = Color(1, 1, 1, 0.7)
+	note.theme_type_variation = "Note"
 	root.add_child(note)
 	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 16)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(buttons)
 	var back_button := Button.new()
 	back_button.text = "Back"
+	back_button.custom_minimum_size = Vector2(220, 0)
 	back_button.pressed.connect(func(): back.emit())
 	buttons.add_child(back_button)
 	var play := Button.new()
 	play.text = "Kick off"
+	play.custom_minimum_size = Vector2(220, 0)
 	play.pressed.connect(_play)
 	buttons.add_child(play)
 	_preselect(0, OriginalAssets.side_spec(0))

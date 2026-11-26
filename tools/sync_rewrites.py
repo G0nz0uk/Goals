@@ -21,6 +21,7 @@ LAB_EDGES = '''\tball_motion.tick()
 LAB_EDGES_WITH_GOAL_FRAME = '''\tvar v2_previous_position := ball_motion.position_fixed
 \tvar v2_previous_velocity := ball_motion.velocity_fixed
 \tball_motion.tick()
+\tif v2_pitch != null: v2_pitch.after_tick(ball_motion) # v2: mud and bumps (scripts/match/v2_pitch.gd)
 \tvar v2_in_goal_frame := v2_goal_frame and _v2_goal_frame(v2_previous_position, v2_previous_velocity)
 \t# Laboratory edge handling until original throw-ins/corners/goal code is ported.
 \tif not v2_in_goal_frame:
@@ -95,7 +96,7 @@ TARGETED = [
      '\tif not v2_slide.active(): auto_activate_nearest(input_direction) # v2: no switching mid-slide'),
     ('simulation.gd',
      '\tvar interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"',
-     '\tvar interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"\n\tif v2_slide.update(self, fire, was_fire, interrupted): interrupted = true # v2: sliding'),
+     '\tvar interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"\n\tif v2_slide.update(self, fire, was_fire, interrupted, input_direction): interrupted = true # v2: sliding'),
     ('simulation.gd',
      '\tif interrupted:\n\t\tplayer_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})',
      '\tif interrupted and v2_slide.handled:\n\t\tpass # v2: the slide moved the player this update\n\telif interrupted:\n\t\tplayer_actors[controlled_index].tick_action(ball_motion,shooting,aftertouch,{})'),
@@ -139,8 +140,14 @@ TARGETED = [
      '\tif v2_release_fire:\n\t\tvar near := distance_squared <= 400\n\t\tif near and not v2_ball_near:\n\t\t\tv2_fire_hold = 20000 # $1ad32: the ball within 20 px restarts the press timer\n\t\tv2_ball_near = near\n\t\tif fire and not was_fire:\n\t\t\tv2_fire_hold = 0\n\t\telif fire:\n\t\t\tv2_fire_hold = mini(v2_fire_hold + 1, 20000)\n\t# v2: a tap released with the ball within 20 px, not trapped, kicks it ($1ad44 -> $1afd0;\n\t# the original sets up a kick action there, v2 kicks at once).\n\tvar v2_tap_kick := v2_release_fire and not interrupted and not raised_wait and ball_available and not fire and was_fire and not trapped and v2_fire_hold < 10 and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10\n\t# Possession survives the gap between running touches. A fresh fire press\n\t# must shoot during that gap, rather than require another foot contact.\n\tvar shoot_on_press := not v2_release_fire and not interrupted'),
     ('simulation.gd',
      '\telif chip_direction >= 0:\n\t\tkick_ball(chip_direction,true)\n\telif trapped:',
-     '\telif chip_direction >= 0:\n\t\tkick_ball(chip_direction,true)\n\telif v2_tap_kick:\n\t\tlast_touch_side = 1\n\t\tkick_ball(movement.direction,false)\n\telif trapped:'),
+     '\telif chip_direction >= 0:\n\t\tkick_ball(chip_direction,true)\n\telif v2_tap_kick:\n\t\tlast_touch_side = 1\n\t\tv2_tap_shot()\n\telif trapped:'),
     ('simulation.gd',
      '\t\t\tif direction != Vector2.ZERO:\n\t\t\t\tattempt_pass()',
-     '\t\t\tif v2_release_fire and v2_fire_hold < 10:\n\t\t\t\tkick_ball(movement.direction,false) # v2: a tap kicks ($1af1c -> $1afd0)\n\t\t\telif direction != Vector2.ZERO:\n\t\t\t\tattempt_pass()'),
+     '\t\t\tif v2_release_fire and v2_fire_hold < 10:\n\t\t\t\tv2_tap_shot() # v2: a tap kicks ($1af1c -> $1afd0)\n\t\t\telif direction != Vector2.ZERO:\n\t\t\t\tattempt_pass()'),
+    # v2: the original's aimed tap shot near goal ($1af84 -> $14cfa).
+    ('simulation.gd',
+     'func attempt_pass() -> void:',
+     "## v2_release_fire: the original's tap ($1af84) within 108 px of the centre of the goal it\n## attacks is the aimed shot $14cfa (at the side the keeper leaves open, lift from the distance,\n## no aftertouch); elsewhere the ordinary kick with 25 updates of aftertouch ($1afb0).\n## Unverified: the target's fraction words (D1/D2 high words on entry), taken as 0.\nfunc v2_tap_shot() -> void:\n\tvar at := Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)\n\tif (Vector2i(456, 0) - at).length_squared() >= 11664:\n\t\tkick_ball(movement.direction,false)\n\t\treturn\n\tautomatic_aftertouch = false\n\thas_ball = false\n\tlast_touch_side = 1\n\tlast_kick_frame = frame\n\tShooting.close_goal_shot(ball_motion,opposing_keeper.movement.fixed_position.x >> 16,0,Vector2i.ZERO)\n\tpass_kind = \"shot\"\n\tcontact_cooldown = 10\n\tpassing_target = -1\n\treceive_timer = 0\n\ttrapped = false\n\taftertouch.remaining = 0\n\nfunc attempt_pass() -> void:"),
+    # v2: pitch condition (mud and bumps).
+    ('simulation.gd', 'var aftertouch := Aftertouch.new()', 'var aftertouch := Aftertouch.new()\nvar v2_pitch = null # v2: pitch condition, set by scripts/match/match_view.gd only'),
 ]

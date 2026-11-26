@@ -8,7 +8,8 @@ extends RefCounted
 ##   "format": 1, "name": "My edits",
 ##   "teams": { "english.tms:Arsenal": {
 ##       "name": "...", "manager": "...", "default_tactic": 2, "kit": [9,4,3,12,7,1],
-##       "players": { "0": {"name": "...", "position": 0, "shirt": 1, "role": 1, "skills": [..8]} } } }
+##       "players": { "0": {"name": "...", "position": 0, "shirt": 1, "role": 1, "skills": [..8],
+##                          "look": {"skin": 2, "hair": 0, "eyes": 1, "tail": false}} } } }
 ## }
 ## Teams are keyed by their original file and name; players by their index in the squad.
 
@@ -89,6 +90,8 @@ static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 			for v in pe.skills:
 				s.append(clampi(int(v), 0, TeamFile.SKILL_MAX))
 			p.skills = s
+		if pe.has("look") and pe.look is Dictionary:
+			p.look = Looks.clean(pe.look)
 
 
 ## Only the fields of `edited` that differ from `orig`.
@@ -108,6 +111,7 @@ static func diff(orig: TeamFile.Team, edited: TeamFile.Team) -> Dictionary:
 		if b.shirt != a.shirt: pe.shirt = b.shirt
 		if b.role != a.role: pe.role = b.role
 		if b.skills != a.skills: pe.skills = Array(b.skills)
+		if b.look != a.look: pe.look = b.look.duplicate()
 		if not pe.is_empty():
 			players[str(i)] = pe
 	if not players.is_empty():

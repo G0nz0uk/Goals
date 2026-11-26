@@ -86,6 +86,8 @@ var _chip_step := 0
 var _chip_dir := 0
 var _hair_masks := {}     # sheet name -> [Looks.hair_mask, Looks.eye_mask]
 var _looks := {}          # movement instance id -> Vector4i look (Looks.look_for)
+var _tails := {}          # movement instance id -> true for a ponytail (Looks.ponytail)
+var _hair_boxes := {}     # sheet name -> Array of Rect2i, hair box in each cell
 var _worst_ms := 0.0      # slowest frame in the last half second (stutter), for the fps readout
 var _worst_now := 0.0
 var _shown_worst := 0.0
@@ -132,11 +134,12 @@ func _ready() -> void:
 	if Settings.get_value("match", "keeper_gloves") or "--gloves" in args:  # v2 option (Looks)
 		for key in ["keeper", "keeperwb"]:
 			if tex[key]:
-				tex[key] = ImageTexture.create_from_image(Looks.gloves(tex[key].get_image()))
+				tex[key] = ImageTexture.create_from_image(Looks.gloves(tex[key].get_image(), Looks.KEEP_SKIN.get(key, [])))
 	varied_looks = bool(Settings.get_value("match", "varied_looks")) or "--varied-looks" in args
 	horizontal = Settings.get_value("match", "view") == "horizontal"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--view="): horizontal = arg.get_slice("=", 1) == "horizontal"
+	_setup_pitch_wear()
 	_load_pitch()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var layer := CanvasLayer.new()
@@ -219,6 +222,22 @@ func _ready() -> void:
 	# In play, half time and full time open the original's match screen (scripted runs don't).
 	flow.hold_for_screen = smoke_frames == 0 and not viewing
 	flow.scripted = smoke_frames > 0 and not "--human-set-pieces" in OS.get_cmdline_user_args()
+	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and not viewing and Settings.get_value("match", "team_sheet"):
+		_open_team_sheet()
+
+
+## v2: both line-ups before kick-off (TeamSheetScreen); the match waits until fire.
+var _sheet_layer: CanvasLayer
+func _open_team_sheet() -> void:
+	_sheet_layer = CanvasLayer.new()
+	_sheet_layer.layer = 10
+	add_child(_sheet_layer)
+	var sheet := TeamSheetScreen.new()
+	sheet.backdrop = _overlay_backdrop()
+	_sheet_layer.add_child(sheet)
+	sheet.done.connect(func():
+		_sheet_layer.queue_free()
+		_sheet_layer = null)
 
 
 ## HALF TIME / FULL TIME: the match screen with CONTINUE / MATCH REPORT / QUIT (session 4
@@ -244,7 +263,8 @@ func _open_break_screen() -> void:
 		else:
 			flow.resume_after_screen()
 			_break_layer.queue_free()
-			_break_layer = null)
+			_break_layer = null
+			_colours_cache = [])
 	screen.quit.connect(func():
 		if full:
 			_leave(_record_league() if OriginalAssets.league_fixture >= 0 else "title")
@@ -258,9 +278,11 @@ func _open_break_screen() -> void:
 		report.score = flow.score.duplicate()
 		report.stats = flow.report_stats()
 		report.scorers = [flow.scorers_text(0), flow.scorers_text(1)]
+		screen.visible = false  # the report replaces it (it showed round the report's edges)
 		_break_layer.add_child(report)
 		report.done.connect(func():
 			report.queue_free()
+			screen.visible = true
 			screen.grab_focus()))
 
 
@@ -292,7 +314,7 @@ func _leave(screen_name: String) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if replaying:
+	if replaying or _sheet_layer != null:
 		return
 	if _break_layer == null and flow.screen_due():
 		_open_break_screen()
@@ -490,6 +512,8 @@ func _process(delta: float) -> void:
 			var want := a.get_slice("=", 1).split(",")
 			_state_ticks = _state_ticks + 1 if flow.state == int(want[0]) else 0
 			shot_now = _state_ticks == int(want[1])
+	if "--shot-on-sheet" in OS.get_cmdline_user_args():
+		shot_now = _sheet_layer != null and Engine.get_process_frames() > 40
 	if "--shot-on-walkout" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.WALK_OUT and flow._walk.get("phase", "") == "lined_up" and int(flow._walk.timer) < 50
 	if shot_path != "" and not shot_done and shot_now:
@@ -498,10 +522,284 @@ func _process(delta: float) -> void:
 		get_viewport().get_texture().get_image().save_png(shot_path)
 
 
+## v2 rolling ball (owner, 26 Nov: "update the ball so it spins realistically"). The original's
+## ball doesn't turn: six sprites of growing size for its height ($9d66). v2 draws it each frame
+## at the same size and in the same three shades: a sphere lit from the top left with a
+## football's twelve dark patches (an icosahedron's corners), turned as it travels: about the
+## axis across its path, by the distance rolled over its radius on the ground, capped so a hard
+## shot doesn't blur; in the air it keeps turning and slows. Option match/rolling_ball; F3
+## (original look) shows the original sprite.
+const SPIN_MAX := 0.45                 # radians an update
+## Patch size: about 16 degrees from its centre, so the patches cover a fifth of the ball (a real
+## football: about a seventh; a little larger so they still show at 5 pixels across).
+const PATCH_COS := 0.96
+var _spin := Quaternion.IDENTITY
+var _spin_rate := Vector3.ZERO          # axis * radians an update
+var _ball_shades: Array = []            # light, mid, dark, from the original sprite
+var _ball_image: Image
+var _ball_tex: ImageTexture
+var _patches: Array[Vector3] = []
+var _ball_shapes: Array[Image] = []    # the original sprites, for outline and centre
+
+
+func _roll_ball(height_fixed: int) -> Quaternion:
+	var v := Vector2(model.ball_motion.velocity_fixed) / 65536.0
+	if (height_fixed >> 16) <= 1:
+		var radius := 2.5   # the ground sprite is 5 pixels across
+		var d := Vector3(-v.y, v.x, 0.0)
+		_spin_rate = Vector3.ZERO if d.length() < 0.01 else d.normalized() * minf(v.length() / radius, SPIN_MAX)
+	else:
+		_spin_rate *= 0.99
+	if _spin_rate.length() > 0.0001:
+		_spin = (Quaternion(_spin_rate.normalized(), _spin_rate.length()) * _spin).normalized()
+	return _spin
+
+
+func _rolling_ball_texture(frame: int, q: Quaternion) -> Texture2D:
+	if _ball_shades.is_empty():
+		_ball_shades = _sample_ball_shades()
+		var phi := (1.0 + sqrt(5.0)) / 2.0
+		for a in [-1.0, 1.0]:
+			for b in [-phi, phi]:
+				_patches.append(Vector3(0, a, b).normalized())
+				_patches.append(Vector3(a, b, 0).normalized())
+				_patches.append(Vector3(b, 0, a).normalized())
+		_ball_image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+		var sheet: Image = tex["ball"].get_image()
+		for f in sheet.get_width() / 16:
+			var cell := sheet.get_region(Rect2i(f * 16, 0, 16, 16))
+			cell.convert(Image.FORMAT_RGBA8)
+			_ball_shapes.append(cell)
+	_ball_image.fill(Color(0, 0, 0, 0))
+	# The original sprite's own outline and centre for this size.
+	var shape: Image = _ball_shapes[frame]
+	var used := shape.get_used_rect()
+	var centre := Vector2(used.position) + Vector2(used.size) / 2.0
+	var r := maxf(used.size.x, used.size.y) / 2.0
+	var light := Vector3(-0.55, -0.6, 0.58).normalized()
+	var back := q.inverse()
+	for y in 16:
+		for x in 16:
+			if shape.get_pixel(x, y).a < 0.5:
+				continue
+			var dx := (x + 0.5 - centre.x) / r
+			var dy := (y + 0.5 - centre.y) / r
+			var dd := minf(dx * dx + dy * dy, 1.0)
+			var n := Vector3(dx, dy, sqrt(1.0 - dd))
+			var on_ball := back * n
+			var patch := false
+			for c in _patches:
+				if on_ball.dot(c) > PATCH_COS:
+					patch = true
+					break
+			var lit := n.dot(light)
+			var shade: Color = _ball_shades[2] if patch else (_ball_shades[0] if lit > 0.45 else _ball_shades[1])
+			_ball_image.set_pixel(x, y, shade)
+	if _ball_tex == null:
+		_ball_tex = ImageTexture.create_from_image(_ball_image)
+	else:
+		_ball_tex.update(_ball_image)
+	return _ball_tex
+
+
+## The original ball's lightest, middle and darkest colours (largest sprite).
+func _sample_ball_shades() -> Array:
+	var img: Image = tex["ball"].get_image()
+	var counts := {}
+	for y in 16:
+		for x in range(80, 96):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5:
+				counts[c] = int(counts.get(c, 0)) + 1
+	var colours := counts.keys()
+	if colours.size() < 3:
+		return [Color.WHITE, Color(0.6, 0.6, 0.6), Color(0.1, 0.1, 0.1)]
+	colours.sort_custom(func(a, b): return a.get_luminance() > b.get_luminance())
+	var mid: Color = colours[1]
+	for c in colours.slice(1, colours.size() - 1):
+		if counts[c] > counts[mid]:
+			mid = c
+	return [colours[0], mid, colours[colours.size() - 1]]
+
+
+## v2 animated crowd (owner, 26 Nov: "animated crowds", "lots of colour", after Sensible World
+## of Soccer). The original's stands down the long sides are a still speckle of six palette
+## colours. v2 finds that speckle (pixels in the outer CROWD_BAND whose 3x3 neighbourhood has 4+
+## colours: the stands' lines and steps have fewer) and builds CROWD_FRAMES variations in which
+## about a third of the specks take bright colours, some the two teams' kit colours, then cycles
+## them: every 8 updates in play, every 3 and with more specks changing after a goal.
+## Option match/animated_crowd.
+const CROWD_BAND := 64
+const CROWD_FRAMES := 4
+const GRASS_LIGHT := 0x669944   # the pitches' two grass colours ($694, $392)
+const GRASS_DARK := 0x339922
+const CROWD_COLOURS := [Color8(0xee, 0x22, 0x22), Color8(0xee, 0xee, 0x44), Color8(0x33, 0x66, 0xee),
+	Color8(0xee, 0xee, 0xee), Color8(0xee, 0x88, 0x22), Color8(0x44, 0xbb, 0x44), Color8(0xcc, 0x44, 0xcc),
+	Color8(0x66, 0xcc, 0xee), Color8(0xee, 0xaa, 0x88), Color8(0x88, 0x55, 0x33)]
+var _crowd_frames: Array = []          # [calm frames, excited frames]; each frame [texture, position] per band
+
+
+func _draw_crowd() -> void:
+	if not Settings.get_value("match", "animated_crowd"):
+		return
+	if _crowd_frames.is_empty():
+		_crowd_frames = _build_crowd()
+	if _crowd_frames.is_empty() or (_crowd_frames[0] as Array).is_empty():
+		return
+	var excited := flow != null and flow.state == MatchFlow.State.GOAL
+	var frames: Array = _crowd_frames[1 if excited else 0]
+	var k := int(Engine.get_physics_frames() / (3 if excited else 8)) % frames.size()
+	for band in frames[k]:
+		draw_texture(band[0], _pitch_offset() + band[1])
+
+
+func _build_crowd() -> Array:
+	var img: Image = tex["pitch"].get_image()
+	if img == null:
+		return []
+	img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var bands: Array[Rect2i] = []
+	if horizontal:
+		bands = [Rect2i(0, 0, w, CROWD_BAND), Rect2i(0, h - CROWD_BAND, w, CROWD_BAND)]
+	else:
+		bands = [Rect2i(0, 0, CROWD_BAND, h), Rect2i(w - CROWD_BAND, 0, CROWD_BAND, h)]
+	var colours: Array = CROWD_COLOURS.duplicate()
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	if pal.size() == Kits.COLOURS:
+		for side in 2:
+			var kit := OriginalAssets.side_kit(side)
+			if not kit.is_empty():
+				for i in 3:  # each team's colours several times: its fans
+					colours.append(pal[kit.main & 15].colour)
+				colours.append(pal[kit.second & 15].colour)
+	var out := [[], []]
+	for mood in 2:
+		for f in CROWD_FRAMES:
+			out[mood].append([])
+	for r in bands:
+		var region := img.get_region(r)
+		var src := region.get_data()
+		var rw := r.size.x
+		var rh := r.size.y
+		var crowd := PackedInt32Array()
+		for y in range(1, rh - 1):
+			for x in range(1, rw - 1):
+				var seen := {}
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var o: int = ((y + dy) * rw + x + dx) * 4
+						seen[src[o] << 16 | src[o + 1] << 8 | src[o + 2]] = true
+				# Not the grass verge beside the stand (its noise has 4 colours too).
+				if seen.size() >= 4 and not seen.has(GRASS_LIGHT) and not seen.has(GRASS_DARK):
+					crowd.append(y * rw + x)
+		if crowd.is_empty():
+			continue
+		for mood in 2:
+			var chance := 35 if mood == 0 else 70
+			for f in CROWD_FRAMES:
+				var data := PackedByteArray()
+				data.resize(rw * rh * 4)  # all clear: only crowd specks are drawn
+				for i in crowd:
+					var hsh: int = (i * 2654435761 + f * 40503 + mood * 977) & 0x7fffffff
+					var o := i * 4
+					if hsh % 100 < chance:
+						var c: Color = colours[(hsh >> 8) % colours.size()]
+						data[o] = c.r8
+						data[o + 1] = c.g8
+						data[o + 2] = c.b8
+					else:
+						data[o] = src[o]
+						data[o + 1] = src[o + 1]
+						data[o + 2] = src[o + 2]
+					data[o + 3] = 255
+				var frame := Image.create_from_data(rw, rh, false, Image.FORMAT_RGBA8, data)
+				out[mood][f].append([ImageTexture.create_from_image(frame), Vector2(r.position)])
+	return out
+
+
+## v2 pitch condition (scripts/match/v2_pitch.gd): the home club's level picks it; the
+## simulation gets the mud and bumps, the picture gets them painted on. --pitch-condition=good/worn/poor
+## for screenshots and tests.
+const MUD_COLOURS := [Color8(0x88, 0x66, 0x44), Color8(0x66, 0x55, 0x33), Color8(0x77, 0x77, 0x33)]
+func _setup_pitch_wear() -> void:
+	model.v2_pitch = null
+	var forced := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pitch-condition="): forced = a.get_slice("=", 1)
+	if forced == "" and (not Settings.get_value("match", "pitch_wear") or smoke_frames > 0):
+		return  # scripted runs keep the original pitch unless asked
+	var wear = preload("res://scripts/match/v2_pitch.gd").new()
+	var home_team := OriginalAssets.side_team(0)
+	var condition: int = ["good", "worn", "poor"].find(forced) if forced != "" else wear.level(home_team)
+	wear.setup(maxi(condition, 0), home_team.name if home_team else "pitch")
+	model.v2_pitch = wear
+
+
+## The pitch picture with the mud (dithered browns, lines kept) and bumps (darker grass specks).
+func _worn_pitch(img: Image) -> Image:
+	img = img.duplicate()
+	img.convert(Image.FORMAT_RGBA8)
+	var wear = model.v2_pitch
+	var cell: int = wear.CELL
+	for row in wear.ROWS:
+		for col in wear.COLS:
+			var i: int = row * wear.COLS + col
+			var b: int = wear.bumps[i]
+			if not _mud_near(wear, col, row) and b == 0:
+				continue
+			for y in cell:
+				for x in cell:
+					var field := Vector2(col * cell + x, row * cell + y)
+					var at := Vector2i((_world(field) - _pitch_offset()).floor())
+					if at.x < 0 or at.y < 0 or at.x >= img.get_width() or at.y >= img.get_height():
+						continue
+					var c := img.get_pixelv(at)
+					if c.r8 > 180:
+						continue  # the white lines stay
+					var hsh: int = ((at.x * 73856093) ^ (at.y * 19349663)) & 0x7fffffff
+					var m := _mud_smooth(wear, field)
+					if m > 0 and hsh % 256 < m * 9 / 10:
+						img.set_pixelv(at, MUD_COLOURS[(hsh >> 8) % MUD_COLOURS.size()])
+					elif b > 0 and (x - 8) * (x - 8) + (y - 8) * (y - 8) < 12 and hsh % 3 == 0:
+						img.set_pixelv(at, c.darkened(0.25))
+	return img
+
+
+## Mud between cell centres, blended, so patches have soft ragged edges rather than squares.
+func _mud_smooth(wear, field: Vector2) -> int:
+	var cell: int = wear.CELL
+	var g := field / cell - Vector2(0.5, 0.5)
+	var c0 := Vector2i(g.floor())
+	var f := g - Vector2(c0)
+	var total := 0.0
+	for dy in 2:
+		for dx in 2:
+			var col := clampi(c0.x + dx, 0, wear.COLS - 1)
+			var row := clampi(c0.y + dy, 0, wear.ROWS - 1)
+			var wgt := (f.x if dx == 1 else 1.0 - f.x) * (f.y if dy == 1 else 1.0 - f.y)
+			total += wear.mud[row * wear.COLS + col] * wgt
+	return int(total)
+
+
+func _mud_near(wear, col: int, row: int) -> bool:
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var c := clampi(col + dx, 0, wear.COLS - 1)
+			var r := clampi(row + dy, 0, wear.ROWS - 1)
+			if wear.mud[r * wear.COLS + c] > 0:
+				return true
+	return false
+
+
 ## Loads the pitch for the current view: v<surface>1 or h<surface>1 (same physics header).
 func _load_pitch() -> void:
 	var pitch_name := ("h" if horizontal else "v") + OriginalAssets.surface() + "1"
 	tex["pitch"] = OriginalAssets.texture("res://assets/original/pitches/%s.png" % pitch_name)
+	_crowd_frames.clear()
+	if model.v2_pitch != null and model.v2_pitch.condition != 0:
+		tex["pitch"] = ImageTexture.create_from_image(_worn_pitch(tex["pitch"].get_image()))
 	pitch = PitchMap.decode(OriginalBinary.file(pitch_name + ".pit"))
 
 
@@ -550,7 +848,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_LEFT_SHOULDER: key = KEY_3 if replaying else KEY_NONE  # zoom: see _pad_zoom()
 			JOY_BUTTON_RIGHT_SHOULDER: key = KEY_1 if replaying else KEY_NONE
 			JOY_BUTTON_BACK: key = KEY_ESCAPE
-			JOY_BUTTON_RIGHT_STICK: key = KEY_R  # radar size
+			JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_START: key = KEY_R  # radar size (Start: owner found R3 hard to find)
 			JOY_BUTTON_B: key = KEY_L  # v2 test: chip
 		if key != KEY_NONE:
 			var k := InputEventKey.new()
@@ -671,7 +969,7 @@ func _snapshot() -> void:
 		elif action_actor.header.active:
 			anchor = Vector2(action_actor.header.anchor)
 		elif not enemy and model.v2_slide.active() and actor == model.v2_slide.movement:
-			anchor = Vector2(model.v2_slide.aerial.anchor)
+			anchor = model.v2_slide.anchor()
 		elif flow and flow.set_piece_anchor(actor) != null:
 			anchor = flow.set_piece_anchor(actor)
 		list[id] = {"raw": actor.pose, "side": "s2" if enemy else "s1", "anchor": anchor, "at": location,
@@ -680,9 +978,17 @@ func _snapshot() -> void:
 			if not _looks.has(id):
 				var slot: int = (enemy_movements.find(actor) if enemy else model.players.find(actor)) + 1
 				var side := 1 if enemy else 0
-				_looks[id] = Looks.look_for("%d:%s:%s" % [side, flow.names_fallback(side) if flow else "", flow._player_name(side, slot) if flow else str(slot)])
+				var who := "%d:%s:%s" % [side, flow.names_fallback(side) if flow else "", flow._player_name(side, slot) if flow else str(slot)]
+				# A look set in the team editor or a data pack wins over the name's pick.
+				var team := away if enemy else home
+				var lineup: Array = team.lineup() if team else []
+				var set_look: Dictionary = lineup[slot].look if slot < lineup.size() else {}
+				_looks[id] = Looks.with_set(Looks.look_for(who), set_look)
+				_tails[id] = bool(set_look.get("tail", Looks.ponytail(who))) or "--ponytails" in OS.get_cmdline_user_args()  # screenshots: all
 			var look: Vector4i = _looks[id]
-			list[id]["look"] = Vector4i(look.x, look.y, look.z, 1 if Looks.blinking(look, model.frame) else 0)
+			list[id]["look"] = Vector4i(look.x, look.y, look.z, 1 if Looks.blinking(look, Engine.get_physics_frames()) else 0)
+			if _tails.get(id, false):
+				list[id]["tail"] = true
 	var height: int = model.ball_motion.height_fixed
 	if (height >> 16) > 1:
 		list["shadow"] = {"tex": "shadow", "src": Rect2(0, 0, 16, 16), "layer": -1,
@@ -693,7 +999,7 @@ func _snapshot() -> void:
 		var at := Vector2(marks[i].position) / 65536.0
 		list["aim%d" % i] = {"dot": true, "layer": 1, "at": at, "off": CameraMotion.ball_height_offset(int(marks[i].height))}
 	list["ball"] = {"tex": "ball", "src": Rect2(CameraMotion.ball_frame(height) * 16, 0, 16, 16), "layer": 1,
-		"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.ball_height_offset(height)}
+		"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.ball_height_offset(height), "spin": _roll_ball(height)}
 	curr = list
 	# The camera's fixed-point position keeps its 1/8 easing fraction; the original
 	# displays whole pixels (camera_motion.position_pixels()), which original_look restores.
@@ -740,6 +1046,68 @@ func _sprite(e: Dictionary) -> Array:
 	return [tex_name, Rect2((cell % 20) * 16, (cell / 20) * 24, width, 24), -anchor]
 
 
+## A ponytail behind the head, in the player's hair colour, for the standing (cells 0-7) and
+## running (8-71, eight frames a direction) frames, where the facing is known from the cell.
+## Facing away: it hangs down the back of the head; sideways: behind the head; towards the
+## camera it's hidden. Shape and size are v2's.
+func _draw_tail(e: Dictionary, p: Vector2) -> void:
+	var raw: int = e.raw
+	var cell := raw & 32767
+	if raw & 32768 or cell >= 72:
+		return
+	var facing := cell if cell < 8 else (cell - 8) / 8
+	var box := _hair_box(e.side + "a", cell)
+	if not box.has_area():
+		return
+	var mid := box.position.x + box.size.x / 2
+	var r: Rect2i
+	match facing:
+		0: r = Rect2i(mid - 1, box.end.y, 2, 3)
+		1: r = Rect2i(mid - 2, box.end.y, 2, 3)
+		7: r = Rect2i(mid, box.end.y, 2, 3)
+		2, 3: r = Rect2i(box.position.x - 1, box.position.y + 2, 2, 4)
+		6, 5: r = Rect2i(box.end.x - 1, box.position.y + 2, 2, 4)
+		_: return
+	var look: Vector4i = e.get("look", Vector4i.ZERO)
+	draw_rect(Rect2(p + Vector2(r.position), Vector2(r.size)), Looks.HAIRS[look.y])
+
+
+## The hair's bounding box in one cell of a player sheet (from Looks.hair_mask).
+func _hair_box(sheet: String, cell: int) -> Rect2i:
+	if not _hair_boxes.has(sheet):
+		var base: Texture2D = tex.get(sheet)
+		if base == null:
+			return Rect2i()
+		var img := base.get_image()
+		var mask: PackedByteArray = _masks(sheet, img)[0]
+		var w := img.get_width()
+		var boxes := []
+		for c in (w / 16) * (img.get_height() / 24):
+			var ox := (c % (w / 16)) * 16
+			var oy := (c / (w / 16)) * 24
+			var box := Rect2i()
+			for y in 24:
+				for x in 16:
+					if mask[(oy + y) * w + ox + x]:
+						box = Rect2i(x, y, 1, 1) if not box.has_area() else box.expand(Vector2i(x, y)).expand(Vector2i(x + 1, y + 1))
+			boxes.append(box)
+		_hair_boxes[sheet] = boxes
+	var list: Array = _hair_boxes[sheet]
+	return list[cell] if cell < list.size() else Rect2i()
+
+
+## [hair mask, eye mask] for a player sheet, found on OriginalAssets.mask_sheet (the kit in
+## colours that are never black), so black kit stripes aren't taken for hair.
+func _masks(sheet: String, img: Image) -> Array:
+	if not _hair_masks.has(sheet):
+		var plain := OriginalAssets.mask_sheet("res://assets/original/%s.png" % sheet)
+		if plain == null or plain.get_size() != img.get_size():
+			plain = img
+		var eyes := Looks.eye_mask(plain)
+		_hair_masks[sheet] = [Looks.hair_mask(plain, eyes), eyes]
+	return _hair_masks[sheet]
+
+
 ## A recoloured copy of a player sheet for a look (Looks), made the first time it's needed.
 ## look: skin, hair, eye colour, eyes shut (1).
 func _look_texture(sheet: String, look: Vector4i) -> String:
@@ -749,10 +1117,7 @@ func _look_texture(sheet: String, look: Vector4i) -> String:
 		if base == null:
 			return sheet
 		var img := base.get_image()
-		if not _hair_masks.has(sheet):
-			var eyes := Looks.eye_mask(img)
-			_hair_masks[sheet] = [Looks.hair_mask(img, eyes), eyes]
-		var masks: Array = _hair_masks[sheet]
+		var masks := _masks(sheet, img)
 		for shut in 2:  # open and shut together, so a first blink doesn't hitch
 			tex["%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, shut]] = ImageTexture.create_from_image(Looks.recolour(img,
 				masks[0], Looks.SKINS[look.x], Looks.HAIRS[look.y], masks[1], Looks.EYES[look.z], shut == 1))
@@ -850,6 +1215,7 @@ func _draw() -> void:
 	# makes the nearest-pixel pitch shimmer and crawl as the camera moves.
 	draw_set_transform((-cam * s).round(), 0.0, Vector2(s, s))
 	draw_texture(tex["pitch"], _pitch_offset())
+	_draw_crowd()
 	var placed := []
 	for id in curr:
 		var e: Dictionary = curr[id]
@@ -858,7 +1224,7 @@ func _draw() -> void:
 		var p: Vector2 = _world(at) + sprite[2]
 		if original_look:
 			p = p.floor()
-		placed.append([_world(at).y + float(e.get("layer", 0)) * 1e6, e, p, sprite])
+		placed.append([_world(at).y + float(e.get("layer", 0)) * 1e6, e, p, sprite, id])
 	placed.sort_custom(func(a, b): return a[0] < b[0])
 	for item in placed:
 		var e: Dictionary = item[1]
@@ -870,6 +1236,12 @@ func _draw() -> void:
 			draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(2, 2)), Color.WHITE)
 			continue
 		var sheet: Texture2D = tex[item[3][0]]
+		if e.has("spin") and not original_look and Settings.get_value("match", "rolling_ball"):
+			var q: Quaternion = e.spin
+			if prev.has(item[4]) and prev[item[4]].has("spin"):
+				q = (prev[item[4]].spin as Quaternion).slerp(e.spin, t)
+			sheet = _rolling_ball_texture(int(src.position.x) / 16, q)
+			src = Rect2(0, 0, 16, 16)
 		if src.end.x > sheet.get_width():
 			# A 32 px pose in a row's last cell (slide pose 99): the original's sheet is one
 			# strip of 16 px cells, so its right half is the next cell, at the start of the
@@ -880,14 +1252,35 @@ func _draw() -> void:
 			draw_texture_rect_region(sheet, Rect2(p + Vector2(16, 0), right.size), right)
 		else:
 			draw_texture_rect_region(sheet, Rect2(p, src.size), src)
+		if e.get("tail", false) and not horizontal:
+			_draw_tail(e, p)
 		if e.get("marker", false) and motion_log_path != "":
 			motion_log.append([model.frame, p.x - cam.x, p.y - cam.y])
 		if e.get("marker", false):
 			# Observed in the original: a short dark line under the controlled player's feet.
 			var feet := _world(e.at)
 			draw_rect(Rect2(feet + Vector2(-5, 3), Vector2(11, 1)), Color(0.05, 0.05, 0.05))
+			if Settings.get_value("match", "player_marker") and not replaying:
+				_draw_player_marker(feet)
 	draw_set_transform(Vector2.ZERO)
 	_draw_hud()
+
+
+## v2 (owner, 26 Nov, after the Mega Drive version): the controlled player's shirt number under
+## him, beside the original's feet line. The Mega Drive also has a bar there; v2 tried it as a
+## fire-held bar and the owner dropped it ("offers nothing"). World pixels.
+func _draw_player_marker(feet: Vector2) -> void:
+	if home == null:
+		return
+	var xi := home.lineup()
+	var i: int = model.controlled_index + 1
+	if i <= 0 or i >= xi.size():
+		return
+	var small := GoalFont.get_font(GoalFont.Style.SMALL_SILVER)
+	var at := (feet + Vector2(-4, 6)).round()
+	var number := str(xi[i].shirt)
+	draw_string(small, at + Vector2(1, 9), number, HORIZONTAL_ALIGNMENT_CENTER, 8, 8, Color(0, 0, 0, 0.75))
+	draw_string(small, at + Vector2(0, 8), number, HORIZONTAL_ALIGNMENT_CENTER, 8, 8, Color.WHITE)
 
 
 ## The original's match display, measured from recordings of the Amiga game (Amiga pixels on
@@ -896,14 +1289,68 @@ func _draw() -> void:
 ## number and name (small font, team colour), each side's score with its direction-of-play
 ## arrow (large font) and the time left (small font), and messages below in the large orange font.
 func _draw_hud() -> void:
+	if _sheet_layer != null:
+		return  # the line-ups cover the match; the score and names wait for kick-off
 	var size := get_viewport_rect().size
 	var k := maxf(floorf(size.y / 256.0), 1.0)
 	var origin := Vector2((size.x - 320.0 * k) / 2.0, size.y - 256.0 * k)  # 320x256 frame, bottom-aligned
 	if replaying and viewing:
 		pass
-	# Bottom bar.
+	if Settings.get_value("match", "hud") == "floating":
+		_draw_floating_hud(size, k)
+	else:
+		_draw_bar_hud(size, k, origin)
+	if Settings.get_value("match", "scanner") != "off":  # Options: SCANNER
+		# The original puts it 13, 15 Amiga pixels from the screen's top-left corner: v2 keeps it
+		# in the window's corner on wide screens. R / right-stick click changes its size.
+		var rk := k * float(Settings.get_value("match", "radar_size"))
+		_draw_radar(Vector2(13.0 * k, 15.0 * k), rk, _team_colours())
+	# v2: top-right corner notices (radar size) and the fps readout (F4 / Options). The
+	# readout shows frames per second and the slowest frame of the last half second.
+	var small := GoalFont.get_font(GoalFont.Style.SMALL_SILVER)
+	var corner_y := 15.0 * k
+	if _toast_time > 0.0:
+		draw_string(small, Vector2(0, corner_y + 8.0 * k), _toast, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 1, 1, minf(_toast_time * 2.0, 1.0)))
+		corner_y += 10.0 * k
+	if Settings.get_value("match", "show_fps"):
+		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
+
+
+## v2's floating display (owner, 26 Nov, after the Mega Drive version): no bar; the controlled
+## player's number and name at the top, the message, the scores with their arrows and the
+## clock along the bottom, all in the large font over the pitch with a dark shadow. The
+## original's fonts; the layout is v2's.
+func _draw_floating_hud(size: Vector2, k_bar: float) -> void:
+	# Larger than the bar's text (the Mega Drive's is about a thirtieth of the screen height),
+	# in whole-pixel steps so the bitmap font stays sharp.
+	var k := maxf(floorf(size.y / 220.0), k_bar)
+	var big := GoalFont.get_font(GoalFont.Style.BIG_SILVER)
+	var orange := GoalFont.get_font(GoalFont.Style.BIG_ORANGE)
+	var colours := _team_colours()
+	var fs := int(10 * k)
+	var name_text := _controlled_name()
+	if name_text != "" and not viewing:
+		_shadow_string(big, Vector2(0, 13.0 * k), name_text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE, k)
+	var msg := "REPLAY" if replaying else flow.message
+	if msg != "":
+		_shadow_string(orange, Vector2(0, size.y - 17.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE, k)
+	var cx := size.x / 2.0
+	var y := size.y - 5.0 * k
+	_shadow_string(big, Vector2(cx - 70.0 * k, y), "#" + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[0], k)
+	_shadow_string(big, Vector2(cx - 30.0 * k, y), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * k, fs, Color(1, 0.85, 0.45), k)
+	_shadow_string(big, Vector2(cx + 48.0 * k, y), "$" + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[1], k)
+
+
+func _shadow_string(font: Font, at: Vector2, text: String, align: HorizontalAlignment, width: float, fs: int, colour: Color, k: float) -> void:
+	draw_string(font, at + Vector2(k, k), text, align, width, fs, Color(0, 0, 0, 0.75))
+	draw_string(font, at, text, align, width, fs, colour)
+
+
+## The original's bottom bar (36 lines), see-through as match/bar_alpha says.
+func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 	var bar_top := size.y - 36.0 * k
-	draw_rect(Rect2(0, bar_top, size.x, 36.0 * k), Color(0.02, 0.04, 0.05))
+	# v2: see-through over the pitch (owner, 26 Nov; match/bar_alpha, 1.0 = the original's solid bar).
+	draw_rect(Rect2(0, bar_top, size.x, 36.0 * k), Color(0.02, 0.04, 0.05, float(Settings.get_value("match", "bar_alpha"))))
 	draw_rect(Rect2(0, bar_top, size.x, 2.0 * k), Color(0.42, 0.45, 0.62))
 	var small := GoalFont.get_font(GoalFont.Style.SMALL_SILVER)
 	var big := GoalFont.get_font(GoalFont.Style.BIG_SILVER)
@@ -920,19 +1367,6 @@ func _draw_hud() -> void:
 	var msg := "REPLAY" if replaying else flow.message
 	if msg != "":
 		draw_string(orange, Vector2(0, bar_top + 26.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(10 * k))
-	if Settings.get_value("match", "scanner") != "off":  # Options: SCANNER
-		# The original puts it 13, 15 Amiga pixels from the screen's top-left corner: v2 keeps it
-		# in the window's corner on wide screens. R / right-stick click changes its size.
-		var rk := k * float(Settings.get_value("match", "radar_size"))
-		_draw_radar(Vector2(13.0 * k, 15.0 * k), rk, colours)
-	# v2: top-right corner notices (radar size) and the fps readout (F4 / Options). The
-	# readout shows frames per second and the slowest frame of the last half second.
-	var corner_y := 15.0 * k
-	if _toast_time > 0.0:
-		draw_string(small, Vector2(0, corner_y + 8.0 * k), _toast, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 1, 1, minf(_toast_time * 2.0, 1.0)))
-		corner_y += 10.0 * k
-	if Settings.get_value("match", "show_fps"):
-		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
 
 
 func _draw_radar(at: Vector2, k: float, colours: Array) -> void:
@@ -965,7 +1399,17 @@ func _draw_radar(at: Vector2, k: float, colours: Array) -> void:
 
 
 ## Kit colours for the HUD: home and away main colours, keepers orange as in the original radar.
+## Worked out once and kept: decoding the palette takes about 20 ms, and drawing every frame
+## with it halved the frame rate (owner, 26 Nov: "not as smooth"). Cleared after the break
+## screen, where kits can change.
+var _colours_cache: Array = []
 func _team_colours() -> Array:
+	if _colours_cache.is_empty():
+		_colours_cache = _work_out_team_colours()
+	return _colours_cache
+
+
+func _work_out_team_colours() -> Array:
 	var out := [Color(0.85, 0.2, 0.1), Color.WHITE, Color(1.0, 0.6, 0.3)]
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() == Kits.COLOURS:

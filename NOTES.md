@@ -1077,3 +1077,249 @@ owner shooting in both versions.
 - Test changes: the keeper-save smoke clears the goalmouth before its shot (where players stand
   now depends on the kick-off); the saved-replay check accepts 120+ updates (kick-off updates
   don't advance the frame counter). 961 checks; all match smokes pass.
+
+## 26 November 2026: owner playtest 4 (gloves, looks, radar button, half time, score bar)
+
+- Keeper gloves were mostly skin with the odd white frame: keeper frames have black hair,
+  outlines and shorts, and the hands touch the outline, so "skin touching no black" missed them.
+  Looks.gloves now: head = black patch with the frame's topmost black pixel; shorts = the row in
+  the lower two thirds with the most other black; a hand = a skin patch of 8 px or fewer, not
+  touching the head, ending above the shorts. Rendered both keeper sheets: white in standing,
+  running, upward dives and holding frames; some lying-flat dive frames still bare (arms and
+  legs make one patch there).
+- Looks: ginger hair (HAIRS[4]) rare (weights 12/10/6/4/1); the two darkest skins always black
+  hair; blinks last 8 updates (4 was too quick to see). Ponytails for about one player in eight
+  (Looks.ponytail): MatchView._draw_tail draws 2x3 or 2x4 px of hair colour from the hair's box
+  in each cell, for standing (cells 0-7) and running (8-71) frames only, where the facing is
+  known; hidden when facing the camera; not in the horizontal view. --ponytails gives everyone
+  one (screenshots). Rendered for all eight directions.
+- Radar size: also on pad Start (R3 was hard to find); Options text updated.
+- Score bar: see-through over the pitch, match/bar_alpha (default 0.5; Options: Solid
+  (original) / Dark / See-through / Light).
+- Half and full time (session 7 frames 2340-2386): "HALF TIME", every player jogs off to the
+  tunnel left of the halfway line with the camera there (~4.6 s), then a black screen and the
+  menu. v2 now: MatchFlow._walk_off_tick for WALK_OFF = 230 updates (measured, unverified),
+  camera on the tunnel, then the match screen over the pitch (owner likes that). SCREEN_AFTER
+  230, HALF_PAUSE 280 (scripted runs). Checked in a smoke log: everyone moves left in state 3.
+- 961 checks; all match smokes pass.
+
+## 26 November 2026: playtest 5 (v2 recording, Mega Drive reference)
+
+Recordings (reference/, gitignored): v2session1 (owner playing the v2 build, 1,900 frames,
+tools/watch_window.ps1 -Process Goal-v2) and megadrive1 (the Mega Drive Dino Dini's Soccer in
+BlastEm 1.0.0, 3,024 frames). The Mega Drive game is reference only (owner's cartridge dump):
+emulator and ROM live in C:\ports\megadrive (outside the repo; BlastEm crashed on the .smd
+copier format and on the "!" in C:\goal!-port, so a plain .bin was made from the .smd).
+tools/watch_window.ps1 is uae_watch.ps1 with -Process (any program's window).
+- Report scorers: the minute of each goal, "S.BOOTH (34)", "K.CAMPBELL (12, 40)",
+  "A.MCLEISH (44 OG)" (MatchFlow.goal_minute: football minutes from the updates played); one a
+  line while they fit, else two a line (the original shows counts, "S.BOOTH(1)"). The old
+  two-a-line text was squeezed to fit, which looked like an odd font size.
+- The match report hides the half-time screen under it (its edges showed round the report).
+- Hair, eyes and ponytail boxes are found on OriginalAssets.mask_sheet: the same frames with the
+  kit in two colours that are never black, so black kit stripes no longer go blond.
+- Blinks are timed from Engine.get_physics_frames(): model.frame stands still in kick-offs,
+  goals and walk-offs, so a player caught mid-blink kept his eyes shut ("went blank").
+- Keeper gloves: the face is skin touching the head within its width and below its top; hands
+  in dives reach over or past the head and now count as hands. Lying-flat dives (32 px frames)
+  still show bare hands: each half of the frame is checked on its own.
+- After a goal nobody plays the ball (owner: the scorer ran into the net and kicked it): during
+  the goal sequence every outfield player's touch is held (cooldowns), the AI's move is replaced
+  by v2's walk back to the kick-off cells (_goal_hold/_goal_return), keepers that take the ball
+  are reset and the ball put back (the goal event gives keepers $1a31e, not goalkeeping). The
+  celebrating scorer is left alone. Test: attackers and the keeper by the ball in the net, no
+  touch in 256 updates.
+- The ball drops on the centre spot from 32 px up and bounces while the teams walk back (goal
+  event "centre": height 32 << 16; seen in the Mega Drive version too). Probe: 32, 13, 5, 2 px.
+- The camera follows the scorer from "SCORER - NAME" (goal event credit step: focus_player);
+  the Mega Drive version does the same.
+- Score display (owner liked the Mega Drive's): match/hud "floating" (default, v2): no bar; the
+  controlled player's number and name at the top, the message, scores with arrows and the clock
+  along the bottom, in the large font with a dark shadow, about a third larger than the bar's
+  text (whole-pixel steps). "bar" is the original bottom bar (see-through per match/bar_alpha).
+- Chip higher: pull back straight after pressing B (aftertouch, as on shots).
+- 962 checks; all match smokes pass.
+- Time running out during a goal (checked): the clock's period end ($17f00-$17f48) calls
+  $180fc, which resets the match coroutine stack to $18124, the half-time sequence, giving every
+  player $12e14 (the walk-off). So the original cuts the goal sequence (SCORER, replay) at the
+  whistle too; v2 already does the same.
+- Lying-flat keeper dives still show bare hands: tried treating two cells whose figure carries
+  across the boundary as one 32 px frame, but neighbouring frames touch too, which merged
+  unrelated frames and turned some faces white; reverted.
+Open: lying-flat keeper dive gloves; the Mega Drive's under-player number and bar (stamina?)
+not copied.
+
+## 26 November 2026: aimed tap shot near goal, kick-off hold checked, crash on quit
+
+- Shot lift (owner: easier to lift a shot in the original). Traced the original's tap ($1af84):
+  within 108 px of the centre of the goal being attacked (distance squared < $2d90 from x 456
+  on the goal line) the tap isn't the ordinary kick but the aimed shot $14cfa: it goes for the
+  side of the goal the keeper leaves open, with a lift worked out from the distance, and no
+  aftertouch. Further out it is the ordinary kick with 25 updates of aftertouch ($1afb0). v2
+  always used the ordinary kick, so close-range taps lacked the original's automatic lift.
+  GoalSimulation.v2_tap_shot (fire-on-release mode) now does both, using v1's
+  OriginalShooting.close_goal_shot. Unverified: the target's fraction words (D1/D2 high words on
+  entry), taken as 0 (under a pixel). Registered in sync_rewrites.py; a sync into a scratch copy
+  reproduces every script. Test: tap at (430, 80) -> aimed up and right, lifted, no
+  aftertouch; at (456, 400) -> 25 updates of aftertouch. Owner to retest lifting shots.
+- Computer kick-off, second player boots it (checked): after the computer's kick the original
+  waits only until the "last toucher" pointer (-$4f6) is set ($17ee2), and the kicker routine
+  sets it as it kicks ($13324/$13396), so the other team is free within one update. v2 frees
+  both teams at the kick: the same. What the receiver then does is the computer's normal play.
+- Godot crashed on quit (0xC0000005), so the test script always ended with a failure code even
+  with 0 failures (already in a506e5f). The cause: GameData's lambda on Input.joy_connection_changed.
+  Now a method, disconnected in _exit_tree; a bare quit and the suite exit 0.
+- 963 checks; all match smokes pass; build/Goal-v2.exe rebuilt.
+
+## 26 November 2026: dive gloves, player marker, per-player looks
+
+- Keeper gloves on lying-flat dives: the hands' half of a sideways dive has no shorts, so the
+  rule skipped it; now the whole half counts as above the shorts. Forward dives join both hands
+  into one patch of 11 pixels, so a hand may be up to 12 (Looks.HAND_MAX). Three faces seen from
+  the front (keeper cells 118, 126, 127) are 9 pixels and lost their skin at that size: a patch
+  with eyes in it (black with the same patch's skin on both sides) is a face. Looks.KEEP_SKIN
+  lists three patches the rule still gets wrong in keeper.iff (cell 92's face, the knees in
+  sideways dives 98 and 108), found by comparing old and new rules cell by cell and checked by
+  eye. Test: a lying dive's hand and the forward dive's hands white, both faces skin.
+- Player marker (owner, after the Mega Drive version): under the controlled player, his shirt
+  number (white, small font, shadow) and a 12x3 bar beside the original's feet line. The bar
+  fills while fire is held, over the 10 updates that make a press a hold ($1af1c), in team
+  colour; full (gold) means letting go passes or keeps the ball rather than kicking. What the
+  Mega Drive's bar measures wasn't found in the recording (partly filled in some frames, empty
+  in others); this use is v2's. Option match/player_marker (F10 page), on by default; hidden
+  in replays.
+- Per-player looks: TeamFile.Player.look (v2 only, not in the .tms format): skin, hair, eyes
+  (indices into Looks.SKINS/HAIRS/EYES) and ponytail. Stored in the edits overlay with the
+  other changed fields (Teams.apply/diff; Looks.clean limits values), edited in the team
+  editor's new Skin, Hair, Eyes and Ponytail columns (Auto = picked from the name, as before),
+  used by MatchView ahead of the name's pick. This is what the 2026/27 data pack will fill in
+  for real players; the pack itself isn't built yet (docs/ROADMAP.md, owner's list 3).
+- 965 checks; all match smokes pass.
+
+## 26 November 2026: playtest 6 (bar, white legs, headers, smoothness, rolling ball)
+
+- Player marker: the bar is gone (owner: "offers nothing"); the shirt number stays, centred
+  under the feet line. Option text updated.
+- Keeper white legs: the keeper's front-on crouch (cells 128-131, his ready pose) had both
+  knees white: the "shorts row" (most black in the lower two thirds) is the boots' row there,
+  so the knees counted as above the shorts. Tried "black straight above = leg": it turned many
+  real hands back to skin (the arm's outline is above them), reverted. The knees of 128-131 and
+  146 are now in Looks.KEEP_SKIN, after checking every frame with white in its lower half by eye.
+- Smoothness (owner: fps worse, not as smooth): MatchView._team_colours() decoded the palette
+  from master.dex on every call (about 20 ms); the floating score display added calls every
+  frame, so a scripted match ran at 22 fps (48 at a506e5f, where only the radar called it).
+  Cached, cleared after the break screen: 165 fps (the screen's rate).
+- Headers and overhead (bicycle) kicks for the controlled player (owner: none in play). The
+  original's $1a6f2 (OriginalControlledFree.choose) already sent a tap with the ball 12+ high to
+  the header ($1b626) and a reversed stick to the overhead ($1b73e), but v2 only ran the slide
+  and never kept the remembered direction. Now v2_slide.gd also runs the header (through the
+  player's OriginalOutfieldActor) and the overhead (OriginalOverheadAction), and keeps $b094's
+  remembered direction: a direction held 3+ updates, forgotten 4+ updates after the stick stops
+  being steady. Overhead: fire up, stick reversed against it, ball 12+ high within 84 px.
+  simulation.gd passes the stick direction to v2_slide.update (sync_rewrites.py updated; the
+  scratch sync reproduces every script). Unverified: no aftertouch after an overhead kick (the
+  original reads its direction from the shot's Y speed and looks it up past the 8-way table).
+  Test: a tap under a 28 px ball heads it; up for 4 updates then down overhead-kicks it.
+- Rolling ball (owner: "spins realistically"; v2 only: the original's six ball sprites only
+  grow with height, $9d66): drawn each frame in the original sprite's outline, centre and three
+  shades, as a sphere lit from the top left with twelve dark patches (icosahedron corners,
+  16 degrees), turned about the axis across its path by distance / radius on the ground (capped
+  at 0.45 rad an update), slowing in the air. Rotation kept in the history, so replays roll too.
+  Option match/rolling_ball (on); F3 shows the original sprite. Still 165 fps.
+- 966 checks; all match smokes pass.
+
+Next: owner's "the menu system needs updating everywhere" (to discuss); Sensible Soccer (Steam)
+recording of menus and career mode as reference (tools/watch_window.ps1 -Process <name>).
+
+## 26 November 2026: v2 pages restyled; Sensible Soccer reference
+
+- v2's own pages (owner: "the black v2 menus" hard to read, messy): new V2Theme
+  (scripts/ui/v2_theme.gd), after the original's menus: green panels and bevelled buttons in
+  AmigaScreen's measured colours (light top/left, dark bottom/right; nine-patch images so the
+  bevels stay sharp), dark inset fields, lists and tables, orange headings ("Heading", "Title"
+  type variations, BIG_ORANGE font) and an orange focus frame for the pad, and the small font
+  for notes ("Note"). Menus (extras, options, team select, replays) use the original font;
+  the dense pages (team editor, asset browser, import) get the same look with Godot's font
+  (V2Theme.get_data_theme()).
+- Options page rebuilt: it scrolled sideways (each checkbox carried its whole explanation as
+  its label), cutting every row off on the left. Now a centred 900-pixel column of panels
+  (Display, Match, Match screen, Players and ball, Sound, Controls); each row has the name on
+  the left, its explanation under it in the small font, and the control (On/Off box or choice)
+  in one column on the right; never scrolls sideways. Its pad-connected signal is now a method,
+  disconnected on exit (as GameData's).
+- Team select: orange title, small-font note, wider centred Back / Kick off buttons. Team
+  editor: wider name column.
+- Sensible World of Soccer 2020 (owner's Steam copy, swos-port-Release): reference/sensible1,
+  242 frames (about a minute: career bank statement, menus, quit). Its menus: big pixel font,
+  centred, flat coloured buttons with light borders, label/value tables over a background
+  picture. Reference only; more recording when the owner plays career mode.
+- 966 checks; all match smokes pass.
+
+## 26 November 2026: Sensible World of Soccer 2020, career and leagues (reference/sensible2)
+
+Owner's Steam copy, played by the owner; 512 frames (about 5 minutes, 2 a second). Reference
+for ideas only: none of its data, text or graphics goes into v2.
+- Start: Compete > Career (Player-Coach or Coach) > choose a region (World, Europe ...),
+  country, league, then the club; "Message from the club chairman" welcome.
+- Career hub: manager name, club, season (2020/21) along the top; the next eight fixtures
+  (competition, home/away, opponent), cup ties in yellow; buttons Play match, Next match,
+  Squad, Transfers, Job offers, Club business, View competitions, View world, Exit.
+- Squad: shirt numbers, names, position, three-letter skill highlights, nationality, goals,
+  value; the starting XI then subs; Training; trialists.
+- Before a match: the squad list beside a pitch diagram with each player's name in his place,
+  formation buttons (4-4-2, 5-4-1, 4-5-1, 5-3-2, 3-5-2, 4-3-3, 4-2-4, 3-4-3, 5-2-3, sweep,
+  attack, defend) and six user tactics; View oppo, Edit tactics, then the team-sheet screen
+  (both line-ups side by side) and the match.
+- Transfers: bank balance, the domestic and foreign transfer markets (filter by position,
+  price, skill), buy from another club (offer screen with an amount), list your own players.
+- Competitions: league table (P W D L F A Pts), fixtures and results by round, cup draws and
+  rounds, a competition's rules page (season Aug-May, number of teams, play each team x2,
+  points for a win 3, substitutes 5 from 5, teams promoted / in play-offs / relegated),
+  highest scorers, the manager's record over the seasons.
+- Bank statement after each match: old balance, gate receipts, running costs, player sales and
+  purchases, wages, profit, new balance.
+Ideas for v2 (to agree with the owner): a career hub like this on top of v2's league code
+(scripts/data/league.gd); the pitch-diagram team screen for choosing the XI and tactic (Goal!
+has its own .tac tactics); per-competition rules pages; a simple money model. Goal!'s own menus
+had leagues and cups; the career and money are new to v2.
+
+## 26 November 2026: line-ups before kick-off, animated crowd
+
+- Line-ups (owner liked Sensible World of Soccer's): TeamSheetScreen (ui/amiga), an AmigaScreen
+  over the pitch before the walk-out: each team's kit, name and tactic over its starting XI
+  (shirt numbers in orange, names in the large silver font), PRESS FIRE; fire, a click or any
+  pad button goes on (ignored for 0.4 s so the PRESS FIRE TO START press doesn't skip it). The
+  match waits meanwhile and the score display is hidden. Option match/team_sheet (Options >
+  Match). Screenshots: --team-sheet --shot-on-sheet.
+- Animated crowd (owner: animated, lots of colour): MatchView finds the stands' speckle (outer
+  64 px of the long sides; 4+ colours in a pixel's 3x3, not next to the grass colours $694/$392)
+  and builds 4 calm and 4 excited frames where 35% / 70% of the specks take bright colours or
+  the teams' kit colours (each team's main colour weighted 3x: its fans); cycled every 8
+  updates, every 3 in the goal celebration. About 0.4 s to build when the pitch loads. Option
+  match/animated_crowd (Options > Players and ball).
+- Owner's next requests (to plan): stadiums without the running track; lower-league clubs with
+  worse pitches, smaller grounds and smaller crowds. Font too large "in places" (asked where).
+- 966 checks; all match smokes pass.
+
+## 26 November 2026: pitch condition (mud and bumps)
+
+- Owner: lower-league clubs get worse pitches, and "the ball is unpredictable in areas like mud
+  and bumps". scripts/match/v2_pitch.gd: GOOD / WORN / POOR from the home club's level (its
+  XI's average ability against the thirds of every team in the original team files; until the
+  2026/27 leagues exist). Worn: muddy goalmouths and centre circle, 30 bumps; poor: bigger,
+  deeper mud there plus seven random patches, 90 bumps. Mud: a ball on the ground loses up to
+  12% of its speed an update; a bump: a ball rolling into it at 1 px an update or more turns by
+  up to about 15 degrees and one time in three hops. Seeded by the home club's name, so the same
+  club always has the same pitch, and replays match. One hook after the original's ball step
+  (GoalSimulation.v2_pitch, registered in sync_rewrites.py; the scratch sync reproduces every
+  script). MatchView paints it: dithered browns blended between cells (soft ragged patches),
+  white lines kept, bumps as darker specks. Option match/pitch_wear (Options > Match); scripted
+  runs keep the original pitch unless --pitch-condition=good/worn/poor.
+- Test: goalmouth mud on a poor pitch; a ball rolls less far through it than on a good pitch;
+  same club, same pitch.
+- Still to do from the owner's list: stadiums without the running track, smaller grounds and
+  crowds for smaller clubs.
+- Owner found that the Sensible Soccer port can export its player and team data to CSV. Not used:
+  the port's code being open source doesn't make its database (names, ratings) free to copy;
+  the earlier decision stands (public squad lists, v2's own estimates; NOTES 24 Nov).
+- 967 checks; all match smokes pass.

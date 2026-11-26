@@ -208,6 +208,25 @@ gh release view v0.1.0 --web
 Releases hold only the port: players import their own Goal! disks.
 
 
+## Who can see the repository
+
+```
+gh repo edit G0nz0uk/Goal-Port --visibility private --accept-visibility-change-consequences
+gh repo view G0nz0uk/Goal-Port --json visibility
+```
+
+- `gh repo edit ... --visibility private` makes the repository private: only you (and people you
+  invite) can see it. `--visibility public` makes it public again. The long
+  `--accept-visibility-change-consequences` flag confirms you know what changes: stars and
+  watchers from other people are removed when a public repository goes private.
+- `gh repo view ... --json visibility` shows whether it's PUBLIC or PRIVATE now.
+- The same setting is on the website: the repository's Settings > General > Danger Zone.
+- Data you only have the right to use privately (for example a player database exported from
+  another game) is still best kept out of git altogether: v2 imports it into the game's user
+  folder (`%APPDATA%\Godot\app_userdata\Goal! v2\`), so the repository can go public later
+  without cleaning its history.
+
+
 ## Undoing things
 
 | Situation | Command |

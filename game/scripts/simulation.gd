@@ -78,6 +78,7 @@ var pass_kind := "none"
 var formation: Dictionary = {}
 var shooting := Shooting.new()
 var aftertouch := Aftertouch.new()
+var v2_pitch = null # v2: pitch condition, set by scripts/match/match_view.gd only
 var shooting_skills: Array = []
 var fire_ticks := 0
 var previous_input_direction := -1
@@ -173,7 +174,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 	if not v2_slide.active(): auto_activate_nearest(input_direction) # v2: no switching mid-slide
 	update_teammates()
 	var interrupted: bool = player_actors[controlled_index].interruption.mode != "normal"
-	if v2_slide.update(self, fire, was_fire, interrupted): interrupted = true # v2: sliding
+	if v2_slide.update(self, fire, was_fire, interrupted, input_direction): interrupted = true # v2: sliding
 	if interrupted:
 		has_ball = false
 		trapped = false
@@ -258,7 +259,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 		kick_ball(chip_direction,true)
 	elif v2_tap_kick:
 		last_touch_side = 1
-		kick_ball(movement.direction,false)
+		v2_tap_shot()
 	elif trapped:
 		last_touch_side = 1
 		BallControl.close_control(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
@@ -267,7 +268,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 			# This is a trap acquired with fire already down. Release aims a pass;
 			# shooting uses a fresh press in possession, never a release timer.
 			if v2_release_fire and v2_fire_hold < 10:
-				kick_ball(movement.direction,false) # v2: a tap kicks ($1af1c -> $1afd0)
+				v2_tap_shot() # v2: a tap kicks ($1af1c -> $1afd0)
 			elif direction != Vector2.ZERO:
 				attempt_pass()
 	elif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed >> 16) <= 10:
@@ -283,6 +284,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 	var v2_previous_position := ball_motion.position_fixed
 	var v2_previous_velocity := ball_motion.velocity_fixed
 	ball_motion.tick()
+	if v2_pitch != null: v2_pitch.after_tick(ball_motion) # v2: mud and bumps (scripts/match/v2_pitch.gd)
 	var v2_in_goal_frame := v2_goal_frame and _v2_goal_frame(v2_previous_position, v2_previous_velocity)
 	# Laboratory edge handling until original throw-ins/corners/goal code is ported.
 	if not v2_in_goal_frame:
@@ -356,6 +358,27 @@ func kick_ball(direction: int, chip: bool) -> void:
 	receive_timer = 0
 	trapped = false
 	aftertouch.begin(direction)
+
+## v2_release_fire: the original's tap ($1af84) within 108 px of the centre of the goal it
+## attacks is the aimed shot $14cfa (at the side the keeper leaves open, lift from the distance,
+## no aftertouch); elsewhere the ordinary kick with 25 updates of aftertouch ($1afb0).
+## Unverified: the target's fraction words (D1/D2 high words on entry), taken as 0.
+func v2_tap_shot() -> void:
+	var at := Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)
+	if (Vector2i(456, 0) - at).length_squared() >= 11664:
+		kick_ball(movement.direction,false)
+		return
+	automatic_aftertouch = false
+	has_ball = false
+	last_touch_side = 1
+	last_kick_frame = frame
+	Shooting.close_goal_shot(ball_motion,opposing_keeper.movement.fixed_position.x >> 16,0,Vector2i.ZERO)
+	pass_kind = "shot"
+	contact_cooldown = 10
+	passing_target = -1
+	receive_timer = 0
+	trapped = false
+	aftertouch.remaining = 0
 
 func attempt_pass() -> void:
 	var candidates: Array = []
