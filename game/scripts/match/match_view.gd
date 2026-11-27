@@ -319,6 +319,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _break_layer == null and flow.screen_due():
 		_open_break_screen()
+	if (flow.half == 2) != _ends_swapped and not "--fixed-ends" in OS.get_cmdline_user_args():
+		_ends_swapped = flow.half == 2
 	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
 		replay_test_done = true
 		_start_replay(0.25)
@@ -340,6 +342,8 @@ func _physics_process(_delta: float) -> void:
 		if extra.direction != Vector2.ZERO:
 			direction = extra.direction
 		fire = fire or extra.fire
+		if _ends_swapped:
+			direction = -direction  # the field is drawn half a turn round (change of ends)
 	if save_replay_at > 0 and model.frame == save_replay_at:
 		save_replay_at = 0
 		print("replay saved: ", ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1),
@@ -504,6 +508,8 @@ func _process(delta: float) -> void:
 	var shot_now := (replaying and replay_pos > 60) if replay_test_at > 0 else model.frame >= 60
 	if "--shot-on-kickoff" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.KICK_OFF and model.frame >= 2
+	if "--shot-second-half" in OS.get_cmdline_user_args():  # change of ends: the second kick-off
+		shot_now = flow.half == 2 and flow.state == MatchFlow.State.KICK_OFF
 	if "--shot-on-message" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.GOAL and flow._timer < MatchFlow.CELEBRATE - 100
 	if "--shot-on-corner" in OS.get_cmdline_user_args():
@@ -623,22 +629,21 @@ func _sample_ball_shades() -> Array:
 	return [colours[0], mid, colours[colours.size() - 1]]
 
 
-## v2 animated crowd (owner, 26 Nov: "animated crowds", "lots of colour", after Sensible World
-## of Soccer). The original's stands down the long sides are a still speckle of six palette
-## colours. v2 finds that speckle (pixels in the outer CROWD_BAND whose 3x3 neighbourhood has 4+
-## colours: the stands' lines and steps have fewer) and builds CROWD_FRAMES variations in which
-## about a third of the specks take bright colours, some the two teams' kit colours, then cycles
-## them: every 8 updates in play, every 3 and with more specks changing after a goal.
+## v2 animated crowd (owner, 26 Nov: "animated crowds", "lots of colour"; 27 Nov: "close to the
+## sensible soccer ones", home and away sections, plain tops, flags). The original's stands down
+## the long sides are a still speckle of six palette colours. v2 finds that speckle (pixels in
+## the outer CROWD_BAND whose 3x3 neighbourhood has 4+ colours: the stands' lines and steps
+## have fewer) and draws its own little fans over it (v2_crowd.gd): CROWD_FRAMES calm frames,
+## cycled every 8 updates, and as many excited ones, every 3, after a goal.
 ## Option match/animated_crowd.
 const CROWD_BAND := 64
 const CROWD_FRAMES := 4
 const GRASS_LIGHT := 0x669944   # the pitches' two grass colours ($694, $392)
 const GRASS_DARK := 0x339922
-const CROWD_COLOURS := [Color8(0xee, 0x22, 0x22), Color8(0xee, 0xee, 0x44), Color8(0x33, 0x66, 0xee),
-	Color8(0xee, 0xee, 0xee), Color8(0xee, 0x88, 0x22), Color8(0x44, 0xbb, 0x44), Color8(0xcc, 0x44, 0xcc),
-	Color8(0x66, 0xcc, 0xee), Color8(0xee, 0xaa, 0x88), Color8(0x88, 0x55, 0x33)]
 var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the stands in
 var _crowd_frames: Array = []          # [calm frames, excited frames]; each frame [texture, position] per band
+var _attendance := 1.0                 # share of seats taken (the v2 ground's, by club)
+const V2Crowd := preload("res://scripts/match/v2_crowd.gd")
 
 
 func _draw_crowd() -> void:
@@ -667,71 +672,78 @@ func _build_crowd() -> Array:
 		bands = [Rect2i(0, 0, w, _crowd_band), Rect2i(0, h - _crowd_band, w, _crowd_band)]
 	else:
 		bands = [Rect2i(0, 0, _crowd_band, h), Rect2i(w - _crowd_band, 0, _crowd_band, h)]
-	var colours: Array = CROWD_COLOURS.duplicate()
+	# The fans' colours (v2_crowd.gd): each team's [main, second]; empty seats in the home colour.
+	var teams := [[], []]
+	var seats := Color8(0xcc, 0x55, 0x11)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() == Kits.COLOURS:
+		var home := 1 if OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0 else 0
 		for side in 2:
-			var kit := OriginalAssets.side_kit(side)
+			var kit := OriginalAssets.side_kit(home if side == 0 else 1 - home)
 			if not kit.is_empty():
-				for i in 3:  # each team's colours several times: its fans
-					colours.append(pal[kit.main & 15].colour)
-				colours.append(pal[kit.second & 15].colour)
+				teams[side] = [pal[kit.main & 15].colour, pal[kit.second & 15].colour]
+		if teams[0].size() == 2:
+			seats = (teams[0][0] as Color).darkened(0.15)
 	var out := [[], []]
 	for mood in 2:
-		for f in CROWD_FRAMES:
+		for f in V2Crowd.FRAMES:
 			out[mood].append([])
 	for r in bands:
 		var region := img.get_region(r)
 		var src := region.get_data()
 		var rw := r.size.x
 		var rh := r.size.y
+		# Each pixel's colour as one bit (the picture has few colours; past 62 they share a bit),
+		# so a 3x3 neighbourhood's colours are the OR of nine numbers.
+		var bit := PackedInt64Array()
+		bit.resize(rw * rh)
+		var index := {GRASS_LIGHT: 0, GRASS_DARK: 1}
+		for i in rw * rh:
+			var c: int = src[i * 4] << 16 | src[i * 4 + 1] << 8 | src[i * 4 + 2]
+			var k: int = index.get(c, -1)
+			if k < 0:
+				k = mini(index.size(), 62)
+				index[c] = k
+			bit[i] = 1 << k
 		var crowd := PackedInt32Array()
 		for y in range(1, rh - 1):
 			for x in range(1, rw - 1):
-				var seen := {}
-				for dy in [-1, 0, 1]:
-					for dx in [-1, 0, 1]:
-						var o: int = ((y + dy) * rw + x + dx) * 4
-						seen[src[o] << 16 | src[o + 1] << 8 | src[o + 2]] = true
+				var i := y * rw + x
+				var m: int = bit[i - rw - 1] | bit[i - rw] | bit[i - rw + 1] | bit[i - 1] | bit[i] | bit[i + 1] \
+					| bit[i + rw - 1] | bit[i + rw] | bit[i + rw + 1]
 				# Not the grass verge beside the stand (its noise has 4 colours too).
-				if seen.size() >= 4 and not seen.has(GRASS_LIGHT) and not seen.has(GRASS_DARK):
-					crowd.append(y * rw + x)
+				if m & 3:
+					continue
+				var n := 0
+				while m and n < 4:
+					m &= m - 1
+					n += 1
+				if n >= 4:
+					crowd.append(i)
 		if crowd.is_empty():
 			continue
+		# The away fans get a stretch of the first stand, towards one corner.
+		var away_end := Vector2(0.7, 0.92) if r == bands[0] else Vector2.ZERO
+		var frames: Array = V2Crowd.build(region, crowd, teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end)
 		for mood in 2:
-			var chance := 35 if mood == 0 else 70
-			for f in CROWD_FRAMES:
-				var data := PackedByteArray()
-				data.resize(rw * rh * 4)  # all clear: only crowd specks are drawn
-				for i in crowd:
-					var hsh: int = (i * 2654435761 + f * 40503 + mood * 977) & 0x7fffffff
-					var o := i * 4
-					if hsh % 100 < chance:
-						var c: Color = colours[(hsh >> 8) % colours.size()]
-						data[o] = c.r8
-						data[o + 1] = c.g8
-						data[o + 2] = c.b8
-					else:
-						data[o] = src[o]
-						data[o + 1] = src[o + 1]
-						data[o + 2] = src[o + 2]
-					data[o + 3] = 255
-				var frame := Image.create_from_data(rw, rh, false, Image.FORMAT_RGBA8, data)
-				out[mood][f].append([ImageTexture.create_from_image(frame), Vector2(r.position)])
+			for f in V2Crowd.FRAMES:
+				out[mood][f].append([ImageTexture.create_from_image(frames[mood][f]), Vector2(r.position)])
 	return out
 
 
 ## v2 pitch condition (scripts/match/v2_pitch.gd): the home club's level picks it; the
-## simulation gets the mud and bumps, the picture gets them painted on. --pitch-condition=good/worn/poor
-## for screenshots and tests.
+## simulation gets the mud and bumps, the picture gets them painted on. Off for now (owner,
+## 27 Nov: "revert the pitches as the mud and other bits look terrible"): every match is on the
+## original pitch whatever match/pitch_wear says; --pitch-condition=good/worn/poor still turns it
+## on, for work on it.
 const MUD_COLOURS := [Color8(0x88, 0x66, 0x44), Color8(0x66, 0x55, 0x33), Color8(0x77, 0x77, 0x33)]
 func _setup_pitch_wear() -> void:
 	model.v2_pitch = null
 	var forced := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch-condition="): forced = a.get_slice("=", 1)
-	if forced == "" and (not Settings.get_value("match", "pitch_wear") or smoke_frames > 0):
-		return  # scripted runs keep the original pitch unless asked
+	if forced == "":
+		return
 	var wear = preload("res://scripts/match/v2_pitch.gd").new()
 	var home_team := OriginalAssets.side_team(0)
 	var condition: int = ["good", "worn", "poor"].find(forced) if forced != "" else wear.level(home_team)
@@ -823,7 +835,13 @@ func _load_pitch() -> void:
 	tex["pitch"] = OriginalAssets.texture("res://assets/original/pitches/%s.png" % pitch_name)
 	_crowd_frames.clear()
 	_crowd_band = CROWD_BAND
+	_attendance = 1.0
 	if _ground != null and _ground.kind != 0 and tex["pitch"]:
+		# With the fans drawn (v2_crowd.gd), empty seats are theirs to show: the ground keeps its
+		# stands full and the crowd leaves seats empty.
+		_attendance = _ground.attendance
+		if Settings.get_value("match", "animated_crowd"):
+			_ground.attendance = 1.0
 		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
 		_crowd_band = maxi(CROWD_BAND, _ground.depth)
 	if model.v2_pitch != null and model.v2_pitch.condition != 0:
@@ -831,7 +849,14 @@ func _load_pitch() -> void:
 	pitch = PitchMap.decode(OriginalBinary.file(pitch_name + ".pit"))
 	for a in OS.get_cmdline_user_args():  # --dump-pitch=<png>: the whole pitch picture as drawn
 		if a.begins_with("--dump-pitch=") and tex["pitch"]:
-			tex["pitch"].get_image().save_png(a.get_slice("=", 1))
+			var whole: Image = tex["pitch"].get_image()
+			whole.convert(Image.FORMAT_RGBA8)
+			if Settings.get_value("match", "animated_crowd"):  # with the crowd's first frame
+				var mood := 1 if "--excited" in OS.get_cmdline_user_args() else 0
+				for band in _build_crowd()[mood][0] if not _build_crowd().is_empty() else []:
+					var f: Image = band[0].get_image()
+					whole.blend_rect(f, Rect2i(Vector2i.ZERO, f.get_size()), Vector2i(band[1]))
+			whole.save_png(a.get_slice("=", 1))
 
 
 ## Test hook (--test-shot=N): at tick N, fire the ball at the top goal with the keeper moved
@@ -1040,7 +1065,35 @@ func _snapshot() -> void:
 ## Horizontal view: the pitch turned a quarter clockwise, so the human side attacks to the
 ## right. The horizontal pitch images match world (x, y) -> image (1503 - y, x + 224).
 func _world(p: Vector2) -> Vector2:
+	if _ends_swapped:
+		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)
 	return Vector2(1391.0 - p.y, p.x) if horizontal else p
+
+
+## Change of ends at half time. The original's teams change ends (session 5 frames 480 and
+## 3360: red attacks up in the first half and down in the second). v2's simulation always has
+## the human side attacking the top goal, so for the second half the view turns the field half
+## a turn instead: positions mirror about the centre spot (456, 696), direction poses turn by
+## four directions, and the player's controls turn with it. The pitch picture is symmetric
+## about the centre spot, so it is drawn as it is; the stands stay where they are.
+## Not turned (approximations): keeper dives and carries (they depend on the side, not a
+## direction), and the walk-out comes from the far touchline's side of the picture.
+const FIELD_W := 912.0
+const FIELD_H := 1392.0
+var _ends_swapped := false
+
+
+## A pose for this view: turned two directions (a quarter) for the horizontal view, four for
+## the second half's change of ends. [raw pose, anchor or null].
+func _view_pose(raw: int) -> Array:
+	var turns := (1 if horizontal else 0) + (2 if _ends_swapped else 0)
+	var anchor: Variant = null
+	for i in turns:
+		var t: Array = PoseTurn.turned(raw)
+		raw = t[0]
+		if t[1] != null:
+			anchor = t[1]
+	return [raw, anchor]
 
 
 ## Kept for tests: the locomotion part of the horizontal turn (PoseTurn covers all tables).
@@ -1054,11 +1107,10 @@ static func turn_pose(cell: int) -> int:
 func _sprite(e: Dictionary) -> Array:
 	var raw: int = e.raw
 	var anchor: Vector2 = e.anchor
-	if horizontal:
-		var t: Array = PoseTurn.turned(raw)
-		raw = t[0]
-		if t[1] != null:
-			anchor = t[1]
+	var turned := _view_pose(raw)
+	raw = turned[0]
+	if turned[1] != null:
+		anchor = turned[1]
 	var width := 32 if raw & 32768 else 16
 	var cell := raw & 32767
 	var tex_name := ""
@@ -1082,7 +1134,7 @@ func _sprite(e: Dictionary) -> Array:
 ## Facing away: it hangs down the back of the head; sideways: behind the head; towards the
 ## camera it's hidden. Shape and size are v2's.
 func _draw_tail(e: Dictionary, p: Vector2) -> void:
-	var raw: int = e.raw
+	var raw: int = _view_pose(e.raw)[0]
 	var cell := raw & 32767
 	if raw & 32768 or cell >= 72:
 		return
@@ -1367,9 +1419,14 @@ func _draw_floating_hud(size: Vector2, k_bar: float) -> void:
 		_shadow_string(orange, Vector2(0, size.y - 17.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE, k)
 	var cx := size.x / 2.0
 	var y := size.y - 5.0 * k
-	_shadow_string(big, Vector2(cx - 70.0 * k, y), "#" + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[0], k)
+	_shadow_string(big, Vector2(cx - 70.0 * k, y), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[0], k)
 	_shadow_string(big, Vector2(cx - 30.0 * k, y), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * k, fs, Color(1, 0.85, 0.45), k)
-	_shadow_string(big, Vector2(cx + 48.0 * k, y), "$" + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[1], k)
+	_shadow_string(big, Vector2(cx + 48.0 * k, y), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[1], k)
+
+
+## A side's direction-of-play arrow in the big font ('#' up, '$' down); they swap with the ends.
+func _arrow(side: int) -> String:
+	return "#" if (side == 0) != _ends_swapped else "$"
 
 
 func _shadow_string(font: Font, at: Vector2, text: String, align: HorizontalAlignment, width: float, fs: int, colour: Color, k: float) -> void:
@@ -1392,9 +1449,9 @@ func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 		draw_string(small, Vector2(origin.x + 4.0 * k, bar_top + 9.0 * k), name_text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), colours[0])
 	# Scores with direction arrows: the font has arrows at '#' (up) and '$' (down).
 	var cx := size.x / 2.0
-	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), "#" + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[0])
+	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[0])
 	draw_string(small, Vector2(cx - 14.0 * k, bar_top + 10.0 * k), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
-	draw_string(big, Vector2(cx + 18.0 * k, bar_top + 11.0 * k), "$" + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[1])
+	draw_string(big, Vector2(cx + 18.0 * k, bar_top + 11.0 * k), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[1])
 	var msg := "REPLAY" if replaying else flow.message
 	if msg != "":
 		draw_string(orange, Vector2(0, bar_top + 26.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(10 * k))
@@ -1407,6 +1464,8 @@ func _draw_radar(at: Vector2, k: float, colours: Array) -> void:
 	var box := Rect2(at, dims * k)
 	draw_rect(box, line, false, k)
 	var to_radar := func(w: Vector2) -> Vector2:
+		if _ends_swapped:
+			w = Vector2(FIELD_W - w.x, FIELD_H - w.y)
 		var v := w if not horizontal else Vector2(1391.0 - w.y, w.x)
 		return at + v * scale
 	# Halfway line, penalty and goal areas (world units as on the vertical pitch).

@@ -33,7 +33,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": true, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": true,
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": true, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false,
 		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
 		# "no_track" (every club: stands up to the pitch, full) or "original".
 		"ground": "by_club",
@@ -83,7 +83,10 @@ static func set_value(section: String, key: String, value: Variant) -> void:
 ## The original's screens and the match aren't affected (main.gd sets it per page).
 const MENU_SIZES := {"large": 1.0, "medium": 0.75, "small": 0.6}
 static func menu_scale() -> float:
-	return float(MENU_SIZES.get(str(get_value("display", "menu_size")), 1.0))
+	var size := str(get_value("display", "menu_size"))
+	for a in OS.get_cmdline_user_args():  # screenshots: --menu-size=medium, without saving it
+		if a.begins_with("--menu-size="): size = a.get_slice("=", 1)
+	return float(MENU_SIZES.get(size, 1.0))
 
 
 static func apply() -> void:

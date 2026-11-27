@@ -100,7 +100,6 @@ func _ready() -> void:
 	_choice(rules, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
 		maxi(0, grounds.find(str(Settings.get_value("match", "ground")))),
 		func(i): Settings.set_value("match", "ground", grounds[i]))
-	_check(rules, "Pitch condition (v2: smaller clubs' pitches are worn or poor, with mud that holds the ball up and bumps that knock it off line)", "match", "pitch_wear")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 
 	var sound := _section(root, "Sound")

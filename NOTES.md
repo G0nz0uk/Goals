@@ -1374,12 +1374,63 @@ Screenshots of every menu screen at 1280x800 (main.tscn --screen=<name> --shot=<
   canvas_items, so every v2 page grows with the window: 1.5x at 1080p (Choose Teams shows only
   11 teams a list, Options fills the screen), 2x at 1440p, 3x at 4K. The Amiga screens and the
   match are meant to scale (whole-number Amiga scale, match by window height); the v2 pages
-  (team select, options, replays, extras, editor) probably aren't. To agree with the owner:
-  a "Menu size" option (Large = now / Medium / Small) setting the window's content scale
-  factor on the v2 pages only, or v2 pages kept at a fixed text size whatever the window.
-  Not changed yet.
+  (team select, options, replays, extras, editor) probably aren't.
+- Owner chose a "Menu size" option: Options > Display > Menu size, Large (as before) / Medium
+  (3/4) / Small (0.6), setting the window's content scale factor on v2's pages only (extras,
+  team select, options, replays, asset browser, import, team editor); main.gd puts it back to
+  1 for the original's screens and when leaving for a match. Applies at once when changed.
+  At 1920x1080 Medium shows 20 teams a list on Choose Teams (11 at Large); Small fits most of
+  Options on one screen; notes in the small font get tiny at Small. --menu-size=<size> for
+  screenshots without saving it.
 - 970 checks; all match smokes pass.
 
-Next: owner to playtest the grounds (Options > Match > Grounds; try a small club at home,
-H for the horizontal view). Still open: "font too large in places" (where?); "the menu system
-needs updating everywhere" (to discuss); career hub ideas (NOTES 26 Nov).
+## 27 November 2026 (evening): owner playtest; crowd, change of ends, pitch condition off
+
+Owner: "the stadiums are ok", "the crowds are bad", "they need to be close to the sensible
+soccer ones"; home and away supporters in sections, not all in team colours ("neutral colour
+tops"), flags; "revert the pitches as the mud and other bits look terrible"; in the second
+half his team still attacked the top goal.
+- Crowd (scripts/match/v2_crowd.gd, our own drawing in the style of Sensible World of Soccer,
+  reference/sensible2 frame 496; nothing of SWOS copied): little fans 7x9 px (hair, skin-toned
+  face, shirt with a shaded side) on a 6x6 grid, alternate rows staggered, drawn back to front
+  on near-black so each row half hides the one behind. Clipped to the stand area: the
+  original's crowd speckle found as before (now with colour bit masks: 0.9 s faster), made
+  solid (7x7 density, gaps of up to 24 px filled when no light line crosses), less the light
+  gangway and post lines. Home sections: 60% in the home team's colours (main 2/3, second
+  1/3), the rest in plain tops (8 neutral colours). An away section on the first stand (70% to
+  92% of its length), 70% in the away colours, with empty seats either side. Empty seats are
+  stripes in the home colour; attendance from the v2 ground (big 100%, mid 70%, small 50%;
+  the ground keeps its stands full when the crowd is on and the crowd leaves seats empty).
+  Poses: still, bob, clap, arms up; calm 4 frames (every 8 updates), excited 4 (every 3) after
+  a goal with most arms up. Flags (pole and cloth in the team's two colours, waving) on 3% of
+  team-coloured fans, 8% after a goal. Built at the first draw, about 0.75 s with a v2 ground
+  (0.3 s on the original stadium). Option: Animated crowd (Options > Players and ball). --dump-pitch now
+  includes the crowd's first frame (--excited for the goal frames).
+- Change of ends (original: session 5 frames 480 / 3360). The simulation keeps the human side
+  attacking the top goal; for the second half the view turns the field half a turn about the
+  centre spot (456, 696): positions, direction poses (+4 directions via PoseTurn), the radar,
+  the score bar's arrows and the player's controls. Not turned (approximations): keeper dives
+  and carries, and the second-half walk-out comes from the far side of the picture (the
+  tunnel is in the picture). --fixed-ends keeps the first half's view; --shot-second-half
+  screenshots the second kick-off.
+- Pitch condition (mud, bumps) switched off: matches use the original pitches whatever
+  match/pitch_wear says, and the option is gone from Options; --pitch-condition= still turns
+  it on for work on it. Grounds stay (owner: stadiums OK).
+- To check: the horizontal view doesn't turn the controls (pressing right moves the player in
+  the simulation's right, which that view draws downwards), as far as the code shows. Owner to
+  say whether it plays oddly.
+- 970 checks; all match smokes pass.
+
+Owner feedback on the new crowd (27 Nov, late): "the crowd is bad. there needs to be seats
+and people. tops of the stands are green? they should be the roofs of the stadiums".
+To do next session:
+- Draw proper seats (rows of seats in the stand) with people sitting in them, rather than a
+  solid packed mass of fans; empty seats should read as seats.
+- The top edge of each stand (the back of the terrace, away from the pitch) currently shows
+  green: the grass colour where the decoded stand ends (see the dump, top band above the
+  tunnel). Draw a stadium roof there instead (roof edge/shadow across the back of every stand).
+- Compare again with SWOS reference/sensible2 frame 00496 (style only, nothing copied).
+
+Next: fix the crowd as above (seats, people, roofs). Then career mode (owner asked, 27 Nov;
+plan: a career hub on the league code, see 26 Nov). Still open: "the menu system needs
+updating everywhere" (to discuss).
