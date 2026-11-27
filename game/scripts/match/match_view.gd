@@ -140,6 +140,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--view="): horizontal = arg.get_slice("=", 1) == "horizontal"
 	_setup_pitch_wear()
+	_setup_ground()
 	_load_pitch()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var layer := CanvasLayer.new()
@@ -636,6 +637,7 @@ const GRASS_DARK := 0x339922
 const CROWD_COLOURS := [Color8(0xee, 0x22, 0x22), Color8(0xee, 0xee, 0x44), Color8(0x33, 0x66, 0xee),
 	Color8(0xee, 0xee, 0xee), Color8(0xee, 0x88, 0x22), Color8(0x44, 0xbb, 0x44), Color8(0xcc, 0x44, 0xcc),
 	Color8(0x66, 0xcc, 0xee), Color8(0xee, 0xaa, 0x88), Color8(0x88, 0x55, 0x33)]
+var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the stands in
 var _crowd_frames: Array = []          # [calm frames, excited frames]; each frame [texture, position] per band
 
 
@@ -662,9 +664,9 @@ func _build_crowd() -> Array:
 	var h := img.get_height()
 	var bands: Array[Rect2i] = []
 	if horizontal:
-		bands = [Rect2i(0, 0, w, CROWD_BAND), Rect2i(0, h - CROWD_BAND, w, CROWD_BAND)]
+		bands = [Rect2i(0, 0, w, _crowd_band), Rect2i(0, h - _crowd_band, w, _crowd_band)]
 	else:
-		bands = [Rect2i(0, 0, CROWD_BAND, h), Rect2i(w - CROWD_BAND, 0, CROWD_BAND, h)]
+		bands = [Rect2i(0, 0, _crowd_band, h), Rect2i(w - _crowd_band, 0, _crowd_band, h)]
 	var colours: Array = CROWD_COLOURS.duplicate()
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() == Kits.COLOURS:
@@ -737,6 +739,28 @@ func _setup_pitch_wear() -> void:
 	model.v2_pitch = wear
 
 
+## v2 grounds (scripts/match/v2_ground.gd): no running track; smaller clubs' grounds are
+## smaller and emptier. Option match/ground; scripted runs keep the original stadium unless
+## --ground=original/stadium/half/small.
+var _ground = null
+func _setup_ground() -> void:
+	_ground = null
+	var forced := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ground="): forced = a.get_slice("=", 1)
+	var choice: String = Settings.get_value("match", "ground")
+	if forced == "" and (choice == "original" or smoke_frames > 0):
+		return
+	_ground = preload("res://scripts/match/v2_ground.gd").new()
+	match forced:
+		"original": _ground = null
+		"stadium": _ground.by_club(0)
+		"half": _ground.by_club(1)
+		"small": _ground.by_club(2)
+		_:
+			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
+
+
 ## The pitch picture with the mud (dithered browns, lines kept) and bumps (darker grass specks).
 func _worn_pitch(img: Image) -> Image:
 	img = img.duplicate()
@@ -798,9 +822,16 @@ func _load_pitch() -> void:
 	var pitch_name := ("h" if horizontal else "v") + OriginalAssets.surface() + "1"
 	tex["pitch"] = OriginalAssets.texture("res://assets/original/pitches/%s.png" % pitch_name)
 	_crowd_frames.clear()
+	_crowd_band = CROWD_BAND
+	if _ground != null and _ground.kind != 0 and tex["pitch"]:
+		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
+		_crowd_band = maxi(CROWD_BAND, _ground.depth)
 	if model.v2_pitch != null and model.v2_pitch.condition != 0:
 		tex["pitch"] = ImageTexture.create_from_image(_worn_pitch(tex["pitch"].get_image()))
 	pitch = PitchMap.decode(OriginalBinary.file(pitch_name + ".pit"))
+	for a in OS.get_cmdline_user_args():  # --dump-pitch=<png>: the whole pitch picture as drawn
+		if a.begins_with("--dump-pitch=") and tex["pitch"]:
+			tex["pitch"].get_image().save_png(a.get_slice("=", 1))
 
 
 ## Test hook (--test-shot=N): at tick N, fire the ball at the top goal with the keeper moved

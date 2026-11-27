@@ -9,7 +9,7 @@ static var PATH := "user://settings.cfg"
 const JOYSTICK := "user://joystick.cfg"
 
 const DEFAULTS := {
-	"display": {"fullscreen": false, "vsync": true, "max_fps": 0},
+	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large"},
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
@@ -34,6 +34,9 @@ const DEFAULTS := {
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
 		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": true, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": true,
+		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
+		# "no_track" (every club: stands up to the pitch, full) or "original".
+		"ground": "by_club",
 		"home": "european.tms:Aberdeen", "away": "english.tms:Arsenal"},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
@@ -74,6 +77,15 @@ static func set_value(section: String, key: String, value: Variant) -> void:
 
 
 ## Applies display and sound settings to the running game.
+## v2 pages' size (owner, 27 Nov: the font too large on big screens). The project lays out
+## for 1280x720 and stretches to the window, so v2's pages grow with it (1.5x at 1080p, 2x at
+## 1440p); this scales them down on top: "large" (as before), "medium" 3/4, "small" 0.6.
+## The original's screens and the match aren't affected (main.gd sets it per page).
+const MENU_SIZES := {"large": 1.0, "medium": 0.75, "small": 0.6}
+static func menu_scale() -> float:
+	return float(MENU_SIZES.get(str(get_value("display", "menu_size")), 1.0))
+
+
 static func apply() -> void:
 	var fullscreen: bool = get_value("display", "fullscreen")
 	if DisplayServer.get_name() != "headless":

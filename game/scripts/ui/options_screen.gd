@@ -38,6 +38,10 @@ func _ready() -> void:
 		fps_names.append("Unlimited" if f == 0 else "%d fps" % f)
 	_choice(display, "Frame-rate cap", fps_names, Settings.FPS_CHOICES.find(int(Settings.get_value("display", "max_fps"))),
 		func(i): Settings.set_value("display", "max_fps", Settings.FPS_CHOICES[i]); Settings.apply())
+	var menu_sizes := ["large", "medium", "small"]
+	_choice(display, "Menu size (v2's own pages, such as this one and Choose Teams; the original's screens and the match keep their size)", PackedStringArray(["Large", "Medium", "Small"]),
+		maxi(0, menu_sizes.find(str(Settings.get_value("display", "menu_size")))),
+		func(i): Settings.set_value("display", "menu_size", menu_sizes[i]); get_window().content_scale_factor = Settings.menu_scale())
 
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
@@ -92,6 +96,10 @@ func _ready() -> void:
 	_check(looks, "Keeper gloves (keepers wear white gloves)", "match", "keeper_gloves")
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
 	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
+	var grounds := ["by_club", "no_track", "original"]
+	_choice(rules, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
+		maxi(0, grounds.find(str(Settings.get_value("match", "ground")))),
+		func(i): Settings.set_value("match", "ground", grounds[i]))
 	_check(rules, "Pitch condition (v2: smaller clubs' pitches are worn or poor, with mud that holds the ball up and bumps that knock it off line)", "match", "pitch_wear")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 

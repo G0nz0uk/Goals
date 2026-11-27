@@ -7,6 +7,7 @@ extends SceneTree
 
 var failures := 0
 var checks := 0
+var pitch_pictures := {}
 
 
 func _init() -> void:
@@ -64,6 +65,8 @@ func _init() -> void:
 			var pit := PitchMap.decode(d2.read(name))
 			_check(pit.ok(), "pitch %s decodes (%s)" % [name, pit.error])
 			pitches += 1
+			if pit.ok() and name in ["vnorm1.pit", "hnorm1.pit", "vmuddy1.pit"]:
+				pitch_pictures[name] = pit.to_image()
 			if v1 != "" and pit.ok():
 				_compare(pit.to_image(), v1.path_join("pitches/%s.png" % name.get_basename()), "pitch " + name)
 	print("  decoded %d pitches" % pitches)
@@ -577,6 +580,44 @@ func _init() -> void:
 		rolled.append(70 - (bm.position_fixed.y >> 16))
 	_check(poor.mud_at(Vector2(456, 40)) > 100 and good.mud.count(0) == good.mud.size() and poor.mud == again.mud and poor.bumps == again.bumps
 		and rolled[1] < rolled[0], "pitch condition: goalmouth mud %d; ball rolled %d px on a good pitch, %d on a poor one" % [poor.mud_at(Vector2(456, 40)), rolled[0], rolled[1]])
+	# v2 grounds: the track found on each side (about 94 columns, under the stand's 49), the
+	# stands moved over it; the picture's size unchanged; the tunnel's rows not copied.
+	var Ground = load("res://scripts/match/v2_ground.gd")
+	for pn in ["vnorm1.pit", "vmuddy1.pit", "hnorm1.pit"]:
+		if not pitch_pictures.has(pn):
+			_check(false, "ground: pitch picture %s decoded" % pn)
+			continue
+		var pic: Image = pitch_pictures[pn]
+		pic.convert(Image.FORMAT_RGBA8)
+		var horiz: bool = str(pn).begins_with("h")
+		var strip := pic.get_region(Rect2i(0, 0, pic.get_width(), Ground.BAND)) if horiz else pic.get_region(Rect2i(0, 0, Ground.BAND, pic.get_height()))
+		if horiz:
+			strip.rotate_90(COUNTERCLOCKWISE)
+		var info: Dictionary = Ground._measure(strip)
+		var gr = Ground.new()
+		gr.by_club(0)
+		var built: Image = gr.apply(pic, horiz)
+		# Share of the track's colour over its columns, in 8 lines across, before and after.
+		var before := 0
+		var left := 0
+		var seen := 0
+		if not info.is_empty():
+			for k in 8:
+				var along: int = (pic.get_width() if horiz else pic.get_height()) * (k + 1) / 10
+				for x in range(info.a, info.b + 1):
+					var at := Vector2i(along, x) if horiz else Vector2i(x, along)
+					seen += 1
+					if (pic.get_pixelv(at).to_rgba32() >> 8) == info.track: before += 1
+					if (built.get_pixelv(at).to_rgba32() >> 8) == info.track: left += 1
+		left = 100 * left / maxi(seen, 1)
+		before = 100 * before / maxi(seen, 1)
+		var tunnel := 0
+		if not info.is_empty():
+			for v in info.odd:
+				tunnel += v
+		_check(not info.is_empty() and info.b - info.a > 80 and info.stand >= 40 and before > 60 and left < 25 and built.get_size() == pic.get_size()
+			and tunnel > 40 and tunnel < 140,
+			"ground %s: track %s, stand %s, slope %.2f, tunnel rows %d, track colour %d%% -> %d%%" % [pn, "%d-%d" % [info.get("a", -1), info.get("b", -1)], info.get("stand"), info.get("slope", 0.0), tunnel, before, left])
 	# Headers and overhead kicks ($1a6f2): a tap with the ball 12+ high starts a header; the stick
 	# reversed against a direction held 3+ updates, ball 12+ high within 84 px, an overhead kick.
 	var air_results := []

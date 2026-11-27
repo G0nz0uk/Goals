@@ -1323,3 +1323,63 @@ had leagues and cups; the career and money are new to v2.
   the port's code being open source doesn't make its database (names, ratings) free to copy;
   the earlier decision stands (public squad lists, v2's own estimates; NOTES 24 Nov).
 - 967 checks; all match smokes pass.
+
+## 27 November 2026: grounds without the running track; smaller grounds for smaller clubs
+
+- Owner's list: "stadiums without the running track"; smaller clubs with smaller grounds and
+  smaller crowds. scripts/match/v2_ground.gd, picture only (simulation, camera limits and pitch
+  size untouched). For each long side the picture's strip is turned so the stand is on the left
+  and measured, not assumed (the four surfaces use different colours): the track is the longest
+  run of columns mostly the strip's commonest colour (lane lines allowed as gaps), the stand the
+  outer columns that are often crowd speckle, the gangways' slope and repeat from the light
+  pixels, and the players' tunnel from rows that aren't crowd. Then the stand, wall and verge
+  move in over the track (all four surfaces: track 66-159, stand 49, slope 0.43 vertical; posts
+  every 128 horizontal), and behind them:
+  - big clubs: more stand, gangways carried on along their slope, tunnel rows not copied; full;
+  - middle clubs: the same, about 70% full (empty terrace patches, steps every 4 px);
+  - small clubs: the original's shallow stand, about half full, banks and trees behind it.
+  The horizontal view's bottom edge (only a railing in view) borrows the top stand's crowd.
+  Track left in the grass corners is grassed. The animated crowd's band widens to the new stand.
+- Level from the home club (v2_pitch.gd level(), as the pitch condition). Option match/ground
+  (Options > Match, "Grounds"): By club (default), No track (every club big and full), Original.
+  Scripted runs keep the original unless --ground=original/stadium/half/small.
+- Wembley's horizontal stand has green-flagged posts, not light ones: the repeat then comes
+  from matching colours (128, as the other surfaces). Its posts aren't evenly spaced beside
+  the tunnel, so one faint post line shows in the copied tiers there.
+- Build 0.2-0.4 s when a match loads, cached for the session (H to switch views, rematches).
+- New test arg --dump-pitch=<png> saves the whole pitch picture as drawn (for checking; the PNG
+  is decoded original data, so keep it out of the repo).
+- Test: on vnorm1, vmuddy1 and hnorm1 the track, stand and tunnel are found, the track's colour
+  drops from 90%+ to under 25% of its columns (crowd speckle shares the colour), size unchanged.
+- 970 checks; all match smokes pass.
+- Unverified look choices, for the owner to judge in play: terrace colours ($447 / $011 from the
+  stand's own palette), how empty "about 70%" and "about half" look, the trees behind small
+  grounds, and the copied stand's tier walls every 49 px (they read as stepped tiers).
+
+## 27 November 2026: text overflowing on two screens (towards "font too large in places")
+
+Screenshots of every menu screen at 1280x800 (main.tscn --screen=<name> --shot=<png>):
+- The Teams picker: long names (HEART OF MIDLOTHIAN, F.C. BAYERN MUNCHEN, MANCHESTER UNITED)
+  ran over their buttons' bevels: AmigaScreen.label() squeezed a too-wide line to the box's
+  width + 2 px. Now to the width - 4 px (2 px clear each side). Only lines wider than their box
+  change; any squeezed label elsewhere (e.g. SEMI-PRO, POINTS FOR A WIN) is a little narrower.
+- Saved Replays: the hint line didn't wrap, so the page was wider than the window and the hint
+  and list ran off the right edge. Now wrapped, in the small note font.
+- Checked and fine: title, extras, options, team select, match screen, league menu, league
+  table, design league, single match. Tight but as the original: NEW COMPETITION on two lines
+  against its button's top (league menu); CANCEL / DONE on the picker.
+- Owner: still to say where else the font looks too large (perhaps at another resolution,
+  e.g. 1920x1080 or the Steam Deck).
+- Likely cause, found at 1920x1080: project.godot lays out for 1280x720 with stretch mode
+  canvas_items, so every v2 page grows with the window: 1.5x at 1080p (Choose Teams shows only
+  11 teams a list, Options fills the screen), 2x at 1440p, 3x at 4K. The Amiga screens and the
+  match are meant to scale (whole-number Amiga scale, match by window height); the v2 pages
+  (team select, options, replays, extras, editor) probably aren't. To agree with the owner:
+  a "Menu size" option (Large = now / Medium / Small) setting the window's content scale
+  factor on the v2 pages only, or v2 pages kept at a fixed text size whatever the window.
+  Not changed yet.
+- 970 checks; all match smokes pass.
+
+Next: owner to playtest the grounds (Options > Match > Grounds; try a small club at home,
+H for the horizontal view). Still open: "font too large in places" (where?); "the menu system
+needs updating everywhere" (to discuss); career hub ideas (NOTES 26 Nov).

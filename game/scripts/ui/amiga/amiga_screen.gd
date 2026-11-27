@@ -218,9 +218,10 @@ func label(r: Rect2, text: String, style := GoalFont.Style.BIG_ORANGE, colour :=
 	var y := r.position.y + (r.size.y - lines.size() * (h + 1)) / 2.0 + h - 1
 	for line in lines:
 		# Centred; a line wider than its box is squeezed to fit (the original's tighter
-		# spacing fits names like HEART OF MIDLOTHIAN into a 90-pixel button).
+		# spacing fits names like HEART OF MIDLOTHIAN into a 90-pixel button), 2 px clear of
+		# each side so it stays off the button's bevel.
 		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x
-		var squeeze := minf(1.0, (r.size.x + 2.0) / maxf(w, 1.0))
+		var squeeze := minf(1.0, (r.size.x - 4.0) / maxf(w, 1.0))
 		var x := r.end.x - w * squeeze if right else (r.position.x if left else r.get_center().x - w * squeeze / 2.0)
 		draw_set_transform(origin + Vector2(x, 0) * k, 0.0, Vector2(k * squeeze, k))
 		draw_string(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, h, colour)

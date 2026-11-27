@@ -126,9 +126,18 @@ func _show(screen_name: String) -> void:
 	elif screen_name in ["browser", "import"] or screen_name.begins_with("edit:"):
 		_screen.theme = V2Theme.get_data_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Menu size (Options > Display) applies to v2's pages only; the original's screens fill
+	# the window at their own scale.
+	var v2_page := screen_name in ["extras", "teams", "options", "replays", "browser", "import"] or screen_name.begins_with("edit:")
+	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
 	add_child(_screen)
 	_current = screen_name
 	_focus_later(_screen)
+
+
+## Leaving for a match or the v1 lab: back to the normal scale.
+func _exit_tree() -> void:
+	get_window().content_scale_factor = 1.0
 
 
 ## Main menu choices. Screens not rebuilt from the original yet open v2's equivalents.
@@ -187,6 +196,10 @@ func _replays() -> Control:
 	page.add_child(title)
 	var hint := Label.new()
 	hint.text = "Save one during a match: Enter to replay, then S. Watching: 1/2/3 speed, Esc back."
+	# Wrapped, in the small note font: unwrapped, it made the page wider than the window and
+	# pushed the list and the hint off the right edge.
+	hint.theme_type_variation = "Note"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(hint)
 	var list := ItemList.new()
 	list.size_flags_vertical = SIZE_EXPAND_FILL
