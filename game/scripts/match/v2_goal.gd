@@ -1,37 +1,68 @@
 extends RefCounted
 ## v2 goals (owner, 28 Nov: "we need to make the goal nets better too", with a 3D goal from
-## another game as the look wanted; nothing of it is copied). The original's goals are pixel
-## art in the pitch picture. v2 paints grass over them (erase()) and draws its own each frame
-## (draw()): a white frame with rounded shading, a fine net of thin lines over the roof, sides
-## and back, and the goal's shadow on the grass. When the ball goes in, the net bulges where it
-## hit and ripples back. Drawn under the players and ball, where the original's were.
-## Presentation only. Off with the original look (match/original_look).
+## another game as the look wanted, nothing of it copied; then "make the nets move when the ball
+## hits it like a real net would" and "the players and ball appear on top of the goal"). The
+## original's goals are pixel art in the pitch picture. v2 paints grass over them (erase()) and
+## draws its own: a white frame with shading, a fine net of thin lines over the roof, sides and
+## sloping back, and the goal's shadow on the grass.
+##
+## The net is cloth: a grid of points on the back, the roof and each side, each pulled towards
+## its neighbours and its place, damped (a wave on a sheet tied at its edges). The ball pushes
+## the points it touches, and on arriving it gives them its speed, so a hard shot billows the
+## net out and it wobbles back, and a ball dropping into the roof sags it.
+##
+## Depth: each goal is drawn in two parts sorted in with the players by how far down the field
+## they stand (MatchView): the parts behind (the far goal's back net; the near goal's frame;
+## in the horizontal view the far post and side) and the parts in front. A player in front of a
+## goal is drawn over it, one behind its frame under it; the ball, which the original always
+## draws over the players, goes under the part in front when it's in the net.
+## Presentation only: the simulation never sees it. Off with the original look.
 ##
 ## Geometry (world pixels), measured from the original's pictures (session 28 Nov): the goal
 ## lines are at y 0 and 1391 (vertical view) or x 0 and 1391 (horizontal), the posts' middles
 ## 97 apart about x 456 (vertical) or y 456 (horizontal). Height: the crossbar is drawn 26 px up
 ## in the vertical view, 22 up and 7 outwards in the horizontal. The net is 38 deep at the
 ## ground (drawn 0.6 as deep down the screen in the vertical view, as the original has it).
-## The roof's depth (28) and the back sloping down to the ground are v2's.
+## The roof's depth (28) and the back sloping down to the ground are v2's. The ball's place in
+## the net: the simulation's (original_ball_boundaries.gd) back of the net is 32 behind the top
+## goal line and 24 behind the bottom one (vertical), 40 both ends (horizontal); its crossbar is
+## at height 28. Those map to the drawn net's back and crossbar.
 
 const W := 97.0
 const DEPTH := 38.0              # the net's foot behind the line
 const ROOF := 28.0               # the roof's back edge behind the line
-const MESH := 3.2                # net spacing (world pixels)
+const NU := 31                   # net points across (every 3.2 px)
+const NH := 9                    # up the back and sides
+const NR := 9                    # back along the roof
+const ND := 12                   # back along each side
 const NET := Color(0.93, 0.94, 0.98, 0.55)
+const ROPE := Color(0.8, 0.82, 0.86, 0.7)
 const FRAME := Color(0.98, 0.98, 1.0)
 const FRAME_SHADE := Color(0.62, 0.64, 0.74)
 const SHADOW := Color(0.0, 0.12, 0.0, 0.28)
 const SUN := Vector2(0.24, 0.08)  # shadow per pixel of height (to the right, as the original's)
+const BALL := 3.0                # the ball's radius (world pixels)
+## Cloth: pull towards the neighbours, pull back to its place, damping (per second), and the
+## share of the ball's speed the net takes when the ball arrives. v2 choices.
+const TENSION := 900.0
+const RETURN := 40.0
+const DAMP := 5.0
+const CATCH := 0.9
+const STEP := 1.0 / 120.0
 
-var goals: Array = []            # {line, along, out, up, front_first}
-var _ripple := [0.0, 0.0]        # per goal: strength, set when the ball goes in
-var _ripple_t := [0.0, 0.0]
-var _ripple_at := [Vector2.ZERO, Vector2.ZERO]   # where it hit (across 0-W, height 0-1)
-var _inside := [false, false]
+var goals: Array = []            # per goal: geometry and its net's state (_init)
+## MatchView's second half: the world's top goal is then the field's bottom one.
+var ends_swapped := false:
+	set(v):
+		if v != ends_swapped:
+			ends_swapped = v
+			_apply_depths()
+var horizontal := false
+var _time := 0.0
 
 
-func _init(horizontal: bool) -> void:
+func _init(is_horizontal: bool) -> void:
+	horizontal = is_horizontal
 	if horizontal:
 		goals = [
 			{"line": Vector2(0, 456), "along": Vector2(0, 1), "out": Vector2(-1, 0), "up": Vector2(-7, -22), "front_first": false},
@@ -40,9 +71,44 @@ func _init(horizontal: bool) -> void:
 	else:
 		goals = [
 			{"line": Vector2(456, 0), "along": Vector2(1, 0), "out": Vector2(0, -0.6), "up": Vector2(0, -26), "front_first": false},
-			# The near goal: its back is nearer the camera, so its frame is drawn before its net.
+			# The near goal: its back is nearer the camera, so its frame is behind its net.
 			{"line": Vector2(456, 1391), "along": Vector2(1, 0), "out": Vector2(0, 0.6), "up": Vector2(0, -26), "front_first": true},
 		]
+	for g in goals:
+		g.art_out = g.out
+		g.back = _sheet(NU, NH)          # pushed back (local depth)
+		g.roof = _sheet(NU, NR)          # pushed up (pixels of height)
+		g.sides = [_sheet(ND, NH), _sheet(ND, NH)]   # pushed outwards (across)
+		g.inside = false
+		g.last = Vector3.INF               # the ball's last place in the goal (u, d, h)
+		g.speed = Vector3.ZERO
+		g.quiet = true
+	_apply_depths()
+
+
+## The simulation's depth of goal gi's net (owner, 28 Nov: "sometimes the ball goes through the
+## net": the original's pictures draw the top goal 23 deep on screen, but its ball goes 32
+## behind the line there, so it showed beyond the net). The drawn net is as deep as the
+## simulation's, so the ball stops at it.
+func _sim_depth(gi: int) -> float:
+	if horizontal:
+		return 40.0
+	return 32.0 if (gi == 0) != ends_swapped else 24.0
+
+
+func _apply_depths() -> void:
+	for gi in goals.size():
+		var g: Dictionary = goals[gi]
+		var art: Vector2 = g.art_out
+		g.out = art.normalized() * _sim_depth(gi) / DEPTH
+
+
+func _sheet(cols: int, rows: int) -> Dictionary:
+	var z := PackedFloat32Array()
+	z.resize(cols * rows)
+	var v := PackedFloat32Array()
+	v.resize(cols * rows)
+	return {"z": z, "v": v, "cols": cols, "rows": rows}
 
 
 ## A point of goal g: u across (0 at one post, W at the other), d behind the line, h height 0-1.
@@ -59,148 +125,281 @@ func _shadow_of(g: Dictionary, u: float, d: float, h: float) -> Vector2:
 ## line with no pitch markings, so the goal line itself carries on.
 func erase(img: Image, offset: Vector2) -> void:
 	for g in goals:
-		var box := Rect2(point(g, 0, 0, 0), Vector2.ZERO)
-		# The original's goal and its shadow, which falls up to 18 px out on to the pitch.
-		for p in [point(g, -4, -18, 0), point(g, W + 12, -18, 0), point(g, -4, 0, 0), point(g, W + 12, 0, 0), point(g, -4, DEPTH + 4, 0), point(g, W + 4, DEPTH + 4, 0),
-				point(g, -4, 0, 1.15), point(g, W + 4, 0, 1.15), point(g, -4, DEPTH + 4, 1.15), point(g, W + 4, DEPTH + 4, 1.15),
-				_shadow_of(g, W + 4, DEPTH + 4, 1.15), _shadow_of(g, W + 4, 0, 1.15)]:
-			box = box.expand(p)
-		var r := Rect2i((box.position - offset).floor(), box.size.ceil() + Vector2(2, 2))
-		r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
-		var step := Vector2i(g.along)
-		var line_px := Vector2i((g.line as Vector2) - offset)
-		for k in range(int(W) + 12, 520, 3):
-			var src := Rect2i(r.position + step * k, r.size)
-			if not Rect2i(Vector2i.ZERO, img.get_size()).encloses(src):
-				break
-			if _plain(img, src, line_px, step, k):
-				img.blit_rect(img.get_region(src), Rect2i(Vector2i.ZERO, r.size), r.position)
-				break
+		var drawn: Vector2 = g.out
+		g.out = g.art_out                  # the original's goal, as its picture has it
+		erase_goal(img, offset, g)
+		g.out = drawn
 
 
-## True when src has no light pixels (pitch markings) except along the goal line.
+func erase_goal(img: Image, offset: Vector2, g: Dictionary) -> void:
+	var box := Rect2(point(g, 0, 0, 0), Vector2.ZERO)
+	# The original's goal and its shadow, which falls up to 18 px out on to the pitch.
+	for p in [point(g, -4, -18, 0), point(g, W + 12, -18, 0), point(g, -4, 0, 0), point(g, W + 12, 0, 0), point(g, -4, DEPTH + 1, 0), point(g, W + 4, DEPTH + 1, 0),
+			point(g, -4, 0, 1.15), point(g, W + 4, 0, 1.15), point(g, -4, DEPTH + 1, 1.15), point(g, W + 4, DEPTH + 1, 1.15),
+			_shadow_of(g, W + 4, DEPTH + 1, 1.15), _shadow_of(g, W + 4, 0, 1.15)]:
+		box = box.expand(p)
+	var r := Rect2i((box.position - offset).floor(), box.size.ceil() + Vector2(1, 1))
+	r = r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	var step := Vector2i(g.along)
+	var line_px := Vector2i((g.line as Vector2) - offset)
+	for k in range(int(W) + 12, 520, 3):
+		var src := Rect2i(r.position + step * k, r.size)
+		if not Rect2i(Vector2i.ZERO, img.get_size()).encloses(src):
+			break
+		if _plain(img, src, line_px, step, k):
+			img.blit_rect(img.get_region(src), Rect2i(Vector2i.ZERO, r.size), r.position)
+			break
+
+
+## True when src has no light pixels (pitch markings) but those running along the goal line,
+## the line itself and the advertising boards, which the copy carries on: a light pixel is
+## allowed where the same place past the goal's far end (as far along again) matches it.
 func _plain(img: Image, src: Rect2i, line_px: Vector2i, along: Vector2i, shift: int) -> bool:
+	var size := img.get_size()
 	for y in range(src.position.y, src.end.y):
 		for x in range(src.position.x, src.end.x):
-			# The goal line's own pixels (across the line, within 2 of it) are wanted.
 			var across := (y - line_px.y) if along.x != 0 else (x - line_px.x)
 			if absi(across) <= 2:
 				continue
 			var c := img.get_pixel(x, y)
-			if c.r + c.g + c.b > 2.1:
+			if c.r + c.g + c.b <= 2.1:
+				continue
+			var twin := Vector2i(x, y) + along * shift
+			if twin.x >= size.x or twin.y >= size.y or not img.get_pixel(twin.x, twin.y).is_equal_approx(c):
 				return false
 	return true
 
 
-## Once per drawn frame. ball: the ball in world pixels; height: its height (pixels); dt: seconds.
+
+## The ball in goal gi's own terms: (across, depth behind the line, height 0-1 at the bar).
+func _local(gi: int, g: Dictionary, ball: Vector2, height: float) -> Vector3:
+	var rel := ball - (g.line as Vector2)
+	var out := (g.out as Vector2).normalized()
+	return Vector3(rel.dot(g.along) + W / 2.0, rel.dot(out) * DEPTH / _sim_depth(gi), height / 28.0)
+
+
+## Once per drawn frame. ball: the ball in world pixels; height: its height; dt: seconds.
 func update(ball: Vector2, height: float, dt: float) -> void:
-	for i in goals.size():
-		var g: Dictionary = goals[i]
-		var rel := ball - (g.line as Vector2)
-		var out: Vector2 = g.out
-		var d := rel.dot(out) / out.length_squared()
-		var u := rel.dot(g.along) + W / 2.0
-		var inside := d > 1.0 and d < DEPTH + 6.0 and u > 0.0 and u < W
-		if inside and not _inside[i]:
-			_ripple[i] = 1.0
-			_ripple_t[i] = 0.0
-			_ripple_at[i] = Vector2(u, clampf(height / 26.0, 0.1, 0.9))
-		_inside[i] = inside
-		_ripple_t[i] += dt
-		_ripple[i] = maxf(0.0, _ripple[i] - dt * 0.6)
+	dt = minf(dt, 0.05)
+	_time += dt
+	for gi in goals.size():
+		var g: Dictionary = goals[gi]
+		var b := _local(gi, g, ball, height)
+		var inside := b.y > 0.0 and b.x > -BALL and b.x < W + BALL and b.z < 1.2
+		var vel := Vector3.ZERO
+		if g.last != Vector3.INF and dt > 0.0:
+			vel = (b - (g.last as Vector3)) / dt
+		g.last = b
+		if not inside and g.quiet:
+			g.inside = false
+			continue
+		g.quiet = false
+		var n := clampi(ceili(dt / STEP), 1, 6)
+		for k in n:
+			_cloth(g.back, dt / n)
+			_cloth(g.roof, dt / n)
+			_cloth(g.sides[0], dt / n)
+			_cloth(g.sides[1], dt / n)
+		if inside:
+			_touch(g, b, vel)
+		g.inside = inside
+		if not inside:
+			g.quiet = _still(g.back) and _still(g.roof) and _still(g.sides[0]) and _still(g.sides[1])
 
 
-## The net's push back at (u, h) of goal i: a bulge where the ball hit, rippling out and dying away.
-func _bulge(i: int, u: float, h: float) -> float:
-	if _ripple[i] <= 0.0:
-		return 0.0
-	var at: Vector2 = _ripple_at[i]
-	var dist := Vector2((u - at.x) / 18.0, (h - at.y) / 0.45).length()
-	var t: float = _ripple_t[i]
-	var wave := cos(dist * 3.0 - t * 16.0) * exp(-dist * 0.8)
-	return 7.0 * _ripple[i] * _ripple[i] * maxf(0.0, wave) * exp(-t * 1.5)
+## One step of the cloth: each point pulled towards its neighbours and its place, damped; the
+## edges are tied (posts, bar, ground ropes).
+func _cloth(s: Dictionary, h: float) -> void:
+	var z: PackedFloat32Array = s.z
+	var v: PackedFloat32Array = s.v
+	var cols: int = s.cols
+	var rows: int = s.rows
+	for r in range(1, rows - 1):
+		for c in range(1, cols - 1):
+			var i := r * cols + c
+			var lap := z[i - 1] + z[i + 1] + z[i - cols] + z[i + cols] - 4.0 * z[i]
+			v[i] += (TENSION * lap - RETURN * z[i] - DAMP * v[i]) * h
+	for i in z.size():
+		z[i] = clampf(z[i] + v[i] * h, -4.0, 16.0)
+	s.z = z
+	s.v = v
 
 
-func draw(ci: CanvasItem) -> void:
-	for i in goals.size():
-		var g: Dictionary = goals[i]
-		_draw_shadow(ci, g)
-		if g.front_first:
-			_draw_frame(ci, g)
-			_draw_net(ci, i, g)
+func _still(s: Dictionary) -> bool:
+	for i in (s.z as PackedFloat32Array).size():
+		if absf(s.z[i]) > 0.02 or absf(s.v[i]) > 0.05:
+			return false
+	return true
+
+
+## The ball against the net: the points it touches are pushed out to its edge; arriving, they
+## take some of its speed (it billows out). vel: the ball's speed (local units a second).
+func _touch(g: Dictionary, b: Vector3, vel: Vector3) -> void:
+	var rh := BALL / 26.0
+	# Back: its depth at height h runs from DEPTH at the ground up to ROOF at the bar.
+	var base := lerpf(DEPTH, ROOF, clampf(b.z, 0.0, 1.0))
+	if b.y + BALL > base - 0.5:
+		var arriving: float = maxf((g.speed as Vector3).y, vel.y) if not g.get("on_back", false) else 0.0
+		g.on_back = true
+		var s: Dictionary = g.back
+		for r in range(1, NH - 1):
+			var hh := float(r) / (NH - 1)
+			for c in range(1, NU - 1):
+				var f := _falloff((c * W / (NU - 1) - b.x) / 10.0, (hh - b.z) / 0.35)
+				if f <= 0.0:
+					continue
+				var i := r * NU + c
+				var push := (b.y + BALL - lerpf(DEPTH, ROOF, hh)) * f
+				if s.z[i] < push:
+					s.z[i] = push
+					s.v[i] = maxf(s.v[i], 0.0)
+				s.v[i] += arriving * CATCH * f
+	else:
+		g.on_back = false
+		g.speed = vel
+	# Roof: the ball up against it from below.
+	if b.y < ROOF + 1.0 and b.z + rh > 1.0:
+		var arriving_up: float = maxf(vel.z * 26.0, 0.0) if not g.get("on_roof", false) else 0.0
+		g.on_roof = true
+		var s: Dictionary = g.roof
+		for r in range(1, NR - 1):
+			for c in range(1, NU - 1):
+				var f := _falloff((c * W / (NU - 1) - b.x) / 9.0, (r * ROOF / (NR - 1) - b.y) / 9.0)
+				if f <= 0.0:
+					continue
+				var i := r * NU + c
+				var push := (b.z + rh - 1.0) * 26.0 * f
+				if s.z[i] < push:
+					s.z[i] = push
+				s.v[i] += arriving_up * CATCH * f
+	else:
+		g.on_roof = false
+	# Sides.
+	for side in 2:
+		var into := BALL - b.x if side == 0 else b.x + BALL - W
+		if into <= 0.0:
+			continue
+		var s: Dictionary = g.sides[side]
+		for r in range(1, NH - 1):
+			for c in range(1, ND - 1):
+				var f := _falloff((c * DEPTH / (ND - 1) - b.y) / 9.0, (float(r) / (NH - 1) - b.z) / 0.35)
+				if f > 0.0:
+					var i := r * ND + c
+					s.z[i] = maxf(s.z[i], into * f)
+
+
+static func _falloff(x: float, y: float) -> float:
+	return maxf(0.0, 1.0 - (x * x + y * y))
+
+
+## Drawing. The shadows go under everything (MatchView draws them with the pitch); the rest in
+## the parts pieces() gives, sorted in with the players.
+func draw_shadows(ci: CanvasItem) -> void:
+	for g in goals:
+		var poly := PackedVector2Array([_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, W, ROOF, 1),
+			_shadow_of(g, W, DEPTH, 0), _shadow_of(g, 0, DEPTH, 0), _shadow_of(g, 0, ROOF, 1)])
+		ci.draw_colored_polygon(poly, SHADOW)
+		for seg in [[0.0, 0.0, 0.0, 1.0], [W, 0.0, W, 1.0]]:
+			ci.draw_line(_shadow_of(g, seg[0], 0, seg[1]), _shadow_of(g, seg[2], 0, seg[3]), SHADOW.darkened(0.3), 1.6, true)
+		ci.draw_line(_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), SHADOW.darkened(0.3), 1.6, true)
+
+
+## Each goal's two parts: {goal, parts, key (how far down the world they stand, as the players'
+## feet), rect (where they are drawn)}.
+func pieces() -> Array:
+	var out := []
+	for gi in goals.size():
+		var g: Dictionary = goals[gi]
+		var rect := Rect2(point(g, 0, 0, 0), Vector2.ZERO)
+		for p in [point(g, -2, DEPTH + 16, 1.4), point(g, W + 2, DEPTH + 16, 1.4), point(g, -2, -1, 1.4), point(g, W + 2, -1, 1.4),
+				point(g, -2, DEPTH + 16, 0), point(g, W + 2, DEPTH + 16, 0), point(g, -2, -1, 0), point(g, W + 2, -1, 0)]:
+			rect = rect.expand(p)
+		var line_y: float = (g.line as Vector2).y
+		var back_y: float = line_y + (g.out as Vector2).y * DEPTH
+		if horizontal:
+			out.append({"goal": gi, "parts": ["back", "side0", "post0"], "key": line_y - W / 2.0, "rect": rect})
+			out.append({"goal": gi, "parts": ["roof", "side1", "post1", "bar"], "key": line_y + W / 2.0, "rect": rect})
+		elif g.front_first:
+			out.append({"goal": gi, "parts": ["post0", "post1", "bar"], "key": line_y, "rect": rect})
+			out.append({"goal": gi, "parts": ["side0", "side1", "roof", "back"], "key": back_y, "rect": rect})
 		else:
-			_draw_net(ci, i, g)
-			_draw_frame(ci, g)
+			out.append({"goal": gi, "parts": ["back"], "key": back_y, "rect": rect})
+			out.append({"goal": gi, "parts": ["side0", "side1", "roof", "post0", "post1", "bar"], "key": line_y, "rect": rect})
+	return out
 
 
-func _draw_shadow(ci: CanvasItem, g: Dictionary) -> void:
-	# The roof and back as one shape on the grass, and the frame's lines.
-	var poly := PackedVector2Array([_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, W, ROOF, 1),
-		_shadow_of(g, W, DEPTH, 0), _shadow_of(g, 0, DEPTH, 0), _shadow_of(g, 0, ROOF, 1)])
-	ci.draw_colored_polygon(poly, SHADOW)
-	ci.draw_line(_shadow_of(g, 0, 0, 0), _shadow_of(g, 0, 0, 1), SHADOW.darkened(0.3), 1.6, true)
-	ci.draw_line(_shadow_of(g, W, 0, 0), _shadow_of(g, W, 0, 1), SHADOW.darkened(0.3), 1.6, true)
-	ci.draw_line(_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), SHADOW.darkened(0.3), 1.6, true)
+func draw_piece(ci: CanvasItem, piece: Dictionary) -> void:
+	var g: Dictionary = goals[piece.goal]
+	for part in piece.parts:
+		match part:
+			"back": _draw_back(ci, g)
+			"roof": _draw_roof(ci, g)
+			"side0": _draw_side(ci, g, 0)
+			"side1": _draw_side(ci, g, 1)
+			"post0": _draw_bar(ci, point(g, 0, 0, 0), point(g, 0, 0, 1))
+			"post1": _draw_bar(ci, point(g, W, 0, 0), point(g, W, 0, 1))
+			"bar":
+				_draw_bar(ci, point(g, 0, 0, 1), point(g, W, 0, 1))
+				for p in [point(g, 0, 0, 1), point(g, W, 0, 1)]:
+					ci.draw_circle(p, 0.8, FRAME, true, -1.0, true)
 
 
-## A point of the net with the bulge: the back pushed further back, the roof up a little.
-func _net(i: int, g: Dictionary, u: float, d: float, h: float) -> Vector2:
-	var b := _bulge(i, u, h)
-	return point(g, u, d + b, h + b * 0.01)
+func _back_point(g: Dictionary, c: int, r: int) -> Vector2:
+	var h := float(r) / (NH - 1)
+	return point(g, c * W / (NU - 1), lerpf(DEPTH, ROOF, h) + g.back.z[r * NU + c], h)
 
 
-func _draw_net(ci: CanvasItem, i: int, g: Dictionary) -> void:
-	var across := int(W / MESH)
-	# Roof: lines across and back.
-	for k in range(1, int(ROOF / MESH) + 1):
-		var d := k * ROOF / ceilf(ROOF / MESH)
-		ci.draw_polyline(_row(i, g, d, 1.0, d, 1.0), NET, 0.35, true)
-	for k in across + 1:
-		var u := k * W / across
-		ci.draw_line(_net(i, g, u, 0, 1), _net(i, g, u, ROOF, 1), NET, 0.35, true)
-	# Back: sloping from the roof's back edge down to the foot.
-	var rows := 9
-	for k in range(0, rows + 1):
-		var h := 1.0 - float(k) / rows
-		var d := lerpf(ROOF, DEPTH, float(k) / rows)
-		ci.draw_polyline(_row(i, g, d, h, d, h), NET, 0.35, true)
-	for k in across + 1:
-		var u := k * W / across
+func _roof_point(g: Dictionary, c: int, r: int) -> Vector2:
+	return point(g, c * W / (NU - 1), r * ROOF / (NR - 1), 1.0 + g.roof.z[r * NU + c] / 26.0)
+
+
+func _side_point(g: Dictionary, side: int, c: int, r: int) -> Vector2:
+	var d := c * DEPTH / (ND - 1)
+	var top := 1.0 if d <= ROOF else 1.0 - (d - ROOF) / (DEPTH - ROOF)
+	var push: float = g.sides[side].z[r * ND + c]
+	return point(g, -push if side == 0 else W + push, d, float(r) / (NH - 1) * top)
+
+
+func _draw_back(ci: CanvasItem, g: Dictionary) -> void:
+	for r in NH:
 		var pts := PackedVector2Array()
-		for s in rows + 1:
-			pts.append(_net(i, g, u, lerpf(ROOF, DEPTH, float(s) / rows), 1.0 - float(s) / rows))
+		for c in NU:
+			pts.append(_back_point(g, c, r))
+		ci.draw_polyline(pts, ROPE if r == 0 else NET, 0.6 if r == 0 else 0.35, true)
+	for c in NU:
+		var pts := PackedVector2Array()
+		for r in NH:
+			pts.append(_back_point(g, c, r))
 		ci.draw_polyline(pts, NET, 0.35, true)
-	# Sides: lines up and lines back, each side from the post to the back.
-	for u in [0.0, W]:
-		for k in range(1, int(DEPTH / MESH) + 1):
-			var d := k * DEPTH / ceilf(DEPTH / MESH)
-			var top := clampf(1.0 - (d - ROOF) / (DEPTH - ROOF), 0.0, 1.0) if d > ROOF else 1.0
-			ci.draw_line(point(g, u, d, 0), point(g, u, d, top), NET, 0.35, true)
-		for k in range(1, rows):
-			var h := float(k) / rows
-			var back := lerpf(DEPTH, ROOF, h)
-			ci.draw_line(point(g, u, 0, h), point(g, u, back, h), NET, 0.35, true)
-	# The ropes at the foot of the net.
-	ci.draw_line(point(g, 0, DEPTH, 0), point(g, W, DEPTH, 0), NET.darkened(0.2), 0.6, true)
-	ci.draw_line(point(g, 0, 0, 0), point(g, 0, DEPTH, 0), NET.darkened(0.2), 0.6, true)
-	ci.draw_line(point(g, W, 0, 0), point(g, W, DEPTH, 0), NET.darkened(0.2), 0.6, true)
 
 
-## A line of the net across the goal at depth d and height h (with the bulge), post to post.
-func _row(i: int, g: Dictionary, d: float, h: float, _d2: float, _h2: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	var n := 24
-	for s in n + 1:
-		pts.append(_net(i, g, s * W / n, d, h))
-	return pts
+func _draw_roof(ci: CanvasItem, g: Dictionary) -> void:
+	for r in range(1, NR):
+		var pts := PackedVector2Array()
+		for c in NU:
+			pts.append(_roof_point(g, c, r))
+		ci.draw_polyline(pts, NET, 0.35, true)
+	for c in NU:
+		var pts := PackedVector2Array()
+		for r in NR:
+			pts.append(_roof_point(g, c, r))
+		ci.draw_polyline(pts, NET, 0.35, true)
 
 
-func _draw_frame(ci: CanvasItem, g: Dictionary) -> void:
-	# Posts and crossbar: white, shaded on the side away from the light (bottom right).
-	var shade_off := Vector2(0.55, 0.55)
-	for seg in [[point(g, 0, 0, 0), point(g, 0, 0, 1)], [point(g, W, 0, 0), point(g, W, 0, 1)], [point(g, 0, 0, 1), point(g, W, 0, 1)]]:
-		ci.draw_line(seg[0] + shade_off, seg[1] + shade_off, FRAME_SHADE, 2.0, true)
-	for seg in [[point(g, 0, 0, 0), point(g, 0, 0, 1)], [point(g, W, 0, 0), point(g, W, 0, 1)], [point(g, 0, 0, 1), point(g, W, 0, 1)]]:
-		ci.draw_line(seg[0], seg[1], FRAME, 1.6, true)
-	for p in [point(g, 0, 0, 1), point(g, W, 0, 1)]:
-		ci.draw_circle(p, 0.8, FRAME, true, -1.0, true)
+func _draw_side(ci: CanvasItem, g: Dictionary, side: int) -> void:
+	for r in NH:
+		var pts := PackedVector2Array()
+		for c in ND:
+			pts.append(_side_point(g, side, c, r))
+		ci.draw_polyline(pts, ROPE if r == 0 else NET, 0.6 if r == 0 else 0.35, true)
+	for c in range(1, ND):
+		var pts := PackedVector2Array()
+		for r in NH:
+			pts.append(_side_point(g, side, c, r))
+		ci.draw_polyline(pts, NET, 0.35, true)
+
+
+## A post or the crossbar: white, shaded on the side away from the light (bottom right).
+func _draw_bar(ci: CanvasItem, a: Vector2, b: Vector2) -> void:
+	ci.draw_line(a + Vector2(0.55, 0.55), b + Vector2(0.55, 0.55), FRAME_SHADE, 2.0, true)
+	ci.draw_line(a, b, FRAME, 1.6, true)

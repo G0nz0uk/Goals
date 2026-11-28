@@ -31,6 +31,10 @@ const AWAY_COLOURS := 90     # % of the away section in the away team's
 const FLAG := 3              # % of team-coloured fans with a flag
 const SCARF := 14            # % with a scarf (held up while the home end sings, and after goals)
 const HAT := 8               # % in a bobble hat
+## Stairs (owner, 28 Nov): a gangway every AISLE pixels along each stand, AISLE_WIDTH wide, with
+## no seats on it; sellers with trays walk some of them (the shader).
+const AISLE := 112.0
+const AISLE_WIDTH := 6.0
 const SHADER := preload("res://shaders/crowd.gdshader")
 
 
@@ -80,6 +84,9 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 		for c in cols:
 			var o := _origin(view, cell, c, r)
 			if not _seat(md, w, h, o):
+				continue
+			var along := o.y if side else o.x
+			if absf(along - (floorf(along / AISLE) + 0.5) * AISLE) < AISLE_WIDTH * 0.5 + 2.5:
 				continue
 			any = true
 			var hs := _hash(c, r, seed)
@@ -141,6 +148,9 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	elif side:
 		line = Vector3(1.0 / span, 0, -lo / span)
 	mat.set_shader_parameter("depth_line", line)
+	mat.set_shader_parameter("aisle_period", AISLE)
+	mat.set_shader_parameter("aisle_width", AISLE_WIDTH)
+	mat.set_shader_parameter("depth_range", Vector2(lo, hi))
 	mat.set_shader_parameter("seat_colour", _rgb(seats))
 	for k in 2:
 		var team: Array = home if k == 0 else away

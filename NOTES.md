@@ -1598,3 +1598,41 @@ pictures are a style reference only; nothing of them is copied.
 
 Next: owner to play and judge the crowd (look, packing, animation), goals and net, and the
 crowd sound. Then the goal depth sorting if wanted.
+
+## 28 November 2026 (late): nets as cloth, goals in depth, stairs and sellers
+
+- Net (owner: "make the nets move when the ball hits it like a real net would"): v2_goal.gd
+  keeps a grid of points on each net's back, roof and sides, pulled to their neighbours and
+  their places and damped (tension 900, return 40, damping 5 a second, 120 steps a second:
+  v2 choices). The ball pushes the points it touches; arriving, it gives them 0.9 of its speed,
+  so the net billows and wobbles back. Only worked out while the ball is in a goal or a net is
+  still moving.
+- "Sometimes the ball goes through the net": the simulation's ball goes 32 behind the top goal
+  line and 24 behind the bottom one (vertical view; 40 both ends horizontal,
+  original_ball_boundaries.gd), but the original's pictures draw the top net 23 deep. The drawn
+  net is now as deep as the simulation's at each end (swapping with the ends at half time).
+- Depth ("players and ball appear on top of the goal"): each goal is drawn in two parts sorted
+  in with the players by how far down the field they stand: far goal: back net, then sides,
+  roof and frame at the goal line; near goal: frame at the line, then nets behind; horizontal
+  view: far post, side and back, then roof, bar, near post and side. The ball (always over the
+  players, as the original) goes under a goal part in front of it that it overlaps. Tested with
+  the keeper on, off and behind his line (new test arg --test-keeper=x,y with --test-shot):
+  the keeper in front of the far goal shows over it; the near goal's keeper shows behind its
+  bar, through the net; the ball in the net under the netting, which billows.
+- Grass over the original goals: now also where the advertising boards run beside a goal (the
+  right-hand goal in the horizontal view wasn't covered).
+- Stairs (owner: "stairs in between sections and the odd person walking up and down them with
+  refreshments"): a gangway every 112 px along each stand, 6 wide, concrete steps, no seats;
+  about half have a seller (white jacket, red cap, a tray of drinks) walking up and down,
+  pausing at each end. Side on, the fans overlap the gangways, so they show less.
+- 972 checks; all match smokes pass.
+
+Owner's list for tomorrow (28 Nov):
+- Red cards: the sent-off player didn't walk off, and seemed back on at the kick-off (or the
+  team still had 11).
+- Too many players have ponytails (varied looks).
+- The odd policeman walking round the ground; players warming up (substitutes) by the pitch.
+- Kits: a small club badge on the chest, a sponsor's name across the front and the player's
+  number on the back (v2 detail on the players' sprites; v2's own made-up sponsors, no real
+  brands or club crests).
+- Owner to judge: crowd, stairs and sellers, nets, goal depth, crowd sound.

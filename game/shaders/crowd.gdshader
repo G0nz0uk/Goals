@@ -39,6 +39,13 @@ uniform float time = 0.0;
 uniform float level = 0.3;
 uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
+// Stairs (owner, 28 Nov: "stairs in between sections and the odd person walking up and down
+// them with refreshments"): a gangway every aisle_period along the stand, aisle_width wide,
+// centred at (k + 0.5) * aisle_period; no seats on it (v2_crowd.gd). depth_range: the stand's
+// back and front along its depth (y front and back on, x side on), for the sellers' walk.
+uniform float aisle_period = 112.0;
+uniform float aisle_width = 6.0;
+uniform vec2 depth_range = vec2(0.0, 64.0);
 
 const vec3 TERRACE = vec3(0.165, 0.165, 0.19);
 const vec3 NOSING = vec3(0.27, 0.27, 0.31);
@@ -46,6 +53,11 @@ const vec3 OUTLINE = vec3(0.06, 0.05, 0.07);
 const vec3 POLE = vec3(0.55, 0.55, 0.55);
 const vec3 MOUTH = vec3(0.35, 0.05, 0.05);
 const vec3 SHOES = vec3(0.1, 0.08, 0.07);
+const vec3 STEP_TOP = vec3(0.4, 0.4, 0.44);
+const vec3 STEP_EDGE = vec3(0.44, 0.44, 0.48);   // owner: "stairs should be more flat"
+const vec3 JACKET = vec3(0.95, 0.95, 0.9);
+const vec3 CAP = vec3(0.8, 0.12, 0.1);
+const vec3 TRAY = vec3(0.55, 0.35, 0.15);
 const vec3 SKINS[4] = vec3[4](vec3(0.96, 0.74, 0.58), vec3(0.87, 0.6, 0.42), vec3(0.67, 0.43, 0.25), vec3(0.4, 0.24, 0.13));
 const vec3 HAIRS[5] = vec3[5](vec3(0.13, 0.08, 0.04), vec3(0.36, 0.22, 0.09), vec3(0.85, 0.65, 0.3), vec3(0.7, 0.3, 0.1), vec3(0.6, 0.6, 0.6));
 const vec3 TROUSERS[4] = vec3[4](vec3(0.15, 0.15, 0.22), vec3(0.22, 0.3, 0.45), vec3(0.3, 0.3, 0.3), vec3(0.35, 0.28, 0.2));
@@ -240,6 +252,59 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	if (has_flag) flag(col, f, hr, ta, tb, ph);
 }
 
+float hash1(float n) {
+	return fract(sin(n * 127.1) * 43758.5453);
+}
+
+// A seller on gangway k (some gangways only): walking up and down the steps with a tray of
+// drinks, pausing at each end. q from the gangway's middle (across) and the stand's back.
+void seller(inout vec3 col, vec2 q, float k, float along) {
+	if (hash1(k) > 0.55) return;
+	float span = max(depth_range.y - depth_range.x - 11.0, 1.0);
+	float c = time * (0.035 + 0.02 * hash1(k + 3.0)) + hash1(k + 7.0);
+	float tri = abs(fract(c) * 2.0 - 1.0);
+	float at = smoothstep(0.08, 0.92, tri) * span;
+	bool towards = fract(c) > 0.5;               // walking down towards the pitch
+	float moving = tri > 0.08 && tri < 0.92 ? 1.0 : 0.0;
+	float walk = sin(time * 9.0 + k) * moving;
+	if (view == 2) {
+		// Side on: the walk runs across the stand (x, towards the pitch +x), the seller upright
+		// on the gangway, facing the way they walk; g: across the screen, then down from the cap.
+		float dir = towards ? 1.0 : -1.0;
+		vec2 g = vec2((q.x - at - 3.0) * dir, q.y + 8.0);
+		if (abs(g.x) > 5.0 || g.y < -1.0 || g.y > 11.5) return;
+		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(walk * 1.2, 10.4), 0.8), TROUSERS[0] * 0.8);
+		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(-walk * 1.2, 10.4), 0.8), TROUSERS[0]);
+		paint(col, sd_box(g, vec2(0.0, 5.6), vec2(1.5, 2.1), 0.8), tone(JACKET, -g.x * 0.3));
+		paint(col, sd_box(g, vec2(1.8, 5.0), vec2(1.3, 0.6), 0.2), TRAY);
+		paint(col, sd_circle(g, vec2(1.3, 4.1), 0.45), vec3(0.95));
+		paint(col, sd_circle(g, vec2(2.4, 4.1), 0.45), CAP);
+		paint(col, sd_circle(g, vec2(0.3, 2.0), 1.6), tone(SKINS[int(hash1(k + 1.0) * 4.0)], lit(g, vec2(0.3, 2.0), 1.6)));
+		paint(col, sd_box(g, vec2(0.1, 0.8), vec2(1.6, 0.6), 0.4), CAP);
+		return;
+	}
+	vec2 f = vec2(q.x, q.y - (view == 1 ? span - at : at));
+	if (abs(f.x) > 5.0 || f.y < -1.0 || f.y > 11.5) return;
+	bool face = towards != (view == 1);
+	paint(col, sd_capsule(f, vec2(-0.9, 7.4), vec2(-0.9, 10.2 - max(walk, 0.0) * 0.8), 0.8), TROUSERS[0]);
+	paint(col, sd_capsule(f, vec2(0.9, 7.4), vec2(0.9, 10.2 - max(-walk, 0.0) * 0.8), 0.8), TROUSERS[0]);
+	paint(col, sd_box(f, vec2(0.0, 5.6), vec2(2.2, 2.1), 1.0), tone(JACKET, -f.x / 2.2 * 0.8));
+	vec3 skin = SKINS[int(hash1(k + 1.0) * 4.0)];
+	if (face) {
+		paint(col, sd_box(f, vec2(0.0, 5.4), vec2(3.0, 0.8), 0.2), TRAY);
+		for (int i = 0; i < 3; i++) {
+			paint(col, sd_circle(f, vec2(-1.8 + float(i) * 1.8, 4.5), 0.55), i == 1 ? CAP : vec3(0.95));
+		}
+		paint(col, sd_circle(f, vec2(-2.6, 5.6), 0.6), skin);
+		paint(col, sd_circle(f, vec2(2.6, 5.6), 0.6), skin);
+	}
+	vec2 nc = vec2(0.0, 2.0);
+	paint(col, sd_circle(f, nc, 1.6), tone(face ? skin : HAIRS[0], lit(f, nc, 1.6)));
+	if (face && sd_circle(f, nc, 1.6) < 0.0 && abs(f.y - 2.2) < 0.2 && abs(abs(f.x) - 0.55) < 0.2) col = OUTLINE;
+	paint(col, sd_box(f, vec2(0.0, 0.8), vec2(1.7, 0.7), 0.5), CAP);
+	if (face) paint(col, sd_box(f, vec2(0.0, 1.5), vec2(1.9, 0.25), 0.1), CAP * 0.7);
+}
+
 void fragment() {
 	vec2 p = UV * band;
 	if (mirror) p.x = band.x - p.x;
@@ -249,6 +314,11 @@ void fragment() {
 		vec3 col = TERRACE;
 		if (view == 2) {
 			if (mod(p.x, cell.x) > cell.x - px * 1.5) col = NOSING;
+			float k = floor(p.y / aisle_period);
+			float ay = p.y - (k + 0.5) * aisle_period;
+			if (abs(ay) < aisle_width * 0.5) {
+				col = mod(p.x, cell.x) > cell.x - px ? STEP_EDGE : STEP_TOP;
+			}
 			int c0 = int(floor(p.x / cell.x));
 			float hy = cell.y * 0.5;
 			int k0 = int(floor((p.y - 11.5) / hy));
@@ -263,6 +333,11 @@ void fragment() {
 			}
 		} else {
 			if (mod(p.y, cell.y) > cell.y - px * 1.5) col = NOSING;
+			float k = floor(p.x / aisle_period);
+			float ax = p.x - (k + 0.5) * aisle_period;
+			if (abs(ax) < aisle_width * 0.5) {
+				col = mod(p.y, cell.y) > cell.y - px ? STEP_EDGE : STEP_TOP;
+			}
 			int r0 = int(floor((p.y - 11.5) / cell.y));
 			int r1 = int(floor((p.y + 12.0) / cell.y));
 			for (int r = r0; r <= r1; r++) {
@@ -274,6 +349,11 @@ void fragment() {
 				}
 			}
 		}
+		float along = view == 2 ? p.y : p.x;
+		float k = floor(along / aisle_period);
+		float a = along - (k + 0.5) * aisle_period;
+		if (view == 2) seller(col, vec2(p.x - depth_range.x, a), k, along);
+		else seller(col, vec2(a, p.y - depth_range.x), k, along);
 		col *= mix(0.7, 1.0, clamp(dot(p, depth_line.xy) + depth_line.z, 0.0, 1.0));
 		if (p.x >= shadow.x && p.x < shadow.x + shadow.z && p.y >= shadow.y && p.y < shadow.y + shadow.w) col *= 0.55;
 		COLOR = vec4(col, 1.0);

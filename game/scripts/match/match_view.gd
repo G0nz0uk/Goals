@@ -933,6 +933,10 @@ func _load_pitch() -> void:
 ## aside, to exercise the original goal-frame and scoring path.
 func _test_shot() -> void:
 	model.opposing_keeper.movement.fixed_position = Vector2i(300 << 16, 40 << 16)
+	for a in OS.get_cmdline_user_args():  # --test-keeper=x,y: where the keeper stands instead
+		if a.begins_with("--test-keeper="):
+			var k := a.get_slice("=", 1).split(",")
+			model.opposing_keeper.movement.fixed_position = Vector2i(int(k[0]) << 16, int(k[1]) << 16)
 	model.has_ball = false
 	model.ball_motion.position_fixed = Vector2i(440 << 16, 40 << 16)
 	model.ball_motion.height_fixed = 0
@@ -1374,8 +1378,9 @@ func _draw() -> void:
 	if _goals != null and curr.has("ball"):
 		var b: Dictionary = curr["ball"]
 		var at: Vector2 = _lerp(prev["ball"].at, b.at, t) if prev.has("ball") else b.at
+		_goals.ends_swapped = _ends_swapped
 		_goals.update(_world(at), float(model.ball_motion.height_fixed >> 16), get_process_delta_time())
-		_goals.draw(self)
+		_goals.draw_shadows(self)
 	var placed := []
 	for id in curr:
 		var e: Dictionary = curr[id]
@@ -1385,8 +1390,30 @@ func _draw() -> void:
 		if original_look:
 			p = p.floor()
 		placed.append([_world(at).y + float(e.get("layer", 0)) * 1e6, e, p, sprite, id])
+	# v2 goals (v2_goal.gd): each goal's part behind and part in front, sorted in with the
+	# players by how far down the field they stand. The ball (and the aim dots), drawn over the
+	# players as in the original, go under a goal part in front of them that they overlap: in
+	# the net, the ball is behind the bar, roof and netting.
+	if _goals != null:
+		var parts: Array = _goals.pieces()
+		for item in placed:
+			if item[0] < 5e5:
+				continue
+			var y: float = item[0] - 1e6
+			var box := Rect2(item[2], Vector2(16, 16))
+			var under := INF
+			for piece in parts:
+				if piece.key > y and piece.key < under and (piece.rect as Rect2).intersects(box):
+					under = piece.key
+			if under != INF:
+				item[0] = under - 0.001
+		for piece in parts:
+			placed.append([piece.key, piece])
 	placed.sort_custom(func(a, b): return a[0] < b[0])
 	for item in placed:
+		if item.size() == 2:
+			_goals.draw_piece(self, item[1])
+			continue
 		var e: Dictionary = item[1]
 		var p: Vector2 = item[2]
 		var src: Rect2 = item[3][1]
