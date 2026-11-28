@@ -13,8 +13,10 @@ extends RefCounted
 ##  - the gangways' slope comes from matching the light pixels of two crowd columns.
 ## Then the stand, its wall and its grass verge are moved in over the track, and the space left
 ## behind them is filled (STADIUM) with more of the stand, its gangways carried on along their
-## slope, or (SMALL) with banks and trees outside a ground that only has the original's shallow
-## stand. A side with hardly any stand in view (the horizontal view's bottom edge) borrows the
+## slope, or (SMALL) with the roof of a ground that only has the original's shallow stand. Every
+## stand gets a roof along its back, casting a shadow (owner, 27 Nov: "tops of the stands are
+## green? they should be the roofs of the stadiums"), and the grass-coloured specks inside the
+## stands are concrete. A side with hardly any stand in view (the horizontal view's bottom edge) borrows the
 ## other side's crowd. Empty terraces show where the crowd is thin (attendance below 1).
 ##
 ## Kinds: ORIGINAL (unchanged), STADIUM (no track, full), and by club (by_club()): the home club's
@@ -24,13 +26,24 @@ extends RefCounted
 enum Kind { ORIGINAL, STADIUM, SMALL }
 const BAND := 260               # columns measured and changed on each side
 const CORNER := 16              # columns past the track where its rounded corners are grassed
-const TREES := [Color8(0x00, 0x66, 0x22), Color8(0x00, 0x11, 0x11), Color8(0x33, 0x99, 0x22)]
+## Roofs (our own look, unverified: the original has none): corrugated sheet, its lines
+## running from the back to the front edge, a frame every ROOF_BAY rows, a light fascia along
+## the front and a shadow on the stand in front of it.
+const ROOF := 52                # a big ground's roof depth (over the deep back rows, owner 28 Nov); a small ground's covers all behind its stand
+const ROOF_BAY := 96
+const SHADOW := 6
+const SHEET := [0x8a909a, 0x767c86, 0x767c86, 0x5a5f68]   # by row, every 4: light, shade, shade, groove
+const FRAME := 0x484c55
+const FASCIA := 0xd0d4dc
+const ROOF_EDGE := 0x303038
+const CONCRETE := 0x333340      # in place of grass colours inside a stand
 const TERRACE := Color8(0x44, 0x44, 0x77)
 const STEP := Color8(0x00, 0x11, 0x11)
 
 var kind := Kind.ORIGINAL
 var attendance := 1.0
 var depth := 0                  # widest stand area after the change (for the animated crowd)
+var roofs := [0, 0]             # each side's roof depth from the picture's edge (as apply()'s sides)
 static var _cache := {}
 
 
@@ -50,6 +63,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	var key := "%s|%d|%s|%d" % [horizontal, kind, attendance, hash(img.get_data())]
 	if _cache.has(key):
 		depth = _cache[key][1]
+		roofs = _cache[key][2].duplicate()
 		return _cache[key][0]
 	# Each side's strip, turned so its stand is on the left: [strip, turn, undo].
 	var w := img.get_width()
@@ -76,7 +90,8 @@ func apply(img: Image, horizontal: bool) -> Image:
 		var out: Image = sides[i][2].call(_rebuild(bands[i], info, bands[donor], infos[donor]))
 		img.blit_rect(out, Rect2i(Vector2i.ZERO, out.get_size()), sides[i][0].position)
 		depth = maxi(depth, info.b + 1)
-	_cache[key] = [img, depth]
+		roofs[i] = _roof
+	_cache[key] = [img, depth, roofs.duplicate()]
 	return img
 
 
@@ -304,6 +319,7 @@ static func _measure(band: Image) -> Dictionary:
 	return {"track": track, "a": best.x, "b": best.y, "stand": stand, "slope": slope, "grass": [g0, g1, share], "repeat": repeat, "odd": odd}
 
 
+var _roof := 0                  # the roof depth of the side _rebuild() last built
 func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) -> Image:
 	var w := band.get_width()
 	var h := band.get_height()
@@ -317,11 +333,11 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# The stand, wall and verge move in over the track.
 	out.blit_rect(band, Rect2i(0, 0, a, h), Vector2i(shift, 0))
 	# Behind them: more stand, a row at a time from one stand width further out along the
-	# gangways' slope (rows of the tunnel taken from one repeat along), or the world outside
-	# a small ground.
-	if kind == Kind.SMALL or period < 8:
-		out.blit_rect(_trees(shift, h), Rect2i(0, 0, shift, h), Vector2i.ZERO)
-	else:
+	# gangways' slope (rows of the tunnel taken from one repeat along), or a small ground's
+	# roof (drawn below).
+	var small := kind == Kind.SMALL or period < 8
+	_roof = shift if small else mini(ROOF, shift)
+	if not small:
 		var odd: PackedByteArray = dinfo.odd
 		var tiles := (shift + period - 1) / period
 		for y in h:
@@ -338,6 +354,15 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 					tries += 1
 				out.blit_rect(donor, Rect2i(sx, sy, period - sx, 1), Vector2i(x, y))
 	var d := out.get_data()
+	# Grass-coloured specks inside the stand (the back rows of each tier, the gangways' edges):
+	# concrete.
+	for y in h:
+		for x in range(_roof, mini(w, shift + mini(info.stand, a))):
+			var c := _rgb(d, w, x, y)
+			var r := (c >> 16) & 255
+			var g := (c >> 8) & 255
+			if g > r + 24 and g > (c & 255) + 24:
+				_put(d, w, x, y, CONCRETE)
 	# Track left in the rounded corners past the old track: grass.
 	var grass: Array = info.grass
 	var track: int = info.track
@@ -348,7 +373,7 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# Empty terraces where the crowd is thin: patches (smooth noise, a lattice every 9 x 6
 	# pixels enlarged), not single specks; gangways and the tunnel kept.
 	if attendance < 1.0:
-		var x0 := 0 if kind == Kind.STADIUM and period >= 8 else shift
+		var x0 := _roof if kind == Kind.STADIUM and period >= 8 else shift
 		var x1: int = shift + mini(info.stand, a)
 		var tunnel: PackedByteArray = info.odd
 		var lattice := PackedByteArray()
@@ -373,23 +398,23 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 				var n: int = nd[y * nw + x] * 4 / 5 + ((x * 73856093) ^ (y * 19349663)) % 51
 				if n > limit:
 					_put(d, w, x, y, step if x % 4 == 0 else terrace)
+	# The roof along the back, and its shadow on the stand in front.
+	for y in h:
+		var bay := y % ROOF_BAY < 2
+		for x in _roof:
+			var c: int = SHEET[y % 4]
+			if x == _roof - 1:
+				c = ROOF_EDGE
+			elif x >= _roof - 3:
+				c = FASCIA
+			elif bay:
+				c = FRAME
+			_put(d, w, x, y, c)
+		for x in range(_roof, mini(w, _roof + SHADOW)):
+			var o := (y * w + x) * 4
+			for k in 3:
+				d[o + k] = d[o + k] >> 1
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
-
-
-## Banks and trees outside a small ground (cached by size).
-static var _tree_cache := {}
-static func _trees(w: int, h: int) -> Image:
-	var key := Vector2i(w, h)
-	if not _tree_cache.has(key):
-		var d := PackedByteArray()
-		d.resize(w * h * 4)
-		var cs: Array = TREES.map(func(c): return c.to_rgba32() >> 8)
-		for y in h:
-			for x in w:
-				var hsh := _hash(x / 5, y / 5) ^ _hash(x, y)
-				_put(d, w, x, y, cs[1] if hsh % 7 == 0 else (cs[2] if hsh % 5 == 0 else cs[0]))
-		_tree_cache[key] = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
-	return _tree_cache[key]
 
 
 static func _hash(x: int, y: int) -> int:

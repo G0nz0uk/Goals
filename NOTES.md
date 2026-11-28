@@ -1434,3 +1434,125 @@ To do next session:
 Next: fix the crowd as above (seats, people, roofs). Then career mode (owner asked, 27 Nov;
 plan: a career hub on the league code, see 26 Nov). Still open: "the menu system needs
 updating everywhere" (to discuss).
+
+## 28 November 2026: crowd in seats, stadium roofs (owner's list from 27 Nov)
+
+- Crowd (scripts/match/v2_crowd.gd) redrawn as a terrace: rows of seats parallel to the
+  touchline on concrete steps (a lighter front edge to each row), a person in most seats, empty
+  seats drawn as seats in the home colour (its second colour when the first is too dark to show).
+  Everyone is upright on screen, as the players are, facing the pitch, so each stand has its own
+  sprites: horizontal view top stand from the front (as SWOS frame 496), bottom stand from
+  behind (backs of heads, seat backs in front of them), vertical view's side stands side on
+  (the right stand mirrored). Seats every 7 px in rows 8 deep (side on: rows 8 across, a seat
+  every 7 down); only whole seats inside the crowd area are drawn. Trousers in four colours.
+  Excited: most stand up (raised 1-2 px) with arms up. Sections, plain tops and flags as before.
+- Roofs (scripts/match/v2_ground.gd): every v2 ground has a roof along the back of each stand:
+  corrugated sheet (lines running back to front), a frame every 96 px, a light fascia along the
+  front edge and a 6 px shadow on the stand in front (the crowd darkens its own fans in that
+  strip too). Big and middle grounds: 36 px deep over the back of the stand. Small grounds: the
+  roof covers everything behind the shallow stand (the banks and trees are gone).
+- Grass-coloured specks inside the stands (the back rows of each tier under the gangways, the
+  "green tops") are dark concrete, so the seats now run up to the gangways.
+- The original ground option (Grounds: Original) has no roof; the crowd is drawn as seats there too.
+- Unverified look choices, for the owner to judge in play: roof colours and depth, the small
+  grounds' very deep roof (a covered stand; alternatives: a street or car park behind a shallower
+  roof), concrete and seat shades, the side-on sprites at this size.
+- 970 checks; all match smokes pass.
+
+Owner, after seeing it: "the crowds are better but need improving to look better, the people
+look too basic and like a c64 game"; "sound needs improving too, no atmosphere".
+
+## 28 November 2026: career mode, first version (seasons only)
+
+Owner chose: Goal!'s own teams, seasons only (no money or transfers yet), the original's
+screen style, league only (no cup yet). Not in the original; all v2 choices below.
+- scripts/data/career.gd (Career): a club from one of the six country files (England,
+  Scotland, France, Germany, Italy, Spain; not the European clubs or national teams). Each file
+  is one league's clubs, so they are split in two by squad strength (sum of the starting XI's
+  skills): Division One the stronger half, Division Two the rest (England 14/14, France and
+  Spain 10/10, Germany and Italy 9/9, Scotland 6/6). Each division is a League. Divisions of 8+
+  play each other twice and swap 2 clubs up/down; smaller (Scotland) 4 times, 1 club.
+  First season 1993/94. Saved in user://career.json after every change.
+- The club plays its own fixtures; every other fixture gets the league's quick result (its own
+  division up to the club's next match, the other division kept at the same stage). SKIP
+  gives the club's match a quick result too. Season's end: champions, promoted, relegated, the
+  club's finish (CHAMPIONS / PROMOTED / RELEGATED) kept in the career's history.
+- Screens (league screens' look): CAREER on the main menu (v2 button in the free top-right
+  corner); with a career saved, NEW CAREER / CONTINUE / EXIT (the league menu); choosing a club
+  (the team picker, < > through the six countries only); the hub (club, season, division,
+  position, the next 7 matches H/A, last result, last season; PLAY / SKIP / TABLE / EXIT; at
+  the season's end the final standings and NEXT SEASON); TABLE (the league table, OTHER
+  DIVISION / EXIT). Matches go through the original match screen; full time records the score
+  in the career (match_view.gd, OriginalAssets.career_match).
+- League: team strengths cached for the session (cleared when team edits are saved).
+- LeagueMenu / LeagueTable buttons can be replaced (career uses them); the team picker can be
+  limited to some files.
+- Test: England split 14/14 with Division One stronger, the club's fixture left for it,
+  a season resolved, 2 up and 2 down, history, save/load. 971 checks; all match smokes pass.
+- Not yet (later steps, to agree): money, transfers, job offers, a cup, the manager's name,
+  per-country division names, menus modernised once everything works (owner, 28 Nov).
+
+Next (owner's list, 28 Nov):
+1. Crowd: fans look "too basic, like a C64 game": bigger, better-shaded people (more
+   colours, shading, varied heights and clothes), better reference of the SWOS crowd needed.
+2. Sound: "no atmosphere": a crowd bed (murmur, chants, reactions to chances, goals, fouls).
+   Check what the original's samples offer first (asset browser) and what v2 plays now.
+3. Owner to play career mode and say what to add next.
+
+## 28 November 2026: session sensible3 (owner played SWOS 2020, about 10 min, 1166 frames)
+
+Reference only (reference/sensible3, gitignored); nothing of SWOS is copied. Window 1456x1119.
+- Contents: main menu, options, controls, practice / team training, friendlies (Tottenham v
+  West Ham; IA Akranes v KA Akureyri), team-choice screens (regions Europe ... Oceania, club and
+  national team lists). No career league structure or rules pages were captured.
+- Crowd, top stand (frames 1076-1082, near a goal): only three rows of fans in a strip above
+  a grey concrete wall, on black; fans packed shoulder to shoulder, about 8 px wide and 10 high
+  in the game's pixels (as tall as half a player), nearly all in the home colours (yellow and
+  orange here), many with arms up in a V; a grey corrugated roof behind them.
+- Side stands (frames 880-960): grey concrete terraces with a few fans along the front edge,
+  not a packed crowd.
+- So SWOS's crowd is itself simple; what reads well is size (fans big next to the players),
+  density and mostly team colours. v2's fans are 7x9 in Goal!'s pixels and spread over deep
+  stands with many plain tops, so they read as speckle.
+
+## 28 November 2026: crowd redrawn after sensible3; career rules as data
+
+Owner agreed the recommendations from sensible3 (bigger packed fans, team colours, deep stands
+under the roof).
+- Fans (v2_crowd.gd): 8x11 (side on 9x11), shoulder to shoulder (seats every 8, rows 8 deep,
+  so heads rise over the legs of the row behind), lit from the top left (hair highlight, skin
+  shade, shirt highlight and shade). 85% of home fans and 90% of away fans in team colours
+  (was 60/70). Where the crowd is thin, the front rows fill first (depth measured across the
+  crowd area), so the empty seats are at the back. Big grounds' roofs 52 px deep (was 36).
+- Known: the horizontal view's bottom stand (the camera side, only a railing in the original)
+  still shows empty seats near its front at part-full grounds.
+- Career rules now in res://data/career_rules.json (owner, 28 Nov: data-driven rules): first
+  season, points for a win, per country (default over own entries) its divisions (name, teams:
+  a number / "half" / "rest", plays) and moves (clubs up and down). Career keeps its division
+  names, plays and moves in its save. Promotion and relegation work for any number of
+  divisions (test: three divisions 10/9/9, 3 up 3 down at each step). 972 checks; smokes pass.
+- Owner's research pastes (28 Nov): OpenSWOS / SWOS career rules (Premier League 20, 38
+  matches, 3 down; Championship and League One 24, League Two 24; FA Cup, League Cup, European
+  places). Unverified (chatbot summary); OpenSWOS stays an ideas reference only (ROADMAP item 3).
+  Also a suggestion to export SWOS's player/team database to CSV for v2: against ROADMAP item 3
+  ("Not copied from SWOS (its database and ratings are its own work)"); the World 2026/27
+  database is built from Transfermarkt values and EA Sports FC ratings. Owner to decide; if
+  wanted, the project's way would be reading the player's own installed copy at runtime (as
+  with the Goal! disks), never storing it in the repo or exports.
+
+## 28 November 2026: crowd atmosphere sound (owner: "no atmosphere")
+
+- scripts/audio/crowd_atmosphere.gd, v2's own (the original's crowd routine isn't traced; its
+  effect table has score1, chants, cheers, drums and horn as one-shots, and nearclap is in no
+  effect record). From the player's disks: a bed of cheersv2 and nearclap looped quietly on
+  three players at different rates (7000 / 6400 / 7700 Hz, so the short loops drift apart);
+  it swells (louder, a little higher) as the ball nears a goal, more for the home side's
+  chances, loudest after a goal. In play a chant every 16-34 s (chant4/7/10), half of them over
+  a drum beat (bongo1/3 in turn, about 4 hits a second). A home goal: the original's roar
+  (MatchFlow's requests, as before), the horn, a chant 3 s later. A near miss (corner or goal
+  kick after a chance): applause. Applause at kick-offs, half and full time. Paused during
+  replays and the line-ups. Home supporters: the fixture's home side (league/career matches).
+- Option: the original Options screen's CROWD FX (match/crowd, was unused).
+- Rates: 8287 Hz for chants (the original gives chant10 and cheersv2 period 428); the bed's
+  rates, volumes and timings are v2 choices, unverified by ear: owner to listen and judge.
+- 972 checks; all match smokes pass.

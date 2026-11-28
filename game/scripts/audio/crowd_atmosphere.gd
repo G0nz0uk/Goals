@@ -1,0 +1,198 @@
+extends Node
+## v2 crowd atmosphere (owner, 28 Nov: "sound needs improving too, no atmosphere"). Not the
+## original's crowd routine, which isn't traced (its effect table, SoundBank, has the goal roar
+## score1, chants, cheers, drums and a horn as one-shots; "nearclap" is in no effect record, so
+## the original plays it some other way). v2 builds an atmosphere from the same samples, read
+## from the player's disks:
+##  - a bed: cheersv2 and nearclap looped at low volume on three players, at slightly different
+##    rates so the short loops drift apart rather than repeat in step;
+##  - its swell: louder (and a little higher) as the ball nears a goal, most when the home side
+##    attacks, loudest after a goal;
+##  - now and then in play a chant (chant4, chant7, chant10), sometimes with the drums (bongo);
+##  - reactions: a goal for the home side brings the horn and a chant after the original's roar;
+##    a near miss (the ball goes out by a goal after a chance) applause; applause at each
+##    kick-off and at half and full time.
+## Presentation only: the simulation never sees it. Option: the original Options screen's
+## CROWD FX (match/crowd). Rates: 8287 Hz is the rate the original's own effects give chant10
+## and cheersv2 (period 428); the bed's other rates are v2 choices.
+
+const RATE := 8287.0
+const BED := [["cheersv2", 7000.0, 0], ["nearclap", 6400.0, 5000], ["cheersv2", 7700.0, 9000]]
+const CHANTS := ["chant4", "chant7", "chant10"]
+const DRUMS := ["bongo1", "bongo3"]
+## The field (world pixels): goals at the top and bottom; a chance is the ball within DANGER of
+## a goal line and the goal's width (plus a margin) of its centre.
+const CENTRE_X := 456.0
+const TOP_LINE := 40.0
+const BOTTOM_LINE := 1352.0
+const DANGER := 300.0
+const WIDE := 260.0
+const TICKS := 50.0                       # match updates a second
+
+var home_side := 0                        # the side whose supporters fill the ground
+var _bed: Array[AudioStreamPlayer] = []
+var _shout: AudioStreamPlayer             # chants, horn
+var _drum: AudioStreamPlayer
+var _clap: AudioStreamPlayer              # applause
+var _streams := {}
+var _level := 0.3                         # the bed's swell, 0-1
+var _peak := 0.0                          # the highest swell since the ball was last away from a goal
+var _chant_in := 0                        # updates until the next chant
+var _after_goal := -1                     # updates until the chant after a home goal
+var _beats := 0                           # drum hits left in the beat under a chant
+var _beat_in := 0
+var _last_state := -1
+var _last_score := [0, 0]
+var _rng := RandomNumberGenerator.new()
+var _on := true
+
+
+func _ready() -> void:
+	_on = bool(Settings.get_value("match", "crowd"))
+	if not _on:
+		return
+	_rng.randomize()
+	for b in BED:
+		var p := AudioStreamPlayer.new()
+		var s := _stream(b[0], b[1], true)
+		if s == null:
+			continue
+		p.stream = s
+		p.volume_db = -60.0
+		add_child(p)
+		p.play(float(b[2]) / float(b[1]))
+		_bed.append(p)
+	_shout = _player()
+	_drum = _player()
+	_clap = _player()
+	_chant_in = _next_chant()
+
+
+func _player() -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	add_child(p)
+	return p
+
+
+## A sample from the disks as a stream at `rate` (signed 8-bit, as Paula plays it).
+func _stream(sample: String, rate: float, loop := false) -> AudioStreamWAV:
+	var key := "%s|%d|%s" % [sample, rate, loop]
+	if not _streams.has(key):
+		var data := OriginalBinary.file(sample + ".abs")
+		if data.is_empty():
+			return null
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_8_BITS
+		wav.mix_rate = int(rate)
+		wav.data = data
+		if loop:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_end = data.size()
+		_streams[key] = wav
+	return _streams[key]
+
+
+func _next_chant() -> int:
+	return int(_rng.randf_range(16.0, 34.0) * TICKS)
+
+
+func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float) -> void:
+	var s := _stream(sample, rate)
+	if s == null or p == null:
+		return
+	p.stream = s
+	p.volume_db = linear_to_db(volume)
+	p.play()
+
+
+## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
+## home_attacks_top: whether the home side's supporters want the ball at the top goal.
+func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> void:
+	if not _on:
+		return
+	var target := 0.3
+	var in_play := state == MatchFlow.State.PLAY
+	if in_play:
+		var to_top := ball.y - TOP_LINE
+		var to_bottom := BOTTOM_LINE - ball.y
+		var near := minf(to_top, to_bottom)
+		if near < DANGER and absf(ball.x - CENTRE_X) < WIDE:
+			var closeness := 1.0 - near / DANGER
+			var home_chance := (to_top < to_bottom) == home_attacks_top
+			target = 0.3 + closeness * (0.55 if home_chance else 0.3)
+	elif state == MatchFlow.State.GOAL:
+		target = 1.0
+	elif state == MatchFlow.State.PENALTY or state == MatchFlow.State.CORNER:
+		target = 0.5
+	_level = move_toward(_level, target, 0.02 if target > _level else 0.006)
+	if in_play:
+		_peak = maxf(_peak, _level)
+	for i in _bed.size():
+		var gain := 0.05 + 0.3 * _level
+		if i == 1:
+			gain *= 0.7                       # the applause under the cheering
+		_bed[i].volume_db = linear_to_db(gain)
+		_bed[i].pitch_scale = 1.0 + 0.06 * _level
+	# Goals: the original's roar plays (MatchFlow's sound requests); a home goal brings the horn
+	# now and a chant when the roar has died down.
+	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
+		var home_scored: bool = score[home_side] != _last_score[home_side]
+		_last_score = score.duplicate()
+		if home_scored:
+			_one_shot(_shout, "horn5", 11745.0, 0.6)
+			_after_goal = int(3.0 * TICKS)
+		_peak = 0.0
+	if _after_goal > 0:
+		_after_goal -= 1
+		if _after_goal == 0:
+			_chant()
+	# Changes of state: applause at kick-offs and the ends of the halves; a near miss (the ball
+	# out by a goal after a chance) gets applause too.
+	if state != _last_state:
+		match state:
+			MatchFlow.State.KICK_OFF, MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME:
+				_one_shot(_clap, "nearclap", RATE, 0.5)
+			MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK:
+				if _peak > 0.6:
+					_one_shot(_clap, "nearclap", 7400.0, 0.35 + 0.3 * _peak)
+		if state != MatchFlow.State.PLAY:
+			_peak = 0.0
+		_last_state = state
+	# Now and then in play, a chant.
+	if in_play:
+		_chant_in -= 1
+		if _chant_in <= 0:
+			_chant()
+	if not in_play and state != MatchFlow.State.GOAL:
+		_level = move_toward(_level, 0.25, 0.004)
+	_drum_tick()
+
+
+func _chant() -> void:
+	_chant_in = _next_chant()
+	if _shout.playing:
+		return
+	_one_shot(_shout, CHANTS[_rng.randi() % CHANTS.size()], RATE * _rng.randf_range(0.95, 1.05), 0.45)
+	if _rng.randf() < 0.5:
+		_beats = 12
+		_beat_in = 0
+
+
+## The drums under a chant: a hit every 12 updates (about 4 a second), the two bongos in turn.
+func _drum_tick() -> void:
+	if _beats <= 0:
+		return
+	_beat_in -= 1
+	if _beat_in <= 0:
+		_beat_in = 12
+		_beats -= 1
+		_one_shot(_drum, DRUMS[_beats % 2], 6000.0, 0.3)
+
+
+## Silent while a replay or a screen is up.
+func pause(on: bool) -> void:
+	for p in _bed:
+		p.stream_paused = on
+	for p in [_shout, _drum, _clap]:
+		if p:
+			(p as AudioStreamPlayer).stream_paused = on

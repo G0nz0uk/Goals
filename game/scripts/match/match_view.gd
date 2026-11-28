@@ -21,6 +21,7 @@ const TELEPORT := 48.0                      # don't interpolate jumps larger tha
 var model := Simulation.new(true)
 var flow: MatchFlow
 var sound: SoundBank
+var crowd_sound                           # v2 crowd atmosphere (scripts/audio/crowd_atmosphere.gd)
 var message_label: Label
 var test_shot_at := 0
 var test_save_at := 0
@@ -175,6 +176,11 @@ func _ready() -> void:
 	flow = MatchFlow.new(OriginalAssets.match_length())
 	sound = SoundBank.new()
 	add_child(sound)
+	crowd_sound = preload("res://scripts/audio/crowd_atmosphere.gd").new()
+	# The home supporters: the fixture's home side (a league or career match may have the
+	# human side away).
+	crowd_sound.home_side = 1 if OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0 else 0
+	add_child(crowd_sound)
 	# Toss: from the match screen, else random; --toss=0/1 fixes the winner, and scripted runs default to the
 	# computer winning (so the human side kicks off) to keep tests repeatable.
 	var toss := 1 if smoke_frames > 0 else OriginalAssets.toss_winner
@@ -271,6 +277,7 @@ func _open_break_screen() -> void:
 			_leave(_record_league() if OriginalAssets.league_fixture >= 0 else "title")
 			return
 		OriginalAssets.league_fixture = -1
+		OriginalAssets.career_match = false
 		_leave("title"))
 	screen.report.connect(func():
 		var report := MatchReport.new()
@@ -296,9 +303,20 @@ func _overlay_backdrop() -> Color:
 ## Full time in a league match: the score goes into the league (home, away as the fixture
 ## has them); returns the screen to go back to.
 func _record_league() -> String:
-	var l := League.load_from()
 	var i := OriginalAssets.league_fixture
 	OriginalAssets.league_fixture = -1
+	if OriginalAssets.career_match:  # v2 career (career.gd): the same, in the club's division
+		OriginalAssets.career_match = false
+		var c := Career.load_from()
+		if c and i >= 0 and i < c.league().fixtures.size():
+			var g: Array = flow.score
+			if OriginalAssets.league_swapped:
+				c.record(i, int(g[1]), int(g[0]))
+			else:
+				c.record(i, int(g[0]), int(g[1]))
+			c.save()
+		return "career"
+	var l := League.load_from()
 	if l and i >= 0 and i < l.fixtures.size():
 		var s: Array = flow.score
 		if OriginalAssets.league_swapped:
@@ -315,6 +333,7 @@ func _leave(screen_name: String) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	crowd_sound.pause(replaying or _sheet_layer != null)
 	if replaying or _sheet_layer != null:
 		return
 	if _break_layer == null and flow.screen_due():
@@ -437,6 +456,8 @@ func _physics_process(_delta: float) -> void:
 		flow.after_tick(model)
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
+	# The human side (0) always attacks the top goal in the simulation.
+	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0)
 	if flow.replay_due:
 		flow.replay_due = false
 		_replay_after_snapshot = true
@@ -683,12 +704,21 @@ func _build_crowd() -> Array:
 			if not kit.is_empty():
 				teams[side] = [pal[kit.main & 15].colour, pal[kit.second & 15].colour]
 		if teams[0].size() == 2:
-			seats = (teams[0][0] as Color).darkened(0.15)
+			# Seats in the home colour, the second if the first is too dark to show on the concrete.
+			var c: Color = teams[0][0]
+			if c.get_luminance() < 0.15:
+				c = teams[0][1]
+			if c.get_luminance() >= 0.15:
+				seats = c.darkened(0.15)
 	var out := [[], []]
 	for mood in 2:
 		for f in V2Crowd.FRAMES:
 			out[mood].append([])
-	for r in bands:
+	# The way the fans face (towards the pitch), and the roofs (v2_ground.gd) whose shadows fall on them.
+	var views := [V2Crowd.View.FRONT, V2Crowd.View.BACK] if horizontal else [V2Crowd.View.RIGHT, V2Crowd.View.LEFT]
+	var roofs: Array = _ground.roofs if _ground != null and _ground.kind != 0 else [0, 0]
+	for bi in bands.size():
+		var r := bands[bi]
 		var region := img.get_region(r)
 		var src := region.get_data()
 		var rw := r.size.x
@@ -724,7 +754,15 @@ func _build_crowd() -> Array:
 			continue
 		# The away fans get a stretch of the first stand, towards one corner.
 		var away_end := Vector2(0.7, 0.92) if r == bands[0] else Vector2.ZERO
-		var frames: Array = V2Crowd.build(region, crowd, teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end)
+		var shadow := Rect2i()
+		var roof: int = roofs[bi]
+		if roof > 0:
+			var sh: int = _ground.SHADOW
+			if horizontal:
+				shadow = Rect2i(0, roof if bi == 0 else rh - roof - sh, rw, sh)
+			else:
+				shadow = Rect2i(roof if bi == 0 else rw - roof - sh, 0, sh, rh)
+		var frames: Array = V2Crowd.build(region, crowd, views[bi], teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow)
 		for mood in 2:
 			for f in V2Crowd.FRAMES:
 				out[mood][f].append([ImageTexture.create_from_image(frames[mood][f]), Vector2(r.position)])

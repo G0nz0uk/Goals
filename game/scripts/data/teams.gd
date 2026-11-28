@@ -132,6 +132,7 @@ static func save_team(file_name: String, orig: TeamFile.Team, edited: TeamFile.T
 
 
 static func write() -> void:
+	League.strengths.clear()
 	DirAccess.make_dir_recursive_absolute(EDITS.get_base_dir())
 	var f := FileAccess.open(EDITS, FileAccess.WRITE)
 	f.store_string(JSON.stringify(pack(), "  "))

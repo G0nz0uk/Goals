@@ -38,6 +38,7 @@ var _selected := -1
 var _hover := -1
 var _home_file := 0             # the file the screen opens on, named by the subtitle
 var want := 0                   # league: teams to choose (0: one team, Single Match)
+var only_files: Array = []      # career (v2): the files that can be shown (empty: all)
 var _marks := {}                # spec -> "C" / "J", in the order chosen
 
 
@@ -168,6 +169,8 @@ func _hit(p: Vector2) -> int:
 
 func _file(step: int) -> void:
 	file_index = posmod(file_index + step, FILES.size())
+	while not only_files.is_empty() and not FILES[file_index][0] in only_files:
+		file_index = posmod(file_index + step, FILES.size())
 	_selected = -1
 	_hover = -1
 	_load()

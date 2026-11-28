@@ -102,15 +102,22 @@ func quick_result(i: int, rng: RandomNumberGenerator) -> Vector2i:
 	return Vector2i(_goals(1.45 * h / maxf(a, 1.0), rng), _goals(1.15 * a / maxf(h, 1.0), rng))
 
 
+## Kept per team for the session (a season resolves hundreds of fixtures); Teams.write()
+## clears it when the player's edits change.
+static var strengths := {}
 static func _strength(spec: String) -> float:
+	if strengths.has(spec):
+		return strengths[spec]
 	var t: TeamFile.Team = Teams.find(spec)
-	if t == null:
-		return 100.0
-	var total := 0.0
-	for p in t.lineup():
-		for s in p.skills:
-			total += float(s)
-	return maxf(total, 1.0)
+	var total := 100.0
+	if t != null:
+		total = 0.0
+		for p in t.lineup():
+			for s in p.skills:
+				total += float(s)
+		total = maxf(total, 1.0)
+	strengths[spec] = total
+	return total
 
 
 static func _goals(mean: float, rng: RandomNumberGenerator) -> int:

@@ -28,6 +28,9 @@ const BUTTONS := [["play", 17, Rect2(29, 207, 64, 10)], ["skip", 20, Rect2(99, 2
 	["save", 18, Rect2(169, 207, 64, 10)], ["exit", 19, Rect2(240, 207, 63, 10)]]
 
 var league: League
+## The buttons [id, text.eng LeagueCup word (-1: none), face, own text]; career mode
+## (v2) sets its own.
+var buttons: Array = BUTTONS
 var _words := PackedStringArray()
 var _hover := 0
 var _scroll := 0
@@ -41,7 +44,7 @@ func _ready() -> void:
 
 
 func _w(i: int, fallback: String) -> String:
-	return _words[i].strip_edges().to_upper() if i < _words.size() else fallback
+	return _words[i].strip_edges().to_upper() if i >= 0 and i < _words.size() else fallback
 
 
 func _row_y(i: int) -> float:
@@ -87,12 +90,12 @@ func draw_screen() -> void:
 		var line := league.fixture_text(next) if next >= 0 else _w(23, "LEAGUE COMPLETED")
 		label(Rect2(23, 183, 269, 9), line)
 		label(Rect2(23, 194, 269, 9), league.last_result, GoalFont.Style.BIG_SILVER, Color(0.75, 0.9, 1.0))
-	for i in BUTTONS.size():
-		var face: Rect2 = BUTTONS[i][2]
+	for i in buttons.size():
+		var face: Rect2 = buttons[i][2]
 		draw_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 3, 13)), SHADE)
 		draw_rect(Rect2(face.position - Vector2(1, 2), Vector2(face.size.x + 1, 2)), GREEN_HI)
 		draw_rect(face, GREEN.lightened(0.15) if i == _hover else GREEN)
-		label(face.grow_individual(0, 0, 0, 2), _w(BUTTONS[i][1], BUTTONS[i][0].to_upper()), GoalFont.Style.SMALL_SILVER)
+		label(face.grow_individual(0, 0, 0, 2), _w(buttons[i][1], buttons[i][3] if buttons[i].size() > 3 else buttons[i][0].to_upper()), GoalFont.Style.SMALL_SILVER)
 
 
 func _box(r: Rect2, fill: Color, hi: Color, lo: Color) -> void:
@@ -128,15 +131,15 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			var h := _hit(p)
 			if h >= 0:
-				chosen.emit(BUTTONS[h][0])
+				chosen.emit(buttons[h][0])
 	elif event.is_action_pressed("ui_accept"):
-		chosen.emit(BUTTONS[_hover][0])
+		chosen.emit(buttons[_hover][0])
 		accept_event()
 	elif event.is_action_pressed("ui_cancel"):
 		chosen.emit("exit")
 		accept_event()
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-		_hover = posmod(_hover + (1 if event.is_action_pressed("ui_right") else -1), BUTTONS.size())
+		_hover = posmod(_hover + (1 if event.is_action_pressed("ui_right") else -1), buttons.size())
 		queue_redraw()
 		accept_event()
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
@@ -145,12 +148,12 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _hit(p: Vector2) -> int:
-	for i in BUTTONS.size():
-		if (BUTTONS[i][2] as Rect2).grow(2).has_point(p):
+	for i in buttons.size():
+		if (buttons[i][2] as Rect2).grow(2).has_point(p):
 			return i
 	return -1
 
 
 ## The pointer rolls to the button chosen by keys or pad (AmigaScreen).
 func focus_rect() -> Rect2:
-	return BUTTONS[_hover][2] if _hover >= 0 and _hover < BUTTONS.size() else Rect2()
+	return buttons[_hover][2] if _hover >= 0 and _hover < buttons.size() else Rect2()

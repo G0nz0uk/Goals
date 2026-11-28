@@ -13,6 +13,8 @@ const BUTTONS := [
 	["league", "League", Rect2(202, 137, 95, 22)],
 	["replays", "Action Replays", Rect2(51, 184, 95, 22)],
 	["edit", "Edit Teams", Rect2(176, 184, 95, 22)],
+	# v2 addition (career mode, 28 Nov): not in the original, in the free top right corner.
+	["career", "Career", Rect2(212, 56, 88, 22)],
 ]
 const PANEL_RECT := Rect2(9, 43, 303, 189)
 const BALL_CENTRE := Vector2(162, 137)

@@ -41,6 +41,7 @@ static var selected := ["", ""]
 ## whether the human team is the fixture's away side (v2 always gives the human side 0).
 static var league_fixture := -1
 static var league_swapped := false
+static var career_match := false    # v2: league_fixture is in the career's division (career.gd)
 ## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
 static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
 

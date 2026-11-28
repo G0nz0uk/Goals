@@ -377,6 +377,59 @@ func _init() -> void:
 		and per_team.all(func(n): return n == League.matches_per_team(5, 2)) and games == 40 and goals_for == goals_against
 		and lg.completed() and ltable[0].pts >= ltable[-1].pts and reloaded.table() == ltable,
 		"league: round robin x2 (%d fixtures, %d each), table adds up, saves and loads" % [lg.fixtures.size(), per_team[0]])
+	# Career (v2): England's 28 clubs split 14/14 by strength; the club's own fixtures are left
+	# for it to play, the other division keeps pace; at the season's end 2 go up and 2 down.
+	var cr_crng := RandomNumberGenerator.new()
+	cr_crng.seed = 11
+	var cr_career := Career.start("english.tms:Oldham Athletic")
+	var c_sizes: Array = cr_career.divisions.map(func(l): return l.teams.size())
+	var cr_strong := League._strength(cr_career.divisions[0].teams[-1].spec) >= League._strength(cr_career.divisions[1].teams[0].spec)
+	var cr_first := cr_career.advance(cr_crng)
+	var cr_left_for_club: bool = cr_first >= 0 and cr_career.league().human_in(cr_first) and not cr_career.league().fixtures[cr_first].played
+	var c_home: int = cr_career.league().fixtures[cr_first].home
+	cr_career.record(cr_first, 2, 1)
+	var cr_safety := 0
+	while not cr_career.over() and cr_safety < 100:
+		cr_career.skip(cr_crng)
+		cr_safety += 1
+	var cr_st: Dictionary = cr_career.standings()
+	var cr_before: Array = cr_st.tables
+	var cr_old_division: int = cr_career.division()
+	var cr_old_position: int = cr_career.position()
+	cr_career.next_season()
+	var cr_cd1: Array = cr_career.divisions[0].teams.map(func(t): return t.spec)
+	var cr_cd2: Array = cr_career.divisions[1].teams.map(func(t): return t.spec)
+	var cr_moved: bool = cr_st.up.all(func(s): return s in cr_cd1) and cr_st.down.all(func(s): return s in cr_cd2) and cr_st.up.size() == 2 and cr_st.down.size() == 2
+	cr_career.save("user://test_career.json")
+	var cr_creload := Career.load_from("user://test_career.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_career.json"))
+	_check(c_sizes == [14, 14] and cr_strong and cr_left_for_club and c_home >= 0 and cr_safety < 100 and cr_before[0].size() == 14
+		and cr_moved and cr_cd1.size() == 14 and cr_cd2.size() == 14 and cr_career.season == 1994
+		and cr_career.history.size() == 1 and cr_career.history[0].position == cr_old_position and cr_career.history[0].division == cr_old_division
+		and not cr_career.over() and cr_creload != null and cr_creload.to_dict() == cr_career.to_dict()
+		and Career.ordinal(1) == "1ST" and Career.ordinal(12) == "12TH" and Career.ordinal(22) == "22ND"
+		and Career.start("national.tms:England") == null,
+		"career: divisions %s, own fixtures left to play, season resolved (%d skips), 2 up 2 down, saves and loads" % [c_sizes, cr_safety])
+	# Career rules with three divisions (as a rules file could give): sizes kept, the right clubs move.
+	var c3 := Career.new()
+	c3.country = "english.tms"
+	c3.club = "english.tms:Arsenal"
+	c3.division_names = ["A", "B", "C"]
+	c3.plays = [2, 2, 2]
+	c3.move_count = 3
+	var eng := Teams.original("english.tms").map(func(t): return "english.tms:" + t.name)
+	c3._make_season([eng.slice(0, 10), eng.slice(10, 19), eng.slice(19)])
+	var c3rng := RandomNumberGenerator.new()
+	c3rng.seed = 5
+	while not c3.over():
+		c3.skip(c3rng)
+	var c3st: Dictionary = c3.standings()
+	c3.next_season()
+	var c3b: Array = c3.divisions[1].teams.map(func(t): return t.spec)
+	_check(c3.divisions.map(func(l): return l.teams.size()) == [10, 9, 9] and c3st.ups.size() == 2
+		and c3st.downs[0].all(func(s): return s in c3b) and c3st.ups[1].all(func(s): return s in c3b)
+		and c3st.ups[0].all(func(s): return not s in c3b) and c3st.downs[1].all(func(s): return not s in c3b),
+		"career: three divisions, 3 up and 3 down at each step, sizes kept")
 	# Walk-out: both teams line up along the halfway line, then run to their kick-off places.
 	var wo := MatchFlow.new(0)
 	var wom: GoalSimulation = load("res://scripts/simulation.gd").new(true)

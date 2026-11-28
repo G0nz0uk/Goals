@@ -10,6 +10,7 @@ const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 const LeagueMenu := preload("res://scripts/ui/amiga/league_menu.gd")
 const DesignLeague := preload("res://scripts/ui/amiga/design_league.gd")
 const LeagueTable := preload("res://scripts/ui/amiga/league_table.gd")
+const CareerHub := preload("res://scripts/ui/amiga/career_hub.gd")
 ## DESIGN LEAGUE's choices while OPTIONS is open from it.
 static var _design := {}
 const AmigaMainMenu := preload("res://scripts/ui/amiga/main_menu.gd")
@@ -91,6 +92,14 @@ func _show(screen_name: String) -> void:
 			_screen = _league_design()
 		"league_table":
 			_screen = _league_table()
+		"career":
+			_screen = _career_hub()
+		"career_menu":
+			_screen = _career_menu()
+		"career_new":
+			_screen = _career_new()
+		"career_table":
+			_screen = _career_table()
 		"browser":
 			var browser := AssetBrowser.new()
 			browser.change_files.connect(func(): GameData.forget(); _show("import"))
@@ -148,6 +157,7 @@ func _main_menu_choice(id: String) -> void:
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
+		"career": _show("career_menu" if Career.exists() else "career_new")
 
 
 func _title() -> Control:
@@ -408,6 +418,100 @@ func _play_league_match(l: League, i: int) -> void:
 	_replace(_match_screen())
 
 
+## v2 career mode (career.gd). CAREER on the main menu: a career in progress offers NEW
+## CAREER / CONTINUE / EXIT (the league menu's look); otherwise straight to choosing a club.
+func _career_menu() -> Control:
+	var menu := LeagueMenu.new()
+	menu.title = "CAREER"
+	menu.buttons = [["new", -1, Rect2(50, 100, 101, 19), "NEW CAREER"], ["continue", 5, Rect2(179, 100, 101, 19)],
+		["exit", 4, Rect2(89, 157, 156, 14)]]
+	menu.chosen.connect(func(id: String):
+		var to := {"new": "career_new", "continue": "career"}
+		_show(to.get(id, "title")))
+	return menu
+
+
+## Choosing the club: the team picker on the six countries' leagues (not the European clubs
+## or the national teams). The previous career is replaced only once a club is chosen.
+func _career_new() -> Control:
+	var picker := AmigaTeamsPicker.new()
+	picker.only_files = Career.countries().keys()
+	picker.setup("english.tms:", "CHOOSE YOUR CLUB")
+	picker.cancelled.connect(func(): _show("career_menu" if Career.exists() else "title"))
+	picker.picked.connect(func(spec: String):
+		var c := Career.start(spec)
+		if c:
+			c.save()
+			_show("career"))
+	return picker
+
+
+func _career_hub() -> Control:
+	var hub := CareerHub.new()
+	hub.career = Career.load_from()
+	hub.chosen.connect(func(id: String):
+		var c: Career = hub.career
+		if c == null:
+			_show("title")
+			return
+		var rng := RandomNumberGenerator.new()
+		if id == "play":
+			var i := c.advance(rng)
+			c.save()
+			if i >= 0:
+				_play_career_match(c, i)
+			else:
+				hub.queue_redraw()
+		elif id == "skip":
+			c.skip(rng)
+			c.save()
+			hub.queue_redraw()
+		elif id == "next":
+			c.next_season()
+			c.save()
+			hub.queue_redraw()
+		elif id == "table":
+			_career_division = c.division()
+			_show("career_table")
+		else:
+			_show("title"))
+	return hub
+
+
+## The division tables: the club's division first, OTHER DIVISION switches.
+var _career_division := 0
+func _career_table() -> Control:
+	var table := LeagueTable.new()
+	var c := Career.load_from()
+	if c == null:
+		return _career_hub()
+	_career_division = clampi(_career_division, 0, c.divisions.size() - 1)
+	table.league = c.divisions[_career_division]
+	table.buttons = [["division", -1, Rect2(29, 207, 134, 10), "OTHER DIVISION"], ["exit", 19, Rect2(169, 207, 134, 10)]]
+	if c.divisions.size() < 2:
+		table.buttons = [table.buttons[1]]
+	table.chosen.connect(func(id: String):
+		if id == "division":
+			_career_division = (_career_division + 1) % c.divisions.size()
+			_show("career_table")
+		else:
+			_show("career"))
+	return table
+
+
+## The club's fixture: played as a league match is (the club is side 0), the result put into
+## the career at full time (match_view.gd).
+func _play_career_match(c: Career, i: int) -> void:
+	var l := c.league()
+	var f: Dictionary = l.fixtures[i]
+	var swapped: bool = l.teams[f.home].spec != c.club
+	OriginalAssets.league_fixture = i
+	OriginalAssets.league_swapped = swapped
+	OriginalAssets.career_match = true
+	OriginalAssets.select_teams(c.club, l.teams[f.home if swapped else f.away].spec)
+	_replace(_match_screen())
+
+
 ## The original match screen: toss, referee, pitch, wind, then hold fire to start.
 func _match_screen() -> Control:
 	# A new match: the referee is picked afresh and the wind starts calm (the original's Options
@@ -446,8 +550,10 @@ func _match_screen() -> Control:
 		screen.score = [0, 7]
 	screen.quit.connect(func():
 		var league_match := OriginalAssets.league_fixture >= 0
+		var career_match := OriginalAssets.career_match
 		OriginalAssets.league_fixture = -1
-		_show("league_table" if league_match else "single"))
+		OriginalAssets.career_match = false
+		_show("career" if career_match else ("league_table" if league_match else "single")))
 	screen.start_match.connect(func():
 		OriginalAssets.toss_winner = screen.toss_winner
 		OriginalAssets.match_referee = screen.referee

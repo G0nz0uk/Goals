@@ -19,7 +19,8 @@ const DEFAULTS := {
 		"walk_out": true,
 		# The original Options screen's other rows (options_menu.gd). Referee -1 = RANDOM;
 		# keeper/computer level 0 hard, 1 medium, 2 easy. Kept for the screen, not used by v2
-		# play yet: keeper_level, computer_level, single_match, replays, crowd.
+		# play yet: keeper_level, computer_level, single_match, replays. crowd (CROWD FX) turns
+		# v2's crowd atmosphere on and off.
 		"keeper_level": 1, "computer_level": 1, "single_match": "normal", "replays": "auto",
 		"scanner": "auto", "crowd": true, "referee": -1,
 		# Radar size in the match (R / right-stick click cycles 1x, 1.5x, 2x, 2.5x).

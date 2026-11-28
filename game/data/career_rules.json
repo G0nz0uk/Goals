@@ -1,0 +1,26 @@
+{
+	"format": 1,
+	"note": "v2's own career rules (not from any other game). Per country: its divisions, best first. teams: a number, \"half\" (the stronger half, rounded up) or \"rest\"; clubs are placed by squad strength. plays: how many times each pair meets. moves: clubs going up and down between neighbouring divisions. Country entries override the default.",
+	"first_season": 1993,
+	"win_points": 3,
+	"default": {
+		"divisions": [
+			{"name": "DIVISION ONE", "teams": "half", "plays": 2},
+			{"name": "DIVISION TWO", "teams": "rest", "plays": 2}
+		],
+		"moves": 2
+	},
+	"countries": {
+		"english.tms": {"name": "ENGLAND"},
+		"scotland.tms": {"name": "SCOTLAND",
+			"divisions": [
+				{"name": "DIVISION ONE", "teams": "half", "plays": 4},
+				{"name": "DIVISION TWO", "teams": "rest", "plays": 4}
+			],
+			"moves": 1},
+		"france.tms": {"name": "FRANCE"},
+		"german.tms": {"name": "GERMANY"},
+		"italy.tms": {"name": "ITALY"},
+		"spain.tms": {"name": "SPAIN"}
+	}
+}

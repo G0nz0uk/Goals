@@ -11,9 +11,10 @@ extends AmigaScreen
 ##  - SCANNER: OFF hides the radar; AUTO and FIXED both show it (the original's difference
 ##    isn't traced).
 ##  - REFEREE: RANDOM or one of the sixteen (cycles; the match screen starts with it).
-##  - KEEPER LEVEL, COMPUTER LEVEL, SINGLE MATCH, REPLAYS, CROWD FX: kept, not used by v2 yet.
+##  - KEEPER LEVEL, COMPUTER LEVEL, SINGLE MATCH, REPLAYS: kept, not used by v2 yet.
 ##    This SR build shows HARD / MEDIUM / EASY for the computer level too (text.eng also has
 ##    NOVICE ... ACE).
+##  - CROWD FX: turns v2's crowd atmosphere on and off (scripts/audio/crowd_atmosphere.gd).
 ##  - SAVE SETUP / LOAD SETUP: save or reload v2's settings file; CLEAR DISK does nothing (v2
 ##    has no setup disk). EXIT goes back to the main menu.
 
