@@ -45,13 +45,21 @@ var _last_state := -1
 var _last_score := [0, 0]
 var _rng := RandomNumberGenerator.new()
 var _on := true
+## For the drawn crowd (v2_crowd.gd), worked out whether the sound is on or not: the swell (0-1),
+## each end's joy after a goal ([home, away], 1 at the goal, fading once play restarts) and
+## whether the home end is singing.
+var level := 0.3
+var joy := [0.0, 0.0]
+var chant := 0.0
+var _singing := 0                         # updates left of the current chant
 
 
 func _ready() -> void:
 	_on = bool(Settings.get_value("match", "crowd"))
+	_rng.randomize()
+	_chant_in = _next_chant()
 	if not _on:
 		return
-	_rng.randomize()
 	for b in BED:
 		var p := AudioStreamPlayer.new()
 		var s := _stream(b[0], b[1], true)
@@ -65,7 +73,6 @@ func _ready() -> void:
 	_shout = _player()
 	_drum = _player()
 	_clap = _player()
-	_chant_in = _next_chant()
 
 
 func _player() -> AudioStreamPlayer:
@@ -108,8 +115,6 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> void:
-	if not _on:
-		return
 	var target := 0.3
 	var in_play := state == MatchFlow.State.PLAY
 	if in_play:
@@ -138,6 +143,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
 		var home_scored: bool = score[home_side] != _last_score[home_side]
 		_last_score = score.duplicate()
+		joy[0 if home_scored else 1] = 1.0
 		if home_scored:
 			_one_shot(_shout, "horn5", 11745.0, 0.6)
 			_after_goal = int(3.0 * TICKS)
@@ -166,12 +172,20 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 	if not in_play and state != MatchFlow.State.GOAL:
 		_level = move_toward(_level, 0.25, 0.004)
 	_drum_tick()
+	level = _level
+	for k in 2:
+		if state != MatchFlow.State.GOAL:
+			joy[k] = move_toward(joy[k], 0.0, 1.0 / (3.0 * TICKS))
+	if _singing > 0:
+		_singing -= 1
+	chant = move_toward(chant, 1.0 if _singing > 0 else 0.0, 0.05)
 
 
 func _chant() -> void:
 	_chant_in = _next_chant()
-	if _shout.playing:
+	if _shout and _shout.playing:
 		return
+	_singing = int(5.0 * TICKS)
 	_one_shot(_shout, CHANTS[_rng.randi() % CHANTS.size()], RATE * _rng.randf_range(0.95, 1.05), 0.45)
 	if _rng.randf() < 0.5:
 		_beats = 12

@@ -1556,3 +1556,45 @@ under the roof).
 - Rates: 8287 Hz for chants (the original gives chant10 and cheersv2 period 428); the bed's
   rates, volumes and timings are v2 choices, unverified by ear: owner to listen and judge.
 - 972 checks; all match smokes pass.
+
+## 28 November 2026: full, finer, livelier crowd; v2 goals and nets
+
+Owner: "the stadiums need to be full up with more supporters, and animated better and less
+pixelated"; then a screenshot of a packed pixel-art crowd from another game ("as a test this
+style is good") and one of its 3D goal; "we need to make the goal nets better too". Those
+pictures are a style reference only; nothing of them is copied.
+
+- Crowd redrawn on the graphics card: shaders/crowd.gdshader draws each stand band into its own
+  picture at 3x the game's resolution (v2_crowd.gd SCALE), shown smoothed. Every fan is an
+  outlined, three-tone shaded pixel-art figure (head, hair or bobble hat, eyes, shirt, sleeves
+  sometimes in the second colour, arms, hands, legs), built from circles and boxes in the
+  shader. Packed: staggered rows 7 across and 5 deep (was 8 x 8), so each head comes up
+  between the shoulders of the row behind: about 1.8 times as many fans.
+- Full: attendance now 1 - (1 - club level) x 0.15 (about 0.94 at the smallest clubs; was
+  0.5-1.0). Where seats are empty the back rows empty first.
+- Animated all the time from crowd_atmosphere.gd (its logic now runs with CROWD FX off too):
+  level (the swell as the ball nears a goal) stands fans up as it passes each one's own
+  threshold, and makes some clap; after a goal (joy, per end, fading 3 s after play restarts)
+  the scoring end jumps with arms up and mouths open, and the other end sits down, some with
+  hands on heads; while the home end sings (5 s per chant) scarves go up and others clap in
+  time; flags wave. Off-screen bands aren't redrawn.
+- match_view: _draw_crowd() draws the bands' pictures (SubViewports); --dump-pitch no longer
+  includes the crowd (it's drawn on the graphics card; use --shot). New screenshot args:
+  --look-at=x,y (camera on a field point), and --excited now means "just after a home goal".
+- Goals: scripts/match/v2_goal.gd. The original's goals are pixel art in the pitch picture;
+  v2 paints grass over them (copied from the nearest unmarked stretch along the goal line, so
+  the line carries on) and draws its own in 3D each frame: white posts and crossbar with a
+  shaded edge, a fine net of thin lines on the roof, sides and sloping back, foot ropes, and
+  the goal's shadow on the grass. When the ball goes in the net bulges where it hit and
+  ripples back. Geometry measured from the original pictures: goal lines at 0 and 1391, posts
+  97 apart, crossbar 26 px up (vertical view) or 22 up and 7 out (horizontal), net 38 deep
+  (0.6 down the screen in the vertical view). Roof depth 28 and the sloping back are v2's.
+  Off with the original look.
+- Still as the original: the goals are drawn under the players and ball, so a player in front
+  of the near goal in the vertical view shows over its crossbar. Sorting the goal's parts in
+  with the sprites is a next step if wanted.
+- 972 checks; all match smokes pass. Speed not measured on a slow graphics card: two
+  stand pictures of up to about 4800 x 600 are redrawn each frame while on screen.
+
+Next: owner to play and judge the crowd (look, packing, animation), goals and net, and the
+crowd sound. Then the goal depth sorting if wanted.

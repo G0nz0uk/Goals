@@ -125,6 +125,7 @@ func _ready() -> void:
 		if arg.begins_with("--test-corner="): test_corner_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-restart="): test_restart = arg.get_slice("=", 1)
 		if arg.begins_with("--replay-at="): replay_test_at = int(arg.get_slice("=", 1))
+		if arg.begins_with("--look-at="): _look_at = Vector2(float(arg.get_slice("=", 1).get_slice(",", 0)), float(arg.get_slice(",", 1)))
 		if arg.begins_with("--zoom="): zoom = clampf(float(arg.get_slice("=", 1)), 0.5, 4.0)
 		if arg.begins_with("--motion-log="): motion_log_path = arg.get_slice("=", 1)
 	for key in ["s1a", "s1b", "s2a", "s2b", "ball", "shadow"]:
@@ -654,31 +655,59 @@ func _sample_ball_shades() -> Array:
 ## sensible soccer ones", home and away sections, plain tops, flags). The original's stands down
 ## the long sides are a still speckle of six palette colours. v2 finds that speckle (pixels in
 ## the outer CROWD_BAND whose 3x3 neighbourhood has 4+ colours: the stands' lines and steps
-## have fewer) and draws its own little fans over it (v2_crowd.gd): CROWD_FRAMES calm frames,
-## cycled every 8 updates, and as many excited ones, every 3, after a goal.
-## Option match/animated_crowd.
+## have fewer) and draws its own fans over it (v2_crowd.gd, shaders/crowd.gdshader): each stand
+## band is drawn into its own picture three times finer than the pitch, animated from the crowd
+## atmosphere's swell, joy and chants (crowd_atmosphere.gd). Option match/animated_crowd.
 const CROWD_BAND := 64
-const CROWD_FRAMES := 4
 const GRASS_LIGHT := 0x669944   # the pitches' two grass colours ($694, $392)
 const GRASS_DARK := 0x339922
 var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the stands in
-var _crowd_frames: Array = []          # [calm frames, excited frames]; each frame [texture, position] per band
+var _crowd_bands: Array = []           # per stand band {viewport, material, texture, rect}
+var _crowd_built := false
+var _look_at := Vector2.INF
+var _goals = null                      # v2 goals (v2_goal.gd); null with the original look
 var _attendance := 1.0                 # share of seats taken (the v2 ground's, by club)
 const V2Crowd := preload("res://scripts/match/v2_crowd.gd")
 
 
-func _draw_crowd() -> void:
+## visible: the part of the picture on screen (pitch-picture coordinates offset as drawn); bands
+## off screen aren't redrawn.
+func _draw_crowd(visible: Rect2) -> void:
 	if not Settings.get_value("match", "animated_crowd"):
 		return
-	if _crowd_frames.is_empty():
-		_crowd_frames = _build_crowd()
-	if _crowd_frames.is_empty() or (_crowd_frames[0] as Array).is_empty():
-		return
-	var excited := flow != null and flow.state == MatchFlow.State.GOAL
-	var frames: Array = _crowd_frames[1 if excited else 0]
-	var k := int(Engine.get_physics_frames() / (3 if excited else 8)) % frames.size()
-	for band in frames[k]:
-		draw_texture(band[0], _pitch_offset() + band[1])
+	if not _crowd_built:
+		_crowd_built = true
+		_crowd_bands = _build_crowd()
+	var level := 0.3
+	var joy := [0.0, 0.0]
+	var chant := 0.0
+	if crowd_sound:
+		level = crowd_sound.level
+		joy = crowd_sound.joy
+		chant = crowd_sound.chant
+	if "--excited" in OS.get_cmdline_user_args():  # screenshots: just after a home goal
+		level = 1.0
+		joy = [1.0, 0.0]
+	var now := Time.get_ticks_msec() / 1000.0
+	for band in _crowd_bands:
+		var at := Rect2(_pitch_offset() + (band.rect as Rect2).position, (band.rect as Rect2).size)
+		var on := at.intersects(visible)
+		(band.viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		if not on:
+			continue
+		var mat: ShaderMaterial = band.material
+		mat.set_shader_parameter("time", now)
+		mat.set_shader_parameter("level", level)
+		mat.set_shader_parameter("joy", Vector2(joy[0], joy[1]))
+		mat.set_shader_parameter("chant", chant)
+		draw_texture_rect(band.texture, at, false)
+
+
+func _free_crowd() -> void:
+	for band in _crowd_bands:
+		(band.viewport as Node).queue_free()
+	_crowd_bands.clear()
+	_crowd_built = false
 
 
 func _build_crowd() -> Array:
@@ -710,10 +739,7 @@ func _build_crowd() -> Array:
 				c = teams[0][1]
 			if c.get_luminance() >= 0.15:
 				seats = c.darkened(0.15)
-	var out := [[], []]
-	for mood in 2:
-		for f in V2Crowd.FRAMES:
-			out[mood].append([])
+	var out := []
 	# The way the fans face (towards the pitch), and the roofs (v2_ground.gd) whose shadows fall on them.
 	var views := [V2Crowd.View.FRONT, V2Crowd.View.BACK] if horizontal else [V2Crowd.View.RIGHT, V2Crowd.View.LEFT]
 	var roofs: Array = _ground.roofs if _ground != null and _ground.kind != 0 else [0, 0]
@@ -762,10 +788,12 @@ func _build_crowd() -> Array:
 				shadow = Rect2i(0, roof if bi == 0 else rh - roof - sh, rw, sh)
 			else:
 				shadow = Rect2i(roof if bi == 0 else rw - roof - sh, 0, sh, rh)
-		var frames: Array = V2Crowd.build(region, crowd, views[bi], teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow)
-		for mood in 2:
-			for f in V2Crowd.FRAMES:
-				out[mood][f].append([ImageTexture.create_from_image(frames[mood][f]), Vector2(r.position)])
+		var band: Dictionary = V2Crowd.band(region, crowd, views[bi], teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow)
+		if band.is_empty():
+			continue
+		add_child(band.viewport)
+		band.rect = Rect2(r)
+		out.append(band)
 	return out
 
 
@@ -871,29 +899,33 @@ func _mud_near(wear, col: int, row: int) -> bool:
 func _load_pitch() -> void:
 	var pitch_name := ("h" if horizontal else "v") + OriginalAssets.surface() + "1"
 	tex["pitch"] = OriginalAssets.texture("res://assets/original/pitches/%s.png" % pitch_name)
-	_crowd_frames.clear()
+	_free_crowd()
 	_crowd_band = CROWD_BAND
 	_attendance = 1.0
 	if _ground != null and _ground.kind != 0 and tex["pitch"]:
 		# With the fans drawn (v2_crowd.gd), empty seats are theirs to show: the ground keeps its
 		# stands full and the crowd leaves seats empty.
-		_attendance = _ground.attendance
+		# Owner, 28 Nov: "the stadiums need to be full up": nearly full at every club.
+		_attendance = 1.0 - (1.0 - _ground.attendance) * 0.15
 		if Settings.get_value("match", "animated_crowd"):
 			_ground.attendance = 1.0
 		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
 		_crowd_band = maxi(CROWD_BAND, _ground.depth)
 	if model.v2_pitch != null and model.v2_pitch.condition != 0:
 		tex["pitch"] = ImageTexture.create_from_image(_worn_pitch(tex["pitch"].get_image()))
+	_goals = null
+	if not original_look and tex["pitch"]:
+		_goals = preload("res://scripts/match/v2_goal.gd").new(horizontal)
+		var grass: Image = tex["pitch"].get_image()
+		grass.convert(Image.FORMAT_RGBA8)
+		_goals.erase(grass, _pitch_offset())
+		tex["pitch"] = ImageTexture.create_from_image(grass)
 	pitch = PitchMap.decode(OriginalBinary.file(pitch_name + ".pit"))
 	for a in OS.get_cmdline_user_args():  # --dump-pitch=<png>: the whole pitch picture as drawn
 		if a.begins_with("--dump-pitch=") and tex["pitch"]:
 			var whole: Image = tex["pitch"].get_image()
 			whole.convert(Image.FORMAT_RGBA8)
-			if Settings.get_value("match", "animated_crowd"):  # with the crowd's first frame
-				var mood := 1 if "--excited" in OS.get_cmdline_user_args() else 0
-				for band in _build_crowd()[mood][0] if not _build_crowd().is_empty() else []:
-					var f: Image = band[0].get_image()
-					whole.blend_rect(f, Rect2i(Vector2i.ZERO, f.get_size()), Vector2i(band[1]))
+			# The drawn crowd isn't in it: it is drawn on the graphics card (v2_crowd.gd); --shot shows it.
 			whole.save_png(a.get_slice("=", 1))
 
 
@@ -1329,6 +1361,8 @@ func _draw() -> void:
 	var view := get_viewport_rect().size / s
 	# v1's camera is the top-left of a 320x256 view; keep its centre for wider views.
 	var centre := _lerp(prev_camera, curr_camera, t) + ORIGINAL_SIZE / 2
+	if _look_at != Vector2.INF:  # screenshots: --look-at=x,y (field pixels, as the camera)
+		centre = _look_at
 	var cam := _clamp_view(_world(centre) - view / 2, view)
 	if original_look:
 		cam = cam.floor()
@@ -1336,7 +1370,12 @@ func _draw() -> void:
 	# makes the nearest-pixel pitch shimmer and crawl as the camera moves.
 	draw_set_transform((-cam * s).round(), 0.0, Vector2(s, s))
 	draw_texture(tex["pitch"], _pitch_offset())
-	_draw_crowd()
+	_draw_crowd(Rect2(cam, view))
+	if _goals != null and curr.has("ball"):
+		var b: Dictionary = curr["ball"]
+		var at: Vector2 = _lerp(prev["ball"].at, b.at, t) if prev.has("ball") else b.at
+		_goals.update(_world(at), float(model.ball_motion.height_fixed >> 16), get_process_delta_time())
+		_goals.draw(self)
 	var placed := []
 	for id in curr:
 		var e: Dictionary = curr[id]
