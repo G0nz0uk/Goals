@@ -22,6 +22,10 @@ const SCALE := 3                 # picture pixels per pitch pixel
 ## Seat spacing (across, down) in pitch pixels. Front and back: 7 across, rows 5 apart, each
 ## fan about 10 tall. Side on: rows 6 apart across the stand, a fan every 5 down it.
 const CELL := {View.FRONT: Vector2i(7, 5), View.BACK: Vector2i(7, 5), View.RIGHT: Vector2i(6, 5)}
+## The fans' size against the players (owner, 28 Nov: "might need to experiment with the crowd
+## size in proportion to the players"; option match/crowd_size). 1.0: a fan about 10 px tall
+## to a player's 16. Seats and fans grow together, so a bigger crowd has fewer, larger fans.
+static var fan_scale := 1.0
 ## Plain tops for the fans who don't wear their team's colours.
 const NEUTRAL := [Color8(0xee, 0xee, 0xee), Color8(0xaa, 0xaa, 0xaa), Color8(0x55, 0x55, 0x55),
 	Color8(0x22, 0x22, 0x33), Color8(0x33, 0x44, 0x88), Color8(0x55, 0x77, 0xaa), Color8(0xbb, 0xaa, 0x88), Color8(0x66, 0x44, 0x22)]
@@ -31,10 +35,20 @@ const AWAY_COLOURS := 90     # % of the away section in the away team's
 const FLAG := 3              # % of team-coloured fans with a flag
 const SCARF := 14            # % with a scarf (held up while the home end sings, and after goals)
 const HAT := 8               # % in a bobble hat
+const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the crowd with hats or caps")
+## Who they are (owner, 28 Nov: "show there are males, females, kids, families"): per seat a
+## man, woman or child; FAMILY % of each four seats together are a family (man, woman, two
+## children); otherwise WOMEN % women and CHILDREN % children.
+const EMPTY := 3.0           # % of seats empty at a full ground
+const FAMILY := 10
+const WOMEN := 32
+const CHILDREN := 5
+enum Who { MAN, WOMAN, CHILD }
 ## Stairs (owner, 28 Nov): a gangway every AISLE pixels along each stand, AISLE_WIDTH wide, with
-## no seats on it; sellers with trays walk some of them (the shader).
+## no seats on it; sellers with trays walk some of them (the shader). Was 6 wide, with the fans
+## either side drawn over it; 29 Nov, the owner couldn't see them: now 9 wide and kept clear.
 const AISLE := 112.0
-const AISLE_WIDTH := 6.0
+const AISLE_WIDTH := 9.0
 const SHADER := preload("res://shaders/crowd.gdshader")
 
 
@@ -61,9 +75,9 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 		if shadow.has_area():
 			shadow.position.x = w - shadow.end.x
 	var side := view == View.RIGHT
-	var cell: Vector2i = CELL[view]
-	var cols := w / cell.x + 2
-	var rows := h / cell.y + 2
+	var cell := Vector2(CELL[view]) * fan_scale
+	var cols := int(w / cell.x) + 2
+	var rows := int(h / cell.y) + 2
 	# The stand's extent across its depth (where the crowd is), back row to front row.
 	var lo := 1 << 30
 	var hi := -1
@@ -101,7 +115,8 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 			# Where the crowd is thin, the front rows (nearest the pitch) fill first.
 			var p := o.x if side else o.y + 5.0
 			var depth := clampf((lo + span - p) / span if view == View.BACK else (p - lo) / span, 0.0, 1.0)
-			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0)
+			# The odd empty seat even when full (owner, 28 Nov): EMPTY %.
+			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - EMPTY / 100.0)
 			if section < 0 or float(hs % 1000) / 1000.0 >= fill:
 				a.set_pixel(c, r, Color8(0, 0, 0, 1))
 				continue
@@ -122,11 +137,14 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 					bits |= 32
 				if (hs >> 6) % 100 < 30:
 					bits |= 64
+			if bits & 32 == 0 and (hs >> 9) % 100 < CAP:
+				bits |= 128
 			a.set_pixel(c, r, Color8(shirt.r8, shirt.g8, shirt.b8, bits))
 			var looks: int = ((hs >> 16) % 4) | (((hs >> 19) % 5) << 2) | (((hs >> 13) % 4) << 5)
 			# Standing threshold: a few always up, the rest as the swell passes their own level.
 			var thr := 0.1 if (hs >> 21) % 100 < 7 else 0.4 + float((hs >> 8) % 60) / 100.0
-			b.set_pixel(c, r, Color8((hs >> 22) % 256, looks, int(thr * 255), (hs >> 1) % 256))
+			var who := _who(side, c, r, seed, hs)
+			b.set_pixel(c, r, Color8((hs >> 22) % 64 | who << 6, looks, int(thr * 255), (hs >> 1) % 256))
 	if not any:
 		return {}
 	var mat := ShaderMaterial.new()
@@ -135,7 +153,8 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	mat.set_shader_parameter("fans_a", ImageTexture.create_from_image(a))
 	mat.set_shader_parameter("fans_b", ImageTexture.create_from_image(b))
 	mat.set_shader_parameter("band", Vector2(w, h))
-	mat.set_shader_parameter("cell", Vector2(cell))
+	mat.set_shader_parameter("cell", cell)
+	mat.set_shader_parameter("fan_scale", fan_scale)
 	mat.set_shader_parameter("grid", Vector2i(cols, rows))
 	mat.set_shader_parameter("view", 2 if side else (0 if view == View.FRONT else 1))
 	mat.set_shader_parameter("mirror", mirror)
@@ -173,12 +192,24 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	return {"viewport": vp, "material": mat, "texture": tex}
 
 
+## A man, woman or child (Who) in seat (c, r): families sit four together along a row.
+static func _who(side: bool, c: int, r: int, seed: int, hs: int) -> int:
+	var n := r if side else c
+	var other := c if side else r
+	if _hash(n / 4, other, seed + 7) % 100 < FAMILY:
+		return [Who.MAN, Who.WOMAN, Who.CHILD, Who.CHILD][n % 4]
+	var k := (hs >> 11) % 100
+	if k < CHILDREN:
+		return Who.CHILD
+	return Who.WOMAN if k < CHILDREN + WOMEN else Who.MAN
+
+
 static func _rgb(c: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
 ## A seat's place (the fan's middle across, the top of the head down), as the shader has it.
-static func _origin(view: int, cell: Vector2i, c: int, r: int) -> Vector2:
+static func _origin(view: int, cell: Vector2, c: int, r: int) -> Vector2:
 	if view == View.RIGHT:
 		return Vector2(c * cell.x + cell.x * 0.5, (2 * r + (c & 1)) * cell.y * 0.5)
 	var off := cell.x * 0.5 if r & 1 else 0.0

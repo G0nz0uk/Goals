@@ -94,12 +94,24 @@ func _ready() -> void:
 	var looks := _section(root, "Players and ball (v2)")
 	_check(looks, "Varied looks (skin, hair and eye colours, and blinking; the original's players all look alike)", "match", "varied_looks")
 	_check(looks, "Keeper gloves (keepers wear white gloves)", "match", "keeper_gloves")
+	_check(looks, "Shirt numbers on the back", "match", "kit_details")
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
+	_check(looks, "Pitch marks (a little mud where keepers dive and players slide, for the rest of the match)", "match", "pitch_marks")
+	var crowd_sizes := [0.85, 1.0, 1.2, 1.4]
+	_choice(looks, "Crowd size against the players", PackedStringArray(["Smaller", "As now", "Bigger", "Biggest"]),
+		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
+		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
+	_check(looks, "Police walking round the pitch", "match", "touchline_people")
 	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
 	var grounds := ["by_club", "no_track", "original"]
 	_choice(rules, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
 		maxi(0, grounds.find(str(Settings.get_value("match", "ground")))),
 		func(i): Settings.set_value("match", "ground", grounds[i]))
+	var subs_choices := ["on", "off"]
+	_choice(rules, "Substitutions (v2: up to 3 from a bench of 5; U or left-stick click at a stoppage; injured players are replaced)", PackedStringArray(["On", "Off"]),
+		maxi(0, subs_choices.find(str(Settings.get_value("match", "substitutions")))),
+		func(i): Settings.set_value("match", "substitutions", subs_choices[i]))
+	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 
 	var sound := _section(root, "Sound")

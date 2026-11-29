@@ -34,7 +34,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": true, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false,
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": true, "touchline_people": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
 		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
 		# "no_track" (every club: stands up to the pitch, full) or "original".
 		"ground": "by_club",

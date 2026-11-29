@@ -49,7 +49,7 @@ const OUT_PAUSE := 60            # v2: 1.2 s before a restart
 ## tunnel on the left at the halfway line with the camera there (about 4.6 s), a short black,
 ## then the match screen. v2 opens the screen over the pitch after the walk-off (owner likes it
 ## over the pitch). Measured, unverified: the walk-off length.
-const WALK_OFF := 230
+const WALK_OFF := 320  # was 230: players on the far side were still on the pitch (owner, 28 Nov)
 const SCREEN_AFTER := WALK_OFF
 const HALF_PAUSE := WALK_OFF + 50  # scripted runs (no screen): the second half starts after this
 
@@ -91,6 +91,16 @@ const WALK_LIMIT := 900            # v2 safety net
 const KICK_OFF_READY := 100
 const SetPieces = preload("res://scripts/original_set_pieces.gd")
 const PenaltyActor = preload("res://scripts/original_penalty_actor.gd")
+const PenaltyKeeper = preload("res://scripts/original_penalty_keeper.gd")
+## The penalty keeper's choice ($19202, v1's OriginalPenaltyKeeper), installed when the computer
+## strikes a penalty at the human's goal ($1e054 kick_return): up to 25 updates for a push or a
+## press, then the stick read on the next update picks the save: none or down a low save where
+## he stands, up a standing high save, left or right a dive (up-ish high, down-ish low). The
+## keeper then makes that save ($19548/$196b0/$197c8 through OriginalKeeperActor's "save"). Until
+## then he waits (PENALTY_WAIT, a mode his step leaves alone). v2 joins it here; the computer's
+## own keeper keeps his normal routine (its "normal"/"projection" routes aren't joined).
+const PENALTY_WAIT := "v2_penalty_wait"
+var _penalty_keeper := {}
 const DirectActor = preload("res://scripts/original_free_kick_direct_actor.gd")
 const DirectShot = preload("res://scripts/original_free_kick_direct_shot.gd")
 const FreeKickAIWait = preload("res://scripts/original_free_kick_direct_ai_wait.gd")
@@ -131,6 +141,23 @@ var wind := Vector2i.ZERO
 var referee: Array = []
 ## Player names by side and match slot (0 = keeper), for FOUL: messages; set by the view.
 var player_names: Array = [[], []]
+## v2 substitutions (option match/substitutions). The original's foul sequence has a
+## substitution gate (the victim's team field $66, $1880a): with it above 0, a serious injury
+## waits ("injury_pending") for a substitution before the restart. What sets $66 and how the
+## original's player then picks the substitute isn't traced: v2 takes $66 as "substitutes left"
+## (assumed) and brings on the bench player in the injured player's position (else the first
+## on the bench). The human side can also bring a player on at any stoppage (MatchView, key U).
+## SUBS_ALLOWED and BENCH (the first five squad numbers from 12, as named substitutes in the
+## early nineties) are v2 choices. squads[side]: the team's players (TeamFile.Player), on_pitch:
+## who plays in each match slot now (shirts 1-11 at the start), subs_used per side.
+const SUBS_ALLOWED := 3
+const BENCH := 5
+const SUB_WAIT := 100      # updates "X IS INJURED" shows before the substitute comes on
+var substitutions := false
+var squads: Array = [[], []]
+var on_pitch: Array = [[], []]
+var subs_used := [0, 0]
+var subs_log: Array = []   # {side, slot, off, on}: MatchView redoes that player's look
 ## Penalty spots by the side taking it (home attacks the top goal): $1ddf2 puts the ball at
 ## x 456, y 136 or 1256.
 const PENALTY_SPOTS := [Vector2(456, 136), Vector2(456, 1256)]
@@ -152,6 +179,14 @@ var discipline := {}
 var _foul_state := {}
 ## Set by the view in play (not in scripted runs): each half starts with the walk-out.
 var walk_out := false
+## MatchView turns the pitch round for the second half (it changes ends) unless --fixed-ends.
+## Then the tunnel, on the screen's left, is on the world's right (owner, 29 Nov: "when the
+## players came on for the second half they ran from the right side over the stand ... they
+## should always come from the tunnel"). The walk-out and walk-off use the turned-round places.
+var swap_ends := true
+## v2 option match/ball_stops_at_stand (owner, 28 Nov: "if the ball goes into the crowd it runs
+## through as if the crowd or stadium don't exist"). See _ball_at_stand().
+var ball_stops_at_stand := false
 var _walk := {}
 var _screen_done := false
 var _break_ticks := 0
@@ -347,7 +382,7 @@ func _foul(model: GoalSimulation) -> void:
 	ev.aerial_skill = int(_sample(model, fouler_side).aerial_skills[fouler])   # fouler's $184
 	var victim_mover := _mover(model, team, victim)
 	ev.victim_maximum_speed = victim_mover.maximum_speed if victim_mover else 235
-	ev.victim_team_field_66 = 0
+	ev.victim_team_field_66 = subs_left(team) if substitutions and not bench(team).is_empty() else 0
 	ev.yellow_cards = int(d.yellow[fouler_side])
 	ev.dismissals = int(d.dismissals[fouler_side])
 	ev.minor_injuries = int(d.minor[team])
@@ -406,7 +441,17 @@ func _foul_tick(model: GoalSimulation) -> void:
 		discipline.speeds[team][victim] = ev.victim_maximum_speed
 		if _foul_state.victim_mover:
 			_foul_state.victim_mover.maximum_speed = ev.victim_maximum_speed
-	if ev.mode in ["restart", "injury_pending"]:
+	if ev.mode == "injury_pending":
+		# v2: the substitute comes on after SUB_WAIT, then the sequence picks the restart.
+		_foul_state["sub_wait"] = int(_foul_state.get("sub_wait", 0)) + 1
+		if int(_foul_state.sub_wait) < SUB_WAIT:
+			return
+		var victim := int(_foul_state.victim)
+		var choice = pick_substitute(team, victim)
+		if choice != null:
+			substitute(model, team, victim, choice)
+		ev._finish_restart()
+	if ev.mode == "restart":
 		_finish_foul(model)
 
 
@@ -509,6 +554,68 @@ func _hold_sent_off(model: GoalSimulation) -> void:
 				mv.maximum_speed = speed
 
 
+func subs_left(side: int) -> int:
+	return maxi(SUBS_ALLOWED - int(subs_used[side]), 0)
+
+
+## The named substitutes not yet used: the first BENCH squad numbers from 12, in order.
+func bench(side: int) -> Array:
+	var out := []
+	var players: Array = squads[side]
+	var sorted := players.filter(func(p): return int(p.shirt) >= 12)
+	sorted.sort_custom(func(a, b): return int(a.shirt) < int(b.shirt))
+	for p in sorted.slice(0, BENCH):
+		if not on_pitch[side].has(p) and not subs_log.any(func(e): return e.side == side and e.off == p):
+			out.append(p)
+	return out
+
+
+## v2: the bench player for the player in this slot: the same position (G/D/M/F) first.
+func pick_substitute(side: int, slot: int) -> Variant:
+	var b := bench(side)
+	if b.is_empty() or subs_left(side) == 0:
+		return null
+	var off = on_pitch[side][slot] if slot < on_pitch[side].size() else null
+	for p in b:
+		if off != null and int(p.position) == int(off.position):
+			return p
+	return b[0]
+
+
+## v2: `incoming` (a bench player) takes over match slot `slot` of `side`: his name, his skills
+## (the match sample, as OriginalAssets.sample_from loads them) and his full speed. The player
+## going off can't come back. No player off the pitch (sent off) or in goal is replaced.
+func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
+	if slot <= 0 or slot >= on_pitch[side].size() or sent_off(side).has(slot) or subs_left(side) == 0 or not bench(side).has(incoming):
+		return false
+	var off = on_pitch[side][slot]
+	on_pitch[side][slot] = incoming
+	player_names[side][slot] = String(incoming.name).to_upper()
+	subs_used[side] += 1
+	subs_log.append({"side": side, "slot": slot, "off": off, "on": incoming})
+	var sample: Dictionary = _sample(model, side)
+	var keys := {"stamina_skills": 1, "resilience_skills": 2, "aerial_skills": 3, "passing_skills": 4,
+		"shooting_skills": 5, "contact_skills": 6, "keeping_skills": 7}
+	for k in keys:
+		if sample.has(k) and slot < (sample[k] as Array).size():
+			sample[k][slot] = int(incoming.skills[keys[k]]) >> 1
+	var speed := TeamFile.max_speed(int(incoming.skills[0]), int(sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED)))
+	if sample.has("maximum_speeds"):
+		sample.maximum_speeds[slot] = speed
+		sample.maximum_speeds_fixed[slot] = speed << 16
+	var m := _mover(model, side, slot)
+	if m:
+		m.maximum_speed = speed
+	if not discipline.is_empty():
+		discipline.speeds[side][slot] = -1
+		discipline.resilience[side][slot] = int(incoming.skills[2]) >> 1
+		discipline.pressure[side][slot] = 0
+		discipline.points[side][slot] = 0
+	message = "%s ON FOR %s" % [player_names[side][slot], String(off.name).to_upper() if off else "?"]
+	message_timer = 150
+	return true
+
+
 func sent_off(side: int) -> Array:
 	return discipline.sent_off[side] if not discipline.is_empty() else []
 
@@ -552,6 +659,8 @@ func report_stats() -> Dictionary:
 		out["yellow_cards"] = discipline.yellow.duplicate()
 		out["red_cards"] = discipline.dismissals.duplicate()
 		out["injuries"] = [int(discipline.minor[0]) + int(discipline.serious[0]), int(discipline.minor[1]) + int(discipline.serious[1])]
+	if substitutions:
+		out["substitutions"] = subs_used.duplicate()
 	var total: int = possession[0] + possession[1]
 	if total > 0:
 		var home := roundi(100.0 * possession[0] / total)
@@ -572,6 +681,10 @@ func after_tick(model: GoalSimulation) -> void:
 	if state == State.GOAL:
 		_celebrate_tick(model)
 		_goal_return(model)
+	if state == State.OUT and ball_stops_at_stand:
+		_ball_at_stand(model)
+	if not _penalty_keeper.is_empty():
+		_penalty_keeper_tick(model)
 	if state != State.PLAY:
 		return
 	if "foul" in events:
@@ -610,6 +723,56 @@ func after_tick(model: GoalSimulation) -> void:
 			"throw_in": message = "THROW-IN TO %s" % names[_restart.team]
 			"corner": message = "CORNER TO %s" % names[_restart.team]
 			_: message = "GOAL-KICK"
+
+
+## v2: once the ball is out of play (state OUT, before the restart moves it), it meets what is
+## round the pitch instead of running on through it. Measured on the v2 grounds' pictures (no
+## running track): the advertising boards down the sides from 19 px outside the touchline, the
+## stands' front wall from about 34 px; the boards behind each goal line from 36 px, grass
+## behind them. A ball below BOARD_HIGH bounces back off the boards with a little of its pace;
+## a higher one goes over and drops dead among the fans (sides) or on the grass (ends).
+## Assumed, not measured: the boards' height and the bounce. The original's ball runs on (it
+## has a running track and the restart comes anyway); this changes only the ball's look
+## between going out and the restart, not the restart.
+const SIDE_BOARDS := 19
+const SIDE_STAND := 34
+const END_BOARDS := 36
+const END_STOP := 48
+const BOARD_HIGH := 6
+func _ball_at_stand(model: GoalSimulation) -> void:
+	var b := model.ball_motion
+	var at := Vector2i(b.position_fixed.x >> 16, b.position_fixed.y >> 16)
+	var height := b.height_fixed >> 16
+	if at.y > -4 and at.y < 1396 and at.x > 384 and at.x < 528:
+		return  # at the goal: the net and frame are v2_goal_frame's
+	var v := b.velocity_fixed
+	var axes := [[at.x, -SIDE_BOARDS, 912 + SIDE_BOARDS, -SIDE_STAND, 912 + SIDE_STAND, 0],
+		[at.y, -END_BOARDS, 1392 + END_BOARDS, -END_STOP, 1392 + END_STOP, 1]]
+	for a in axes:
+		var p: int = a[0]
+		var axis: int = a[5]
+		var speed: int = v.x if axis == 0 else v.y
+		var out_low := p < int(a[1]) and speed < 0
+		var out_high := p > int(a[2]) and speed > 0
+		if not (out_low or out_high):
+			continue
+		if height < BOARD_HIGH:
+			# Off the boards: back with a quarter of its pace.
+			if axis == 0:
+				v.x = -v.x / 4
+				b.position_fixed.x = (int(a[1]) if out_low else int(a[2])) << 16
+			else:
+				v.y = -v.y / 4
+				b.position_fixed.y = (int(a[1]) if out_low else int(a[2])) << 16
+		elif p < int(a[3]) or p > int(a[4]):
+			# Over the boards: it stops in the crowd (or on the grass behind the goal).
+			v = Vector2i.ZERO
+			b.vertical_velocity_fixed = mini(b.vertical_velocity_fixed, 0)
+			if axis == 0:
+				b.position_fixed.x = (int(a[3]) if p < int(a[3]) else int(a[4])) << 16
+			else:
+				b.position_fixed.y = (int(a[3]) if p < int(a[3]) else int(a[4])) << 16
+	b.velocity_fixed = v
 
 
 ## Everyone on the pitch for the walk-out, as [side, slot, movement, keeper actor or null].
@@ -651,8 +814,8 @@ func _start_walk_out(model: GoalSimulation) -> void:
 		if sent_off(side).has(slot):
 			continue
 		var line := Vector2i(WALK_X0 + slot * WALK_GAP, WALK_ROWS[side])
-		m.fixed_position = (line - Vector2i(300, 0)) * 65536
-		m.direction = 2
+		m.fixed_position = _tunnel_side(line - Vector2i(300, 0)) * 65536
+		m.direction = 6 if tunnel_right() else 2
 		m.speed_fixed = 0
 		m.phase = 0
 	_walk = {"phase": "in", "timer": 0, "ticks": 0}
@@ -686,8 +849,9 @@ func _walk_out_tick(model: GoalSimulation) -> void:
 			continue
 		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
 		var to_places: bool = _walk.phase in ["places", "ready"]
-		var target: Vector2i = _walk_targets.get(m, here) if to_places else Vector2i(WALK_X0 + slot * WALK_GAP, WALK_ROWS[side])
+		var target: Vector2i = _walk_targets.get(m, here) if to_places else _tunnel_side(Vector2i(WALK_X0 + slot * WALK_GAP, WALK_ROWS[side]))
 		var delta := target - here
+		var ahead := -delta.x if tunnel_right() else delta.x   # still to walk out along the line
 		var direction := m.direction
 		var speed := 0
 		if _walk.phase == "ready":
@@ -696,12 +860,12 @@ func _walk_out_tick(model: GoalSimulation) -> void:
 			var step := _places_step(m, delta)
 			speed = step.x
 			direction = step.y
-		elif delta.x > 1:
+		elif ahead > 1:
 			speed = WALK_SPEED
-			direction = 2
+			direction = 6 if tunnel_right() else 2
 		elif _walk.phase == "in":
 			m.fixed_position = target * 65536
-			direction = 4   # lined up facing the camera (frame 445)
+			direction = 0 if tunnel_right() else 4   # lined up facing the camera (frame 445)
 		if speed != 0:
 			settled = false
 		if p[3] != null:
@@ -759,8 +923,14 @@ func _places_step(m: OriginalLocomotion, delta: Vector2i) -> Vector2i:
 	return Vector2i(clampi(int(d * 3.0), 48, m.maximum_speed), direction)
 
 
-## Half and full time: everyone jogs off to the tunnel (left of the halfway line), in his
-## walk-out row, and stops once off the pitch.
+## Half and full time: everyone heads for the tunnel mouth (the left touchline at halfway, in
+## his walk-out row), walks straight on into the tunnel and is gone (the view stops drawing
+## him past TUNNEL_IN). v2: owner, 28 Nov, "they go round in circles": each used to stop on
+## his own point beside the tunnel, and turning no tighter than the player can, he orbited it;
+## players on the far side ran out of time on the pitch. Now they jog while far from the
+## tunnel, walk the last stretch, and never stop short of it.
+const TUNNEL_IN := -40
+const WALK_JOG := 340
 func _walk_off_tick(model: GoalSimulation) -> void:
 	if model == null:
 		return
@@ -771,10 +941,18 @@ func _walk_off_tick(model: GoalSimulation) -> void:
 		if sent_off(side).has(slot):
 			continue
 		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
-		var target := Vector2i(-24 - slot * 3, WALK_ROWS[side])
-		var delta := target - here
-		var speed := WALK_SPEED if delta.length_squared() > 64 else 0
-		var direction := OriginalBallControl.direction_sector(delta) if speed != 0 else m.direction
+		var mouth := _tunnel_side(Vector2i(0, WALK_ROWS[side]))
+		var delta := mouth - here
+		var speed := WALK_SPEED
+		var direction := 2 if tunnel_right() else 6  # through the tunnel mouth: straight on
+		var out_x := (912 - here.x) if tunnel_right() else here.x   # how far from the tunnel side
+		if out_x <= TUNNEL_IN - 40:
+			speed = 0  # inside the tunnel, out of sight
+			direction = m.direction
+		elif out_x > 8 and delta.length_squared() > 576:
+			direction = OriginalBallControl.direction_sector(delta)
+			if delta.length_squared() > 250 * 250:
+				speed = WALK_JOG
 		if p[3] != null:
 			m.tick(Vector2(OriginalLocomotion.VECTORS[direction]) / 1000.0, speed == 0, speed)
 			p[3].pose = m.pose
@@ -782,6 +960,32 @@ func _walk_off_tick(model: GoalSimulation) -> void:
 			p[3].desired_direction = direction
 		else:
 			m.tick_direction(direction, speed)
+
+
+## True while a player is out of sight in the tunnel: going off at half or full time, or still
+## coming out for the walk-out. Out of sight from the front of the stand (owner, 29 Nov:
+## "players are running over the stadium and crowd ... and not coming out of the tunnel": they
+## were drawn from 300 px out, over the stand).
+func in_tunnel(m: OriginalLocomotion) -> bool:
+	var x := m.fixed_position.x >> 16
+	if x <= SENT_OFF_X / 2:
+		return false
+	if tunnel_right():
+		x = 912 - x
+	if x >= -SIDE_STAND:
+		return false
+	return state in [State.HALF_TIME, State.FULL_TIME] or (state == State.WALK_OUT and _walk.get("phase", "") == "in")
+
+
+## True when the tunnel is on the world's right: the second half, ends changed.
+func tunnel_right() -> bool:
+	return swap_ends and half == 2
+
+
+## A walk-out or walk-off place (worked out for the first half) for this half: turned round with
+## the pitch in the second half, so it is in the same place on the screen.
+func _tunnel_side(p: Vector2i) -> Vector2i:
+	return Vector2i(912 - p.x, 1392 - p.y) if tunnel_right() else p
 
 
 ## Where the camera looks during the walk-out (the tunnel side), or null.
@@ -792,10 +996,16 @@ func camera_focus() -> Variant:
 	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE - SCORER_AFTER:
 		var m: OriginalLocomotion = _celebration.movement
 		return Vector2i(m.position_pixels().round())
+	# v2: the camera follows a sent-off player to the touchline ($12eb2 walks him to (0, 696)
+	# then off; owner, 28 Nov: "the sent-off player didn't walk off": he did, off camera).
+	if state == State.FOUL and not _foul_state.is_empty() and String(_foul_state.actor.mode).begins_with("exit"):
+		var off: OriginalLocomotion = _foul_state.mover
+		if off.fixed_position.x > (SENT_OFF_X / 2) * 65536:
+			return Vector2i(maxi(off.fixed_position.x >> 16, 0), off.fixed_position.y >> 16)
 	if state in [State.HALF_TIME, State.FULL_TIME]:
-		return Vector2i(96, 696)  # the walk-off: the tunnel side
+		return _tunnel_side(Vector2i(96, 696))  # the walk-off: the tunnel side
 	if state == State.WALK_OUT and _walk.get("phase", "") in ["in", "lined_up"]:
-		return Vector2i(96, 696)
+		return _tunnel_side(Vector2i(96, 696))
 	return null
 
 
@@ -955,6 +1165,12 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 
 
 func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
+	# A sent-off player stays where _hold_sent_off keeps him (x SENT_OFF_X): set pieces and
+	# kick-offs put him back on his cell otherwise (owner, 28 Nov: "seemed back on at the
+	# kick-off"; a corner placed him in the box). Set pieces only start outside the foul
+	# sequence, so his walk off is over by then.
+	if m.fixed_position.x < (SENT_OFF_X / 2) * 65536:
+		return
 	m.fixed_position = at * 65536
 	m.speed_fixed = 0
 	m.direction = facing
@@ -1378,8 +1594,13 @@ func _taker(model: GoalSimulation, team: int, spot: Vector2) -> int:
 
 ## Free kick, from v1's ports of $1d404 (OriginalFreeKickEvent) and its taker routines. Within
 ## 420 px of the goal ($1d3ce) it is direct: attackers on team state 9, defenders on 10, and a
-## wall ($1d2e8): 5 players 144 px out for a human defending side (v2 skips the wall-size input
-## $1d61e), 4-6 players 120-167 px out for the computer. The taker stands at the ball; after
+## wall ($1d2e8): 5 players 144 px out for a human defending side, 4-6 players 120-167 px out
+## for the computer. A human defending side then sets the wall with the stick ($1d61e, v1's
+## OriginalSetPieces.wall_input; timer 300 from v1's $1d404 port): left/right takes a player
+## out or puts one in (0-7, on a new push only), up/down moves it (depth from the ball 120-204,
+## repeating while held); no fire shortcut. v2: the wall moves the way the stick is pushed, in
+## pitch terms whichever end the human defends; the original adds depth on N as read from the
+## joystick (unverified how that looked on screen). The taker stands at the ball; after
 ## 5 + 50 updates the human aims with the modal routine (parameters $1cffc) and shoots with 25
 ## updates of aftertouch ($1d104); the computer waits 25 and passes to a free team-mate
 ## ($1cf86). Further out it is indirect: the human taker has the ball at his feet (v2's simple
@@ -1399,6 +1620,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	message = ""
 	_dead_ball(model, Vector2(foul))
 	var idx := _taker(model, team, Vector2(foul))
+	var wall_input := {}
 	if direct:
 		var sector := OriginalTactics.ball_sector(foul * 65536)
 		for t in 2:
@@ -1419,6 +1641,17 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		for row in wall.targets:
 			var m: OriginalLocomotion = movers[int(row.index)]
 			_place(m, row.target, int(Formation.word_bearing(row.target, foul).direction))
+		if defenders == 0 and not scripted:
+			# Where each defender stands when not in the wall (team state 10), for rebuilds.
+			var home_cells := []
+			for i in movers.size():
+				if not sent_off(0).has(i + 1):
+					home_cells.append([i, OriginalTactics.state_target(_side_roles(model, 0), i + 1, sector, _pitch_side(0), 10, foul.x, -1, true)])
+			wall_input = params.merged({"timer": 300, "last_direction": -1, "finished": false})
+			wall_input["rows"] = wall_rows
+			wall_input["cells"] = home_cells
+			wall_input["foul"] = foul
+			wall_input["goal_y"] = goal_y
 	var taker: OriginalLocomotion = _side_movers(model, team)[idx]
 	var behind := (Vector2(foul) - Vector2(456, goal_y)).normalized() * 8.0
 	taker.fixed_position = Vector2i((Vector2(foul) + behind) * 65536.0)
@@ -1433,8 +1666,43 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		model.movement = taker
 	_set_piece = {"kind": "free_kick", "team": team, "index": idx, "movement": taker, "direct": direct,
 		"human": human, "timer": 55, "aim": null, "held": 20000, "was_fire": false, "ticks": 0,
-		"ai_wait": FreeKickAIWait.new(), "ai_shot": FreeKickAIShot.new()}
+		"ai_wait": FreeKickAIWait.new(), "ai_shot": FreeKickAIShot.new(), "wall": wall_input}
 	sounds.append([3, 6])
+
+
+## $1d61e: one update of the human's wall setting; the wall is rebuilt when it changes.
+func _wall_input_tick(model: GoalSimulation, sp: Dictionary) -> void:
+	var w: Dictionary = sp.wall
+	# The original adds depth (from the ball towards the goal) on N. The human defends the
+	# bottom goal, so v2 swaps N and S: the wall goes the way the stick is pushed.
+	var d := input_direction
+	if d == 0 or d == 4:
+		d = (d + 4) & 7
+	var next := SetPieces.wall_input(w, d, true)
+	for k in next:
+		w[k] = next[k]
+	if w.rebuild:
+		var movers := _side_movers(model, 0)
+		var moved := {}
+		for cell in w.cells:
+			moved[movers[int(cell[0])]] = true
+		_pins = _pins.filter(func(pin): return not moved.has(pin[0]))
+		for cell in w.cells:
+			_place(movers[int(cell[0])], cell[1], int(Formation.word_bearing(cell[1], w.foul).direction))
+		var wall := SetPieces.wall(w.foul, int(w.goal_y), int(w.depth), int(w.count), w.rows)
+		for row in wall.targets:
+			var m: OriginalLocomotion = movers[int(row.index)]
+			_pins = _pins.filter(func(pin): return pin[0] != m)
+			_place(m, row.target, int(Formation.word_bearing(row.target, w.foul).direction))
+	if w.finished:
+		sp.timer = maxi(int(sp.timer), 5)   # $1d61e ends with a 5-update wait (v1: _wait(5, ...))
+
+
+## The human's wall while he sets it: [players in it, updates left], or [] at other times.
+func wall_setting() -> Array:
+	if state != State.FREE_KICK or _set_piece.is_empty() or (_set_piece.wall as Dictionary).is_empty() or _set_piece.wall.finished:
+		return []
+	return [int(_set_piece.wall.count), int(_set_piece.wall.timer)]
 
 
 func _free_kick_tick(model: GoalSimulation) -> void:
@@ -1443,6 +1711,9 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 	var m: OriginalLocomotion = sp.movement
 	var team: int = sp.team
 	sp.ticks += 1
+	if not (sp.wall as Dictionary).is_empty() and not sp.wall.finished:
+		_wall_input_tick(model, sp)
+		return
 	if int(sp.timer) > 0:
 		sp.timer -= 1
 		return
@@ -1497,8 +1768,9 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 ## updates runs up: the human presses and releases fire (the hold sets the height, 5-25) and
 ## steers with the stick; the computer picks its own height and side ($1d95c). The strike is
 ## $1d950 with aftertouch (the computer's automatic). v2: everyone else is placed outside the
-## area; the keeper faces the kick with his normal routine (the penalty-keeper save choice
-## $19202 isn't joined yet); the taker is the nearest player.
+## area; the human's keeper makes the save picked with the stick after the kick ($19202,
+## PenaltyKeeper), the computer's faces it with his normal routine; the taker is the nearest
+## player.
 func _start_penalty(model: GoalSimulation) -> void:
 	var team := int(_restart.team)
 	var side := _pitch_side(team)
@@ -1570,9 +1842,49 @@ func _penalty_tick(model: GoalSimulation) -> void:
 			model.automatic_aftertouch_direction = actor.automatic_direction
 		sounds.append([3, 28])
 		_end_set_piece(model, team)
+		if team == 1 and not scripted:
+			# The human faces the kick: the original hands his keeper the $19202 choice.
+			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.v2_keeper}
+			model.v2_keeper.mode = PENALTY_WAIT
 	elif int(sp.ticks) > SET_PIECE_LIMIT:
 		_set_piece = {}
 		_do_restart(model)
+
+
+## True while the human's keeper waits for the stick at a penalty (MatchView shows a hint).
+func penalty_keeper_waiting() -> bool:
+	return not _penalty_keeper.is_empty()
+
+
+func _penalty_keeper_tick(model: GoalSimulation) -> void:
+	var keeper: OriginalKeeperActor = _penalty_keeper.keeper
+	var choice = _penalty_keeper.choice
+	if state != State.PLAY or keeper.mode != PENALTY_WAIT:
+		if keeper.mode == PENALTY_WAIT:
+			keeper.mode = "normal_entry"
+		_penalty_keeper = {}
+		return
+	choice.step(keeper.side, true, input_direction, input_fire, 0, 0)
+	if choice.mode != "selected":
+		return
+	# As OriginalKeeperActor._start_save sets up a save.
+	keeper.save_kind = choice.route
+	keeper.save_caught = false
+	keeper.lateral = choice.lateral
+	keeper.movement.speed_fixed &= 65535
+	keeper.requested_speed = 0
+	keeper.animation.phase = 0
+	if choice.lateral != 0:
+		keeper.desired_direction = choice.desired_direction
+	elif choice.route == "high_standing":
+		var b := Vector2i(model.ball_motion.position_fixed.x >> 16, model.ball_motion.position_fixed.y >> 16)
+		keeper.desired_direction = OriginalBallControl.direction_sector(b - Vector2i(keeper.movement.position_pixels()))
+		keeper.movement.direction = keeper.desired_direction
+	if choice.route == "low":
+		keeper.timer = 50
+		keeper.control_counter = 50
+	keeper.mode = "save"
+	_penalty_keeper = {}
 
 
 ## v2 simplified restart: ball on the spot, the nearest player of that team beside it.
@@ -1716,6 +2028,8 @@ func _goal_hold(model: GoalSimulation) -> void:
 		var m: OriginalLocomotion = p[2]
 		if p[3] != null or (not _celebration.is_empty() and m == _celebration.movement):
 			continue  # keepers play on; the scorer celebrates
+		if sent_off(int(p[0])).has(int(p[1])):
+			continue  # stays off: the walk back would bring him on (_goal_return)
 		_goal_saved.append([m, m.fixed_position, m.speed_fixed, m.direction, m.phase, m.pose, m.turn_delay])
 
 

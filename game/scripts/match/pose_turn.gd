@@ -13,6 +13,7 @@ extends RefCounted
 ## Keeper carrying and dives depend on side, not direction, and are left as they are.
 
 static var _map: Dictionary = {}  # raw pose -> [turned raw pose, turned anchor or null]
+static var _half: Dictionary = {} # keeper save pose -> [the pose turned right round, its anchor]
 static var conflicts := 0
 
 
@@ -69,3 +70,47 @@ static func size() -> int:
 	if _map.is_empty():
 		_build()
 	return _map.size()
+
+
+## The keeper's save frames turned right round (180 degrees), for the second half, when the view
+## has the pitch the other way up. Saves are drawn by the side of the pitch the keeper is on
+## (OriginalKeeperAnimation: dives to directions 1/7 up the screen for the bottom keeper, 3/5
+## down it for the top one; standing saves by direction), so two quarter turns leave them
+## as they were, and the bottom keeper was drawn with the top one's dive, back to front
+## (owner, 29 Nov: "the keeper just dives with his feet and not hands ... it's the bottom
+## keeper only ... doing things in reverse compared to the top keeper"). Directions 1 and 5,
+## 3 and 7 swap: frame blocks 12 and 0, 4 and 8. Caught standing saves are 160 on.
+static func half_turned(raw: int) -> Array:
+	if _half.is_empty():
+		_build_half()
+	return _half.get(raw, [raw, null])
+
+
+static func _build_half() -> void:
+	_half = {"built": [0, null]}
+	var tables: Dictionary = OriginalAssets.json("res://assets/original/keeper/animation.json").get("tables", {})
+	for kind in ["low_diving", "high_diving"]:
+		if not tables.has(kind):
+			continue
+		var t: Dictionary = tables[kind]
+		for pair in [[12, 0], [0, 12], [4, 8], [8, 4]]:
+			for f in 4:
+				_put_half(t, int(pair[0]) + f, int(pair[1]) + f, 0)
+	if tables.has("high_standing"):
+		var t: Dictionary = tables["high_standing"]
+		for d in 8:
+			for f in 3:
+				_put_half(t, d * 3 + f, ((d + 4) % 8) * 3 + f, 0)
+				_put_half(t, d * 3 + f, ((d + 4) % 8) * 3 + f, 160)
+
+
+static func _put_half(t: Dictionary, i: int, j: int, add: int) -> void:
+	var poses: Array = t.poses
+	if i >= poses.size() or j >= poses.size():
+		return
+	var src := (int(poses[i]) + add) & 65535
+	if _half.has(src):
+		return  # the same frame in two places: keep the first
+	var anchors: Array = t.anchors
+	var anchor: Variant = Vector2(float(anchors[j][0]), float(anchors[j][1])) if j < anchors.size() else null
+	_half[src] = [(int(poses[j]) + add) & 65535, anchor]

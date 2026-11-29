@@ -70,10 +70,11 @@ static func with_set(picked: Vector4i, look: Dictionary) -> Vector4i:
 	return Vector4i(int(look.get("skin", picked.x)), int(look.get("hair", picked.y)), int(look.get("eyes", picked.z)), picked.w)
 
 
-## About one player in eight has a ponytail (owner, 26 Nov), drawn in his hair colour behind
-## his head (MatchView).
+## About one player in 25 has a ponytail, drawn in his hair colour behind his head
+## (MatchView). Was one in eight (owner, 26 Nov); owner, 28 Nov: "too many players have
+## ponytails", so now about one a match between the two sides.
 static func ponytail(player_name: String) -> bool:
-	return (("tail:" + player_name).hash() & 0x7fffffff) % 8 == 0
+	return (("tail:" + player_name).hash() & 0x7fffffff) % 25 == 0
 
 
 ## Blinking: eyes shut for BLINK updates (about 0.15 s, a real blink; 4 was too quick to

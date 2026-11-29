@@ -39,8 +39,16 @@ const NET := Color(0.93, 0.94, 0.98, 0.55)
 const ROPE := Color(0.8, 0.82, 0.86, 0.7)
 const FRAME := Color(0.98, 0.98, 1.0)
 const FRAME_SHADE := Color(0.62, 0.64, 0.74)
-const SHADOW := Color(0.0, 0.12, 0.0, 0.28)
-const SUN := Vector2(0.24, 0.08)  # shadow per pixel of height (to the right, as the original's)
+## Shadows: the net lets most of the sunlight through, so its shadow is faint; the posts and
+## bar are solid (owner, 29 Nov: "the shadow on the top goal is a bit harsh, it's only a net ...
+## it's more the posts causing shadows"). Was one shade of 0.28 over the whole goal. v2 choices.
+const SHADOW := Color(0.0, 0.12, 0.0, 0.07)
+const FRAME_SHADOW := Color(0.0, 0.1, 0.0, 0.3)
+## The sun: where the shadow of a point lands, per pixel of its height. The original's own, from
+## its ball shadow (original_camera.gd shadow_height_offset, $9ce6: height/4 right, height/2 up
+## the screen), the same way the players' shadows fall (up and to the right). Owner, 29 Nov:
+## "they should also be the same angle as the players shadows". Was (0.24, 0.08), down-right.
+const SUN := Vector2(0.25, -0.5)
 const BALL := 3.0                # the ball's radius (world pixels)
 ## Cloth: pull towards the neighbours, pull back to its place, damping (per second), and the
 ## share of the ball's speed the net takes when the ball arrives. v2 choices.
@@ -296,12 +304,14 @@ static func _falloff(x: float, y: float) -> float:
 ## the parts pieces() gives, sorted in with the players.
 func draw_shadows(ci: CanvasItem) -> void:
 	for g in goals:
-		var poly := PackedVector2Array([_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, W, ROOF, 1),
-			_shadow_of(g, W, DEPTH, 0), _shadow_of(g, 0, DEPTH, 0), _shadow_of(g, 0, ROOF, 1)])
-		ci.draw_colored_polygon(poly, SHADOW)
-		for seg in [[0.0, 0.0, 0.0, 1.0], [W, 0.0, W, 1.0]]:
-			ci.draw_line(_shadow_of(g, seg[0], 0, seg[1]), _shadow_of(g, seg[2], 0, seg[3]), SHADOW.darkened(0.3), 1.6, true)
-		ci.draw_line(_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), SHADOW.darkened(0.3), 1.6, true)
+		# The net's faint shadow: the outline of the whole goal's (frame, roof, back) on the grass.
+		var hull := Geometry2D.convex_hull(PackedVector2Array([_shadow_of(g, 0, 0, 0), _shadow_of(g, W, 0, 0),
+			_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, 0, ROOF, 1), _shadow_of(g, W, ROOF, 1),
+			_shadow_of(g, 0, DEPTH, 0), _shadow_of(g, W, DEPTH, 0)]))
+		ci.draw_colored_polygon(hull, SHADOW)
+		# The posts' and the bar's, from the foot of each post.
+		var path := PackedVector2Array([_shadow_of(g, 0, 0, 0), _shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, W, 0, 0)])
+		ci.draw_polyline(path, FRAME_SHADOW, 2.0)
 
 
 ## Each goal's two parts: {goal, parts, key (how far down the world they stand, as the players'

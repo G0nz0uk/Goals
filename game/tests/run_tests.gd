@@ -346,6 +346,154 @@ func _init() -> void:
 			and int(df._restart.team) == 1 and (("C-RED CARD!" in seen) == red) and off_pitch == red
 			and rs2.red_cards == ([1, 0] if red else [0, 0]) and rs2.fouls == [1, 0],
 			"foul sequence (%s): %s, restart after %d updates" % ["red-card referee" if red else "lenient referee", seen, fticks])
+	# A sent-off player stays off through the later set pieces and kick-offs (owner, 28 Nov:
+	# a corner put him back in the box; _place now leaves him off the pitch).
+	var so_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var so := MatchFlow.new(0)
+	so.scripted = true
+	so.referee = [100, 255, 0, 0]
+	so.start(so_sim, 1)
+	so.state = MatchFlow.State.PLAY
+	so_sim.v2_slide.foul = {"fouler_side": 0, "fouler": 3, "victim": 5, "position": Vector2i(456, 500), "direction": 0}
+	so_sim.v2_events.append("foul")
+	so.after_tick(so_sim)
+	var walked_on_pitch := false
+	for i in 2000:
+		if so.state != MatchFlow.State.FOUL: break
+		so.before_tick(so_sim)  # as the match view runs it: no after_tick during the foul
+		walked_on_pitch = walked_on_pitch or (so_sim.players[2].position_pixels().x < 100 and so_sim.players[2].position_pixels().x > -300)
+	var still_off: bool = so_sim.players[2].position_pixels().x < -1000
+	so._restart = {"kind": "corner", "team": 0, "spot": Vector2(906, 1386)}
+	so._start_corner(so_sim)
+	still_off = still_off and so_sim.players[2].position_pixels().x < -1000
+	so._kick_off(so_sim)
+	so.before_tick(so_sim)
+	still_off = still_off and so_sim.players[2].position_pixels().x < -1000
+	_check(walked_on_pitch and still_off, "sent-off player walks to the touchline, then stays off at corners and kick-offs")
+	# v2 ball at the stand: once out, a low ball bounces back off the side boards, a high one
+	# drops dead at the stand's front (MatchFlow._ball_at_stand).
+	var stand_results := []
+	for high in [false, true]:
+		var bs: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var bf := MatchFlow.new(0)
+		bf.scripted = true
+		bf.start(bs, 1)
+		bf.ball_stops_at_stand = true
+		bf.state = MatchFlow.State.OUT
+		bs.ball_motion.position_fixed = Vector2i(-10, 300) * 65536
+		bs.ball_motion.velocity_fixed = Vector2i(-300000, 0)
+		bs.ball_motion.height_fixed = (20 if high else 0) << 16
+		bs.ball_motion.vertical_velocity_fixed = 0
+		var min_x := 0
+		for i in 60:
+			bs.ball_motion.tick()
+			bf._ball_at_stand(bs)
+			min_x = mini(min_x, bs.ball_motion.position_fixed.x >> 16)
+		stand_results.append([min_x, bs.ball_motion.position_fixed.x >> 16, bs.ball_motion.velocity_fixed.x])
+	_check(stand_results[0][0] >= -MatchFlow.SIDE_BOARDS and stand_results[0][1] > -MatchFlow.SIDE_BOARDS
+		and stand_results[1][0] >= -MatchFlow.SIDE_STAND and stand_results[1][0] < -MatchFlow.SIDE_BOARDS and stand_results[1][2] == 0,
+		"ball out: low off the boards, high stops in the stand %s" % [stand_results])
+	# v2 substitutions: a bench player takes over a slot with his name and pace; the bench is
+	# the first five from shirt 12; the pick prefers the same position; at most SUBS_ALLOWED.
+	var sub_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var sub_flow := MatchFlow.new(0)
+	sub_flow.scripted = true
+	sub_flow.start(sub_sim, 1)
+	sub_flow.substitutions = true
+	var squad: Array = []
+	for n in range(1, 18):
+		var pl := TeamFile.Player.new()
+		pl.name = "P%d" % n
+		pl.shirt = n
+		pl.position = 0 if n == 1 or n == 12 else (1 if n <= 5 or n == 13 else (2 if n <= 8 or n == 14 else 3))
+		pl.skills = PackedByteArray([200 if n >= 12 else 100, 80, 80, 80, 80, 80, 80, 80])
+		squad.append(pl)
+	sub_flow.squads[0] = squad
+	sub_flow.on_pitch[0] = squad.slice(0, 11)
+	sub_flow.player_names[0] = squad.slice(0, 11).map(func(pl): return pl.name)
+	var bench_names: Array = sub_flow.bench(0).map(func(pl): return pl.name)
+	var picked = sub_flow.pick_substitute(0, 3)   # P4, a defender: P13 comes on
+	var speed_before: int = sub_sim.players[2].maximum_speed
+	var done := sub_flow.substitute(sub_sim, 0, 3, picked)
+	var ok_sub: bool = done and sub_flow.player_names[0][3] == "P13" and sub_flow.on_pitch[0][3] == picked 		and sub_sim.players[2].maximum_speed > speed_before and sub_flow.subs_left(0) == MatchFlow.SUBS_ALLOWED - 1 		and not sub_flow.bench(0).has(picked)
+	for i in MatchFlow.SUBS_ALLOWED:
+		var b: Array = sub_flow.bench(0)
+		if not b.is_empty(): sub_flow.substitute(sub_sim, 0, 6 + i, b[0])
+	ok_sub = ok_sub and sub_flow.subs_left(0) == 0 and not sub_flow.substitute(sub_sim, 0, 9, sub_flow.bench(0)[0])
+	_check(ok_sub and bench_names == ["P12", "P13", "P14", "P15", "P16"] and int(sub_flow.report_stats().substitutions[0]) == MatchFlow.SUBS_ALLOWED,
+		"substitutions: bench %s, %s on for P4, limit %d" % [bench_names, picked.name, MatchFlow.SUBS_ALLOWED])
+	# The original's substitution gate ($66, $1880a): a serious injury waits ("injury_pending");
+	# v2 brings the substitute on after SUB_WAIT, then the sequence picks the restart.
+	var inj_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var inj := MatchFlow.new(0)
+	inj.scripted = true
+	inj.start(inj_sim, 1)
+	inj.substitutions = true
+	inj.squads[0] = squad
+	inj.on_pitch[0] = squad.slice(0, 11)
+	inj.player_names[0] = squad.slice(0, 11).map(func(pl): return pl.name)
+	inj.state = MatchFlow.State.PLAY
+	inj_sim.v2_slide.foul = {"fouler_side": 1, "fouler": 3, "victim": 9, "position": Vector2i(456, 700), "direction": 0}
+	inj_sim.v2_events.append("foul")
+	inj.after_tick(inj_sim)
+	var gate: int = inj._foul_state.event.victim_team_field_66
+	inj._foul_state.event.mode = "injury_pending"
+	var inj_wait := 0
+	while inj.state == MatchFlow.State.FOUL and inj_wait < 500:
+		inj.before_tick(inj_sim)
+		inj_wait += 1
+	_check(gate == MatchFlow.SUBS_ALLOWED and inj.player_names[0][9] == "P15" and inj.subs_left(0) == MatchFlow.SUBS_ALLOWED - 1
+		and inj.state == MatchFlow.State.FREE_KICK and inj_wait >= MatchFlow.SUB_WAIT,
+		"injured player substituted (gate %d): %s on after %d updates, then the free kick" % [gate, inj.player_names[0][9], inj_wait])
+	# The human's free-kick wall ($1d61e): left/right sets the players (a new push each), up
+	# moves it nearer the ball (v2: the way the stick goes), 300 updates, then the kick.
+	var wl_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var wl := MatchFlow.new(0)
+	wl.start(wl_sim, 1)
+	wl.state = MatchFlow.State.PLAY
+	wl._restart = {"kind": "free_kick", "team": 1, "spot": Vector2(456, 1100)}
+	wl._start_free_kick(wl_sim)
+	var wall0: Array = wl.wall_setting()
+	var depth0: int = wl._set_piece.wall.depth
+	for d in [2, -1, 2, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]:
+		wl.input_direction = d
+		wl.before_tick(wl_sim)
+	var wall1: Array = wl.wall_setting()
+	var depth1: int = wl._set_piece.wall.depth
+	wl.input_direction = -1
+	var wl_ticks := 0
+	while wl.state == MatchFlow.State.FREE_KICK and wl_ticks < 800:
+		if wl.before_tick(wl_sim):
+			wl_sim.tick(Vector2.ZERO, false)
+			wl.after_tick(wl_sim)
+		wl_ticks += 1
+	_check(wall0[0] == 5 and wall1[0] == 7 and depth1 == depth0 - 10 and wl.state != MatchFlow.State.FREE_KICK and wl_ticks > 300,
+		"human wall: %d players then %d, depth %d then %d, kick after %d updates" % [wall0[0], wall1[0], depth0, depth1, wl_ticks])
+	# A computer penalty at the human's goal: after the kick his keeper waits for the stick
+	# ($19202): up-right is a high dive to the right.
+	var pk_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	pk_sim.v2_home_keeper = true
+	var pk := MatchFlow.new(0)
+	pk.start(pk_sim, 1)
+	pk.state = MatchFlow.State.PLAY
+	pk._restart = {"kind": "penalty", "team": 1, "spot": MatchFlow.PENALTY_SPOTS[1]}
+	pk._start_penalty(pk_sim)
+	var pk_ticks := 0
+	while pk.state == MatchFlow.State.PENALTY and pk_ticks < 600:
+		pk.before_tick(pk_sim)
+		pk_ticks += 1
+	var waiting: bool = pk_sim.v2_keeper.mode == MatchFlow.PENALTY_WAIT
+	var picked_kind := ""
+	for t in 4:
+		pk.input_direction = 1
+		if pk.before_tick(pk_sim):
+			pk_sim.tick(Vector2.ZERO, false)
+			pk.after_tick(pk_sim)
+		if pk_sim.v2_keeper.mode == "save":
+			picked_kind = pk_sim.v2_keeper.save_kind
+			break
+	_check(waiting and picked_kind == "high_diving" and pk_sim.v2_keeper.lateral > 0,
+		"penalty keeper: waits after the kick, stick up-right gives %s" % picked_kind)
 	# League: every pair meets "plays" times (home and away swapped), the table adds up.
 	var lg := League.new()
 	lg.teams = [{"spec": "national.tms:England", "name": "England", "human": true}, {"spec": "national.tms:Denmark", "name": "Denmark", "human": false},
@@ -613,6 +761,22 @@ func _init() -> void:
 		release_results.append(what if not kicked_while_held else "kicked on press")
 	_check(release_results[0] == "shot" and release_results[1] == "pass" and release_results[2] == "kept",
 		"fire on release: tap %s, hold + stick %s, hold alone %s" % release_results)
+	# Chip gesture (simulation.gd chip_direction, what the chip button plays): while dribbling,
+	# stick one way then straight to the opposite without fire chips the low ball at once.
+	var chip_results := []
+	for gap in 4:
+		var cs: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		cs.opponents_enabled = false
+		cs.v2_dribble = true
+		cs.v2_release_fire = true
+		for i in 40:
+			cs.tick(Vector2.UP, false)
+		for t in gap:
+			cs.tick(Vector2.UP, false)
+		cs.tick(Vector2.UP, false)
+		cs.tick(Vector2.DOWN, false)
+		chip_results.append(cs.pass_kind)
+	_check(chip_results == ["chip", "chip", "chip", "chip"], "chip gesture while dribbling chips: %s" % [chip_results])
 	# v2 pitch condition: a poor pitch's goalmouth mud slows a rolling ball; the same club gives
 	# the same pitch; a good pitch has no patches.
 	var PitchWear = load("res://scripts/match/v2_pitch.gd")

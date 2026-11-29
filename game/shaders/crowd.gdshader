@@ -24,6 +24,7 @@ uniform sampler2D fans_a : filter_nearest;
 uniform sampler2D fans_b : filter_nearest;
 uniform vec2 band = vec2(1.0);
 uniform vec2 cell = vec2(7.0, 5.0);
+uniform float fan_scale = 1.0;   // v2_crowd.gd fan_scale: the figures' size (cell is scaled to match)
 uniform ivec2 grid = ivec2(1);
 uniform int view = 0;
 uniform bool mirror = false;
@@ -135,7 +136,11 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		return;
 	}
 	vec4 b = texelFetch(fans_b, id, 0);
-	float ph = b.r * 6.2832;
+	int rb = int(round(b.r * 255.0));
+	float ph = float(rb & 63) / 64.0 * 6.2832;
+	int who = rb >> 6;                      // 0 man, 1 woman, 2 child
+	bool woman = who == 1;
+	bool cap = (bits & 128) != 0;
 	int g = int(round(b.g * 255.0));
 	vec3 skin = SKINS[g & 3];
 	vec3 hair = HAIRS[((g >> 2) & 7) % 5];
@@ -147,6 +152,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	vec3 tb = section == 1 ? away_b : home_b;
 	vec3 shirt = a.rgb;
 	vec3 sleeve = (bits & 64) != 0 ? tb : shirt;
+	vec3 cap_colour = (bits & 64) != 0 ? tb : ta;
 	float j = section == 1 ? joy.y : joy.x;
 	float sad = section == 1 ? joy.x : joy.y;
 	float ch = section == 1 ? 0.0 : chant;
@@ -171,6 +177,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	float lift = stand * 1.6 + jump;
 	float sway = sin(time * 1.1 + ph) * 0.25 + sin(time * 7.0 + ph) * 0.5 * j;
 	vec2 f = vec2(q.x - sway * 0.4, q.y + lift);
+	if (who == 2) f = vec2(f.x / 0.72, (f.y - 10.0) / 0.72 + 10.0);   // a child: smaller, lower
 	bool cheer = j > 0.3 || ch > 0.5;
 
 	if (view != 1) seat(col, q);
@@ -189,6 +196,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		hand = mix(hand, vec2(1.0 + sin(time * 7.0 + ph) * 0.8, -1.6), max(max(up, scarf_up), wave));
 		if (has_flag) hand = vec2(1.0, -1.6);
 		vec2 nc = vec2(0.4, 2.0);
+		if (woman) paint(col, sd_box(f, nc + vec2(-0.8, 1.4), vec2(0.95, 1.6), 0.7), tone(hair, 0.0));
 		paint(col, sd_circle(f, vec2(1.95, 2.35), 0.45), skin);
 		float dh = sd_circle(f, nc, 1.7);
 		vec2 rel = f - nc;
@@ -196,6 +204,10 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		vec3 hc = (bits & 32) != 0 ? tb : hair;
 		paint(col, dh, face ? tone(skin, lit(f, nc, 1.7)) : tone(hc, lit(f, nc, 1.7)));
 		if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(-0.3, -1.8), 0.55), ta);
+		if (cap) {
+			if (dh < 0.0 && rel.y < -0.45) col = tone(cap_colour, lit(f, nc, 1.7));
+			paint(col, sd_box(f, nc + vec2(1.7, -0.55), vec2(0.9, 0.22), 0.1), cap_colour * 0.75);
+		}
 		if (dh < 0.0 && length(rel - vec2(0.75, -0.1)) < 0.25) col = OUTLINE;
 		if (cheer) paint(col, sd_circle(f, nc + vec2(1.05, 0.9), 0.3), MOUTH);
 		paint(col, sd_capsule(f, vec2(0.0, 4.5), hand, 0.7), tone(sleeve, 0.0));
@@ -236,14 +248,26 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	}
 	float dh = sd_circle(f, nc, 1.75);
 	vec3 hc = (bits & 32) != 0 ? tb : hair;
+	if (woman && view == 0) {
+		// Long hair either side of the face, down to the shoulders (not under the chin).
+		float dl = min(sd_box(f, nc + vec2(-1.45, 1.2), vec2(0.65, 1.6), 0.5), sd_box(f, nc + vec2(1.45, 1.2), vec2(0.65, 1.6), 0.5));
+		paint(col, dl, tone(hair, -f.x * 0.3));
+	}
 	if (view == 0) {
 		bool top = rel.y < -0.55 + 0.25 * sin(rel.x * 2.0 + ph) || (abs(rel.x) > 1.3 && rel.y < 0.1);
+		if (woman) top = top || rel.y < -0.4;
 		if ((bits & 32) != 0) top = rel.y < -0.35;
 		paint(col, dh, top ? tone(hc, lit(f, nc, 1.75)) : tone(skin, lit(f, nc, 1.75)));
+		if (cap) {
+			if (dh < 0.0 && rel.y < -0.35) col = tone(cap_colour, lit(f, nc, 1.75));
+			paint(col, sd_box(f, nc + vec2(0.0, -0.3), vec2(1.95, 0.28), 0.12), cap_colour * 0.75);
+		}
 		if (dh < 0.0 && abs(rel.y - 0.15) < 0.2 && abs(abs(rel.x) - 0.6) < 0.2) col = OUTLINE;
 		if (cheer) paint(col, sd_circle(f, nc + vec2(0.0, 0.9), 0.38), MOUTH);
 	} else {
 		paint(col, dh, rel.y > 1.0 ? skin : tone(hc, lit(f, nc, 1.75)));
+		if (woman) paint(col, sd_box(f, nc + vec2(0.0, 1.6), vec2(1.65, 1.6), 0.8), tone(hair, lit(f, nc, 1.75)));
+		if (cap && dh < 0.0 && rel.y < -0.35) col = tone(cap_colour, lit(f, nc, 1.75));
 		paint(col, sd_box(q, vec2(0.0, 8.1), vec2(3.0, 1.2), 0.4), seat_colour);
 	}
 	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), ta);
@@ -316,36 +340,42 @@ void fragment() {
 			if (mod(p.x, cell.x) > cell.x - px * 1.5) col = NOSING;
 			float k = floor(p.y / aisle_period);
 			float ay = p.y - (k + 0.5) * aisle_period;
-			if (abs(ay) < aisle_width * 0.5) {
+			bool on_stairs = abs(ay) < aisle_width * 0.5;
+			if (on_stairs) {
 				col = mod(p.x, cell.x) > cell.x - px ? STEP_EDGE : STEP_TOP;
 			}
 			int c0 = int(floor(p.x / cell.x));
 			float hy = cell.y * 0.5;
-			int k0 = int(floor((p.y - 11.5) / hy));
-			int k1 = int(floor((p.y + 12.0) / hy));
+			int k0 = int(floor((p.y - 11.5 * fan_scale) / hy));
+			int k1 = int(floor((p.y + 12.0 * fan_scale) / hy));
+			// Nobody leans over the stairs (owner, 29 Nov: "there are no stairs between
+			// sections": the fans either side covered them).
+			if (on_stairs) k1 = k0 - 1;
 			for (int k = k0; k <= k1; k++) {
 				for (int c = c0 - 1; c <= c0 + 1; c++) {
 					if ((c & 1) != (k & 1)) continue;
 					int r = (k - (c & 1)) / 2;
 					vec2 o = vec2(float(c) * cell.x + cell.x * 0.5, float(k) * hy);
-					slot(col, p - o, ivec2(c, r));
+					slot(col, (p - o) / fan_scale, ivec2(c, r));
 				}
 			}
 		} else {
 			if (mod(p.y, cell.y) > cell.y - px * 1.5) col = NOSING;
 			float k = floor(p.x / aisle_period);
 			float ax = p.x - (k + 0.5) * aisle_period;
-			if (abs(ax) < aisle_width * 0.5) {
+			bool on_stairs = abs(ax) < aisle_width * 0.5;
+			if (on_stairs) {
 				col = mod(p.y, cell.y) > cell.y - px ? STEP_EDGE : STEP_TOP;
 			}
-			int r0 = int(floor((p.y - 11.5) / cell.y));
-			int r1 = int(floor((p.y + 12.0) / cell.y));
+			int r0 = int(floor((p.y - 11.5 * fan_scale) / cell.y));
+			int r1 = int(floor((p.y + 12.0 * fan_scale) / cell.y));
+			if (on_stairs) r1 = r0 - 1;
 			for (int r = r0; r <= r1; r++) {
 				float off = (r & 1) == 1 ? cell.x * 0.5 : 0.0;
 				int c0 = int(floor((p.x - off) / cell.x));
 				for (int c = c0 - 1; c <= c0 + 1; c++) {
 					vec2 o = vec2(float(c) * cell.x + off + cell.x * 0.5, float(r) * cell.y);
-					slot(col, p - o, ivec2(c, r));
+					slot(col, (p - o) / fan_scale, ivec2(c, r));
 				}
 			}
 		}

@@ -1627,12 +1627,177 @@ crowd sound. Then the goal depth sorting if wanted.
   pausing at each end. Side on, the fans overlap the gangways, so they show less.
 - 972 checks; all match smokes pass.
 
-Owner's list for tomorrow (28 Nov):
-- Red cards: the sent-off player didn't walk off, and seemed back on at the kick-off (or the
-  team still had 11).
-- Too many players have ponytails (varied looks).
-- The odd policeman walking round the ground; players warming up (substitutes) by the pitch.
-- Kits: a small club badge on the chest, a sponsor's name across the front and the player's
-  number on the back (v2 detail on the players' sprites; v2's own made-up sponsors, no real
-  brands or club crests).
-- Owner to judge: crowd, stairs and sellers, nets, goal depth, crowd sound.
+- Owner: "the number doesn't need to show below the player": the shirt number under your
+  player (match/player_marker) is now off by default (still in Options). "The black line
+  showing the active player is fizzy like there are 2 lines": it was drawn at the last
+  update's place while the sprite is drawn smoothed between updates, so it lagged behind
+  the sprite; now drawn at the sprite's own place.
+
+- Crowd variety (owner: "some of the crowd with hats or caps, and show there are males,
+  females, kids, families"; "the odd empty seat"): per seat a man, woman (long hair either
+  side of the face, down the back from behind) or child (drawn at 0.72 size, lower in the
+  seat); 10% of each four seats together are a family (man, woman, two children), otherwise
+  32% women and 5% children. 14% wear a peaked cap (team colour), 8% a bobble hat as before.
+  3% of seats are empty even at a full ground. All v2 choices.
+
+Owner's list of 28 Nov, all done 29 Nov (owner to test; 975 checks, all smokes pass):
+- Red cards (owner: "the sent-off player didn't walk off, and seemed back on at the kick-off").
+  He did walk off ($12eb2: to the touchline at halfway, then off), but the camera stayed on the
+  foul, so he was never seen going. And he came back: every set piece and kick-off placed him
+  on his cell (match_flow.gd _place), and during a goal the walk back to places brought him on
+  (_goal_hold). Now _place leaves a sent-off player off the pitch, the goal walk skips him, and
+  (v2) the camera follows him to the touchline (camera_focus). New check "sent-off player walks
+  to the touchline, then stays off at corners and kick-offs". The old foul check called
+  after_tick during the foul, which the match never does, and that hid the walk. Test argument
+  --test-referee=threshold,m1,m2,m3 (e.g. 100,255,0,0 always sends off) with
+  --test-restart=foul,0,456,500 shows it in a match.
+- Ponytails: one player in 25 (was one in eight), about one a match (decode/looks.gd).
+- Half time (owner: "they go round in circles"): each player used to stop on his own point
+  beside the tunnel; unable to turn tightly enough to land on it, he orbited it, and players
+  from the far side ran out of time on the pitch. Now (match_flow.gd _walk_off_tick) they head
+  for the tunnel mouth (left touchline at halfway), walk straight on through it and are gone
+  (the view stops drawing them past TUNNEL_IN, x -40). The walk-off is 320 updates (was 230);
+  anyone still walking from the far side when the half-time screen comes up is hidden by it
+  (player speed is capped at 235, so they can't jog faster).
+- Ball into the crowd: v2 option match/ball_stops_at_stand (on; Options, Rules), v2 grounds
+  only. Once the ball is out (state OUT, before the restart moves it), a low ball (under 6 px,
+  assumed board height) bounces back off the advertising boards with a quarter of its pace; a
+  higher one goes over and drops dead at the stand's front wall (sides) or on the grass behind
+  the end boards. Measured from screenshots of the v2 stadium ground: side boards 19-26 px
+  outside the touchline, stand front about 34 px; end boards 36-42 px behind the goal line,
+  grass behind. Not checked against the original's recordings: the original's ball runs on
+  over its running track until the restart. Only the ball's look before the restart changes.
+  Check: "ball out: low off the boards, high stops in the stand".
+- Kits: v2 option match/kit_details (on), scripts/match/v2_kit_details.gd. Number on the back
+  (frames facing away), a small badge in the second kit colour on the left chest and a made-up
+  sponsor across the front (frames facing the camera), in v2's own 3x5 font at a quarter of a
+  sprite pixel (one screen pixel at the usual zoom), standing and running frames, vertical
+  view. The torso is found on the sheet (first shoulder-wide row of kit colour under the
+  hair). Sponsors are v2's own words (NOVA, ORBIT, KITE ...), one per club by name.
+- Policeman and substitutes: v2 option match/touchline_people (on), scripts/match/v2_touchline.gd.
+  A policeman down each side (two on the left at a full big ground) walks the length between
+  the boards and the stand, stopping now and then, in a dark navy uniform (the player sheet
+  recoloured) with a helmet drawn on. Three subs a side jog up and down between the touchline
+  and the boards on the tunnel side (home bottom half, away top), stopping to stretch; they go
+  in at half and full time. Presentation only, own random numbers; not on the radar. Off in
+  test runs unless --touchline.
+- Pitch marks (owner's idea): v2 option match/pitch_marks (on), scripts/match/v2_marks.gd. A
+  keeper's diving save leaves a few dithered pixels where he lands, a slide (either side) a
+  thin trail; kept all match, in ground coordinates (they stay put when the teams change ends
+  and are repainted after a view change). Colour: the commonest brown in the muddy pitch
+  picture's goalmouth, read at run time (#996666 on the disks tried); FALLBACK only if that
+  picture can't be read. Not the old v2_pitch mud (still off).
+- Crowd size: v2 option match/crowd_size (Options: Smaller 0.85, As now 1.0, Bigger 1.2,
+  Biggest 1.4); seats and fans scale together (v2_crowd.gd fan_scale, shader fan_scale).
+  Screenshots: --crowd-size=1.4.
+- Chip button (owner: "chip button doesn't work, I can't do high chips"): fixed in the view,
+  owner to confirm in a match. The simulation's chip gesture was fine: a new check (run_tests,
+  "chip gesture while dribbling chips") dribbles, plays stick one way then the opposite without
+  fire, and gets a chip every time. The fault was the button: it played the two-step gesture
+  at the moment of the press, and the chip only happens if at that update the ball is within
+  20 px, no higher than 10 px and the touch cooldown is over, which a press while dribbling
+  rarely hit. Now (match_view.gd CHIP_WAIT) the press waits up to 25 updates (half a second)
+  for those, and the gesture's two steps only count on updates the simulation runs. Still
+  true: a bouncing ball (above 10 px) can't be chipped, as in the original. The --test-chip
+  argument is gone: in the smoke match the ball is nearly always bouncing when the player
+  reaches it, so it never proved anything.
+  The original's chip is a long, flattish lob (original_shooting.gd chip: vertical speed
+  120000): at the top about 31 px high, 27 updates after the kick. Ask the owner whether
+  "high chips" means a higher, shorter chip than that; if so, a v2 option toggle.
+- Goal shadows (owner, 29 Nov: "a bit harsh, it's only a net ... more the posts causing
+  shadows"): v2_goal.gd now shades the net's shadow at 0.08 (was 0.28 over the whole goal) and
+  draws the posts' and bar's shadows solid (FRAME_SHADOW, 0.42).
+- Owner to judge: crowd, stairs and sellers, nets, goal depth, crowd sound, and all of the above.
+
+## 29 November 2026: substitutions, the human's free-kick wall, the penalty keeper's choice
+
+Owner testing; these from the open list (979 checks, all passing; a full match with every new
+option on plays through with no script errors).
+- Substitutions (v2, option match/substitutions "on"/"off"; Options, Rules). The original's
+  text has no substitution message, only the report's "Subtitutions" row (sic), so its
+  substitution was made in a menu that isn't traced. One verified hook: the foul sequence's gate
+  (victim team field $66, $1880a): above 0, a serious injury waits ("injury_pending") before the
+  restart. v2 passes $66 = substitutes left (assumed meaning) and, after SUB_WAIT (100 updates of
+  "X IS INJURED"), brings on the bench player in the injured player's position (else the first
+  on the bench), for both sides; then the sequence picks the free kick or penalty as before.
+  The human can also make a substitution at any stoppage: U (pad: left-stick click) opens a
+  panel, the match waits; stick and fire pick who goes off, then who comes on. Bench: the first
+  five squad numbers from 12; at most 3 a side (MatchFlow.SUBS_ALLOWED, BENCH: v2 choices,
+  owner to say: early-nineties rules were 2 from 5). The substitute brings his own name, skills
+  and pace (as OriginalAssets.sample_from), his own look and shirt number; the report counts
+  substitutions. Message "X ON FOR Y" is v2's words. Keepers and sent-off players aren't
+  replaced. MatchFlow.on_pitch is who plays in each slot now (the view reads shirts, names and
+  looks from it). Checks: "substitutions: ...", "injured player substituted ...".
+- The human's free-kick wall ($1d61e, v1's OriginalSetPieces.wall_input; timer 300 from v1's
+  $1d404 port, which the original-trace fixtures check): at a computer free kick in range, the
+  human's wall of 5 at 144 px can be changed for 6 seconds: stick left/right one player fewer or
+  more (0-7, a new push each), up/down nearer to or further from the ball (120-204 px from it,
+  repeating while held); no fire shortcut, as the original. v2: the wall moves the way the stick
+  is pushed (the original adds depth on N as read from the joystick; how that looked on screen
+  is unverified), and a line of help at the top (v2's words). Check "human wall: ...".
+- Penalty keeper ($19202, v1's OriginalPenaltyKeeper): when the computer strikes a penalty at
+  the human's goal, his keeper waits (up to 25 updates for a push or press) and the stick read
+  on the next update picks the save: none or down a low save, up a standing high save, left or
+  right a dive (up-ish high, down-ish low); the keeper then makes it through his own save
+  routine. A line of help shows while he waits (v2's words). The computer's keeper keeps his
+  normal routine (the original's "normal"/"projection" routes there aren't joined). Check
+  "penalty keeper: ...".
+- New test arguments: --open-subs (the panel at the kick-off, for screenshots),
+  --test-referee=threshold,m1,m2,m3 (from earlier today).
+- Not done, and why: keeper/computer levels (how the original turns a level into play isn't
+  traced; v1 passes a fixed difficulty 25, so anything now would be invented); the original's
+  scale switching for corners, free kicks and throw-ins (not seen in the recordings yet);
+  computer v computer league matches played out and a cup (owner to agree, as career steps);
+  the horizontal view's bottom-stand empty seats (a strip behind a railing; minor, left).
+
+## 29 November 2026 (evening): owner's test fixes, and the list for tomorrow
+
+Fixed tonight (979 checks, 0 failures; not yet retested by the owner):
+- Free kick stuck (the taker wouldn't move or kick): a chip gesture under way when play
+  stopped froze, because its steps only counted down while play ran, and it held the stick and
+  fire for the whole set piece. Now any chip is called off when play stops (MatchView).
+- Second-half walk-out from the right, over the stand: the view turns the pitch round for the
+  second half, so the tunnel (on the screen's left) is on the world's right. The walk-out,
+  walk-off, tunnel check and camera now use the turned-round places (MatchFlow.swap_ends,
+  tunnel_right(), _tunnel_side()). Checked by screenshot: the second half lines up on the left.
+- Players walking over the stand and crowd when coming out: they were drawn from 300 px out.
+  Now they are hidden until they reach the front of the stand (SIDE_STAND), as at the break.
+- The bottom keeper diving feet first in the second half: dive frames depend on the side of the
+  pitch, so turning the view round showed the top keeper's dive at the bottom. PoseTurn.
+  half_turned() now swaps the save frames (directions 1/5, 3/7) when the ends are changed.
+  Not yet checked on screen in a second-half dive.
+- Goal shadows: now fall the same way as the players' and the ball's (the original's ball
+  shadow rule, height/4 right and height/2 up the screen); the net's shadow is faint, the posts'
+  and bar's darker.
+- Stairs in the crowd: 9 px wide (was 6) and no fan drawn over them.
+- Subs warming up by the pitch: removed (the police stay). Option renamed "Police walking
+  round the pitch".
+- Shirts: the sponsor and the badge on the front removed (owner: silly). The number on the
+  back stays (owner: fine). They now show from 2x screen scale (they were missing at 720p) and on
+  striped kits (black stripes were taken for hair, so no torso was found).
+- New screenshot switches: --shot-at=<update>, --shot-in-second-half.
+
+To do tomorrow:
+1. Kick-off: the owner can't turn to face a team-mate to pass. Look at the human kick-off
+   (MatchFlow KICK_OFF, the taker's turning while the clock waits).
+2. Retest the list above, especially the second-half keeper dive (screenshot a dive after the
+   change of ends).
+3. Keepers' kits (owner, 29 Nov, with a picture of modern keepers' shirts): black gloves as
+   an alternative (the keeper_gloves option exists already), and keeper kits in other colours
+   instead of the original's one green: charcoal/black, bright green, pink, red, dark green,
+   yellow, pale yellow. Each keeper's colour must not clash with either team's kit (or the other
+   keeper's) in that match. Presentation only, behind an option (the original's green stays
+   the default unless the owner says otherwise). Look at how keeper.iff is recoloured.
+4. Crowd stairs at the wrong angle (owner, 29 Nov, screenshot of the right-hand stand): v2's
+   gangways run straight across the stand, but the original's own stand walkways (the light
+   diagonal strips in the stand picture) slant. Make v2's stairs follow the same angle as the
+   original's walkways, and check they line up with them along the stand.
+5. Keeper tipping the ball round the post (owner, 29 Nov, "as a test"): now and then a diving
+   save pushes the ball wide of the post for a corner instead of always catching it. A gameplay
+   change to the original's saves, so behind an option (owner agreed to try it). First check
+   what the original's save does when the catch fails (OriginalKeeperActor._try_catch and the
+   save window) so the tip builds on that, then pick how often and when (hard, wide shots).
+6. Questions still open for the owner: 2 or 3 substitutions; "high chips" as an option; the cup
+   and computer v computer league matches; menus; the SWOS database.
+7. Not done, needs tracing or footage: keeper and computer levels; the scale switch at corners,
+   free kicks and throw-ins.
