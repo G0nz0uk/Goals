@@ -47,6 +47,14 @@ enum Who { MAN, WOMAN, CHILD }
 ## Stairs (owner, 28 Nov): a gangway every AISLE pixels along each stand, AISLE_WIDTH wide, with
 ## no seats on it; sellers with trays walk some of them (the shader). Was 6 wide, with the fans
 ## either side drawn over it; 29 Nov, the owner couldn't see them: now 9 wide and kept clear.
+## 30 Nov (owner: v2's stairs ran straight across while the original's walkways slant): the
+## stairs now follow the stand's own walkways, measured from the band's light pixels
+## (_walkways()): their slope, their spacing and where they are. Each flight runs beside a
+## walkway (on its far side along the stand: below it in the vertical view, right of the post in
+## the horizontal), so the original's light strip reads as the stairs' side wall. Which side is
+## v2's choice. Measured on the original's pitch pictures: vertical view, a walkway every 160
+## px, 1 row down the screen per 2 px towards the pitch, about 7 rows thick; horizontal view, a
+## straight post every 128 px. AISLE is only used when a band has no walkways to follow.
 const AISLE := 112.0
 const AISLE_WIDTH := 9.0
 const SHADER := preload("res://shaders/crowd.gdshader")
@@ -64,7 +72,8 @@ const SHADER := preload("res://shaders/crowd.gdshader")
 static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Array, away: Array, seats: Color, attendance: float, seed: int, away_end := Vector2.ZERO, shadow := Rect2i()) -> Dictionary:
 	var w := band_img.get_width()
 	var h := band_img.get_height()
-	var md := _solid(band_img, crowd)
+	var lines := _lines(band_img)
+	var md := _solid(band_img, crowd, lines)
 	var mask := Image.create_from_data(w, h, false, Image.FORMAT_LA8, md)
 	# The left-facing stand is the right-facing one mirrored.
 	var mirror := view == View.LEFT
@@ -91,6 +100,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 		return {}
 	var span := float(maxi(hi - lo, 1))
 	var length := float(h if side else w)
+	var stairs := _walkways(lines, w, h, side, mirror, lo, hi)
 	var a := Image.create(cols, rows, false, Image.FORMAT_RGBA8)
 	var b := Image.create(cols, rows, false, Image.FORMAT_RGBA8)
 	var any := false
@@ -99,8 +109,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 			var o := _origin(view, cell, c, r)
 			if not _seat(md, w, h, o):
 				continue
-			var along := o.y if side else o.x
-			if absf(along - (floorf(along / AISLE) + 0.5) * AISLE) < AISLE_WIDTH * 0.5 + 2.5:
+			if absf(stair_offset(stairs, o.y if side else o.x, o.x if side else o.y).x) < AISLE_WIDTH * 0.5 + 2.5:
 				continue
 			any = true
 			var hs := _hash(c, r, seed)
@@ -167,7 +176,9 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	elif side:
 		line = Vector3(1.0 / span, 0, -lo / span)
 	mat.set_shader_parameter("depth_line", line)
-	mat.set_shader_parameter("aisle_period", AISLE)
+	mat.set_shader_parameter("aisle_slope", stairs.slope)
+	mat.set_shader_parameter("aisle_centres", stairs.centres)
+	mat.set_shader_parameter("aisle_count", stairs.centres.size())
 	mat.set_shader_parameter("aisle_width", AISLE_WIDTH)
 	mat.set_shader_parameter("depth_range", Vector2(lo, hi))
 	mat.set_shader_parameter("seat_colour", _rgb(seats))
@@ -190,6 +201,87 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	tex.diffuse_texture = vp.get_texture()
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	return {"viewport": vp, "material": mat, "texture": tex}
+
+
+## How far a point (along the stand, across its depth) is from the middle of the nearest flight
+## of stairs, along the stand, and that flight's number: Vector2(offset, k). stairs: _walkways().
+static func stair_offset(stairs: Dictionary, along: float, across: float) -> Vector2:
+	var s: float = along - stairs.slope * across
+	var best := Vector2(INF, -1)
+	var centres: PackedFloat32Array = stairs.centres
+	for k in centres.size():
+		if absf(s - centres[k]) < absf(best.x):
+			best = Vector2(s - centres[k], k)
+	return best
+
+
+## The stand's walkways, from the light lines (_lines(); mirrored like the mask) between its back
+## and front rows (lo, hi, across the depth): {slope, centres}, a flight of stairs centred where
+## along - slope * across = each centre. The slope (-1 to 1 in 1/16ths) is the one that lines the
+## light pixels up best (the largest sum of squares of their counts along the stand); a walkway
+## is a run of counts of WALK_FILL or more of the stand's depth, and its flight goes just past its
+## far edge. Each walkway is found on its own: the original's stands aren't regular (the vertical
+## view's left stand has one every 192 px, then every 176 past the tunnel; the right stand every
+## 160). Fewer than two walkways: straight stairs every AISLE.
+const WALK_FILL := 0.3
+const MAX_STAIRS := 48       # crowd.gdshader aisle_centres
+static func _walkways(line: PackedByteArray, w: int, h: int, side: bool, mirror: bool, lo: int, hi: int) -> Dictionary:
+	var length := h if side else w
+	var straight := PackedFloat32Array()
+	for k in mini(int(length / AISLE) + 1, MAX_STAIRS):
+		straight.append((k + 0.5) * AISLE)
+	var plain := {"slope": 0.0, "centres": straight}
+	var depth := hi - lo
+	var pts := PackedInt32Array()       # (along, across from lo) pairs
+	for y in h:
+		for x in w:
+			if line[y * w + x] == 0:
+				continue
+			var bx := w - 1 - x if mirror else x
+			var d := bx if side else y
+			if d >= lo and d <= hi:
+				pts.append(y if side else bx)
+				pts.append(d - lo)
+	if pts.size() < 80 or depth < 8:
+		return plain
+	var size := length + 2 * depth + 2
+	var best := PackedFloat32Array()
+	var best_m := 0.0
+	var best_score := -1.0
+	for s in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12, -12, 13, -13, 14, -14, 15, -15, 16, -16]:
+		var m := float(s) / 16.0
+		var hist := PackedFloat32Array()
+		hist.resize(size)
+		for j in range(0, pts.size(), 2):
+			hist[int(roundf(pts[j] - m * pts[j + 1])) + depth + 1] += 1.0
+		var score := 0.0
+		for v in hist:
+			score += v * v
+		if score > best_score:
+			best_score = score
+			best_m = m
+			best = hist
+	# Bin i is along - m * (across - lo) = i - depth - 1; in band terms, add m * lo.
+	var centres := PackedFloat32Array()
+	var need := WALK_FILL * depth
+	var i := 0
+	while i < size and centres.size() < MAX_STAIRS:
+		if best[i] < need:
+			i += 1
+			continue
+		var e := i
+		while e + 1 < size and best[e + 1] >= need:
+			e += 1
+		var c := float(e - depth - 1) + best_m * lo + 0.5 + AISLE_WIDTH * 0.5
+		# A walkway's two edges (a post and its shadow line) are one walkway.
+		if not centres.is_empty() and c - centres[centres.size() - 1] < AISLE_WIDTH * 2:
+			centres[centres.size() - 1] = c
+		else:
+			centres.append(c)
+		i = e + 1
+	if centres.size() < 2:
+		return plain
+	return {"slope": best_m, "centres": centres}
 
 
 ## A man, woman or child (Who) in seat (c, r): families sit four together along a row.
@@ -227,12 +319,12 @@ static func _seat(md: PackedByteArray, w: int, h: int, o: Vector2) -> bool:
 
 ## Where seats may go (LA8 bytes): the crowd pixels are a scattered speckle, so the area is
 ## every pixel with enough crowd pixels within RADIUS, less the light lines of the gangways and
-## posts (runs of LINE or more light pixels across or down), which stay drawn over the seats.
+## posts (line, from _lines()), which stay drawn over the seats.
 const RADIUS := 3
 const NEED := 10             # of the (2 * RADIUS + 1)^2 pixels around
 const LINE := 6
 const GAP := 24              # widest gap filled across the depth
-static func _solid(band: Image, crowd: PackedInt32Array) -> PackedByteArray:
+static func _solid(band: Image, crowd: PackedInt32Array, line: PackedByteArray) -> PackedByteArray:
 	var w := band.get_width()
 	var h := band.get_height()
 	var sw := w + 1
@@ -247,40 +339,6 @@ static func _solid(band: Image, crowd: PackedInt32Array) -> PackedByteArray:
 		for x in w:
 			run += hit[y * w + x]
 			sat[(y + 1) * sw + x + 1] = sat[y * sw + x + 1] + run
-	var px := band.get_data()
-	var light := PackedByteArray()
-	light.resize(w * h)
-	for i in w * h:
-		if int(px[i * 4]) + px[i * 4 + 1] + px[i * 4 + 2] >= 470:
-			light[i] = 1
-	var line := PackedByteArray()
-	line.resize(w * h)
-	for y in h:                      # runs across
-		var x := 0
-		while x < w:
-			if light[y * w + x] == 0:
-				x += 1
-				continue
-			var e := x
-			while e < w and light[y * w + e] == 1:
-				e += 1
-			if e - x >= LINE:
-				for k in range(x, e):
-					line[y * w + k] = 1
-			x = e
-	for x in w:                      # runs down
-		var y := 0
-		while y < h:
-			if light[y * w + x] == 0:
-				y += 1
-				continue
-			var e := y
-			while e < h and light[e * w + x] == 1:
-				e += 1
-			if e - y >= LINE:
-				for k in range(y, e):
-					line[k * w + x] = 1
-			y = e
 	var md := PackedByteArray()
 	md.resize(w * h * 2)
 	for y in h:
@@ -317,6 +375,48 @@ static func _solid(band: Image, crowd: PackedInt32Array) -> PackedByteArray:
 					last = d
 					crossed = false
 	return md
+
+
+## The light lines of the gangways and posts (runs of LINE or more light pixels across or down),
+## one byte a pixel (1: on a line).
+static func _lines(band: Image) -> PackedByteArray:
+	var w := band.get_width()
+	var h := band.get_height()
+	var px := band.get_data()
+	var light := PackedByteArray()
+	light.resize(w * h)
+	for i in w * h:
+		if int(px[i * 4]) + px[i * 4 + 1] + px[i * 4 + 2] >= 470:
+			light[i] = 1
+	var line := PackedByteArray()
+	line.resize(w * h)
+	for y in h:                      # runs across
+		var x := 0
+		while x < w:
+			if light[y * w + x] == 0:
+				x += 1
+				continue
+			var e := x
+			while e < w and light[y * w + e] == 1:
+				e += 1
+			if e - x >= LINE:
+				for k in range(x, e):
+					line[y * w + k] = 1
+			x = e
+	for x in w:                      # runs down
+		var y := 0
+		while y < h:
+			if light[y * w + x] == 0:
+				y += 1
+				continue
+			var e := y
+			while e < h and light[e * w + x] == 1:
+				e += 1
+			if e - y >= LINE:
+				for k in range(y, e):
+					line[k * w + x] = 1
+			y = e
+	return line
 
 
 static func _hash(x: int, y: int, seed: int) -> int:

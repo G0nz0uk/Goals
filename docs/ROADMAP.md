@@ -73,8 +73,11 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
 3. Real 2026/27 English leagues as a data pack: Premier League, Championship, League One,
    League Two. Club names, kits and squads (player names, positions, shirt numbers) from
    public squad lists. Goal! skill values are v2 estimates by position, editable in the team
-   editor. Not copied from SWOS (its database and ratings are its own work); OpenSWOS is
-   only a format reference. Kept outside the public repository unless the owner decides
+   editor. Not copied from SWOS (its database and ratings are its own work).
+   Owner's decision, 1 Dec 2026: the OpenSWOS mod "World 2026-27" (the SWOS 96/97 Mod team) may
+   be used for the EFL clubs' squads, as the owner's own import read at runtime from their copy,
+   like the game disks: never copied into the repository or a release
+   (docs/CAREER_2026_PLAN.md). Kept outside the public repository unless the owner decides
    otherwise.
 4. Career mode: manage a club through seasons in those leagues (fixtures, tables, promotion
    and relegation, squad changes), playing your matches and resolving the rest.

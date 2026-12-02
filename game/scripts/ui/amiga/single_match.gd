@@ -49,14 +49,14 @@ func draw_screen() -> void:
 		_field(SPEED_F[side], SPEEDS[speeds[side]], "speed%d" % side)
 	for b in [[PLAY_B, "PLAY", "play"], [QUIT_B, "QUIT", "quit"]]:
 		button(b[0], false, FIELD.lightened(0.15) if _hover == b[2] else FIELD)
-		draw_rect(Rect2(b[0].position - Vector2(2, 2), Vector2(b[0].size.x + 4, 2)), FIELD_HI)
+		fill_rect(Rect2(b[0].position - Vector2(2, 2), Vector2(b[0].size.x + 4, 2)), FIELD_HI)
 		label(b[0], b[1], GoalFont.Style.BIG_SILVER)
 
 
 func _field(r: Rect2, text: String, id: String) -> void:
-	draw_rect(r.grow(1), DARK)
-	draw_rect(Rect2(r.position.x - 1, r.end.y, r.size.x + 2, 1), Color8(0xaa, 0xbb, 0xaa))
-	draw_rect(r, FIELD.lightened(0.12) if _hover == id else FIELD)
+	fill_rect(r.grow(1), DARK)
+	fill_rect(Rect2(r.position.x - 1, r.end.y, r.size.x + 2, 1), Color8(0xaa, 0xbb, 0xaa))
+	fill_rect(r, FIELD.lightened(0.12) if _hover == id else FIELD)
 	label(r, text)
 
 

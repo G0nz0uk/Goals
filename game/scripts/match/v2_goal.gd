@@ -193,12 +193,23 @@ func update(ball: Vector2, height: float, dt: float) -> void:
 	for gi in goals.size():
 		var g: Dictionary = goals[gi]
 		var b := _local(gi, g, ball, height)
-		var inside := b.y > 0.0 and b.x > -BALL and b.x < W + BALL and b.z < 1.2
+		# Owner, 1 Dec: "when the ball goes behind the goal and hits the net the net moves
+		# unrealistically": a ball round the back was taken for one in the goal and billowed the net
+		# out. The net now remembers whether the ball came in through the mouth (across the line
+		# between the posts, under the bar); one that didn't presses the net in where it touches.
+		if b.y <= 0.0:
+			g.entered = false
+		elif g.last != Vector3.INF and (g.last as Vector3).y <= 0.0 and b.x > -BALL and b.x < W + BALL and b.z < 1.0:
+			g.entered = true
+		var near := b.y > -BALL and b.y < DEPTH + BALL * 2.0 and b.x > -BALL * 2.0 and b.x < W + BALL * 2.0 and b.z < 1.4
+		var inside := bool(g.get("entered", false)) and b.y > 0.0 and b.x > -BALL and b.x < W + BALL and b.z < 1.2
+		var outside := near and not bool(g.get("entered", false))
 		var vel := Vector3.ZERO
 		if g.last != Vector3.INF and dt > 0.0:
 			vel = (b - (g.last as Vector3)) / dt
 		g.last = b
-		if not inside and g.quiet:
+		var pressed := outside and _press(g, b)
+		if not inside and not pressed and g.quiet:
 			g.inside = false
 			continue
 		g.quiet = false
@@ -210,8 +221,10 @@ func update(ball: Vector2, height: float, dt: float) -> void:
 			_cloth(g.sides[1], dt / n)
 		if inside:
 			_touch(g, b, vel)
+		elif pressed:
+			_press(g, b)  # again after the cloth step, so the net stays against the ball
 		g.inside = inside
-		if not inside:
+		if not inside and not pressed:
 			g.quiet = _still(g.back) and _still(g.roof) and _still(g.sides[0]) and _still(g.sides[1])
 
 
@@ -294,6 +307,53 @@ func _touch(g: Dictionary, b: Vector3, vel: Vector3) -> void:
 				if f > 0.0:
 					var i := r * ND + c
 					s.z[i] = maxf(s.z[i], into * f)
+
+
+## The ball against the outside of the net (it didn't come in through the mouth): the points it
+## touches are pressed in to its edge, with none of its speed. True if it touches.
+func _press(g: Dictionary, b: Vector3) -> bool:
+	var rh := BALL / 26.0
+	var touched := false
+	# Back, from behind: its depth at the ball's height, as _touch has it.
+	var base := lerpf(DEPTH, ROOF, clampf(b.z, 0.0, 1.0))
+	if b.y > base - BALL and b.y - BALL < base and b.x > -BALL and b.x < W + BALL and b.z < 1.0 + rh:
+		touched = true
+		var s: Dictionary = g.back
+		for r in range(1, NH - 1):
+			var hh := float(r) / (NH - 1)
+			for c in range(1, NU - 1):
+				var f := _falloff((c * W / (NU - 1) - b.x) / 10.0, (hh - b.z) / 0.35)
+				if f <= 0.0:
+					continue
+				var i := r * NU + c
+				var push := minf((b.y - BALL) - lerpf(DEPTH, ROOF, hh), 0.0) * f
+				if s.z[i] > push:
+					s.z[i] = push
+					s.v[i] = minf(s.v[i], 0.0)
+	# Sides, from outside the posts.
+	for side in 2:
+		var into := b.x + BALL if side == 0 else W - (b.x - BALL)
+		if b.y <= 0.0 or b.y > DEPTH or b.z > 1.0 + rh or into <= 0.0 or into > BALL * 2.0 or (b.x > 0.0 and b.x < W):
+			continue
+		touched = true
+		var s: Dictionary = g.sides[side]
+		for r in range(1, NH - 1):
+			for c in range(1, ND - 1):
+				var f := _falloff((c * DEPTH / (ND - 1) - b.y) / 9.0, (float(r) / (NH - 1) - b.z) / 0.35)
+				if f > 0.0:
+					var i := r * ND + c
+					s.z[i] = minf(s.z[i], -into * f)
+	# Roof, from above.
+	if b.y > 0.0 and b.y < ROOF and b.x > 0.0 and b.x < W and b.z > 1.0 and b.z - rh < 1.0:
+		touched = true
+		var s: Dictionary = g.roof
+		for r in range(1, NR - 1):
+			for c in range(1, NU - 1):
+				var f := _falloff((c * W / (NU - 1) - b.x) / 9.0, (r * ROOF / (NR - 1) - b.y) / 9.0)
+				if f > 0.0:
+					var i := r * NU + c
+					s.z[i] = minf(s.z[i], (b.z - rh - 1.0) * 26.0 * f)
+	return touched
 
 
 static func _falloff(x: float, y: float) -> float:

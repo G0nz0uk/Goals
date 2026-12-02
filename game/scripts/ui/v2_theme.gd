@@ -19,11 +19,14 @@ const SCALE := 2                               # the 10-pixel font at 2x
 
 
 static var _theme: Theme
+static var _built_modern := false   # the menu style the cached themes were built in
 
 
 static func get_theme() -> Theme:
-	if _theme == null:
+	if _theme == null or _built_modern != AmigaScreen.modern():
+		_built_modern = AmigaScreen.modern()
 		_theme = _build()
+		_data_theme = null
 	return _theme
 
 
@@ -33,6 +36,7 @@ static var _data_theme: Theme
 ## The same panels and colours with Godot's own font, for dense pages (team editor tables,
 ## asset browser, import): the 10-pixel font is too wide for them.
 static func get_data_theme() -> Theme:
+	get_theme()  # rebuilds both if the menu style changed
 	if _data_theme == null:
 		_data_theme = _build()
 		_data_theme.default_font = null
@@ -43,7 +47,20 @@ static func get_data_theme() -> Theme:
 
 
 ## A bevelled box: `hi` on the top and left edges, `lo` on the bottom and right, `w` pixels wide.
-static func bevel(fill: Color, hi: Color, lo: Color, w := 2, pad := Vector4(10, 6, 10, 6)) -> StyleBoxTexture:
+## In the modern menu style (AmigaScreen.modern()), a flat rounded box in the modern colours instead.
+static func bevel(fill: Color, hi: Color, lo: Color, w := 2, pad := Vector4(10, 6, 10, 6)) -> StyleBox:
+	if AmigaScreen.modern():
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color8(0x0f, 0x22, 0x19) if fill == PANEL else AmigaScreen.modern_colour(fill).lightened(0.1 if hi.get_luminance() > lo.get_luminance() else 0.0)
+		f.set_corner_radius_all(8)
+		f.anti_aliasing = true
+		f.border_color = Color(1, 1, 1, 0.1)
+		f.set_border_width_all(1)
+		f.content_margin_left = pad.x
+		f.content_margin_top = pad.y
+		f.content_margin_right = pad.z
+		f.content_margin_bottom = pad.w
+		return f
 	var n := w * 2 + 2
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(fill)
@@ -112,6 +129,9 @@ static func _build() -> Theme:
 	var t := Theme.new()
 	t.default_font = GoalFont.get_font(GoalFont.Style.BIG_SILVER)
 	t.default_font_size = 10 * SCALE
+	if AmigaScreen.modern():  # the modern style: Godot's own font, sharp at any size
+		t.default_font = ModernStyle.font()
+		t.default_font_size = 20
 	var raised := bevel(FACE, LIGHT, DARK)
 	var hover := bevel(FACE_HOVER, LIGHT, DARK)
 	var pressed := bevel(PANEL.darkened(0.2), DARK, LIGHT)
@@ -213,4 +233,13 @@ static func _build() -> Theme:
 	t.set_font("font", "Note", GoalFont.get_font(GoalFont.Style.SMALL_SILVER))
 	t.set_font_size("font_size", "Note", 8 * SCALE)
 	t.set_color("font_color", "Note", TEXT_DIM)
+	if AmigaScreen.modern():  # the modern style: one sharp font, sizes and colours instead
+		for type in ["Heading", "Title", "Note"]:
+			t.set_font("font", type, ModernStyle.font())
+		t.set_font_size("font_size", "Heading", 24)
+		t.set_color("font_color", "Heading", ModernStyle.ACCENT)
+		t.set_font_size("font_size", "Title", 38)
+		t.set_color("font_color", "Title", ModernStyle.TEXT)
+		t.set_font_size("font_size", "Note", 15)
+		t.set_color("font_color", "Note", ModernStyle.DIM)
 	return t

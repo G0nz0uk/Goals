@@ -38,11 +38,11 @@ func _buttons() -> Array:
 
 
 func draw_screen() -> void:
-	draw_rect(Rect2(22, 32, 288, 189), NAVY)
-	draw_rect(Rect2(22, 32, 286, 3), SKY)
-	draw_rect(Rect2(25, 35, 281, 9), BLUE)
-	draw_rect(Rect2(23, 47, 286, 173), BLUE)
-	draw_rect(Rect2(22, 47, 1, 173), PALE)
+	fill_rect(Rect2(22, 32, 288, 189), NAVY)
+	fill_rect(Rect2(22, 32, 286, 3), SKY)
+	fill_rect(Rect2(25, 35, 281, 9), BLUE)
+	fill_rect(Rect2(23, 47, 286, 173), BLUE)
+	fill_rect(Rect2(22, 47, 1, 173), PALE)
 	if career == null:
 		label(Rect2(25, 35, 281, 10), "CAREER")
 		return
@@ -68,9 +68,9 @@ func draw_screen() -> void:
 	var buttons := _buttons()
 	for i in buttons.size():
 		var face: Rect2 = buttons[i][1]
-		draw_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 3, 13)), SHADE)
-		draw_rect(Rect2(face.position - Vector2(1, 2), Vector2(face.size.x + 1, 2)), GREEN_HI)
-		draw_rect(face, GREEN.lightened(0.15) if i == _hover else GREEN)
+		fill_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 3, 13)), SHADE)
+		fill_rect(Rect2(face.position - Vector2(1, 2), Vector2(face.size.x + 1, 2)), GREEN_HI)
+		fill_rect(face, GREEN.lightened(0.15) if i == _hover else GREEN)
 		label(face.grow_individual(0, 0, 0, 2), buttons[i][2], GoalFont.Style.SMALL_SILVER)
 
 
@@ -126,10 +126,10 @@ func _last_result() -> String:
 
 
 func _box(r: Rect2, fill: Color, hi: Color, lo: Color) -> void:
-	draw_rect(r.grow(1), lo)
-	draw_rect(Rect2(r.position - Vector2(1, 1), Vector2(r.size.x + 1, 1)), hi)
-	draw_rect(Rect2(r.position - Vector2(1, 1), Vector2(1, r.size.y + 1)), hi)
-	draw_rect(r, fill)
+	fill_rect(r.grow(1), lo)
+	fill_rect(Rect2(r.position - Vector2(1, 1), Vector2(r.size.x + 1, 1)), hi)
+	fill_rect(Rect2(r.position - Vector2(1, 1), Vector2(1, r.size.y + 1)), hi)
+	fill_rect(r, fill)
 
 
 func _gui_input(event: InputEvent) -> void:

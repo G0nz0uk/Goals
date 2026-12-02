@@ -23,6 +23,9 @@ if ($smoke -match 'SCRIPT ERROR') { Write-Output "FAIL match smoke:`n$smoke"; $c
 # Replay smoke test: replay 50 ticks at quarter speed, then carry on.
 $replay = & $Godot --headless --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=60 --replay-at=50 2>&1 | Out-String
 if ($replay -match 'SCRIPT ERROR') { Write-Output "FAIL replay smoke:`n$replay"; $code = 1 } else { Write-Output 'replay smoke: OK' }
+# Penalty shoot-out in the match view: kicks alternate and it ends at full time.
+$so = & $Godot --headless --fixed-fps 50 --quit-after 30000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=8000 --test-shootout 2>&1 | Out-String
+if ($so -match 'SCRIPT ERROR' -or $so -notmatch 'PENALTY 1 COMPUTER' -or $so -notmatch 'FULL TIME') { Write-Output "FAIL shoot-out:`n$so"; $code = 1 } else { Write-Output 'shoot-out: played to full time' }
 # Full 2*1 match at fixed 50 fps (runs as fast as possible): the original clock must reach half
 # time and full time at 3000 updates each, and a test shot at the top goal must score.
 $full = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=20000 --length=0 --test-shot=40 2>&1 | Out-String

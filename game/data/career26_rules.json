@@ -1,0 +1,43 @@
+{
+	"about": "v2 career 2026/27: the rules a season needs beyond the pack's CSVs (docs/CAREER_2026_PLAN.md). Season-specific; copied into each career and editable there. 'status' says how each was checked: verified (governing body or 2+ sources), reported (secondary), assumed (v2).",
+	"tie_breaks": {
+		"Premier League": {"order": ["points", "goal_difference", "goals_scored", "head_to_head_points", "head_to_head_away_goals", "playoff"], "status": "verified (Premier League 2025/26 FAQ; no 2026/27 change found)"},
+		"National League": {"order": ["points", "goal_difference", "goals_scored", "wins", "head_to_head_points"], "status": "reported (2026-27 National League table notes)"},
+		"default": {"order": ["points", "goal_difference", "goals_scored", "head_to_head_points", "head_to_head_goal_difference"], "status": "assumed (EFL regulations not checked)"}
+	},
+	"playoffs": {
+		"Championship": {"status": "verified format (EFL, 5 Mar 2026); semi-final pairing assumed", "stages": [
+			{"name": "ELIMINATORS", "enter": [5, 6, 7, 8], "legs": 1, "home": "higher", "settle": "extra_time_penalties"},
+			{"name": "SEMI-FINALS", "enter": [3, 4], "legs": 2, "home": "lower_first", "settle": "extra_time_penalties"},
+			{"name": "FINAL", "enter": [], "legs": 1, "home": "neutral", "settle": "extra_time_penalties"}
+		]},
+		"League One": {"status": "reported (unchanged)", "stages": [
+			{"name": "SEMI-FINALS", "enter": [3, 4, 5, 6], "legs": 2, "home": "lower_first", "settle": "extra_time_penalties"},
+			{"name": "FINAL", "enter": [], "legs": 1, "home": "neutral", "settle": "extra_time_penalties"}
+		]},
+		"League Two": {"status": "reported (unchanged)", "stages": [
+			{"name": "SEMI-FINALS", "enter": [4, 5, 6, 7], "legs": 2, "home": "lower_first", "settle": "extra_time_penalties"},
+			{"name": "FINAL", "enter": [], "legs": 1, "home": "neutral", "settle": "extra_time_penalties"}
+		]},
+		"National League": {"status": "verified positions (2026-27 table); single matches reported", "stages": [
+			{"name": "QUARTER-FINALS", "enter": [4, 5, 6, 7], "legs": 1, "home": "higher", "settle": "extra_time_penalties"},
+			{"name": "SEMI-FINALS", "enter": [2, 3], "legs": 1, "home": "higher", "settle": "extra_time_penalties"},
+			{"name": "FINAL", "enter": [], "legs": 1, "home": "neutral", "settle": "extra_time_penalties"}
+		]}
+	},
+	"feeder": {"divisions": ["National League"], "placeholders": 0, "placeholder_tier": 6, "status": "owner, 1 Dec: 'skip national leagues': the National League isn't played; its clubs are a pool that League Two's relegated join and its promoted come from (at random), and they enter the FA Cup"},
+	"cups": {
+		"FA": {"name": "FA CUP", "status": "reported (no replays in 2026/27); from Round 1 as the National League isn't played (the real Round 1 has 32 non-league qualifiers; the pool gives 24, so 8 byes)", "start_round": "Round 1", "feeder_entrants": 32,
+			"entry": {"Round 1": [3, 4, "feeder"], "Round 3": [1, 2]},
+			"settle": {"default": "extra_time_penalties"}},
+		"EFL": {"name": "EFL CUP", "status": "reported (penalties after 90 minutes to the quarter-finals; semi-finals two legs, extra time after the second; final extra time)",
+			"entry": {"Round 1": [2, 3, 4], "Round 2": ["premier_non_european"], "Round 3": ["european"]},
+			"settle": {"default": "penalties", "Semi-final": "aggregate_extra_time_penalties", "Final": "extra_time_penalties"}},
+		"CS": {"name": "COMMUNITY SHIELD", "status": "long-standing (champions v FA Cup winners, runners-up if the same)", "settle": {"default": "penalties"}}
+	},
+	"european_places": {"count": 7, "status": "assumed: the top seven of the Premier League (by last season's table; the first season by squad strength)"},
+	"calendar": {"status": "assumed: league match days spread over August-May; cup rounds on these match days", "league_matchdays": 46,
+		"cup_rounds": {"FA": {"Qualifying 4": 9, "Round 1": 14, "Round 2": 18, "Round 3": 24, "Round 4": 29, "Round 5": 33, "Quarter-final": 38, "Semi-final": 41, "Final": 47},
+			"EFL": {"Preliminary": 1, "Round 1": 2, "Round 2": 5, "Round 3": 8, "Round 4": 12, "Quarter-final": 17, "Semi-final": 23, "Final": 31},
+			"CS": {"Final": 0}}}
+}

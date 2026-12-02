@@ -63,6 +63,22 @@ var ball_velocity: Vector2:
 	set(value): ball_motion.velocity_fixed = Vector2i(roundi(value.x * STEP * 65536.0), roundi(value.y * STEP * 65536.0))
 var facing := Vector2.DOWN
 var frame := 0
+## The original Options screen's COMPUTER LEVEL and KEEPER LEVEL (options.men buttons 110-112 and
+## 40-42: Hard, Medium, Easy = 0, 1, 2), turned into play as the original does when a single
+## match starts: difficulty A5-$2db6 = computer level x 25 ($df5a), the computer's waits and
+## chasing (OutfieldTeam.difficulty); keeper bias A5-$2db4 = -(keeper level - 1) x 15 ($c32e),
+## added to the time since the kick in both keepers' shot judgement ($19ffc). Medium (25, 0) is
+## what the captures had. A league match uses the league's saved copy of the computer level.
+var computer_difficulty := 25
+var keeper_bias := 0
+
+
+## Sets both levels from the Options values (0 hard, 1 medium, 2 easy).
+func set_levels(computer_level: int, keeper_level: int) -> void:
+	computer_difficulty = clampi(computer_level, 0, 2) * 25
+	keeper_bias = -(clampi(keeper_level, 0, 2) - 1) * 15
+	if opponents:
+		opponents.difficulty = computer_difficulty
 var trapped := false
 var was_fire := false
 var pose := 4
@@ -99,6 +115,7 @@ func _init(include_opponents: bool = false) -> void:
 func reset() -> void:
 	sample = OriginalAssets.json("res://assets/original/tactics/sample-team.json")
 	opponents = OutfieldTeam.new(OriginalAssets.json("res://assets/original/tactics/away-tactic.json").roles,OriginalAssets.json("res://assets/original/tactics/sample-team-away.json"))
+	opponents.difficulty = computer_difficulty
 	opponent_events.clear()
 	automatic_aftertouch = false
 	automatic_aftertouch_direction = -1
@@ -114,6 +131,8 @@ func reset() -> void:
 	pursuit_states.clear()
 	receive_timer = 0
 	opposing_keeper = KeeperActor.new(0)
+	keeper_attributes(opposing_keeper, 1)
+	keeper_attributes(v2_keeper, 0)
 	last_touch_side = 1
 	last_kick_frame = -25
 	keeper_events.clear()
@@ -144,6 +163,17 @@ func reset() -> void:
 	pose = 4
 	contact_cooldown = 0
 	raised_contact_timer = 0
+
+## Each keeper with his own team's keeping ($18c: the save roll $1a02a and the crossing error
+## $19fd0) and top speed ($17c), not the captured Aberdeen keeper's 90 and 245 (v2 fix, 2 Dec:
+## both keepers had played the same). side 0: the home keeper (v2_keeper), 1: the opponents'.
+func keeper_attributes(keeper: KeeperActor, side: int) -> void:
+	var s: Dictionary = sample if side == 0 else (opponents.sample if opponents else {})
+	if s.get("keeping_skills", []).size() > 0:
+		keeper.skill = int(s.keeping_skills[0])
+	if s.get("maximum_speeds", []).size() > 0:
+		keeper.movement.maximum_speed = int(s.maximum_speeds[0])
+
 
 func set_practice_mode(enabled: bool) -> void:
 	if practice_mode == enabled: return
@@ -299,7 +329,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 	keeper_events = []
 	if not practice_mode:
 		keeper_events = opposing_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
-			"last_touch_side":last_touch_side,"opponent_owner":has_ball},shooting)
+			"last_touch_side":last_touch_side,"opponent_owner":has_ball,"keeper_clock_bias":keeper_bias},shooting)
 	if "contact" in keeper_events or "clearance" in keeper_events:
 		last_touch_side = 0
 		has_ball = false
@@ -314,7 +344,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 	# original side-generic routine; side 1 defends the bottom goal. Off unless v2 sets the flag.
 	if v2_home_keeper and not practice_mode:
 		var home_events: Array = v2_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
-			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0},shooting)
+			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0,"keeper_clock_bias":keeper_bias},shooting)
 		if "contact" in home_events or "clearance" in home_events or "caught" in home_events:
 			last_touch_side = 1
 			has_ball = false

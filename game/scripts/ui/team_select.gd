@@ -3,12 +3,14 @@ extends Control
 
 signal back
 
-const FILES := [
+const DISK_FILES := [
 	["english.tms", "English League"], ["scotland.tms", "Scottish League"],
 	["european.tms", "European Clubs"], ["national.tms", "National Teams"],
 	["france.tms", "France"], ["german.tms", "Germany"], ["italy.tms", "Italy"],
 	["spain.tms", "Spain"],
 ]
+## The disk's team files, then the 2026/27 lists (C26Teams) once imported.
+var FILES: Array = Teams.all_files(DISK_FILES)
 
 var _pal: Array
 var _icons: Array = []

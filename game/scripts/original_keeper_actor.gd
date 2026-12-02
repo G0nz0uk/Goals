@@ -105,8 +105,27 @@ func _drift() -> void:
 	movement.fixed_position.x = int(result.position)
 	lateral = int(result.lateral)
 
+## v2 option match/keeper_tips (owner, 29 Nov: now and then a diving save should push the ball
+## round the post for a corner instead of always catching it). Not in the original, whose
+## catch ($1a02a, Kernel.catch_ball) either holds the ball or, failing, halves its speed and
+## knocks it back out (skill / 110) or lets it carry on, with a random sideways spread.
+## With tip_chance above 0, a diving catch of a hard (TIP_SPEED px per update or more), wide
+## (TIP_WIDE px or more from the goal's middle) shot is turned into a tip, tip_chance % of the
+## time: the ball goes on towards the goal line, slowed, and out past the post on its own side
+## (TIP_PAST), so the keeper's touch gives a corner. The extra random number is only drawn when
+## the option is on, so with it off every save is the original's. All the values are v2's
+## choices. Static: keepers are made afresh at restarts.
+static var tip_chance := 0
+const TIP_SPEED := 4.0
+const TIP_WIDE := 20
+const TIP_PAST := [396, 516]     # outside the posts' frame (x 404-508, OriginalBallBoundaries)
+const TIP_CENTRE := 456
+
 func _try_catch(ball: OriginalBallMotion, random) -> bool:
 	var result := Kernel.catch_ball(ball.position_fixed,ball.velocity_fixed,ball.vertical_velocity_fixed,_pixels().x,skill,cooldown,random)
+	if result.caught and _tip_shot(ball) and random.next_word() % 100 < tip_chance:
+		result = _tip(ball)
+		events.append("tipped")
 	events.append("contact")
 	ball.velocity_fixed = result.velocity
 	ball.vertical_velocity_fixed = int(result.vertical_velocity)
@@ -117,6 +136,31 @@ func _try_catch(ball: OriginalBallMotion, random) -> bool:
 		if catch_callback.is_valid(): catch_callback.call()
 	elif int(result.save_count) > 0: events.append("deflected")
 	return bool(result.caught)
+
+## A diving save at a hard, wide shot (see tip_chance).
+func _tip_shot(ball: OriginalBallMotion) -> bool:
+	if tip_chance <= 0 or mode != "save" or not save_kind in ["high_diving", "low_diving"]:
+		return false
+	var v := Vector2(ball.velocity_fixed) / 65536.0
+	return v.length() >= TIP_SPEED and absi((ball.position_fixed.x >> 16) - TIP_CENTRE) >= TIP_WIDE
+
+
+## The tip: on towards the goal line at half speed (at least 1.5 px per update), and across fast
+## enough to cross it past the post on the ball's side, a little lift as the original's
+## deflections have. Not caught; cooldown 15 as the original's deflection, so the diving keeper
+## doesn't take it again.
+func _tip(ball: OriginalBallMotion) -> Dictionary:
+	var p := Vector2(ball.position_fixed) / 65536.0
+	var v := Vector2(ball.velocity_fixed) / 65536.0
+	var line := 0.0 if side == 0 else 1391.0
+	var vy := signf(line - p.y) * maxf(absf(v.y) * 0.5, 1.5)
+	var updates := maxf(absf(line - p.y) / absf(vy), 1.0)
+	var out := 1 if p.x >= TIP_CENTRE else 0
+	var vx := (float(TIP_PAST[out]) - p.x) / updates
+	vx = maxf(vx, 1.0) if out == 1 else minf(vx, -1.0)
+	return {"caught": false, "velocity": Vector2i(int(vx * 65536.0), int(vy * 65536.0)),
+		"vertical_velocity": ball.vertical_velocity_fixed + 30000, "cooldown": 15, "save_count": 1}
+
 
 func _clear(ball: OriginalBallMotion, random) -> void:
 	var result := Kernel.clearance(_pixels(),movement.speed_fixed,1415 if side == 0 else -24,random)

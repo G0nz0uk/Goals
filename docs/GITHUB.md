@@ -227,6 +227,17 @@ gh repo view G0nz0uk/Goal-Port --json visibility
   without cleaning its history.
 
 
+## Staging everything except one folder
+
+```
+git add -A -- . ":!.claude"
+```
+
+- Stages every change like `git add -A`, but leaves out the `.claude` folder (Claude Code's own
+  local settings, which don't belong in the project). `":!folder"` means "not this folder".
+- Check with `git status` before committing: the leftover folder shows as untracked.
+
+
 ## Undoing things
 
 | Situation | Command |

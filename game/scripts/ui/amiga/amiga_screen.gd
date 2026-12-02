@@ -56,7 +56,7 @@ func _ready() -> void:
 		_pointer = SIZE / 2.0
 	# The pointer replaces the system cursor while any original screen is showing.
 	_screens_shown += 1
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if modern() else Input.MOUSE_MODE_HIDDEN
 	tree_exiting.connect(func() -> void:
 		_screens_shown -= 1
 		if _screens_shown <= 0:
@@ -151,8 +151,8 @@ func _move_pointer(p: Vector2) -> void:
 
 
 func _draw_pointer() -> void:
-	if _pointer_atlas == null:
-		return
+	if _pointer_atlas == null or (modern() and _pointer_by_mouse):
+		return  # the modern style uses the normal cursor; the ball shows for keys and pad
 	var frame := ((_roll.x & 6) << 1) | ((_roll.y & 6) >> 1)
 	draw_texture_rect_region(_pointer_atlas, Rect2(_pointer.floor() + POINTER_OFFSET, Vector2(16, 16)), Rect2(frame * 16, 0, 16, 16))
 
@@ -170,7 +170,10 @@ func to_amiga(p: Vector2) -> Vector2:
 
 func _draw() -> void:
 	_layout()
-	draw_rect(Rect2(Vector2.ZERO, size), backdrop)
+	if modern() and backdrop.a >= 1.0:
+		ModernStyle.page(self, size)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), backdrop)
 	draw_set_transform(origin, 0.0, Vector2(k, k))
 	draw_screen()
 	draw_set_transform(origin, 0.0, Vector2(k, k))
@@ -185,6 +188,9 @@ func draw_screen() -> void:
 
 ## A bevelled panel: light top/left, dark bottom/right, as the original draws them.
 func panel(r: Rect2, fill: Color, bevel := 1.0) -> void:
+	if modern():
+		ModernStyle.box(self, r, modern_colour(fill), 4.0, ModernStyle.CARD_EDGE, 0.5)
+		return
 	draw_rect(r, fill)
 	draw_rect(Rect2(r.position, Vector2(r.size.x, bevel)), LIGHT)
 	draw_rect(Rect2(r.position, Vector2(bevel, r.size.y)), LIGHT)
@@ -195,6 +201,11 @@ func panel(r: Rect2, fill: Color, bevel := 1.0) -> void:
 ## A button as in the main menu: 2-pixel bevels around the face and a dark drop shadow.
 ## `face` is the measured face rectangle; pressed buttons swap the bevel colours.
 func button(face: Rect2, pressed := false, fill := FACE) -> void:
+	if modern():
+		var f := face.grow(1)
+		ModernStyle.box(self, f, ModernStyle.ACCENT if pressed else modern_colour(fill).lightened(0.12), 3.0,
+			Color(1, 1, 1, 0.14), 0.5)
+		return
 	var outer := face.grow(2)
 	draw_rect(Rect2(outer.position + Vector2(2, 2), outer.size), DARK)  # shadow
 	draw_rect(outer, BLACK)
@@ -212,6 +223,9 @@ func button(face: Rect2, pressed := false, fill := FACE) -> void:
 ## Text in an original font, centred in `r` (lines split on \n), at the font's own size.
 ## `right` aligns each line to the right edge of `r` instead, `left` to the left edge.
 func label(r: Rect2, text: String, style := GoalFont.Style.BIG_ORANGE, colour := Color.WHITE, right := false, left := false) -> void:
+	if modern():
+		_modern_label(r, text, style, colour, right, left)
+		return
 	var font := GoalFont.get_font(style)
 	var h := 10 if style >= GoalFont.Style.BIG_SILVER else 8
 	var lines := text.split("\n")
@@ -239,3 +253,99 @@ func fit_lines(text: String, width: float, style := GoalFont.Style.BIG_ORANGE) -
 	var words := text.split(" ")
 	var half := words.size() / 2.0
 	return " ".join(words.slice(0, ceili(half))) + "\n" + " ".join(words.slice(ceili(half)))
+
+
+
+# ---- the modern style (ModernStyle; Settings display/menu_style) ----
+## The same screens and layouts, drawn the modern way: the page behind, sharp text at the
+## window's resolution, flat rounded boxes in the modern colours, no bevels, the normal cursor.
+
+static func modern() -> bool:
+	return str(Settings.get_value("display", "menu_style")) != "original"
+
+
+## Screens draw their boxes with fill_rect() rather than draw_rect(): the original colours as
+## they are, or in the modern style mapped onto its palette, with rounded corners, and the
+## original's one- to three-pixel bevel lines left out.
+func fill_rect(r: Rect2, c: Color) -> void:
+	if not modern():
+		draw_rect(r, c)
+		return
+	if minf(r.size.x, r.size.y) <= 3.0 and maxf(r.size.x, r.size.y) > 6.0:
+		return  # a bevel or edge line
+	ModernStyle.box(self, r, modern_colour(c), 2.0 if minf(r.size.x, r.size.y) >= 6.0 else 0.0)
+
+
+## An original colour in the modern palette, by its family (blue panels, green headings and
+## buttons, grey rows, black fields), a little lighter where the original's was lighter (hover
+## and highlighted boxes stay lighter); warm colours (orange, red, magenta, kits) kept.
+static func modern_colour(c: Color) -> Color:
+	if c.a < 1.0:
+		return c
+	var lum := c.get_luminance()
+	if lum < 0.06:
+		return Color8(0x07, 0x10, 0x0c)
+	if c.r > 0.45 and c.b > 0.25 and c.g < 0.3:
+		return ModernStyle.ACCENT.darkened(0.55).lightened(clampf(lum - 0.25, 0.0, 0.1))  # the original's magenta fields
+	if c.r > c.b + 0.15 or (c.r > 0.5 and c.g < 0.3):
+		return c
+	var base: Color
+	if c.s < 0.18:
+		base = Color8(0x1c, 0x2c, 0x24) if lum < 0.45 else Color8(0x34, 0x48, 0x3e)
+	elif c.g >= c.b and c.g >= c.r:
+		base = Color8(0x24, 0x4c, 0x34) if lum < 0.35 else Color8(0x33, 0x66, 0x47)
+	else:
+		base = Color8(0x0c, 0x1c, 0x15) if lum < 0.2 else Color8(0x12, 0x27, 0x1d)
+	return base.lightened(clampf((lum - 0.3) * 0.25, 0.0, 0.12)) if lum > 0.3 else base
+
+
+## The original font's arrow glyphs: up, down, left, right.
+const ARROWS := {"#": 0, "$": 1, "%": 2, "&": 3}
+
+
+func _modern_label(r: Rect2, text: String, style: int, colour: Color, right: bool, left: bool) -> void:
+	var big := style >= GoalFont.Style.BIG_SILVER
+	var silver := style == GoalFont.Style.BIG_SILVER or style == GoalFont.Style.SMALL_SILVER
+	var tint := Color8(0xa8, 0xba, 0xb1) if silver else ModernStyle.TEXT * colour  # silver: the quieter text
+	var px := (8.6 if big else 7.0) * k
+	var f := ModernStyle.font()
+	var lines := text.split("\n")
+	var line_h := (11.0 if big else 9.0) * k
+	var box := Rect2(origin + r.position * k, r.size * k)
+	var y0 := box.position.y + (box.size.y - lines.size() * line_h) / 2.0
+	draw_set_transform(Vector2.ZERO)
+	for li in lines.size():
+		var line: String = lines[li]
+		var size := int(px)
+		var w := _modern_width(line, size, f)
+		while w > box.size.x - 2 * k and size > 6:
+			size -= 1
+			w = _modern_width(line, size, f)
+		var x := box.end.x - w if right else (box.position.x if left else box.get_center().x - w / 2.0)
+		var asc := f.get_ascent(size)
+		var base_y := y0 + li * line_h + (line_h - (asc + f.get_descent(size))) / 2.0 + asc
+		for ch in line:
+			if ARROWS.has(ch):
+				_modern_arrow(Vector2(x + size * 0.4, base_y - asc * 0.35), size * 0.3, int(ARROWS[ch]), tint)
+				x += size * 0.8
+			else:
+				draw_string(f, Vector2(x, base_y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, tint)
+				x += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	draw_set_transform(origin, 0.0, Vector2(k, k))
+
+
+func _modern_width(line: String, size: int, f: Font) -> float:
+	var w := 0.0
+	for ch in line:
+		w += size * 0.8 if ARROWS.has(ch) else f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return w
+
+
+func _modern_arrow(c: Vector2, h: float, dir: int, col: Color) -> void:
+	var pts: PackedVector2Array
+	match dir:
+		0: pts = PackedVector2Array([c + Vector2(0, -h), c + Vector2(h, h * 0.7), c + Vector2(-h, h * 0.7)])
+		1: pts = PackedVector2Array([c + Vector2(0, h), c + Vector2(h, -h * 0.7), c + Vector2(-h, -h * 0.7)])
+		2: pts = PackedVector2Array([c + Vector2(-h, 0), c + Vector2(h * 0.7, -h), c + Vector2(h * 0.7, h)])
+		_: pts = PackedVector2Array([c + Vector2(h, 0), c + Vector2(-h * 0.7, -h), c + Vector2(-h * 0.7, h)])
+	draw_colored_polygon(pts, col)

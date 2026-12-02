@@ -8,10 +8,13 @@ extends AmigaScreen
 ## What each row does in v2:
 ##  - PITCH, DURATION, WIND, VIEW: v2's own settings (RANDOM pitch picks one per match).
 ##  - SCALE: AUTO = zoomed out for goal kicks and penalties (match_view.gd); ZOOMED IN / OUT set the zoom.
-##  - SCANNER: OFF hides the radar; AUTO and FIXED both show it (the original's difference
-##    isn't traced).
+##  - SCANNER: OFF hides the radar; AUTO moves it away from the ball at corners and throw-ins
+##    and back afterwards (traced, match_view.gd _radar_at); FIXED leaves it in its corner.
 ##  - REFEREE: RANDOM or one of the sixteen (cycles; the match screen starts with it).
-##  - KEEPER LEVEL, COMPUTER LEVEL, SINGLE MATCH, REPLAYS: kept, not used by v2 yet.
+##  - KEEPER LEVEL, COMPUTER LEVEL: used in play as the original does (GoalSimulation.set_levels).
+##  - SINGLE MATCH: NORMAL, EXTRA TIME, PENALTIES (extra time, then a shoot-out), as the
+##    original (MatchFlow.extra); single matches only.
+##  - REPLAYS: AUTO shows each goal's replay, AUTO+SAVE also saves it, OFF none.
 ##    This SR build shows HARD / MEDIUM / EASY for the computer level too (text.eng also has
 ##    NOVICE ... ACE).
 ##  - CROWD FX: turns v2's crowd atmosphere on and off (scripts/audio/crowd_atmosphere.gd).
@@ -109,10 +112,10 @@ func _choices(row: int) -> Array:
 
 
 func draw_screen() -> void:
-	draw_rect(PANEL_R, BLUE_HI)
-	draw_rect(PANEL_R.grow(-1), BLUE)
-	draw_rect(Rect2(10, 32, 301, 15), SHADE)
-	draw_rect(TITLE_R, BLUE)
+	fill_rect(PANEL_R, BLUE_HI)
+	fill_rect(PANEL_R.grow(-1), BLUE)
+	fill_rect(Rect2(10, 32, 301, 15), SHADE)
+	fill_rect(TITLE_R, BLUE)
 	label(Rect2(12, 33, 297, 12), _w(0, "GOAL! OPTIONS"))
 	for row in ROWS.size():
 		var r: Array = ROWS[row]
@@ -136,8 +139,8 @@ func draw_screen() -> void:
 				chosen = current == r[3][i]
 			label(face.grow_individual(0, 0, 0, 3), text, GoalFont.Style.BIG_ORANGE if chosen else GoalFont.Style.BIG_SILVER,
 				Color.WHITE if chosen else UNSELECTED)
-	draw_rect(Rect2(10, 194, 301, 25), BLUE_HI)
-	draw_rect(Rect2(11, 195, 299, 23), BLUE)
+	fill_rect(Rect2(10, 194, 301, 25), BLUE_HI)
+	fill_rect(Rect2(11, 195, 299, 23), BLUE)
 	for i in BOTTOM.size():
 		var face: Rect2 = BOTTOM[i]
 		_bevel(face, GREEN.lightened(0.15) if _hover == Vector2i(ROWS.size(), i) else GREEN, GREEN_HI, BLACK, 2)
@@ -145,10 +148,10 @@ func draw_screen() -> void:
 
 
 func _bevel(r: Rect2, fill: Color, hi: Color, lo: Color, width := 1) -> void:
-	draw_rect(r.grow(1), lo)
-	draw_rect(Rect2(r.position - Vector2(1, 1), Vector2(r.size.x + 1, width)), hi)
-	draw_rect(Rect2(r.position - Vector2(1, 1), Vector2(width, r.size.y + 1)), hi)
-	draw_rect(r.grow_individual(-width + 1, -width + 1, 0, 0), fill)
+	fill_rect(r.grow(1), lo)
+	fill_rect(Rect2(r.position - Vector2(1, 1), Vector2(r.size.x + 1, width)), hi)
+	fill_rect(Rect2(r.position - Vector2(1, 1), Vector2(width, r.size.y + 1)), hi)
+	fill_rect(r.grow_individual(-width + 1, -width + 1, 0, 0), fill)
 
 
 func _hit(p: Vector2) -> Vector2i:

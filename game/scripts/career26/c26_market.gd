@@ -1,0 +1,256 @@
+class_name C26Market
+extends RefCounted
+## The 2026/27 career's transfer market and squad (owner, 2 Dec: "is there a transfer market in
+## career mode?" ... "do the other bits"). Not in the original Goal!: every rule here is v2's.
+##  - Values from the OpenSWOS price index (0-49): 25,000 x 1.2 ^ index, rounded (v2 scale:
+##    index 38 about 25 million, 49 about 190 million). Players without one (older imports) are
+##    valued from their skills.
+##  - Windows: summer (days 0-3, before the league's first rounds) and January (days 22-26).
+##  - Budget: a fifth of the club's squad value at the start; prize money at each season's end
+##    (season_income); fees in and out.
+##  - Buying: any player of another club in the career's divisions, at an asking price of his
+##    value x 1.5 if he's in his club's first eleven, else x 1.1. Squads: 16 to 30 players.
+##  - Selling: to a club in the same division with room (the lowest squad value takes him), at 90%
+##    of his value.
+##  - Squad: swapping two players swaps their shirts and formation roles, so the first eleven
+##    (shirts 1-11) is the player's to pick; the match uses it.
+## Changed squads are kept in the career (C26Career.squads, an overlay on the pack's squads.json).
+
+const MIN_SQUAD := 16
+const MAX_SQUAD := 30
+const WINDOWS := [[0, 3], [22, 26]]
+
+
+static func value_of_price(price: int) -> int:
+	return int(round(25000.0 * pow(1.2, clampi(price, 0, 49)) / 1000.0)) * 1000
+
+
+static func value(p: Dictionary) -> int:
+	if p.has("price"):
+		return value_of_price(int(p.price))
+	var total := 0
+	for k in 7:
+		total += int(p.skills[k])
+	return value_of_price(clampi(int((total / 7.0 - 100.0) / 2.0), 0, 49))
+
+
+## "£25.4M", "£850K".
+static func money(v: int) -> String:
+	if absi(v) >= 1000000:
+		return "£%.1fM" % (v / 1000000.0)
+	return "£%dK" % int(v / 1000)
+
+
+static func window_open(day: int) -> bool:
+	for w in WINDOWS:
+		if day >= int(w[0]) and day <= int(w[1]):
+			return true
+	return false
+
+
+## "OPEN UNTIL DAY 3" / "OPENS ON DAY 22" / "CLOSED UNTIL NEXT SEASON".
+static func window_text(day: int) -> String:
+	for w in WINDOWS:
+		if day >= int(w[0]) and day <= int(w[1]):
+			return "TRANSFER WINDOW OPEN UNTIL DAY %d" % int(w[1])
+	for w in WINDOWS:
+		if day < int(w[0]):
+			return "TRANSFER WINDOW OPENS ON DAY %d" % int(w[0])
+	return "TRANSFER WINDOW CLOSED UNTIL NEXT SEASON"
+
+
+## A club's squad as the career has it (its own changes, else the pack's).
+static func squad(c: C26Career, id: String) -> Dictionary:
+	if c.squads.has(id):
+		return c.squads[id]
+	return _pack_squads(c).get(id, {})
+
+
+static var _pack_cache := {}
+static var _pack_cache_id := ""
+static func _pack_squads(c: C26Career) -> Dictionary:
+	if _pack_cache_id != c.pack_id:
+		_pack_cache = C26Squads.load_squads(c.pack_id)
+		_pack_cache_id = c.pack_id
+	return _pack_cache
+
+
+## Every club's squad (the career's changes over the pack's), for the match.
+static func all_squads(c: C26Career) -> Dictionary:
+	var out := _pack_squads(c).duplicate()
+	for id in c.squads:
+		out[id] = c.squads[id]
+	return out
+
+
+static func _own(c: C26Career, id: String) -> Dictionary:
+	if not c.squads.has(id):
+		c.squads[id] = squad(c, id).duplicate(true)
+	return c.squads[id]
+
+
+static func squad_value(sq: Dictionary) -> int:
+	var v := 0
+	for p in sq.get("players", []):
+		v += value(p)
+	return v
+
+
+static func starting_budget(c: C26Career) -> int:
+	return int(squad_value(squad(c, c.club)) / 5000) * 1000
+
+
+static func asking(p: Dictionary) -> int:
+	var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
+	return int(value(p) * (1.5 if first else 1.1) / 1000) * 1000
+
+
+## Players for sale: [{club, index, player, asking}] from the career's played divisions,
+## position filter (-1 all, 0 G, 1 D, 2 M, 3 F), dearest first.
+static func for_sale(c: C26Career, position := -1, division := -1) -> Array:
+	var out := []
+	for di in c.season.s.divisions.size():
+		if division >= 0 and di != division:
+			continue
+		for id in c.season.s.divisions[di].teams:
+			if id == c.club:
+				continue
+			var sq := squad(c, id)
+			var players: Array = sq.get("players", [])
+			for i in players.size():
+				var p: Dictionary = players[i]
+				if position >= 0 and int(p.position) != position:
+					continue
+				out.append({"club": id, "index": i, "player": p, "asking": asking(p)})
+	out.sort_custom(func(a, b): return a.asking > b.asking)
+	return out
+
+
+## Buys a player. {ok, error}.
+static func buy(c: C26Career, club: String, index: int) -> Dictionary:
+	if not window_open(int(c.season.s.day)):
+		return {"ok": false, "error": "THE TRANSFER WINDOW IS CLOSED"}
+	var seller := _own(c, club)
+	var mine := _own(c, c.club)
+	if index < 0 or index >= seller.players.size():
+		return {"ok": false, "error": "NO SUCH PLAYER"}
+	var p: Dictionary = seller.players[index]
+	var fee := asking(p)
+	if fee > c.budget:
+		return {"ok": false, "error": "NOT ENOUGH MONEY (%s NEEDED)" % money(fee)}
+	if mine.players.size() >= MAX_SQUAD:
+		return {"ok": false, "error": "YOUR SQUAD IS FULL (%d)" % MAX_SQUAD}
+	if seller.players.size() <= MIN_SQUAD:
+		return {"ok": false, "error": "%s WON'T SELL: THEIR SQUAD IS TOO SMALL" % c.name_of(club)}
+	seller.players.remove_at(index)
+	_fill_gap(seller, p)
+	p = p.duplicate(true)
+	p.shirt = _free_shirt(mine)
+	p.role = 1 if int(p.position) == 0 else 0
+	mine.players.append(p)
+	c.budget -= fee
+	_restrength(c, club)
+	_restrength(c, c.club)
+	c.transfers.append({"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": club, "to": c.club, "fee": fee})
+	return {"ok": true, "error": "", "fee": fee, "name": p.name}
+
+
+## Sells one of the club's players. {ok, error, buyer, fee}.
+static func sell(c: C26Career, index: int) -> Dictionary:
+	if not window_open(int(c.season.s.day)):
+		return {"ok": false, "error": "THE TRANSFER WINDOW IS CLOSED"}
+	var mine := _own(c, c.club)
+	if mine.players.size() <= MIN_SQUAD:
+		return {"ok": false, "error": "YOUR SQUAD CAN'T GO BELOW %d" % MIN_SQUAD}
+	if index < 0 or index >= mine.players.size():
+		return {"ok": false, "error": "NO SUCH PLAYER"}
+	var di := c.division_index()
+	var buyer := ""
+	var lowest := 0x7fffffff
+	for id in (c.season.s.divisions[di].teams if di >= 0 else []):
+		if id == c.club:
+			continue
+		var sq := squad(c, id)
+		if sq.get("players", []).is_empty() or sq.players.size() >= MAX_SQUAD:
+			continue  # no squad (none imported) or full
+		var v := squad_value(sq)
+		if v < lowest:
+			lowest = v
+			buyer = id
+	if buyer == "":
+		return {"ok": false, "error": "NO CLUB HAS ROOM FOR HIM"}
+	var p: Dictionary = mine.players[index]
+	var fee := int(value(p) * 0.9 / 1000) * 1000
+	mine.players.remove_at(index)
+	_fill_gap(mine, p)
+	var theirs := _own(c, buyer)
+	p = p.duplicate(true)
+	p.shirt = _free_shirt(theirs)
+	p.role = 1 if int(p.position) == 0 else 0
+	theirs.players.append(p)
+	c.budget += fee
+	_restrength(c, buyer)
+	_restrength(c, c.club)
+	c.transfers.append({"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": c.club, "to": buyer, "fee": fee})
+	return {"ok": true, "error": "", "buyer": buyer, "fee": fee, "name": p.name}
+
+
+## Swaps two of the club's players' shirts and roles (the first eleven is shirts 1-11).
+static func swap(c: C26Career, i: int, j: int) -> void:
+	var mine := _own(c, c.club)
+	var a: Dictionary = mine.players[i]
+	var b: Dictionary = mine.players[j]
+	var s := int(a.shirt)
+	var r := int(a.role)
+	a.shirt = int(b.shirt)
+	a.role = int(b.role)
+	b.shirt = s
+	b.role = r
+	_restrength(c, c.club)
+
+
+## A player leaving a first-eleven place: the best substitute in the same position (else any)
+## takes his shirt and role, so the eleven stays whole.
+static func _fill_gap(sq: Dictionary, gone: Dictionary) -> void:
+	var shirt := int(gone.shirt)
+	if shirt < 1 or shirt > 11:
+		return
+	var best := -1
+	var best_v := -1
+	for k in sq.players.size():
+		var q: Dictionary = sq.players[k]
+		if int(q.shirt) >= 1 and int(q.shirt) <= 11:
+			continue
+		var v := value(q) + (100000000 if int(q.position) == int(gone.position) else 0)
+		if v > best_v:
+			best_v = v
+			best = k
+	if best >= 0:
+		sq.players[best].shirt = shirt
+		sq.players[best].role = int(gone.role)
+
+
+static func _free_shirt(sq: Dictionary) -> int:
+	var used := {}
+	for q in sq.players:
+		used[int(q.shirt)] = true
+	var s := 12
+	while used.has(s):
+		s += 1
+	return s
+
+
+static func _restrength(c: C26Career, id: String) -> void:
+	var sq := squad(c, id)
+	if not sq.is_empty():
+		c.strength[id] = 100.0 * pow(C26Squads.strength(sq) / C26Career.SQUAD_MID, C26Career.SQUAD_POWER)
+
+
+## Prize money for a finished season: by division and place (v2 figures): Premier League
+## 20 million + 2 million a place above the bottom; Championship 8 + 0.5; League One 3 + 0.2;
+## League Two 1.5 + 0.1 (millions).
+static func season_income(tier: int, position: int, clubs: int) -> int:
+	var base: Array = [20000000, 8000000, 3000000, 1500000]
+	var step: Array = [2000000, 500000, 200000, 100000]
+	var t := clampi(tier - 1, 0, 3)
+	return int(base[t]) + int(step[t]) * maxi(clubs - position, 0)

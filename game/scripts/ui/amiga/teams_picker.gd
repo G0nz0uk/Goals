@@ -19,7 +19,7 @@ const TEAM := Color8(0xaa, 0x22, 0x66)       # $A26
 const BLUE := Color8(0x44, 0x55, 0x88)       # $458 button face
 const COLS := [12.0, 113.0, 213.0]
 const ROWS := [64.0, 75.0, 86.0, 98.0, 110.0, 121.0, 132.0, 144.0, 155.0, 167.0, 178.0]
-const FILES := [
+const DISK_FILES := [
 	["european.tms", "EUROPEAN CLUBS"], ["english.tms", "ENGLISH LEAGUE"], ["scotland.tms", "SCOTTISH LEAGUE"],
 	["national.tms", "NATIONAL TEAMS"], ["france.tms", "FRANCE"], ["german.tms", "GERMANY"],
 	["italy.tms", "ITALY"], ["spain.tms", "SPAIN"],
@@ -30,6 +30,8 @@ const DONE := Rect2(246, 199, 56, 12)
 const PREV := Rect2(14, 50, 14, 9)
 const NEXT := Rect2(293, 50, 14, 9)
 
+## The disk's team files, then the 2026/27 lists (C26Teams) once imported.
+var FILES: Array = Teams.all_files(DISK_FILES, true)
 var subtitle := "SINGLE MATCH"
 var file_index := 0
 var _teams: Array = []
@@ -76,8 +78,8 @@ func _slot(i: int) -> Rect2:
 func draw_screen() -> void:
 	panel(Rect2(10, 32, 302, 190), PANEL_C)
 	label(Rect2(13, 35, 297, 11), "THE TEAMS", GoalFont.Style.BIG_SILVER, Color(0.55, 1.0, 0.45))
-	draw_rect(Rect2(11, 48, 300, 1), BAR_HI)
-	draw_rect(Rect2(12, 49, 299, 11), BAR)
+	fill_rect(Rect2(11, 48, 300, 1), BAR_HI)
+	fill_rect(Rect2(12, 49, 299, 11), BAR)
 	label(Rect2(30, 49, 262, 11), FILES[file_index][1] if file_index != _home_file else subtitle, GoalFont.Style.BIG_SILVER)
 	label(PREV, "<", GoalFont.Style.BIG_SILVER)
 	label(NEXT, ">", GoalFont.Style.BIG_SILVER)
@@ -92,7 +94,7 @@ func draw_screen() -> void:
 			label(face, _teams[i].name.to_upper(), GoalFont.Style.SMALL_SILVER, Color(0.5, 1.0, 0.4))
 			label(tick.grow_individual(0, 0, 0, 2), mark, GoalFont.Style.SMALL_SILVER)
 		elif i == _selected and want == 0:
-			draw_rect(tick.grow(-2), Color(1, 0.85, 0.3))
+			fill_rect(tick.grow(-2), Color(1, 0.85, 0.3))
 	panel(Rect2(14, 196, 295, 22), PANEL_C)
 	button(CANCEL, false, BLUE)
 	label(CANCEL, "CANCEL", GoalFont.Style.BIG_SILVER)

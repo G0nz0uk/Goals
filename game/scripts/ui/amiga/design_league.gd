@@ -53,9 +53,9 @@ func draw_screen() -> void:
 	label(Rect2(18, 36, 284, 14), _w(0, "DESIGN LEAGUE"))
 	_raised(Rect2(17, 53, 287, 29), FIELD)
 	label(Rect2(17, 53, 287, 11), _w(1, "LEAGUE NAME"), GoalFont.Style.BIG_SILVER)
-	draw_rect(NAME_R.grow(1), BLACK)
-	draw_rect(NAME_R, MAGENTA.lightened(0.15) if _hover == "name" else MAGENTA)
-	draw_rect(Rect2(NAME_R.position.x - 1, NAME_R.end.y, NAME_R.size.x + 1, 1), PINK)
+	fill_rect(NAME_R.grow(1), BLACK)
+	fill_rect(NAME_R, MAGENTA.lightened(0.15) if _hover == "name" else MAGENTA)
+	fill_rect(Rect2(NAME_R.position.x - 1, NAME_R.end.y, NAME_R.size.x + 1, 1), PINK)
 	label(NAME_R.grow_individual(0, 0, 0, 2), settings.name + ("_" if _typing else ""))
 	var rows := _rows()
 	for i in rows.size():
@@ -63,8 +63,8 @@ func draw_screen() -> void:
 		_raised(Rect2(18, y, 151, 16), FIELD)
 		label(Rect2(18, y, 151, 17), _w(rows[i][0], String(rows[i][1]).to_upper()), GoalFont.Style.BIG_SILVER)
 		_arrow(Rect2(177, y + 1, 19, 12), "left%d" % i, "<")
-		draw_rect(Rect2(201, y, 75, 14), BLACK)
-		draw_rect(Rect2(202, y + 1, 74, 13), MAGENTA)
+		fill_rect(Rect2(201, y, 75, 14), BLACK)
+		fill_rect(Rect2(202, y + 1, 74, 13), MAGENTA)
 		var key: String = rows[i][1]
 		var v: int = settings[key]
 		label(Rect2(202, y + 1, 74, 14), _levels[v] if key.ends_with("level") else str(v))
@@ -79,17 +79,17 @@ func draw_screen() -> void:
 
 func _arrow(face: Rect2, id: String, text: String) -> void:
 	button(face, false, FIELD.lightened(0.15) if _hover == id else FIELD)
-	draw_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 4, 2)), FIELD_HI)
+	fill_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 4, 2)), FIELD_HI)
 	if text != "":
 		label(face.grow_individual(0, 0, 0, 2), text, GoalFont.Style.BIG_SILVER)
 
 
 func _raised(r: Rect2, fill: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), EDGE)
-	draw_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), EDGE)
-	draw_rect(r, fill)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), EDGE)
+	fill_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), EDGE)
+	fill_rect(r, fill)
 
 
 func _areas() -> Array:

@@ -80,15 +80,15 @@ func draw_screen() -> void:
 		var name_box := Rect2(r.position.x + 36, r.position.y + 4, r.size.x - 40, 12)
 		label(name_box, t.name.to_upper() if t else "", GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
 		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 40, 10), _tactics[side], GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
-		draw_rect(Rect2(r.position.x + 4, r.position.y + 29, r.size.x - 8, 1), DARK)
-		draw_rect(Rect2(r.position.x + 4, r.position.y + 30, r.size.x - 8, 1), LIGHT)
+		fill_rect(Rect2(r.position.x + 4, r.position.y + 29, r.size.x - 8, 1), DARK)
+		fill_rect(Rect2(r.position.x + 4, r.position.y + 30, r.size.x - 8, 1), LIGHT)
 		if t == null:
 			continue
 		var xi := t.lineup()
 		for i in xi.size():
 			var y := r.position.y + 34 + i * 16
 			if i % 2 == 1:
-				draw_rect(Rect2(r.position.x + 3, y - 1, r.size.x - 6, 15), Color(0, 0, 0, 0.12))
+				fill_rect(Rect2(r.position.x + 3, y - 1, r.size.x - 6, 15), Color(0, 0, 0, 0.12))
 			label(Rect2(r.position.x + 4, y, 18, 13), str(xi[i].shirt), GoalFont.Style.BIG_ORANGE, Color.WHITE, true)
 			label(Rect2(r.position.x + 28, y, r.size.x - 32, 13), xi[i].name.to_upper(), GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
 	label(Rect2(150, 8, 20, 30), "V", GoalFont.Style.BIG_ORANGE)

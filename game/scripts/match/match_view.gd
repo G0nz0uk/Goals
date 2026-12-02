@@ -165,6 +165,14 @@ func _ready() -> void:
 		for key in ["keeper", "keeperwb"]:
 			if tex[key]:
 				tex[key] = ImageTexture.create_from_image(Looks.gloves(tex[key].get_image(), Looks.KEEP_SKIN.get(key, [])))
+	if Settings.get_value("match", "keeper_kits") == "varied" or "--keeper-kits" in args:  # v2 option (Looks)
+		_keeper_kits()
+	# v2 kit shading (V2KitShade; screenshots: --kit-shading / --no-kit-shading).
+	if (Settings.get_value("match", "kit_shading") or "--kit-shading" in args) and not "--no-kit-shading" in args:
+		for key in ["s1a", "s1b", "s2a", "s2b"]:
+			if tex[key]:
+				var kit_mask := OriginalAssets.mask_sheet("res://assets/original/%s.png" % key)
+				tex[key] = ImageTexture.create_from_image(V2KitShade.shade(tex[key].get_image(), kit_mask))
 	varied_looks = bool(Settings.get_value("match", "varied_looks")) or "--varied-looks" in args
 	horizontal = Settings.get_value("match", "view") == "horizontal"
 	for arg in OS.get_cmdline_user_args():
@@ -225,7 +233,7 @@ func _ready() -> void:
 	crowd_sound = preload("res://scripts/audio/crowd_atmosphere.gd").new()
 	# The home supporters: the fixture's home side (a league or career match may have the
 	# human side away).
-	crowd_sound.home_side = 1 if OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0 else 0
+	crowd_sound.home_side = 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
 	add_child(crowd_sound)
 	# Toss: from the match screen, else random; --toss=0/1 fixes the winner, and scripted runs default to the
 	# computer winning (so the human side kicks off) to keep tests repeatable.
@@ -249,6 +257,13 @@ func _ready() -> void:
 		if arg.begins_with("--test-referee="):
 			flow.referee = Array(arg.get_slice("=", 1).split(",")).map(func(v): return int(v))
 	flow.ball_stops_at_stand = Settings.get_value("match", "ball_stops_at_stand") and _ground != null
+	flow.kickoff_aim_held = Settings.get_value("match", "kickoff_aim_held")
+	# The Options screen's COMPUTER LEVEL and KEEPER LEVEL, as the original turns them into play.
+	model.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
+	# v2 keeper tips: a third of the qualifying diving catches (v2's choice); --keeper-tips=N (%) for tests.
+	OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--keeper-tips="): OriginalKeeperActor.tip_chance = int(arg.get_slice("=", 1))
 	if flow.referee.size() == 4:
 		model.v2_slide.referee_threshold = int(flow.referee[0])
 	for side in 2:
@@ -257,11 +272,24 @@ func _ready() -> void:
 		flow.squads[side] = t.players.duplicate() if t else []
 		flow.on_pitch[side] = t.lineup().duplicate() if t else []
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
+	# Options SINGLE MATCH: normal, extra time, or extra time then penalties (MatchFlow.extra).
+	# Single matches only: a league or career match is always normal. Tests: --extra=1 or 2.
+	flow.extra = ["normal", "extra_time", "penalties"].find(str(Settings.get_value("match", "single_match"))) if OriginalAssets.league_fixture < 0 else 0
+	flow.extra = maxi(flow.extra, 0)
+	if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the tie's rule (C26Career.match_extra)
+		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
+		flow.extra = int(setup.extra)
+		flow.carried = setup.carried
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--extra="): flow.extra = int(arg.get_slice("=", 1))
 	# The original Options screen's Replays row: auto / auto save / off. Smoke tests skip it
 	# unless --goal-replay.
 	flow.auto_replay = Settings.get_value("match", "replays") != "off" and (smoke_frames == 0 or "--goal-replay" in OS.get_cmdline_user_args())
 	flow.walk_out = (smoke_frames == 0 or "--shot-on-walkout" in OS.get_cmdline_user_args()) and saved.is_empty() and Settings.get_value("match", "walk_out")
 	flow.start(model, toss)
+	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
+		flow.half = 4
+		flow._begin_shootout(model)
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
 	message_label = Label.new()
@@ -319,7 +347,7 @@ func _open_break_screen() -> void:
 	_break_layer.add_child(screen)
 	screen.resume.connect(func():
 		if full:
-			_leave(_record_league() if OriginalAssets.league_fixture >= 0 else "title")
+			_leave(_record_result())
 		else:
 			flow.resume_after_screen()
 			_break_layer.queue_free()
@@ -328,10 +356,15 @@ func _open_break_screen() -> void:
 			_kit_info = [])
 	screen.quit.connect(func():
 		if full:
-			_leave(_record_league() if OriginalAssets.league_fixture >= 0 else "title")
+			_leave(_record_result())
 			return
 		OriginalAssets.league_fixture = -1
 		OriginalAssets.career_match = false
+		if not OriginalAssets.c26_match.is_empty():  # left early: the career match stays to play
+			OriginalAssets.c26_match = {}
+			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+			_leave("c26")
+			return
 		_leave("title"))
 	screen.report.connect(func():
 		var report := MatchReport.new()
@@ -352,6 +385,24 @@ func _open_break_screen() -> void:
 ## replaces the display with a black screen). Settings match/overlay_alpha: 1.0 = black.
 func _overlay_backdrop() -> Color:
 	return Color(0, 0, 0, clampf(float(Settings.get_value("match", "overlay_alpha")), 0.0, 1.0))
+
+
+## Full time: a league or career match's score goes where it belongs; the screen to go back to.
+func _record_result() -> String:
+	if not OriginalAssets.c26_match.is_empty():
+		var m: Dictionary = OriginalAssets.c26_match
+		OriginalAssets.c26_match = {}
+		var pens := [0, 0]
+		for g in flow.goals:
+			if bool(g.get("shootout", false)):
+				pens[int(g.side)] += 1
+		var goals := [int(flow.score[0]) - pens[0], int(flow.score[1]) - pens[1]]
+		var shootout: bool = pens[0] + pens[1] > 0
+		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
+		# Back to the remembered single-match teams (the career's teams aren't in a team file).
+		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+		return "c26"
+	return _record_league() if OriginalAssets.league_fixture >= 0 else "title"
 
 
 ## Full time in a league match: the score goes into the league (home, away as the fixture
@@ -393,8 +444,8 @@ func _physics_process(_delta: float) -> void:
 	if _break_layer == null and flow.screen_due():
 		_open_break_screen()
 	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args()
-	if (flow.half == 2) != _ends_swapped and flow.swap_ends:
-		_ends_swapped = flow.half == 2
+	if (flow.half % 2 == 0) != _ends_swapped and flow.swap_ends:
+		_ends_swapped = flow.half % 2 == 0  # ends change every period, extra time too
 	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
 		replay_test_done = true
 		_start_replay(0.25)
@@ -461,7 +512,7 @@ func _physics_process(_delta: float) -> void:
 		model.ball_motion.position_fixed = Vector2i(900 << 16, 500 << 16)
 		model.ball_motion.height_fixed = 0
 		model.ball_motion.velocity_fixed = Vector2i(5 << 16, 0)
-	if test_save_at > 0 and model.frame == test_save_at:
+	if test_save_at > 0 and model.frame == test_save_at and (flow.half == 2 or not "--shot-in-second-half" in OS.get_cmdline_user_args()):
 		test_save_at = 0
 		# Ball driven at the bottom goal with the home keeper in place: he should deal with it.
 		# --test-save-top: at the top goal and the computer's keeper instead (a human shot).
@@ -533,6 +584,14 @@ func _physics_process(_delta: float) -> void:
 	if flow.replay_due:
 		flow.replay_due = false
 		_replay_after_snapshot = true
+		# Options REPLAYS Auto+Save: after a goal the original asks for its replay with key $0d
+		# instead of Auto's $72 ($190cc -> $106d2 -> A5-$19d0); what $0d does in the replay
+		# isn't traced. v2 takes it as the option's name says: each goal's replay is saved
+		# (to Replays, as F-key saving does) as well as shown.
+		if Settings.get_value("match", "replays") == "auto_save":
+			ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score)
+			_toast = "REPLAY SAVED"
+			_toast_time = 2.0
 	var focus = flow.camera_focus()
 	camera_motion.tick(model.ball_motion.position_fixed if focus == null else Vector2i(focus) * 65536)
 	prev = curr
@@ -620,7 +679,7 @@ func _process(delta: float) -> void:
 		shot_now = _sheet_layer != null and Engine.get_process_frames() > 40
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot-at="):  # on this simulation update
-			shot_now = model.frame >= int(a.get_slice("=", 1))
+			shot_now = model.frame >= int(a.get_slice("=", 1)) and not flow.state in [MatchFlow.State.WALK_OUT, MatchFlow.State.HALF_TIME, MatchFlow.State.KICK_OFF]
 	if "--shot-on-walkout" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.WALK_OUT and flow._walk.get("phase", "") == "lined_up" and int(flow._walk.timer) < 50
 	if "--shot-in-second-half" in OS.get_cmdline_user_args():
@@ -807,7 +866,7 @@ func _build_crowd() -> Array:
 	var seats := Color8(0xcc, 0x55, 0x11)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() == Kits.COLOURS:
-		var home := 1 if OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0 else 0
+		var home := 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
 		for side in 2:
 			var kit := OriginalAssets.side_kit(home if side == 0 else 1 - home)
 			if not kit.is_empty():
@@ -1140,8 +1199,14 @@ func _scale() -> float:
 ## for goal kicks (session 1 frame 653, session 6 frame 950) and penalties (session 6 frame
 ## 830), and back to normal once the ball is kicked (session 6 frame 965). A keeper's save
 ## doesn't zoom out (session 6 frames 1200, 2040). v2 zooms out from the out-of-play pause
-## before a goal kick and from the penalty set-up until play restarts. Not seen yet: corners,
-## free kicks, throw-ins (v2 stays at normal zoom). The original's code isn't traced.
+## before a goal kick and from the penalty set-up until play restarts.
+## Traced 1 Dec (SR): Scale (options.men buttons 80-82, A5-$4c56) Auto sets the auto flag A5-$4a6
+## ($14f82); each set piece's match routine then saves the scale and, with the flag, zooms out
+## ($78de(1)), and puts the saved scale back when it ends: corners ($17812/$1792c), goal kicks
+## ($184b0/$18516), throw-ins ($1c8cc/$1ca5a), free kicks ($1d542 and $1d750/$1d7d8) and
+## penalties ($1df3c/$1e03c). The keeper-catch routine ($182f0) zooms out only when the keeper's
+## +$166 word is above 0, not for every catch, as the footage shows; v2 leaves catches alone.
+## v2 zooms out for the corner and throw-in from the out-of-play pause, as it does for goal kicks.
 ## The original switches between its two pitch scales at once; v2 eases over
 ## AUTO_ZOOM_SECONDS instead (owner, 25 Nov: 0.33 s linear was too quick).
 const AUTO_ZOOM_SECONDS := 1.5
@@ -1150,9 +1215,10 @@ var _auto_zoom_t := 0.0             # 0 = normal zoom, 1 = zoomed out; auto_zoom
 
 ## True while the original's Scale: Auto would show the zoomed-out view.
 func auto_zoom_wanted() -> bool:
-	if flow.state in [MatchFlow.State.GOAL_KICK, MatchFlow.State.PENALTY]:
+	if flow.state in [MatchFlow.State.GOAL_KICK, MatchFlow.State.PENALTY, MatchFlow.State.CORNER,
+			MatchFlow.State.THROW_IN, MatchFlow.State.FREE_KICK]:
 		return true
-	return flow.state == MatchFlow.State.OUT and flow._restart.get("kind", "") == "goal_kick"
+	return flow.state == MatchFlow.State.OUT and flow._restart.get("kind", "") in ["goal_kick", "corner", "throw_in"]
 
 
 func _auto_zoom(delta: float) -> void:
@@ -1193,7 +1259,8 @@ func _snapshot() -> void:
 		var id: int = actor.get_instance_id()
 		if actor == model.opposing_keeper.movement or actor == model.v2_keeper.movement:
 			var keeper: OriginalKeeperActor = model.opposing_keeper if actor == model.opposing_keeper.movement else model.v2_keeper
-			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location}
+			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location,
+				"kside": 1 if keeper == model.opposing_keeper else 0}
 			continue
 		var enemy := enemy_movements.find(actor) >= 0
 		var anchor := Vector2(8, 21)
@@ -1297,6 +1364,25 @@ static func turn_pose(cell: int) -> int:
 	return int(PoseTurn.turned(cell)[0]) if cell < 72 else cell
 
 
+## v2 keeper kits (V2KeeperKits): keeper_0/keeperwb_0 for the home keeper, _1 for the away one.
+## The kit colours compared are the ones each side wears (OriginalAssets.side_kit).
+func _keeper_kits() -> void:
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	var clubs := []
+	var worn := []
+	for side in 2:
+		var team := OriginalAssets.side_team(side)
+		var kit := OriginalAssets.side_kit(side)
+		clubs.append(team.name if team else str(side))
+		worn.append([] if kit.is_empty() or pal.size() != Kits.COLOURS else [pal[kit.main & 15].colour, pal[kit.second & 15].colour])
+	keeper_colours = V2KeeperKits.pick(clubs, worn)
+	for side in 2:
+		for key in ["keeper", "keeperwb"]:
+			if tex[key]:
+				tex["%s_%d" % [key, side]] = ImageTexture.create_from_image(V2KeeperKits.recolour(tex[key].get_image(), keeper_colours[side]))
+var keeper_colours: Array = []
+
+
 ## Texture, source rectangle and screen offset for a player or keeper entry in this view.
 ## Raw poses: bit 15 = 32 px wide; outfield cells 140+ are in the "b" sheets; keeper poses
 ## 560-719 are keeper.iff and 720+ keeperwb.iff ($116e2/$11722, v1 lab).
@@ -1314,6 +1400,9 @@ func _sprite(e: Dictionary) -> Array:
 		var with_ball := cell >= 720
 		cell -= 720 if with_ball else 560
 		tex_name = "keeperwb" if with_ball else "keeper"
+		var own := "%s_%d" % [tex_name, int(e.get("kside", 0))]
+		if tex.has(own):
+			tex_name = own
 	else:
 		var extra := cell >= 140
 		if extra:
@@ -1722,7 +1811,7 @@ func _draw_hud() -> void:
 		# The original puts it 13, 15 Amiga pixels from the screen's top-left corner: v2 keeps it
 		# in the window's corner on wide screens. R / right-stick click changes its size.
 		var rk := k * float(Settings.get_value("match", "radar_size"))
-		_draw_radar(Vector2(13.0 * k, 15.0 * k), rk, _team_colours())
+		_draw_radar(_radar_at(size, k, rk), rk, _team_colours())
 	# v2: top-right corner notices (radar size) and the fps readout (F4 / Options). The
 	# readout shows frames per second and the slowest frame of the last half second.
 	var small := GoalFont.get_font(GoalFont.Style.SMALL_SILVER)
@@ -1876,6 +1965,41 @@ func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 	var msg := "REPLAY" if replaying else flow.message
 	if msg != "":
 		draw_string(orange, Vector2(0, bar_top + 26.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(10 * k))
+
+
+## SCANNER Auto (traced 1 Dec, SR): at a corner ($1781e) or throw-in ($1c8d8) the original moves
+## the radar away from the ball ($1112c) and puts it back when the set piece ends ($11100, the
+## place saved in A5-$49b8). Six places (A5-$b54, drawn by $10f80): 0-2 down the left side, 3-5
+## down the right, each top, middle or bottom. The ball right of the middle (x > 456) puts it on
+## the left, else the right; the ball in the top third (y < 360) puts it at the bottom, the
+## bottom third (y > 1032) at the top, and the middle third keeps its row. Fixed: it stays put.
+## v2 applies the rule to the ball as seen on screen, so the horizontal view's thirds are of its
+## height (v2's choice); places: v2's corner margins (13, 15) and the original's bottom edge 21
+## lines up from the bottom of its 256.
+var _radar_slot := 0
+var _radar_saved := -1
+
+
+func _radar_at(size: Vector2, k: float, rk: float) -> Vector2:
+	var moving: bool = Settings.get_value("match", "scanner") == "auto" and flow.state in [MatchFlow.State.CORNER, MatchFlow.State.THROW_IN]
+	if moving and _radar_saved < 0:
+		_radar_saved = _radar_slot
+		var b: Vector2 = _world(model.ball)
+		var across := 912.0 if not horizontal else 1392.0
+		var along := 1392.0 if not horizontal else 912.0
+		var row := _radar_slot % 3
+		if b.y < along * 360.0 / 1392.0:
+			row = 2
+		elif b.y > along * 1032.0 / 1392.0:
+			row = 0
+		_radar_slot = row + (0 if b.x > across / 2.0 else 3)
+	elif not moving and _radar_saved >= 0:
+		_radar_slot = _radar_saved
+		_radar_saved = -1
+	var box := (Vector2(48, 74) if not horizontal else Vector2(74, 48)) * rk
+	var x := 13.0 * k if _radar_slot < 3 else size.x - 13.0 * k - box.x
+	var y: float = [15.0 * k, (size.y - box.y) / 2.0, size.y - 21.0 * k - box.y][_radar_slot % 3]
+	return Vector2(x, y)
 
 
 func _draw_radar(at: Vector2, k: float, colours: Array) -> void:

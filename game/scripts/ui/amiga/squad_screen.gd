@@ -145,8 +145,8 @@ func _sq_y(i: int) -> float:
 
 
 func _draw_squad() -> void:
-	draw_rect(Rect2(9, 33, 302, 188), GREYA)
-	draw_rect(Rect2(10, 34, 301, 187), GREY6)
+	fill_rect(Rect2(9, 33, 302, 188), GREYA)
+	fill_rect(Rect2(10, 34, 301, 187), GREY6)
 	_raised(Rect2(12, 36, 157, 17), GREY6, GREYA, DARK)
 	_blue(Rect2(SQ_NO, 58, 19, 7), "")
 	label(Rect2(SQ_NO, 58, 19, 8), _t("SquadOptions", 1, "NO."), GoalFont.Style.SMALL_SILVER)
@@ -172,9 +172,9 @@ func _draw_squad() -> void:
 		draw_texture(_kit, KIT_AT)
 	_raised(Rect2(180, 78, 21, 91), GREY6, GREYA, DARK)
 	_raised(Rect2(280, 78, 21, 91), GREY6, GREYA, DARK)
-	draw_rect(PITCH.grow(2), DARK)
-	draw_rect(Rect2(PITCH.end.x, PITCH.position.y - 2, 2, PITCH.size.y + 4), Color8(0xcc, 0xcc, 0xcc))
-	draw_rect(PITCH, GREEN)
+	fill_rect(PITCH.grow(2), DARK)
+	fill_rect(Rect2(PITCH.end.x, PITCH.position.y - 2, 2, PITCH.size.y + 4), Color8(0xcc, 0xcc, 0xcc))
+	fill_rect(PITCH, GREEN)
 	_draw_formation()
 	for b in [[TACTIC_L, "tactic_l", -1], [TACTIC_R, "tactic_r", 1]]:
 		_raised(b[0], GREY6.lightened(0.12) if _hover == b[1] else GREY6, GREYA, DARK)
@@ -218,15 +218,15 @@ func _pk_y(i: int) -> float:
 
 
 func _draw_pick() -> void:
-	draw_rect(Rect2(9, 31, 302, 13), PICK_EDGE)
-	draw_rect(Rect2(12, 34, 297, 9), PICK_BG)
+	fill_rect(Rect2(9, 31, 302, 13), PICK_EDGE)
+	fill_rect(Rect2(12, 34, 297, 9), PICK_BG)
 	label(Rect2(12, 33, 297, 10), _t("SquadOptions", 25, "PICK PLAYERS"), GoalFont.Style.BIG_SILVER, TEXT_GREEN)
-	draw_rect(Rect2(9, 46, 302, 174), PICK_EDGE)
-	draw_rect(Rect2(10, 47, 301, 172), PICK_BG)
+	fill_rect(Rect2(9, 46, 302, 174), PICK_EDGE)
+	fill_rect(Rect2(10, 47, 301, 172), PICK_BG)
 	for col in PK_COLS:
-		draw_rect(Rect2(col[0], 47, 91, 7), PICK_HEAD)
-		draw_rect(Rect2(col[1], 47, 21, 7), PICK_HEAD)
-		draw_rect(Rect2(col[2], 47, 21, 7), PICK_HEAD)
+		fill_rect(Rect2(col[0], 47, 91, 7), PICK_HEAD)
+		fill_rect(Rect2(col[1], 47, 21, 7), PICK_HEAD)
+		fill_rect(Rect2(col[2], 47, 21, 7), PICK_HEAD)
 	var players: Array = team.players if team else []
 	for i in PK_ROWS * 2:
 		var col: Array = PK_COLS[i / PK_ROWS]
@@ -237,29 +237,29 @@ func _draw_pick() -> void:
 			face = MAGENTA_HI
 		elif _hover == id:
 			face = MAGENTA.lightened(0.2)
-		draw_rect(Rect2(col[0] - 1, y - 1, 93, 9), PICK_DARK)
-		draw_rect(Rect2(col[0] - 1, y - 1, 92, 1), MAGENTA_HI)
-		draw_rect(Rect2(col[0] - 1, y - 1, 1, 8), MAGENTA_HI)
-		draw_rect(Rect2(col[0], y, 91, 7), face)
+		fill_rect(Rect2(col[0] - 1, y - 1, 93, 9), PICK_DARK)
+		fill_rect(Rect2(col[0] - 1, y - 1, 92, 1), MAGENTA_HI)
+		fill_rect(Rect2(col[0] - 1, y - 1, 1, 8), MAGENTA_HI)
+		fill_rect(Rect2(col[0], y, 91, 7), face)
 		for x in [col[1], col[2]]:
-			draw_rect(Rect2(x - 1, y - 1, 23, 9), PICK_DARK)
-			draw_rect(Rect2(x - 1, y - 1, 22, 1), PICK_EDGE)
-			draw_rect(Rect2(x - 1, y - 1, 1, 8), PICK_EDGE)
-			draw_rect(Rect2(x, y, 21, 7), PICK_BG)
+			fill_rect(Rect2(x - 1, y - 1, 23, 9), PICK_DARK)
+			fill_rect(Rect2(x - 1, y - 1, 22, 1), PICK_EDGE)
+			fill_rect(Rect2(x - 1, y - 1, 1, 8), PICK_EDGE)
+			fill_rect(Rect2(x, y, 21, 7), PICK_BG)
 		if i < players.size():
 			var p: TeamFile.Player = players[i]
 			label(Rect2(col[0] + 2, y, 87, 8), p.name.to_upper(), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
 			label(Rect2(col[1], y, 21, 8), _pos_letter(p), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
 			if p.shirt > 0:
 				label(Rect2(col[2], y, 21, 8), str(p.shirt), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
-	draw_rect(Rect2(10, 195, 301, 24), PICK_BG)
+	fill_rect(Rect2(10, 195, 301, 24), PICK_BG)
 	_inset(Rect2(17, 199, 55, 15), PICK_BG)
 	_inset(Rect2(78, 199, 165, 15), PICK_BG)
 	if _selected:
 		label(Rect2(78, 199, 165, 15), _selected.name.to_upper(), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
-	draw_rect(Rect2(PK_OK.position + Vector2(2, 2), PK_OK.size + Vector2(2, 2)), PICK_DARK)
-	draw_rect(PK_OK.grow(2), PICK_HEAD.lightened(0.4))
-	draw_rect(PK_OK, PICK_HEAD.lightened(0.15) if _hover == "pk_ok" else PICK_HEAD)
+	fill_rect(Rect2(PK_OK.position + Vector2(2, 2), PK_OK.size + Vector2(2, 2)), PICK_DARK)
+	fill_rect(PK_OK.grow(2), PICK_HEAD.lightened(0.4))
+	fill_rect(PK_OK, PICK_HEAD.lightened(0.15) if _hover == "pk_ok" else PICK_HEAD)
 	label(PK_OK, _t("SquadOptions", 11, "OK"), GoalFont.Style.BIG_SILVER, TEXT_GREEN)
 
 
@@ -293,24 +293,24 @@ func _st_y(i: int) -> float:
 
 func _draw_stats() -> void:
 	var p := _stats_player
-	draw_rect(Rect2(19, 31, 292, 190), STAT_EDGE)
-	draw_rect(Rect2(20, 32, 291, 188), STAT_BG)
-	draw_rect(Rect2(24, 34, 283, 18), Color8(0x33, 0x33, 0x44))
-	draw_rect(Rect2(24, 34, 282, 3), STAT_EDGE)
-	draw_rect(Rect2(24, 34, 3, 17), Color8(0xee, 0xff, 0xff))
-	draw_rect(Rect2(27, 37, 277, 12), STAT_BG)
+	fill_rect(Rect2(19, 31, 292, 190), STAT_EDGE)
+	fill_rect(Rect2(20, 32, 291, 188), STAT_BG)
+	fill_rect(Rect2(24, 34, 283, 18), Color8(0x33, 0x33, 0x44))
+	fill_rect(Rect2(24, 34, 282, 3), STAT_EDGE)
+	fill_rect(Rect2(24, 34, 3, 17), Color8(0xee, 0xff, 0xff))
+	fill_rect(Rect2(27, 37, 277, 12), STAT_BG)
 	label(Rect2(27, 37, 277, 12), _t("EditPlayer", 0, "PLAYER STATISTICS"))
-	draw_rect(Rect2(24, 54, 283, 140), BLACK)
-	draw_rect(Rect2(25, 55, 281, 138), STAT_BG)
+	fill_rect(Rect2(24, 54, 283, 140), BLACK)
+	fill_rect(Rect2(25, 55, 281, 138), STAT_BG)
 	for i in ST_ROWS:
 		var y := _st_y(i)
-		draw_rect(Rect2(35, y - 1, 116, 10), BLACK)
-		draw_rect(Rect2(35, y - 1, 115, 1), STAT_LABEL_HI)
-		draw_rect(Rect2(35, y - 1, 1, 9), STAT_LABEL_HI)
-		draw_rect(Rect2(36, y, 114, 7), STAT_LABEL)
+		fill_rect(Rect2(35, y - 1, 116, 10), BLACK)
+		fill_rect(Rect2(35, y - 1, 115, 1), STAT_LABEL_HI)
+		fill_rect(Rect2(35, y - 1, 1, 9), STAT_LABEL_HI)
+		fill_rect(Rect2(36, y, 114, 7), STAT_LABEL)
 		label(Rect2(36, y, 114, 8), _t("EditPlayer", 2 + i, "?"), GoalFont.Style.SMALL_SILVER)
-		draw_rect(Rect2(171, y - 1, 125, 10), Color8(0xaa, 0xaa, 0xbb))
-		draw_rect(Rect2(172, y, 123, 7), STAT_VALUE if i < 3 else BLACK)
+		fill_rect(Rect2(171, y - 1, 125, 10), Color8(0xaa, 0xaa, 0xbb))
+		fill_rect(Rect2(172, y, 123, 7), STAT_VALUE if i < 3 else BLACK)
 		if p == null:
 			continue
 		match i:
@@ -318,15 +318,15 @@ func _draw_stats() -> void:
 			1: label(Rect2(172, y, 123, 8), str(p.shirt) if p.shirt > 0 else "", GoalFont.Style.SMALL_ORANGE)
 			2: label(Rect2(172, y, 123, 8), _t("SquadOptions", 21 + clampi(p.position, 0, 3), "?"), GoalFont.Style.SMALL_ORANGE)
 			_: _bar(y, int(p.skills[ST_SKILLS[i - 3]]) if p.skills.size() == 8 else 0)
-	draw_rect(Rect2(24, 196, 283, 22), BLACK)
-	draw_rect(Rect2(25, 197, 281, 20), STAT_BG)
+	fill_rect(Rect2(24, 196, 283, 22), BLACK)
+	fill_rect(Rect2(25, 197, 281, 20), STAT_BG)
 	_inset(Rect2(33, 200, 70, 12), STAT_BG)
 	_inset(Rect2(232, 200, 70, 12), STAT_BG)
 	var d := ST_DONE
-	draw_rect(Rect2(d.position + Vector2(-1, -1), d.size + Vector2(4, 4)), BLACK)
-	draw_rect(Rect2(d.position - Vector2(3, 3), Vector2(d.size.x + 3, 3)), STAT_LABEL_HI)
-	draw_rect(Rect2(d.position - Vector2(3, 3), Vector2(3, d.size.y + 3)), STAT_LABEL_HI)
-	draw_rect(d, STAT_LABEL.lightened(0.15) if _hover == "done" else STAT_LABEL)
+	fill_rect(Rect2(d.position + Vector2(-1, -1), d.size + Vector2(4, 4)), BLACK)
+	fill_rect(Rect2(d.position - Vector2(3, 3), Vector2(d.size.x + 3, 3)), STAT_LABEL_HI)
+	fill_rect(Rect2(d.position - Vector2(3, 3), Vector2(3, d.size.y + 3)), STAT_LABEL_HI)
+	fill_rect(d, STAT_LABEL.lightened(0.15) if _hover == "done" else STAT_LABEL)
 	label(d, _t("EditPlayer", 1, "DONE"))
 
 
@@ -335,7 +335,7 @@ func _bar(y: float, skill: int) -> void:
 	var n := roundi(clampf(skill, 0, TeamFile.SKILL_MAX) * 40.0 / TeamFile.SKILL_MAX)
 	for k in n:
 		var c := Color8(0x99, 0x44, 0xaa) if k < 7 else (Color8(0x22, 0xcc, 0x22) if k < 26 else Color8(0xff, 0xff, 0x99))
-		draw_rect(Rect2(176 + k * 3, y + 1, 2, 5), c)
+		fill_rect(Rect2(176 + k * 3, y + 1, 2, 5), c)
 
 
 func _open_stats(p: TeamFile.Player) -> void:
@@ -350,35 +350,35 @@ func _open_stats(p: TeamFile.Player) -> void:
 
 func _raised(r: Rect2, fill_colour: Color, light: Color, dark: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, dark)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), light)
-	draw_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), light)
-	draw_rect(r, fill_colour)
+	fill_rect(o, dark)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), light)
+	fill_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), light)
+	fill_rect(r, fill_colour)
 
 
 func _inset(r: Rect2, fill_colour: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, BLACK)
-	draw_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), GREYA)
-	draw_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), GREYA)
-	draw_rect(r, fill_colour)
+	fill_rect(o, BLACK)
+	fill_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), GREYA)
+	fill_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), GREYA)
+	fill_rect(r, fill_colour)
 
 
 func _blue(r: Rect2, id: String) -> void:
 	var o := r.grow(1)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), BLUE_LIGHT)
-	draw_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), BLUE_LIGHT)
-	draw_rect(r, BLUE4.lightened(0.15) if id != "" and _hover == id else BLUE4)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), BLUE_LIGHT)
+	fill_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), BLUE_LIGHT)
+	fill_rect(r, BLUE4.lightened(0.15) if id != "" and _hover == id else BLUE4)
 
 
 func _big_button(face: Rect2, text: String, id: String) -> void:
 	var o := face.grow(3)
-	draw_rect(Rect2(o.position + Vector2(3, 3), o.size), BLACK)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), BLUE_TOP)
-	draw_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), BLUE_LIGHT)
-	draw_rect(face, BLUE4.lightened(0.15) if _hover == id else BLUE4)
+	fill_rect(Rect2(o.position + Vector2(3, 3), o.size), BLACK)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), BLUE_TOP)
+	fill_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), BLUE_LIGHT)
+	fill_rect(face, BLUE4.lightened(0.15) if _hover == id else BLUE4)
 	label(face, fit_lines(text, face.size.x - 2), GoalFont.Style.BIG_ORANGE)
 
 

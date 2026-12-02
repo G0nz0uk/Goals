@@ -42,6 +42,10 @@ static var selected := ["", ""]
 static var league_fixture := -1
 static var league_swapped := false
 static var career_match := false    # v2: league_fixture is in the career's division (career.gd)
+## v2 2026/27 career (scripts/career26): the player's match (C26Season.matches_on's entry) and
+## whether the club is its away side (the club is always side 0). {} when not one.
+static var c26_match := {}
+static var c26_swapped := false
 ## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
 static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
 

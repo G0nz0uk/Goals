@@ -42,6 +42,10 @@ func _ready() -> void:
 	_choice(display, "Menu size (v2's own pages, such as this one and Choose Teams; the original's screens and the match keep their size)", PackedStringArray(["Large", "Medium", "Small"]),
 		maxi(0, menu_sizes.find(str(Settings.get_value("display", "menu_size")))),
 		func(i): Settings.set_value("display", "menu_size", menu_sizes[i]); get_window().content_scale_factor = Settings.menu_scale())
+	var styles := ["modern", "original"]
+	_choice(display, "Menu style (modern: v2's high-resolution menus; original: the Amiga screens as the original drew them)", PackedStringArray(["Modern", "Original"]),
+		maxi(0, styles.find(str(Settings.get_value("display", "menu_style")))),
+		func(i): Settings.set_value("display", "menu_style", styles[i]))
 
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
@@ -94,7 +98,12 @@ func _ready() -> void:
 	var looks := _section(root, "Players and ball (v2)")
 	_check(looks, "Varied looks (skin, hair and eye colours, and blinking; the original's players all look alike)", "match", "varied_looks")
 	_check(looks, "Keeper gloves (keepers wear white gloves)", "match", "keeper_gloves")
+	var keeper_kits := ["original", "varied"]
+	_choice(looks, "Keepers' kits (varied: each keeper in a colour that doesn't clash with either team or the other keeper)", PackedStringArray(["Green (original)", "Varied"]),
+		maxi(0, keeper_kits.find(str(Settings.get_value("match", "keeper_kits")))),
+		func(i): Settings.set_value("match", "keeper_kits", keeper_kits[i]))
 	_check(looks, "Shirt numbers on the back", "match", "kit_details")
+	_check(looks, "Shaded kits (a light side and a dark side, as the Mega Drive version; the original's are flat)", "match", "kit_shading")
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
 	_check(looks, "Pitch marks (a little mud where keepers dive and players slide, for the rest of the match)", "match", "pitch_marks")
 	var crowd_sizes := [0.85, 1.0, 1.2, 1.4]
@@ -111,6 +120,8 @@ func _ready() -> void:
 	_choice(rules, "Substitutions (v2: up to 3 from a bench of 5; U or left-stick click at a stoppage; injured players are replaced)", PackedStringArray(["On", "Off"]),
 		maxi(0, subs_choices.find(str(Settings.get_value("match", "substitutions")))),
 		func(i): Settings.set_value("match", "substitutions", subs_choices[i]))
+	_check(rules, "Keepers sometimes tip hard, wide shots round the post for a corner (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
+	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 

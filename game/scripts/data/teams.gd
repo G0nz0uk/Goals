@@ -50,7 +50,17 @@ static func load_file(file_name: String) -> Array[TeamFile.Team]:
 
 
 static func original(file_name: String) -> Array[TeamFile.Team]:
+	if C26Teams.is_file(file_name):  # the 2026/27 squads (OpenSWOS), when imported
+		return C26Teams.teams(file_name)
 	return TeamFile.decode(OriginalBinary.file(file_name))
+
+
+## Every team file: the disk's (`disk`: [[file, title]]), then the 2026/27 lists if imported.
+static func all_files(disk: Array, upper := false) -> Array:
+	var out := disk.duplicate()
+	for f in C26Teams.files():
+		out.append([f[0], String(f[1]).to_upper() if upper else String(f[1])])
+	return out
 
 
 ## Finds a team by "file.tms:Original Name" (edits applied), or null.
@@ -133,6 +143,7 @@ static func save_team(file_name: String, orig: TeamFile.Team, edited: TeamFile.T
 
 static func write() -> void:
 	League.strengths.clear()
+	League.figures.clear()
 	DirAccess.make_dir_recursive_absolute(EDITS.get_base_dir())
 	var f := FileAccess.open(EDITS, FileAccess.WRITE)
 	f.store_string(JSON.stringify(pack(), "  "))

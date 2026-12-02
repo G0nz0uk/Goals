@@ -52,9 +52,9 @@ func _ready() -> void:
 func draw_screen() -> void:
 	panel(PANEL_RECT, PANEL)
 	for c in [Vector2(12, 46), Vector2(301, 46), Vector2(12, 222), Vector2(301, 222)]:
-		draw_rect(Rect2(c, Vector2(7, 6)), DARK)
-		draw_rect(Rect2(c, Vector2(6, 5)), LIGHT)
-		draw_rect(Rect2(c + Vector2(1, 1), Vector2(5, 4)), DARK)
+		fill_rect(Rect2(c, Vector2(7, 6)), DARK)
+		fill_rect(Rect2(c, Vector2(6, 5)), LIGHT)
+		fill_rect(Rect2(c + Vector2(1, 1), Vector2(5, 4)), DARK)
 	for i in BUTTONS.size():
 		var b: Array = BUTTONS[i]
 		var face: Rect2 = b[2]

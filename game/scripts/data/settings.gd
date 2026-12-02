@@ -9,7 +9,7 @@ static var PATH := "user://settings.cfg"
 const JOYSTICK := "user://joystick.cfg"
 
 const DEFAULTS := {
-	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large"},
+	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern"},
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
@@ -18,8 +18,9 @@ const DEFAULTS := {
 		# The original's walk-out and line-up before each half.
 		"walk_out": true,
 		# The original Options screen's other rows (options_menu.gd). Referee -1 = RANDOM;
-		# keeper/computer level 0 hard, 1 medium, 2 easy. Kept for the screen, not used by v2
-		# play yet: keeper_level, computer_level, single_match, replays. crowd (CROWD FX) turns
+		# keeper/computer level 0 hard, 1 medium, 2 easy, used in play (GoalSimulation.set_levels).
+		# single_match (MatchFlow.extra) and replays (goal replays, AUTO+SAVE saves them) are used
+		# too. crowd (CROWD FX) turns
 		# v2's crowd atmosphere on and off.
 		"keeper_level": 1, "computer_level": 1, "single_match": "normal", "replays": "auto",
 		"scanner": "auto", "crowd": true, "referee": -1,
@@ -35,6 +36,16 @@ const DEFAULTS := {
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
 		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": true, "touchline_people": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
+		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
+		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
+		"kickoff_aim_held": true,
+		# v2 keeper kits (owner, 29 Nov): "original" (one green) or "varied" (V2KeeperKits).
+		"keeper_kits": "original",
+		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
+		# post for a corner (OriginalKeeperActor.tip_chance). Off: the original's saves.
+		"keeper_tips": false,
+		# v2 kit shading (owner, 1 Dec, after the Mega Drive version): shirts and shorts shaded.
+		"kit_shading": true,
 		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
 		# "no_track" (every club: stands up to the pitch, full) or "original".
 		"ground": "by_club",

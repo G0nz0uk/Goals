@@ -248,6 +248,178 @@ func _init() -> void:
 	calm_flow.start(cm, 1)
 	_check(wm.ball_motion.wind_fixed == Vector2i(30000, -20000) and cm.ball_motion.wind_fixed == Vector2i.ZERO,
 		"match wind is put on the ball at kick-off, calm by default")
+	# Kick-off aim (v2 option kickoff_aim_held): push left while the taker reaches the ball, let
+	# go, then press fire. The original goes back to the long ball forward; the option keeps left.
+	var ko_vel := []
+	for held in [false, true]:
+		var km: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var kf := MatchFlow.new(0)
+		kf.kickoff_aim_held = held
+		kf.start(km, 1)
+		for t in 80:
+			if kf.state != MatchFlow.State.KICK_OFF:
+				break
+			kf.input_direction = 6 if t < 20 else -1
+			kf.input_fire = t >= 40
+			if kf.before_tick(km):
+				km.tick(Vector2.ZERO, false)
+				kf.after_tick(km)
+		ko_vel.append(Vector2(km.ball_motion.velocity_fixed) / 65536.0)
+	_check(abs(ko_vel[0].x) < 0.1 and ko_vel[0].y < -2.0 and ko_vel[1].x < -1.0,
+		"kick-off: stick let go, the original kicks forward %s; with the aim held, left %s" % [ko_vel[0], ko_vel[1]])
+	# v2 keeper kits: no clash with either side's kit or the other keeper.
+	var kk_ok := true
+	for clubs in [["Arsenal", "Leeds"], ["Aberdeen", "Celtic"], ["Liverpool", "Everton"], ["A", "A"]]:
+		for kits in [[[Color8(0xbb, 0x22, 0x00), Color.WHITE], [Color.BLACK, Color8(0xee, 0xdd, 0x00)]],
+				[[Color8(0x22, 0xcc, 0x22), Color.WHITE], [Color8(0x00, 0x22, 0x88), Color8(0xee, 0xdd, 0x00)]]]:
+			var kc: Array = V2KeeperKits.pick(clubs, kits)
+			kk_ok = kk_ok and not V2KeeperKits._clashes(kc[0], kits[0] + kits[1] + [kc[1]]) and not V2KeeperKits._clashes(kc[1], kits[0] + kits[1])
+	var kk_img := Image.create(2, 1, false, Image.FORMAT_RGBA8)
+	kk_img.set_pixel(0, 0, V2KeeperKits.ORIGINAL_GREEN)
+	kk_img.set_pixel(1, 0, Color.BLACK)
+	var kk_out := V2KeeperKits.recolour(kk_img, Color.RED)
+	_check(kk_ok and kk_out.get_pixel(0, 0).is_equal_approx(Color.RED) and kk_out.get_pixel(1, 0) == Color.BLACK,
+		"keeper kits: no clash with either kit or the other keeper; only the green is recoloured")
+	# Options SINGLE MATCH extra time: at full time, level, two periods of a third of the half's
+	# length, ends and kick-off changing each; then full time (penalties are the next step).
+	var et_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var et := MatchFlow.new(0)
+	et.extra = 1
+	et.walk_out = false
+	et.start(et_m, 0)
+	var et_seen := []
+	for t in 40000:
+		if et.state == MatchFlow.State.PLAY and et.half == 2 and int(et.clock.elapsed_counter) > 5:
+			et.score = [1, 1]
+			et.clock.elapsed_counter = 5
+		if et.state == MatchFlow.State.PLAY and et.half >= 3 and int(et.clock.elapsed_counter) > 5:
+			et.clock.elapsed_counter = 5
+		if et.state == MatchFlow.State.HALF_TIME and et.half == 1:
+			et._timer = mini(et._timer, 1)
+		var et_key := "%d:%d" % [et.half, et.kicking_team]
+		if et.state == MatchFlow.State.KICK_OFF and not et_key in et_seen:
+			et_seen.append(et_key)
+			et_seen.append("len%d=%d" % [et.half, et.period_length()])
+		if et.state == MatchFlow.State.FULL_TIME:
+			break
+		et.input_direction = 0 if et.state == MatchFlow.State.KICK_OFF else -1
+		et.input_fire = et.state == MatchFlow.State.KICK_OFF and t % 30 > 15
+		if et.before_tick(et_m):
+			et_m.tick(Vector2.ZERO, false)
+			et.after_tick(et_m)
+	_check(et.state == MatchFlow.State.FULL_TIME and et.half == 4 and "3:1" in et_seen and "4:0" in et_seen
+		and ("len3=%d" % (et.duration / 3)) in et_seen and et.tunnel_right() == et.swap_ends,
+		"extra time: halves 3 and 4 at a third of the length, kick-off passing over %s (state %d half %d score %s)" % [et_seen, et.state, et.half, et.score])
+	# Penalty shoot-out ($1e13a): takers in slot order from 1, the keeper never; the end rule
+	# $1e22e (5 a side, then sudden death). A whole shoot-out is played in run_tests.ps1.
+	var pso_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var pso := MatchFlow.new(0)
+	pso.walk_out = false
+	pso.start(pso_m, 0)
+	pso.half = 4
+	pso._begin_shootout(pso_m)
+	var so_takers := [[], []]
+	var so_msgs := []
+	for t in 1800:
+		if pso.message.begins_with("PENALTY ") and not pso.message in so_msgs:
+			so_msgs.append(pso.message)
+			so_takers[int(pso._set_piece.team)].append(int(pso._set_piece.index) + 1)
+		var so_kick := pso.state == MatchFlow.State.PENALTY
+		pso.input_direction = 0 if so_kick else -1
+		pso.input_fire = so_kick and t % 40 > 10 and t % 40 < 14
+		if pso.before_tick(pso_m):
+			pso_m.tick(Vector2.ZERO, false)
+			pso.after_tick(pso_m)
+	var so_rule := [MatchFlow.shootout_decided(3, 3, false), MatchFlow.shootout_decided(2, 3, false),
+		MatchFlow.shootout_decided(3, 3, true), MatchFlow.shootout_decided(4, 3, true),
+		MatchFlow.shootout_decided(1, 6, false), MatchFlow.shootout_decided(1, 6, true)]
+	_check(so_takers[0].slice(0, 3) == [1, 2, 3] and so_takers[1].slice(0, 2) == [1, 2]
+		and so_msgs.slice(0, 3) == ["PENALTY 1 PLAYER 1", "PENALTY 1 COMPUTER", "PENALTY 2 PLAYER 1"]
+		and so_rule == [true, false, false, true, true, false],
+		"shoot-out: takers %s, messages %s, end rule %s" % [so_takers, so_msgs.slice(0, 3), so_rule])
+	# v2 goal nets: a ball round the back pressing on the net from behind pushes it in, never out
+	# (owner, 1 Dec); a shot in through the mouth still billows it out.
+	var net_g = load("res://scripts/match/v2_goal.gd")
+	var net_out = net_g.new(false)
+	for k in 40:
+		net_out.update(Vector2(456, -48.0 + k * 0.5), 5.0, 1.0 / 60.0)
+	var net_in = net_g.new(false)
+	for k in 45:
+		net_in.update(Vector2(456, 12.0 - k), 10.0, 1.0 / 60.0)
+	var net_max_out := -99.0
+	var net_min_out := 99.0
+	for z in net_out.goals[0].back.z:
+		net_max_out = maxf(net_max_out, z)
+		net_min_out = minf(net_min_out, z)
+	var net_max_in := -99.0
+	for z in net_in.goals[0].back.z:
+		net_max_in = maxf(net_max_in, z)
+	_check(net_max_out <= 0.001 and net_min_out < -0.1 and net_max_in > 1.0,
+		"goal net: ball behind presses in (%.2f to %.2f), shot in billows out (%.2f)" % [net_min_out, net_max_out, net_max_in])
+	_test_career26()
+	_test_career26_squads()
+	_test_attributes()
+	# Options COMPUTER LEVEL and KEEPER LEVEL as the original turns them into play: difficulty
+	# level x 25 ($df5a), keeper bias -(level - 1) x 15 ($c32e); Medium is what the captures had.
+	var lv: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var lv_medium := [lv.computer_difficulty, lv.keeper_bias, lv.opponents.difficulty]
+	lv.set_levels(0, 0)
+	var lv_hard := [lv.computer_difficulty, lv.keeper_bias, lv.opponents.difficulty]
+	lv.set_levels(2, 2)
+	lv.reset()
+	var lv_easy := [lv.computer_difficulty, lv.keeper_bias, lv.opponents.difficulty]
+	_check(lv_medium == [25, 0, 25] and lv_hard == [0, 15, 0] and lv_easy == [50, -15, 50],
+		"levels: medium %s, hard %s, easy (kept over a reset) %s" % [lv_medium, lv_hard, lv_easy])
+	# v2 keeper tips (option keeper_tips): off, no save is a tip; on, a hard wide shot at a diving
+	# keeper is sent on past the post's frame (x 404-508) by the time it reaches the goal line.
+	var tk := OriginalKeeperActor.new(0)
+	tk.mode = "save"
+	tk.save_kind = "high_diving"
+	var tb := OriginalBallMotion.new()
+	tb.position_fixed = Vector2i(490 << 16, 30 << 16)
+	tb.velocity_fixed = Vector2i(int(1.5 * 65536), int(-8.0 * 65536))
+	OriginalKeeperActor.tip_chance = 0
+	var tip_off := tk._tip_shot(tb)
+	OriginalKeeperActor.tip_chance = 100
+	var tip_on := tk._tip_shot(tb)
+	var tr: Dictionary = tk._tip(tb)
+	var tip_v := Vector2(tr.velocity) / 65536.0
+	var cross_x := 490.0 + tip_v.x * (30.0 / -tip_v.y)
+	tk.save_kind = "low"
+	var tip_low := tk._tip_shot(tb)
+	OriginalKeeperActor.tip_chance = 0
+	_check(not tip_off and tip_on and not tip_low and not tr.caught and tip_v.y < 0 and cross_x > 508.0,
+		"keeper tips: only with the option, only diving; the tip crosses the line at x %.0f, past the post" % cross_x)
+	# v2 kit shading: a row of kit pixels gets a light first pixel and a dark last one; hair (not
+	# kit on the mask) and black stripes at the light edge are left as they are.
+	var ks_sheet := Image.create(6, 2, false, Image.FORMAT_RGBA8)
+	var ks_mask := Image.create(6, 2, false, Image.FORMAT_RGBA8)
+	for x in 6:
+		ks_sheet.set_pixel(x, 0, Color(0.6, 0.1, 0.1))
+		ks_mask.set_pixel(x, 0, V2KitShade.MARK_MAIN if x < 5 else Color.BLACK)
+		ks_sheet.set_pixel(x, 1, Color.BLACK if x == 0 else Color(0.6, 0.1, 0.1))
+		ks_mask.set_pixel(x, 1, V2KitShade.MARK_SECOND if x < 4 else Color.BLACK)
+	var ks := V2KitShade.shade(ks_sheet, ks_mask)
+	_check(ks.get_pixel(0, 0).r > 0.65 and ks.get_pixel(4, 0).r < 0.5 and ks.get_pixel(2, 0) == ks_sheet.get_pixel(2, 0)
+		and ks.get_pixel(5, 0) == ks_sheet.get_pixel(5, 0) and ks.get_pixel(0, 1) == Color.BLACK and ks.get_pixel(3, 1).r < 0.5,
+		"kit shading: light first pixel, dark last, only on the kit, black stripes kept")
+	# v2 crowd stairs follow the stand's walkways: three light strips, 1 row down per 2 px across,
+	# 6 rows thick, unevenly spaced (as the original's left stand), on a dark side-on stand.
+	var V2Crowd = load("res://scripts/match/v2_crowd.gd")
+	var wk_img := Image.create(48, 400, false, Image.FORMAT_RGBA8)
+	wk_img.fill(Color8(20, 30, 20))
+	for top in [60, 220, 340]:
+		for x in 48:
+			for t in 6:
+				wk_img.set_pixel(x, top + t + x / 2, Color.WHITE)
+	var wk: Dictionary = V2Crowd._walkways(V2Crowd._lines(wk_img), 48, 400, true, false, 0, 47)
+	var wk_ok: bool = wk.slope == 0.5 and wk.centres.size() == 3
+	for i in mini(wk.centres.size(), 3):
+		# Far edge along - x/2 = top + 5; the stairs start half a pixel past it.
+		wk_ok = wk_ok and is_equal_approx(wk.centres[i], [60, 220, 340][i] + 5 + 0.5 + V2Crowd.AISLE_WIDTH * 0.5)
+	var on_flight: Vector2 = V2Crowd.stair_offset(wk, 220 + 5.5 + V2Crowd.AISLE_WIDTH * 0.5 + 10 + 0.5 * 20, 20)
+	_check(wk_ok and absf(on_flight.x - 10.0) < 0.01 and on_flight.y == 1,
+		"crowd stairs: slope, uneven walkways and the flight beside each found %s" % [wk])
 	var rolls := []
 	for i in 200:
 		rolls.append(load("res://scripts/ui/amiga/match_screen.gd").roll_wind())
@@ -1147,6 +1319,186 @@ func _test_data_files(d1: GoalDisk, v1: String) -> void:
 		_check(names == sections, "text.%s has the same sections as English" % lang)
 
 
+## The 2026/27 career engine (scripts/career26) on made-up clubs (no owner data in the project).
+func _test_career26() -> void:
+	# CSV with quotes; ranges.
+	var csv := C26Pack.parse_csv("a,b,c
+1,\"x, y\",\"say \"\"hi\"\"\"
+2,,z
+")
+	_check(csv.size() == 2 and csv[0].b == "x, y" and csv[0].c == "say \"hi\"" and csv[1].b == "" and C26Pack.positions("3-6") == [3, 4, 5, 6] and C26Pack.positions("") == [],
+		"career26: CSV quotes and ranges")
+	# A made-up pack shaped like the English pyramid.
+	var sizes := [20, 24, 24, 24, 24]
+	var names := ["Premier League", "Championship", "League One", "League Two", "National League"]
+	var rules_rows := ["division,tier,clubs,matches_per_club,win_points,draw_points,loss_points,automatic_promotion,playoff_positions,playoff_winners,relegation_positions,notes",
+		"Premier League,1,20,38,3,1,0,,,0,18-20,", "Championship,2,24,46,3,1,0,1-2,3-8,1,22-24,", "League One,3,24,46,3,1,0,1-2,3-6,1,21-24,",
+		"League Two,4,24,46,3,1,0,1-3,4-7,1,23-24,", "National League,5,24,46,3,1,0,1,2-7,1,21-24,"]
+	var team_rows := ["team_id,team_name,country,division,tier,season"]
+	for d in 5:
+		for i in sizes[d]:
+			team_rows.append("t%d_%02d,Club %d-%d,England,%s,%d,2026/27" % [d + 1, i, d + 1, i, names[d], d + 1])
+	var round_rows := ["cup_id,round_order,round_name,entry,legs,draw_resolution"]
+	var fa := ["Qualifying 4", "Round 1", "Round 2", "Round 3", "Round 4", "Round 5", "Quarter-final", "Semi-final", "Final"]
+	for i in fa.size():
+		round_rows.append("FA,%d,%s,,1,extra_time_penalties" % [i + 6, fa[i]])
+	var efl := ["Preliminary", "Round 1", "Round 2", "Round 3", "Round 4", "Quarter-final", "Semi-final", "Final"]
+	for i in efl.size():
+		round_rows.append("EFL,%d,%s,,%d,penalties" % [i + 1, efl[i], 2 if efl[i] == "Semi-final" else 1])
+	var files := {"Teams.csv": "
+".join(team_rows), "League_Rules.csv": "
+".join(rules_rows), "Cup_Rounds.csv": "
+".join(round_rows)}
+	var pack := C26Pack.from_texts(files)
+	var bad_files := files.duplicate()
+	bad_files["Teams.csv"] = "
+".join(team_rows.slice(0, team_rows.size() - 1))
+	var bad := C26Pack.from_texts(bad_files)
+	_check(pack.ok and pack.teams.size() == 116 and pack.divisions[1].playoff == [3, 4, 5, 6, 7, 8] and not bad.ok and "National League: 23 clubs, the rules say 24" in bad.errors,
+		"career26: pack read and checked %s" % [bad.get("errors", [])])
+	# Tie-breaks: a and b level on points and goal difference, a scored more; c and d level on
+	# everything but c beat d (head-to-head).
+	var res := [{"home": "a", "away": "x", "hg": 3, "ag": 1}, {"home": "b", "away": "x", "hg": 2, "ag": 0},
+		{"home": "c", "away": "d", "hg": 1, "ag": 0}, {"home": "d", "away": "x", "hg": 1, "ag": 0}]
+	var tb := C26Table.rows(["d", "c", "b", "a", "x"], res, [3, 1, 0], ["points", "goal_difference", "goals_scored", "head_to_head_points"])
+	var tb_order := tb.map(func(r): return r.team)
+	_check(tb_order == ["a", "b", "c", "d", "x"], "career26: table tie-breaks (goals scored, head-to-head) %s" % [tb_order])
+	# Fixtures: each pair twice, home and away; nobody twice in a round.
+	var rr_rng := RandomNumberGenerator.new()
+	rr_rng.seed = 7
+	var rr := C26Season._round_robin(["p", "q", "r", "s", "t", "u"], rr_rng)
+	var pairs := {}
+	var clash := false
+	for rnd in rr:
+		var seen := {}
+		for m in rnd:
+			clash = clash or seen.has(m.home) or seen.has(m.away)
+			seen[m.home] = true
+			seen[m.away] = true
+			pairs[m.home + ">" + m.away] = int(pairs.get(m.home + ">" + m.away, 0)) + 1
+	_check(rr.size() == 10 and pairs.size() == 30 and pairs.values().all(func(v): return v == 1) and not clash,
+		"career26: double round robin, each pair home and away once")
+	# A whole season and two rollovers; play-off brackets; cups; save and load.
+	var car := C26Career.start(pack, "", 99)
+	car.simulate_season()
+	var champ_po: Dictionary = car.season.s.playoffs.get("Championship", {})
+	var elim: Array = champ_po.get("stages", [{}])[0].get("ties", [])
+	var po_order: Array = champ_po.get("order", [])
+	var elim_ok := elim.size() == 2 and elim.all(func(t): return po_order.find(t.legs[0].home) < po_order.find(t.legs[0].away))
+	var elim_pairs := elim.map(func(t): return [po_order.find(t.a) + 1, po_order.find(t.b) + 1])
+	var semis: Array = champ_po.get("stages", [{}, {}])[1].get("ties", [])
+	var semi_third := semis.filter(func(t): return po_order.find(t.b) == 2 or po_order.find(t.a) == 2)
+	var fa_rounds: Array = car.season.s.cups.FA.rounds.map(func(r): return r.ties.size())
+	var efl_rounds: Array = car.season.s.cups.EFL.rounds.map(func(r): return r.ties.size())
+	var entry := car.next_season()
+	var saved := car.to_dict()
+	var again := C26Career.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	again.simulate_season()
+	var entry2 := again.next_season()
+	_check(elim_ok and elim_pairs == [[5, 8], [6, 7]] and semi_third.size() == 1 and fa_rounds == [32, 20, 32, 16, 8, 4, 2, 1]
+		and efl_rounds[0] == 35 and efl_rounds[-1] == 1 and entry.errors.is_empty() and entry2.errors.is_empty()
+		and again.season.s.divisions.map(func(d): return d.teams.size()) == sizes.slice(0, 4) and again.history.size() == 2
+		and again.season.s.feeder.size() == 24 and not car.season.s.playoffs.has("National League"),
+		"career26: season, play-offs %s, FA %s, EFL %s, rollovers %s %s" % [elim_pairs, fa_rounds, efl_rounds, entry.errors, entry2.errors])
+	_test_career26_play(pack)
+
+
+## The 2026/27 career's screens and the player's match (C26View, C26Career.match_setup,
+## record_played, MatchFlow.carried) on the made-up pack.
+func _test_career26_play(pack: Dictionary) -> void:
+	var before := C26Career.slot
+	C26Career.slot = "run_tests"
+	var c := C26Career.start(pack, "t2_00", 5)
+	var gone := c.run_to_next()
+	var m := c.pending()
+	var ok_first: bool = not m.is_empty() and (m.home == "t2_00" or m.away == "t2_00")
+	c.match_setup(m)
+	var swapped: bool = m.away == "t2_00"
+	c.save(C26Career.slot)
+	var day := int(c.season.s.day)
+	# The club (side 0) wins 3-1.
+	C26Career.record_played(m, swapped, [3, 1], false, [])
+	var after := C26Career.load_slot(C26Career.slot)
+	var last := C26View.club_last(after)
+	var club_goals: int = (last.hg if last.home == "t2_00" else last.ag) if not last.is_empty() else -1
+	var other_goals: int = (last.ag if last.home == "t2_00" else last.hg) if not last.is_empty() else -1
+	var day_rows := C26View.day_rows(after, day)
+	_check(ok_first and int(m.extra) == 0 and m.carried == [0, 0] and club_goals == 3 and other_goals == 1 and int(after.season.s.day) == day + 1
+		and day_rows.size() > 2 and day_rows[0].heading and day_rows.any(func(r): return r.get("mine", false)),
+		"career26 play: the club's match recorded the right way round (days gone %d, day %d, rows %d)" % [gone, day, day_rows.size()])
+	# A second leg: the first leg's goals carried, extra time then penalties.
+	c.season.s.cups["X"] = {"name": "TEST CUP", "rounds": [{"name": "Semi-final", "ties": [{"a": "p", "b": "q", "settle": "aggregate_extra_time_penalties",
+		"legs": [{"home": "p", "away": "q", "played": true, "hg": 2, "ag": 0}, {"home": "q", "away": "p", "played": false, "hg": 0, "ag": 0}]}]}]}
+	var leg2 := c.match_setup({"kind": "cup", "ref": ["X", 0, 0, 1], "home": "q", "away": "p", "settle": "aggregate_extra_time_penalties"})
+	var shield := c.match_setup({"kind": "cup", "ref": ["X", 0, 0, 0], "home": "p", "away": "q", "settle": "penalties"})
+	var sides := C26Career.match_extra(leg2, true)
+	var flow := MatchFlow.new(1)
+	flow.score = [1, 1]
+	flow.carried = [1, 0]
+	var unlevel := flow._level()
+	flow.carried = [1, 1]
+	_check(leg2.extra == 2 and leg2.carried == [0, 2] and sides.carried == [2, 0] and shield.extra == 3 and not unlevel and flow._level(),
+		"career26 play: second leg carries %s, Community Shield straight to penalties" % [leg2.carried])
+	# Views: competitions, cup rows, next matches in day order, history after a season.
+	after.simulate_season()
+	var comps := C26View.competitions(after)
+	var fa_rows := C26View.competition_rows(after, "FA")
+	var po_rows := C26View.competition_rows(after, "po:Championship")
+	after.next_season()
+	var hist := C26View.history_rows(after)
+	var nxt := C26View.club_next(after, 5)
+	var in_order := true
+	for i in range(1, nxt.size()):
+		in_order = in_order and nxt[i].day >= nxt[i - 1].day
+	_check("FA" in comps and "EFL" in comps and "po:Championship" in comps and fa_rows.size() > 20 and po_rows.any(func(r): return String(r.text).begins_with("WINNERS"))
+		and hist[0].text == "2026/27" and hist.size() > 10 and nxt.size() == 5 and in_order and C26View.ordinal(22) == "22ND" and C26View.ordinal(12) == "12TH",
+		"career26 play: views (competitions %s, history %d rows)" % [comps, hist.size()])
+	_test_career26_market(pack)
+	DirAccess.remove_absolute(C26Career.DIR.path_join("run_tests.json"))
+	C26Career.slot = before
+
+
+## OpenSWOS squads into Goal! teams (scripts/career26/c26_squads.gd), on a made-up club.
+func _test_career26_squads() -> void:
+	var swos_players := []
+	var positions := [0, 1, 2, 3, 3, 4, 5, 6, 6, 7, 7, 0, 3, 6, 7, 1]
+	for i in positions.size():
+		swos_players.append({"player_name": "PLAYER %d" % i, "position": positions[i], "shirt_number": i + 2, "price": 10 + i,
+			"passing": i % 16, "velocity": 3, "heading": 8, "tackling": 15 - i % 16, "control": 5, "speed": 11, "finishing": i % 7})
+	var entry := {"team": {"team_name": "MAN UTD", "league": 0, "coach_name": "A COACH", "player_numbers": range(16),
+		"primary_shirt_type": 1, "primary_basic_color": 1, "primary_stripes_color": 4, "primary_shorts_color": 1,
+		"secondary_shirt_type": 3, "secondary_basic_color": 5, "secondary_stripes_color": 1, "secondary_shorts_color": 1},
+		"players": swos_players, "extra_players": []}
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	var sq := C26Squads.convert_team(entry, pal)
+	var team := C26Squads.to_team(sq)
+	var line := team.lineup()
+	var roles := line.map(func(p): return p.role)
+	var in_range: bool = sq.players.all(func(p): return p.skills.slice(0, 7).all(func(v): return v >= 100 and v <= 196))
+	var rb: Array = sq.players.filter(func(p): return p.role == 3)
+	var lb: Array = sq.players.filter(func(p): return p.role == 2)
+	var pack := {"teams": [{"id": "manchester_united", "name": "Manchester United", "division": "Premier League"},
+		{"id": "manchester_city", "name": "Manchester City", "division": "Premier League"}]}
+	var matched := C26Squads.match_clubs([entry], pack)
+	_check(line.size() == 11 and roles == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] and in_range and rb[0].name == "PLAYER 1" and lb[0].name == "PLAYER 2"
+		and sq.kit.size() == 6 and sq.kit[2] == 3 and sq.kit[5] == 2 and matched.map.get("manchester_united", -1) == 0
+		and C26Squads.strength(sq) > 50.0,
+		"career26 squads: 4-4-2 roles %s, skills in range, kits %s, name table" % [roles, sq.kit])
+	# The 2026/27 lists' names (C26Teams, C26Squads.short_name).
+	_check(C26Squads.short_name("Thibaut Courtois") == "T.COURTOIS" and C26Squads.short_name("ENDRICK") == "ENDRICK"
+		and C26Squads.short_name("JUDE BELLINGHAM") == "JUDE BELLINGHAM" and C26Teams.nice_name("AC MILAN") == "AC Milan"
+		and C26Teams.nice_name("REAL MADRID") == "Real Madrid" and C26Teams.nice_name("PSV") == "PSV"
+		and C26Teams.nice_name("ARARAT-ARMENIA") == "Ararat-Armenia" and C26Teams.is_file("c26_w_spain_1.tms") and not C26Teams.is_file("spain.tms"),
+		"career26 squads: Goal!-style player names, readable club names")
+	# A club with no squad plays as a stand-in under its own name; the original team is untouched.
+	var stand := C26Squads.team_for("barnet", "BARNET", {})
+	var again := C26Squads.team_for("barnet", "BARNET", {})
+	var own := C26Squads.team_for("manchester_united", "MAN UTD", {"manchester_united": sq})
+	_check(stand.name == "BARNET" and stand.lineup().size() == 11 and again.players[0].name == stand.players[0].name
+		and not Teams.load_file("english.tms").any(func(t): return t.name == "BARNET") and own.players[0].name == team.players[0].name,
+		"career26 squads: stand-in team for a club without a squad")
+
+
 func _test_team_edits() -> void:
 	var real := Teams.EDITS
 	Teams.EDITS = "user://packs_test/edits.json"
@@ -1232,3 +1584,84 @@ func _check(ok: bool, what: String) -> void:
 func _finish(t0: int) -> void:
 	print("%d checks, %d failures (%d ms)" % [checks, failures, Time.get_ticks_msec() - t0])
 	quit(1 if failures else 0)
+
+
+## Player attributes in play (traced 2 Dec): tiring from stamina ($17e1e), each keeper's own
+## keeping and pace, and the original's computer v computer result ($10460).
+func _test_attributes() -> void:
+	# Rating: ((250 x 80) x 60 / 10000) x 70 x 50 / 2000 = 210 a player, ten players 2100.
+	var s := {"maximum_speeds": [], "stamina_skills": [], "passing_skills": [], "shooting_skills": [], "contact_skills": [], "keeping_skills": []}
+	for i in 11:
+		s.maximum_speeds.append(250)
+		s.stamina_skills.append(80)
+		s.passing_skills.append(60)
+		s.shooting_skills.append(70)
+		s.contact_skills.append(50)
+		s.keeping_skills.append(85)
+	var r := OriginalQuickResult.rating(s)
+	var g1 := RandomNumberGenerator.new()
+	g1.seed = 3
+	var g2 := RandomNumberGenerator.new()
+	g2.seed = 3
+	var a := OriginalQuickResult.play(s, s, 9000, OriginalQuickResult.generator(g1))
+	var b := OriginalQuickResult.play(s, s, 9000, OriginalQuickResult.generator(g2))
+	_check(r.rating == 2100 and r.keeper == 85 and a == b, "attributes: computer v computer rating %s and the same result from the same seed" % [r])
+	# Tiring: a running player loses top speed, a standing one doesn't; low stamina loses more.
+	var fm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var ff := MatchFlow.new(0)
+	ff._fatigue_model = fm
+	fm.sample.stamina_skills[1] = 40
+	fm.sample.stamina_skills[2] = 90
+	var runner_low := ff._mover(fm, 0, 1)
+	var runner_high := ff._mover(fm, 0, 2)
+	var still := ff._mover(fm, 0, 3)
+	runner_low.maximum_speed = 250
+	runner_high.maximum_speed = 250
+	still.maximum_speed = 250
+	runner_low.speed_fixed = 250 << 16
+	runner_high.speed_fixed = 250 << 16
+	still.speed_fixed = 0
+	for i in 3000:  # a 2*1 half: 25 updates a cycle, 120 steps each
+		ff._fatigue_step()
+	_check(runner_low.maximum_speed < runner_high.maximum_speed and runner_high.maximum_speed < 250 and still.maximum_speed == 250
+		and runner_low.maximum_speed >= 140,
+		"attributes: tiring after a half (stamina 40: %d, 90: %d, standing: %d)" % [runner_low.maximum_speed, runner_high.maximum_speed, still.maximum_speed])
+	# Keepers with their own team's keeping.
+	fm.sample.keeping_skills[0] = 61
+	fm.opponents.sample.keeping_skills[0] = 77
+	fm.keeper_attributes(fm.v2_keeper, 0)
+	fm.keeper_attributes(fm.opposing_keeper, 1)
+	_check(fm.v2_keeper.skill == 61 and fm.opposing_keeper.skill == 77, "attributes: each keeper keeps goal with his own keeping")
+
+
+
+## The transfer market (C26Market, v2) on made-up squads.
+func _test_career26_market(pack: Dictionary) -> void:
+	var c := C26Career.start(pack, "t1_00", 9)
+	for id in ["t1_00", "t1_01", "t1_02"]:
+		var players := []
+		for i in 18:
+			players.append({"name": "%s P%d" % [id, i], "position": 0 if i == 0 or i == 11 else (1 if i < 5 else (2 if i < 9 else 3)),
+				"shirt": i + 1, "role": i + 1 if i < 11 else 0, "skills": [150, 150, 150, 150, 150, 150, 150, 150], "price": 10 + i})
+		c.squads[id] = {"name": id, "kit": [0, 0, 0, 0, 0, 0], "players": players}
+	c.budget = 10000000
+	c.season.s.day = 0
+	var sale := C26Market.for_sale(c, 3, 0)
+	var pick: Dictionary = sale.filter(func(e): return e.club == "t1_01")[0]   # the dearest forward
+	var asking: int = pick.asking
+	var r := C26Market.buy(c, "t1_01", int(pick.index))
+	var mine: Array = C26Market.squad(c, "t1_00").players
+	var theirs: Array = C26Market.squad(c, "t1_01").players
+	var eleven := theirs.filter(func(q): return int(q.shirt) >= 1 and int(q.shirt) <= 11).size()
+	_check(r.ok and c.budget == 10000000 - asking and mine.size() == 19 and theirs.size() == 17 and eleven == 11
+		and int(mine[-1].shirt) == 19 and c.transfers.size() == 1,
+		"career26 market: bought %s for %s, their eleven still whole" % [r.get("name", "?"), C26Market.money(asking)])
+	C26Market.swap(c, 18, 9)
+	var swapped: bool = int(mine[18].shirt) == 10 and int(mine[9].shirt) == 19
+	var s := C26Market.sell(c, 0)
+	var after: int = C26Market.squad(c, "t1_00").players.size()
+	c.season.s.day = 10
+	var shut := C26Market.buy(c, "t1_01", 0)
+	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"
+		and C26Market.season_income(1, 1, 20) == 58000000,
+		"career26 market: swap, sell to %s, window shut on day 10, values and prize money" % [s.get("buyer", "?")])

@@ -1801,3 +1801,511 @@ To do tomorrow:
    and computer v computer league matches; menus; the SWOS database.
 7. Not done, needs tracing or footage: keeper and computer levels; the scale switch at corners,
    free kicks and throw-ins.
+
+## 30 November 2026: kick-off aim, second-half dive check, keepers' kits
+
+981 checks, 0 failures; compile, smoke, full-match, out-of-play, keeper-save and replay stages pass.
+- Kick-off (item 1, owner: "can't turn to face a team-mate to pass"). The taker does turn: the
+  stick picks one of the original's 8 kicks a side (SR tables A5-$3d98/-$3dc8, v1's 32 traces).
+  For the human side: forward and the forward diagonals are long balls (power 350), left and
+  right (and down-left/down-right) are short passes nearly square (85 degrees, power 100), and down
+  is a short ball forward. No kick goes backwards. At the kick-off the nearest team-mate stands
+  to the taker's left (4-4-2, Aberdeen: about 24 px left and 12 px back), so stick left (or
+  down-left) passes to him.
+  Nobody stands to the right, so a pass that way runs into the taker's path and he usually
+  picks it up again.
+  The likely fault: the original's aim ($133fa) reads the stick afresh every update and goes
+  back to the long ball forward as soon as the stick is let go, and fire held before the taker
+  reaches the ball kicks the long ball at once. So turning, letting go and then pressing fire
+  always launches it upfield. New v2 option match/kickoff_aim_held (on; Options, Rules): the
+  aim stays on the last direction pushed during the kick-off, and fire only counts once the
+  taker has had one update to aim. The kicks themselves are unchanged. Owner to confirm this
+  was the problem. Check "kick-off: stick let go ...".
+- Second-half keeper dive (item 2): screenshotted the bottom keeper's diving save after the change
+  of ends (--test-save=100 --test-save-top=30,8,9 --look-at=470,60 --shot-at=113
+  --shot-in-second-half). He reaches head first toward the ball, not feet first. He's small
+  and partly behind the net, so the owner should still watch for it in a match.
+  Test switches: --test-save now waits for the second half when --shot-in-second-half is
+  given (model.frame restarts at every kick-off), and --shot-at no longer fires during
+  walk-outs, half time or kick-offs.
+- Keepers' kits (item 3): v2 option match/keeper_kits (Options, Players and ball): "original"
+  (default, the original's one green) or "varied" (--keeper-kits for screenshots).
+  scripts/match/v2_keeper_kits.gd: keeper.iff/keeperwb.iff draw the kit in one colour (#004400
+  from the disks; black is the outline, hair and boots). Each keeper gets a colour from the
+  owner's list: charcoal, bright green, pink, red, dark green, yellow, pale yellow (the colour
+  values are v2's choices). Each club has its own starting colour (from a hash of its name); the
+  next colour on the list is taken if it clashes with either side's kit as worn or with the
+  other keeper. Clash = RGB distance under 0.36, or two strong colours within 30 degrees of hue
+  (so pale yellow can't go with a yellow kit). If every colour clashes, the one furthest from the rest.
+  Aberdeen v Arsenal (yellow second kit): home keeper bright green, away pink. The gloves are kept.
+  Only charcoal is offered for the "charcoal/black" request: pure black would lose the outline.
+  Owner to say whether "varied" should become the default.
+
+Still to do from the 29 Nov list: 4 (crowd stairs at the walkways' slant), 5 (keeper tipping
+round the post, behind an option), 6 (questions for the owner), 7 (needs tracing).
+
+## 1 December 2026: crowd stairs follow the stands' walkways; Mega Drive kits looked at
+
+982 checks, 0 failures; compile, smoke, full-match, out-of-play, keeper-save and replay stages
+pass; build/Goal-v2.exe rebuilt.
+- Crowd stairs (item 4). Measured on the original pitch pictures (--dump-pitch, light pixels):
+  vertical view, the walkways slant 1 row down the screen per 2 px towards the pitch, about 7
+  rows thick; right stand one every 160 px, left stand every 192 px and then every 176 past the
+  tunnel. Horizontal view, top stand: straight posts every 128 px. v2's stairs were straight,
+  every 112, so they lined up with neither view.
+  v2_crowd.gd _walkways() now finds each band's walkways from its light lines (_lines(), the
+  runs _solid() already left out of the seats): the slope that lines them up best (-1 to 1 in
+  1/16ths), then each walkway on its own (no fixed repeat, since the stands aren't regular). A
+  flight of stairs runs beside each walkway, on its far side (below it in the vertical view,
+  right of the post in the horizontal); which side is v2's choice. Fewer than two walkways:
+  straight stairs every 112 as before (the horizontal view's shallow bottom strip). The shader
+  takes a list of centres (aisle_centres, up to 48) and the slope; the sellers are drawn
+  upright on the slanting flights. Works on the v2 grounds too (they carry the walkways on
+  along their slope). Checked by screenshot: both vertical stands and the horizontal top
+  stand. Check "crowd stairs: ...".
+- Mega Drive kits (owner, 1 Dec: "nice"; reference/megadrive1, England v Germany, reference
+  only): shirts shaded in two tones (a light side and a dark side, so the body looks rounded),
+  white trim at collar and cuffs, contrasting shorts, dark socks. Next: a v2 option for shaded
+  kits on the player's own Amiga sprites (v2 picks its own tones; nothing from that game's
+  data), alongside the keepers' kits.
+
+Still to do: 5 (keeper tipping round the post, behind an option), Mega Drive-style kit shading
+(option), 6 (questions for the owner), 7 (needs tracing).
+
+## 1 December 2026 (later): keeper tips round the post; shaded kits
+
+984 checks, 0 failures; every stage passes; build/Goal-v2.exe rebuilt.
+- Keeper tips (item 5; option match/keeper_tips, Options, Rules; off by default, owner to
+  try). The original's catch ($1a02a, OriginalGoalkeeper.catch_ball): caught with chance
+  3200 / (100 dx^2 + 3200), dx the ball's distance across from the keeper; failing that, the
+  ball's speed is halved and it's knocked back out (skill / 110) or carries on, with a random
+  sideways spread and some lift. v2 (OriginalKeeperActor.tip_chance, _tip_shot(), _tip()): a
+  diving catch (high or low dive) of a hard shot (4+ px per update) 20+ px from the goal's
+  middle becomes a tip a third of the time: the ball goes on towards the goal line at half
+  speed and out past the post on its own side (x below 396 or above 516, clear of the frame at
+  404-508), so the keeper's touch gives a corner. All values v2's choices. The extra random
+  number is only drawn with the option on, so with it off every save is the original's (the
+  trace checks still pass). Checked in a match (--test-save=100 --test-save-top=30,8,9
+  --keeper-tips=100): with tips off the shot is caught, with tips on "CORNER TO PLAYER 1"; a
+  shot already going wide is unchanged. New test switch --keeper-tips=N (%). Check "keeper
+  tips: ...".
+- Shaded kits (Mega Drive reference; option match/kit_shading, Options, Players and ball; on):
+  scripts/match/v2_kit_shade.gd. In each row of a player sheet, a run of 3+ kit pixels (either
+  kit colour, from OriginalAssets.mask_sheet, so hair and skin are never touched) gets its
+  first pixel lightened (0.22) and its last darkened (0.3): light from the left. Black stripes
+  aren't lightened (they showed as grey specks). Screenshot switches --kit-shading,
+  --no-kit-shading. The Mega Drive's white collar and cuffs aren't done (at 16 x 24 a white row
+  reads as the shoulders); owner to say if wanted. Check "kit shading: ...".
+
+Still to do: 6 (questions for the owner), 7 (needs tracing: keeper and computer levels, the
+scale switch at corners, free kicks and throw-ins).
+- Owner, 1 Dec: substitutions stay at 3 a side (as now). Still to ask: high chips as an
+  option; computer v computer league matches played out, and a cup; a SWOS database importer.
+- Chip checked against the original's code (owner, 1 Dec, before deciding on "high chips").
+  SR $14a52: ball speed 400 x the direction vector (#$190), vertical speed 120000 (#$1d4c0),
+  player +$174 = 10, sample $1b; the port's OriginalShooting.chip and kick_ball match. The
+  human chip's callers ($1ad7c, $1cf02) start 25 updates of aftertouch (-$185a = $19) before
+  it, as the shot's caller does ($1afba); the computer's chip ($1bbb0) doesn't. v2's kick_ball
+  already starts aftertouch for chips, so that matches too. Worked out from the original's
+  gravity ($d84) and air resistance: no stick, the chip peaks at about 27 px after 31 updates;
+  stick pulled back for the whole aftertouch, about 78 px after 55 updates; pushed forward,
+  about 9 px. So the original already has high chips: pull back after chipping. Distances
+  depend on the direction vector table, not worked out here.
+
+## 1 December 2026 (evening): item 7 traced: computer and keeper levels, the set-piece zoom
+
+985 checks, 0 failures; every stage passes; build/Goal-v2.exe rebuilt. All from the SR
+listing (extracted/analysis/sr-annotated.lst), options.men and text.eng (read in place).
+- The Options rows: options.men has a 42-byte record per button: x, y, width, height, then the
+  id; id / 10 - 1 is the option word (A5-$4c64 + 2 x that) and id mod 10 the value, left to
+  right ($bc74). Rows by y: KEEPER LEVEL 61 (ids 40-42, A5-$4c5e), COMPUTER LEVEL 73 (110-112,
+  A5-$4c50), SINGLE MATCH 85 (50-52, A5-$4c5c), REPLAYS 97 (60s, A5-$4c5a), SCALE 121 (80-82,
+  A5-$4c56), SCANNER 133 (90-92, A5-$4c54). So the words' order in memory isn't the screen's.
+  text.eng: Keeper Level Hard, Medium, Easy (value 0 is Hard, the leftmost); Scale Auto, Zoomed
+  In, Zoomed Out; Scanner Auto, Fixed, Off.
+- COMPUTER LEVEL: single match start ($df5a) difficulty A5-$2db6 = level x 25: Hard 0, Medium
+  25, Easy 50. Higher is easier: the computer waits difficulty / 2 updates before passing or
+  shooting (original_ai_wait), chases less ($1ab7e gate) and wins fewer volleys. The captures'
+  25 is Medium.
+- KEEPER LEVEL: $c32e keeper bias A5-$2db4 = -(level - 1) x 15: Hard +15, Medium 0, Easy -15;
+  added to the time since the kick in the keeper's misjudgement of hard shots ($19ffc, both
+  keepers): error x (200 - skill - 4 x clamp(time + bias, 0, 25)). Hard keepers misjudge less.
+- League (not wired yet): $e692 takes speed words, difficulty and keeper bias from a table at
+  A5-$4bd0 by the league's computer level, NOVICE..ACE: difficulty 100/75/50/25/0, bias
+  -25/-17/-10/-5/0, speeds 250/150, 260/200, 280/230, 300/270, 320/320. Single match team
+  speed NOVICE..ACE (A5-$4be4): 150, 200, 250, 300, 320 (with 40, 30, 20, 10, 0).
+- v2: GoalSimulation.set_levels(computer, keeper) from Settings match/computer_level and
+  keeper_level (the Options screen; Medium by default, so no change unless set): the computer
+  team's difficulty and both keepers' keeper_clock_bias. Check "levels: ...".
+- SCALE Auto ($14f82 sets the auto flag A5-$4a6): each set piece's match routine saves the
+  scale and zooms out, putting it back when it ends: corners ($17812/$1792c), goal kicks
+  ($184b0/$18516), throw-ins ($1c8cc/$1ca5a), free kicks ($1d542, $1d750/$1d7d8), penalties
+  ($1df3c/$1e03c). The keeper-catch routine ($182f0) only when the keeper's +$166 is above 0
+  (catches seen in the footage don't zoom out). v2's auto zoom now covers corners, throw-ins
+  and free kicks too (match_view.gd auto_zoom_wanted). Checked by screenshot at a corner.
+- SCANNER (found on the way): Off hides it ($151d0 -> $111ba); Auto (A5-$4a2 = 1) moves the
+  radar to one of six screen places away from the ball at corners and throw-ins ($1112c: ball
+  y against 360 and 1032, x against 456) and back afterwards ($11100); Fixed leaves it. Not in
+  v2 yet.
+
+Still to do: the league's levels and the single-match team speeds (tables above); SCANNER
+Auto; questions for the owner (computer v computer league matches and a cup; SWOS database).
+
+## 1 December 2026 (night): league team speeds; SCANNER Auto
+
+- League speeds (traced, $f2a2-$f348): the original's league match gives every team the speed
+  for the league's computer level, then each human team the speed for its human level (both
+  NOVICE..ACE, the Single Match speed table A5-$4c70: 150/200/250/300/320, which v2 already
+  reads as MatchFlow.speeds()); difficulty = the league's own copy of the Options computer level
+  (A5-$4abc) x 25. Player top speed ($bbf2): clamp((pace + 160) x team speed / 320, 120, 360),
+  as TeamFile.max_speed. v2 (main.gd _play_league_match): side 0 at the human level, the other
+  side at the computer level (or human level if it's a human team too); difficulty from Options
+  as in a single match. Correction to the notes above: the A5-$4bd0 table ($e642) isn't the
+  league's; what uses it isn't known. Career matches: both sides at 250, as before (a match
+  played before no longer carries its speeds over).
+- SCANNER Auto (match_view.gd _radar_at): at corners and throw-ins the radar moves away from the
+  ball (six places, rule and positions from $1112c and $10f80) and goes back when play
+  restarts. Checked by screenshot at a corner (the ball top right, the radar bottom left).
+
+## 1 December 2026 (late): SINGLE MATCH (extra time, penalties) and REPLAYS
+
+987 checks, 0 failures; new run_tests.ps1 stage "shoot-out: played to full time".
+- SINGLE MATCH (Options, ids 50-52, A5-$4c5c: NORMAL / EXTRA TIME / PENALTIES; text.eng words
+  49-52): $deee sets bit 0 (and 1) of the match flags A5-$2f10. At full time with the scores
+  level and bit 0 ($1533e): extra time, two periods of a third of the half's length
+  (-$2f0e / 3), ends changed and the kick-off passed over before each ($15386, -$2ef6). Still
+  level after them with bit 1 ($154a8): the shoot-out ($1e13a): A5-$4d0 = 1, five each
+  (A5-$2b6), round A5-$2ac from 1, the first team then the second; takers each team's next
+  slot 1-10 in turn (the keeper never; $1e10a), skipping anyone off; "PENALTY n" + team ($bc);
+  goals on the match score; over ($1e22e) when the gap >= max(5 - round, 0) + 2 after the first
+  team's kick, + 1 after the second's (sudden death from round 5). A quit gives 0-5 ($15560).
+- v2 (MatchFlow.extra, halves 3 and 4, _begin_shootout/_shootout_tick, shootout_decided):
+  breaks before extra time and the shoot-out are short (150 updates, no walk-off or screen;
+  the original's $1054c screen isn't traced), messages "EXTRA TIME" and "PENALTIES" are v2's;
+  each kick is v2's penalty set piece (the human keeper's $19202 choice included), over when the
+  ball is in the net or out, the keeper holds it or 150 updates pass; each team shoots at the
+  goal it attacks (the original's end isn't traced); shoot-out goals aren't listed as scorers
+  and missed kicks give no restart. Single matches only. The clock shows 90-105 and 105-120.
+  Test switches: --extra=1|2, --test-shootout.
+- REPLAYS: Off already stopped goal replays. Auto+Save: after a goal the original asks for the
+  replay with key $0d instead of Auto's $72 ($190cc -> $106d2 -> A5-$19d0); what $0d does isn't
+  traced. v2 saves each goal's replay (ReplayStore, as F-key saving) and shows it.
+
+Still open: questions for the owner (computer v computer league matches and a cup; SWOS
+database). Everything else on the 29 Nov list is done or traced.
+- Owner, 1 Dec: yes to computer v computer league matches played out (not quick_result) and a
+  cup; yes to another database source, e.g. github.com/oritzio/football-database. Looked at
+  (1 Dec): clubs only for the 2026/27 season (team_id, team_name, team_abbreviation,
+  team_stadium; one JSON file per league, 27 leagues incl. five US non-football ones); no
+  players, positions, skills or kits; no licence stated, source not given. So it can give
+  club names and stadiums but not squads.
+- Played out: the match engine without drawing runs a whole match in about 1.8 s (6000
+  updates), so a 20-club matchday is about 15-20 s. But side 0 is the human side throughout
+  (simulation.gd players/kick_ball, about 50 human branches in match_flow.gd set pieces).
+- Owner's choices (1 Dec): computer v computer done properly (side 0 can run the original's
+  computer team code, as the original's C v C); database: clubs from a source, v2 makes the
+  squads. The owner then gave their own starter dataset,
+  Downloads\Goal_English_Football_2026-27.zip (read in the session scratchpad; not copied into
+  the repo): Teams.csv (team_id, team_name, country, division, tier, season: 116 English
+  clubs, Premier League 20, Championship, League One, League Two and National League 24 each),
+  League_Rules.csv (per division: clubs, matches, points, automatic promotion, play-off places
+  and winners, relegation places, tie-break notes), Cup_Rules.csv and Cup_Rounds.csv (FA Cup,
+  EFL Cup, EFL Trophy, FA Trophy, Community Shield: rounds, entry tiers, legs, how draws are
+  settled), README (sources footballpyramids.com and thefa.com; cup rules marked as starter
+  assumptions to verify; no players, stadiums or ratings).
+
+## Plan (1 Dec): computer v computer, then the 2026/27 pack, then cups
+
+A. Computer v computer (both sides the original's computer team code).
+   1. Simulation: a side-0 computer mode. A second OutfieldTeam (side 0) moves side 0's
+      players instead of the human path (kick_ball, dribble, teammates); the home keeper's
+      routine as the computer's. Check against the original's C v C ($1be92 player selection
+      only for J sides) before changing anything shared.
+   2. MatchFlow: every "team == 0 waits for the human" branch (kick-off, throw-in aim, corner,
+      free kick, penalty, goal kick, keeper's penalty choice) takes the computer's route when
+      side 0 is a computer side. A test: C v C plays a full match with no input.
+   3. Single match J/C switches used: C v C can be watched (a demo), J v C as now.
+   4. Headless fixture runner: plays a C v C match without drawing (about 1.8 s), in a
+      thread so the table screen stays live; deterministic from a seed per fixture.
+   5. League and career: unplayed fixtures are played out instead of quick_result (option,
+      quick results kept for speed: "Results: played out / quick").
+B. Football pack import (the owner's dataset; runtime, like GameData).
+   1. Import screen: pick a zip or folder; read Teams.csv and League_Rules.csv into user://.
+   2. Generated squads: per club a deterministic squad (16 players: names from v2 name lists,
+      positions for 4-4-2, skills scaled by tier, pace), kits (colours from a hash, no clash
+      with near rivals), written as v2 team data the match can use (TeamFile-compatible).
+   3. Career in the pack: five divisions with its rules (automatic promotion, play-offs,
+      relegation; National League needs a tier-6 feeder: v2 generated clubs).
+C. Cups (from Cup_Rules/Cup_Rounds): knockout rounds, entry by tier, one or two legs, extra time
+   and penalties (now in the match). FA Cup and EFL Cup first; the Trophy's groups later.
+   Goal!'s own teams get a v2 cup too (all clubs of the file, single matches, penalties).
+
+## 1 December 2026 (late): goal net from behind; career plan written
+
+- Goal net (owner: "when the ball goes behind the goal and hits the net the net moves
+  unrealistically"): v2_goal.gd took any ball behind the line and level with the mouth as one in
+  the goal, so a ball round the back pushed the back of the net out to it and billowed it away.
+  Now the net remembers whether the ball came in through the mouth (crossing the line between
+  the posts, under the bar); a ball that didn't presses the net in where it touches (back from
+  behind, sides from outside the posts, roof from above), with none of its speed (_press()).
+  Check "goal net: ...". 988 checks, 0 failures; build rebuilt.
+- docs/CAREER_2026_PLAN.md: review of the owner's 2026/27 dataset against the governing bodies,
+  the extra clubs needed, and the implementation plan (sections A-E), with decisions for the
+  owner (section 6). The brief's data folder C:\goal!-port\data\football\2026-27\ doesn't exist;
+  the zip's five files were reviewed instead. Also OpenFootballBase-Data (owner's link): real
+  Premier League and Championship squads (names, shirt numbers, positions), club colours and
+  stadiums; Parquet; data CC BY-SA 4.0. Waiting for the owner's decisions before code changes.
+- OpenSWOS World 2026-27 (owner, 1 Dec, Downloads\OpenSWOS-World-2627 (2).zip, read in the
+  scratchpad only): England = 92 clubs, Premier League to League Two, real 16-player squads with
+  names, numbers, positions, seven SWOS ratings 0-15, kits, coaches; no National League; no
+  licence stated (the SWOS 96/97 Mod team's work). Added to docs/CAREER_2026_PLAN.md as the
+  proposed squad source for the EFL clubs, as the owner's own runtime import (reverses the
+  roadmap's "OpenSWOS only a format reference": owner to confirm, decision 8).
+- Owner, 1 Dec: "that last zip can be used": OpenSWOS World 2026-27 is the squad source for the
+  92 EFL clubs, as the owner's runtime import (never in the repo or a release). ROADMAP item 3
+  and the plan's decision 8 updated. Decisions 1-7 still open.
+- Owner, 1 Dec: build with the plan's proposals for decisions 1-7 (settings, changeable).
+
+## 1 December 2026 (night): career 2026/27, steps C and D (rules and engine, quick results)
+
+993 checks, 0 failures. New, separate from the original game and the old career (career.gd):
+- data/career26_rules.json: v2's rules beyond the pack's CSVs, each with a status (verified /
+  reported / assumed): tie-break orders, play-off stages (Championship eliminators 5v8 and 6v7
+  at the higher-placed club, then 3rd/4th join; League One/Two two-legged semis; National League
+  quarter-finals 4-7, semis with 2nd/3rd), the feeder (48 placeholder clubs, 4 up), cup entry by
+  round (FA from Qualifying 4 with 40 feeder clubs; EFL Round 1 tiers 2-4, Round 2 Premier League
+  non-European, Round 3 European), how each round is settled, seven European places, calendar.
+- scripts/career26/c26_pack.gd (C26Pack): reads the owner's zip or folder at runtime (CSV with
+  quotes), checks columns, ids and club counts per division, keeps it in
+  user://packs/<id>/pack.json.
+- c26_table.gd (C26Table): tables with any tie-break order; head-to-head among the clubs still
+  level.
+- c26_season.gd (C26Season): one season as days: Community Shield, 46 league days (the Premier
+  League's 38 rounds spread over them), cup rounds, then play-offs a stage a day. Cup round sizes
+  worked back from the final, with a preliminary round or byes when the numbers don't fit (FA:
+  Q4 64, R1 80, R2 40, R3 64 ... as the real one; EFL: byes for 2 this season). Play-off stages
+  paired best v worst by league position (so the lower eliminator winner meets 3rd). The
+  player's match waits (pending()); every other gets a quick result, with extra time and
+  shoot-outs as each round's rule says.
+- c26_career.gd (C26Career): setup from a pack; strength by tier until squads come (B);
+  rollover (promotion, relegation, play-off winners; the National League's relegated swap
+  with four placeholders); European places and the Community Shield from the season; history;
+  save/load in user://career26/<slot>.json (versioned).
+- On the owner's real pack (scratch probe, not in the repo): a whole season in about 30 ms,
+  sizes kept 20/24/24/24/24 over two rollovers, save and load fine.
+- Tests (made-up clubs): CSV, pack checks, tie-breaks, round robin, a season with play-off and
+  cup brackets, two rollovers, save/load.
+
+Next: B (OpenSWOS squads for the 92 EFL clubs, made-up for the National League and placeholders;
+strength from squads), E (screens), then A (computer v computer) and played-out results.
+
+## 1 December 2026 (night): "skip national leagues"; step B, squads from OpenSWOS
+
+994 checks, 0 failures.
+- Owner: "skip national leagues". The National League isn't played: career26_rules.json feeder
+  {divisions: ["National League"], placeholders: 0}. Its 24 clubs are a pool below League Two
+  (League Two's two relegated join it, two come up at random) and still enter the FA Cup, which
+  now starts at Round 1: 48 League One/Two + 24 pool = 72 for 80 places, so the top 8 entered
+  get byes (Round 1: 32 ties). No placeholder clubs any more.
+- scripts/career26/c26_squads.gd (C26Squads): reads teams/ENGLAND.json from the owner's
+  OpenSWOS World 2026-27 zip or folder; matches its 92 clubs within each division by name words
+  (four nicknames in NAMES: MAN UTD, QPR, WOLVES, SHEFF WED; all 92 matched on the real files);
+  converts to Goal! teams: SWOS positions to G/D/M/F, the first eleven into 4-4-2 roles (role 2
+  left back, 3 right back, 4-5 centre backs, 6-7 central, 8 right, 9 attacking midfield, 10 left
+  forward, 11 right forward, from the original tactics' places), Goal! shirt = slot, real number
+  kept; skills scaled onto english.tms's ranges with a square-root lift (SWOS ratings are mostly
+  low), pace straight from speed, stamina/resilience from price, keepers' keeping from price;
+  kits: SWOS shirt types 0 plain, 1 sleeves, 2 stripes, 3 hoops and colours (worked out from
+  known clubs) to the nearest original kit colour. Kept in user://packs/<id>/squads.json.
+- Strength for quick results from the squads, spread onto the tier scale
+  (100 x (s / 108) ^ 3.8; medians about 100/82/71/65). Real runs: Arsenal 109, Man City 106,
+  Burnley 85, Wrexham 85, Barnet 68. The Premier League is still too even in quick results:
+  to tune, or left for played-out matches (A).
+- Tests on a made-up club: roles, full-backs on their sides, skills in range, kits, name table.
+
+Next: E (screens: import the pack and squads, start a career, match day, tables, play-offs, cup
+draws, history, save/load) with the player's match played in the real match using the squad.
+
+## 2 December 2026: career 2026/27, step E (screens) and the player's matches in the real match
+
+- CAREER on the main menu now always opens the career menu: NEW CAREER, CONTINUE (Goal!'s own
+  teams, as before) and 2026/27 SEASON.
+- 2026/27 SEASON (main.gd `_c26_*`, scripts/ui/amiga/c26_list.gd): one screen class in the
+  league table's style (title, text rows or a table, scroll bar, footer, one or two rows of
+  buttons), used for:
+  - the menu: what's imported (pack, squads, saved career), PACK and SQUADS (a file dialog for
+    your zips, read at runtime into user://packs, as before), NEW, CONTINUE;
+  - club choice, division by division;
+  - the hub: season and day, the club's place, today's match, the next six, the last result;
+    PLAY MATCH / QUICK RESULT when the club plays today, CONTINUE (days without a match for the
+    club go by), NEXT SEASON at the end; TABLES, CUPS, RESULTS, HISTORY, EXIT;
+  - tables (position box green for promotion, gold play-offs, red relegation; v2 colours);
+  - cups and play-offs (OTHER cycles Community Shield, FA Cup, EFL Cup, each division's
+    play-offs), opened at the latest round drawn;
+  - results by day (PREVIOUS DAY / NEXT DAY); history (champions, up, down, cup winners, your club).
+  The career saves after every change (one slot, user://career26/slot1.json). Several slots: not yet.
+- Text views come from scripts/career26/c26_view.gd (C26View), kept apart from the screens for tests.
+- PLAY MATCH: the real match with the imported squads (C26Squads.team_for; the club is side 0,
+  default speeds). Clubs with no squad (the National League pool in the FA Cup) play as a copy
+  of one of english.tms's teams under their own name (v2 stand-in until made-up squads, plan B3).
+  At full time match_view records the result the right way round, plays the rest of the day and
+  saves (C26Career.record_played). Leaving before full time leaves the match to play.
+- Cup and play-off rules in the match (v2 only, MatchFlow; the original and single matches are
+  unchanged): `carried` is the goals each side brings from a tie's first leg, so extra time and
+  penalties come when the aggregate is level; `extra = 3` is penalties straight after 90 minutes
+  (EFL Cup early rounds, Community Shield). The shoot-out's goals are taken out of the score
+  before recording.
+- Known gaps: a replay saved from a 2026/27 match names teams that aren't in a team file (it
+  plays back with the default teams); the file dialog takes zips only (folders work from
+  tools/career26_try.ps1).
+- Tests: 998 checks, 0 failures; match smoke, shoot-out and full-match runs pass. New: career26 play (match recorded the right way round, a day's results, a second leg's
+  carried goals, penalties-only), views (competitions, cup and play-off rows, history, next
+  matches in order), the stand-in team.
+
+Next: screenshots of each screen and a played career match checked by andre; then A (computer
+v computer) so other matches can be played out.
+
+## 2 December 2026 (later): the 2026/27 zips baked into andre's builds
+
+- Owner, 2 Dec: "bake into my build" (reverses "kept out of releases" for his own builds).
+  Put the zips in game/data/football/ (git-ignored: never committed); export_presets.cfg's
+  include_filter adds data/football/*.zip, so the exported .exe carries them. On the first visit
+  to the 2026/27 menu, C26Bundled (scripts/career26/c26_bundled.gd) imports them as PACK and
+  SQUADS would; again only when a zip changes (user://packs/bundled.json). Which zip is which comes
+  from its contents.
+- Copied there now: Goal_English_Football_2026-27.zip and OpenSWOS-World-2627.zip (from Downloads).
+  Checked: from the project both import (116 clubs, 92 squads), a second visit does nothing; the
+  rebuilt build/Goal-v2.exe contains both zips. Not yet checked by running the exported build.
+- Caution: any build given to someone else now includes the OpenSWOS squads (no licence stated)
+  and the pack. To make a clean build, move the zips out of game/data/football first.
+
+## 2 December 2026 (later): modern menus, first screens
+
+Owner, 2 Dec: "modernise all the menus"; chose "new look, original kept": a new high-resolution
+style as the default, the original Amiga screens kept as an option.
+- Settings display/menu_style: "modern" (default) or "original". F10 extras > Options > Display >
+  Menu style. (Not yet on the original-style OPTIONS screen.)
+- scripts/ui/modern/modern_style.gd (ModernStyle): drawn at the window's resolution in units of
+  height/720, so it is sharp at any size: dark green page with faint mown stripes and the
+  halfway line, flat rounded cards, the original's menu orange as the accent, Godot's built-in
+  font, the normal mouse cursor (the football pointer is the original style's).
+- Done in the modern style:
+  - main menu (modern_main_menu.gd): the Goal! logo from your disk, the original's choices in
+    its own words (text.eng) in two columns, plus EXTRAS;
+  - every 2026/27 screen (modern_list.gd, the same use as c26_list.gd, so main.gd picks one by
+    the setting): menu, club choice, hub, tables (a coloured bar for up / play-offs / down),
+    cups, results, history. Rows in title case with abbreviations (FA, EFL, AET, AFC) kept.
+  Keys and pad: up/down and left/right move a highlight, fire chooses, Escape goes back.
+- Screenshots checked at 1600x900 (main menu, 2026/27 menu, hub, table, cups).
+- Owner, 2 Dec: "i mean the whole game menu system". Every other screen now has the modern
+  look too:
+  - the original-style screens (single match, team picker, OPTIONS, the League screens, the
+    Goal! career, the pre-match and half-time screen, match report, squad, team sheet): a
+    modern skin in AmigaScreen. Their layouts stay; their boxes go through fill_rect() (was
+    draw_rect), which maps the original colours onto the modern palette (blue panels dark,
+    green headings and buttons, grey rows, magenta value fields gold, kit colours kept),
+    rounds the corners and leaves out the 1-3 pixel bevel lines; label() draws sharp text at
+    the window's resolution (the original font's arrow glyphs # $ % & drawn as triangles);
+    panel() and button() are flat rounded boxes; the modern page behind; the normal cursor
+    (the football pointer still shows when keys or pad move it);
+  - v2's own pages (extras, team select, options, replays, browser, import, team editor):
+    V2Theme builds flat rounded boxes and Godot's font in the modern style (rebuilt when the
+    style changes); main.gd draws the modern page behind them.
+  The original style (Menu style ORIGINAL) draws exactly as before.
+- Screenshots checked at 1600x900: single match, OPTIONS, design league, pre-match, squad,
+  team select, v2 options.
+- Still to do for a fuller modern look: the original-style screens keep their 4:3 layouts (a
+  proper widescreen redesign screen by screen, as the main menu and 2026/27 screens have); the
+  Menu style setting is on v2's Options page only.
+
+## 2 December 2026 (later): 2026/27 and European teams in every team list
+
+- Owner: "include them" (the 2026/27 teams in Single Match and the League), then "i need to get
+  all the european teams and players too".
+- scripts/career26/c26_teams.gd (C26Teams): virtual team files Teams reads like the disk's .tms
+  (Teams.original, Teams.all_files), so Single Match, the League, the team editor (edits keyed
+  "file:name" as usual) and replays all have them:
+  - England: Premier League, Championship, League One, League Two 2026/27 (pack + squads; the
+    National League has no squads);
+  - Europe: every European country's divisions from the OpenSWOS zip (teams/<COUNTRY>.json, its
+    "league" field: 0 top division ...), and Europe's national teams (teams/EUROPE.json),
+    imported with the squads into user://packs/world2627.json (import_world). *_POOL files and
+    other continents left out.
+  On the real zip: 1,270 teams in 83 lists. A list holds at most 33 (the original-style
+  picker's 3 x 11 slots): longer ones split ("European Nations (1/2)").
+- Names: player names over 15 characters as the original writes them ("T.COURTOIS");
+  OpenSWOS's capitals in title case with abbreviations kept (AC Milan, PSV, Airbus UK).
+- C26Bundled imports at game start now (not only on the 2026/27 menu), and again when its
+  FORMAT changes (now "2"), so existing installs get Europe and the new names.
+- Open: the attributes passing, stamina and keeping aren't used by the match (see below).
+
+## 2 December 2026 (later): player attributes, traced from the original
+
+Owner: "do the players attributes actually affect the players on the pitch, they should do".
+The team loader (SR $bbc2) puts each skill byte, halved, in the player's record: pace $17c (top
+speed, the formula), stamina $182, resilience $18a, aggression $184, passing $186, shooting
+$180, tackling $188, keeping $18c. Every read of them in the code (SR listing; callers checked
+in v1's chip-wet RAM capture):
+- Stamina: tiring, $17e1e-$17e8a. A cursor goes round the 22 players, one per update, cycle
+  half length / 120 ($15108), so 120 steps a player a half; a player still at 150+ loses current
+  speed x (100 - stamina) x 4 / 65536 of top speed; nothing restores it. v1 had ported the
+  arithmetic (OriginalFatigue) but nothing called it. Now MatchFlow._fatigue_step, with the
+  match clock (unverified: the original's loop may also run while the clock is stopped);
+  substitutes come on fresh.
+- Keeping: the keeper's crossing error ($19fd0) and the save roll ($1a02a: random % 110 <
+  keeping). Ported in original_goalkeeper.gd, but both keepers had the captured Aberdeen
+  keeper's 90 and top speed 245. Now each keeper has his own team's keeping and pace
+  (GoalSimulation.keeper_attributes; a keeper coming on brings his own).
+- Passing: in a match, nothing. Its routine ($13e86, a pass error from four random draws over
+  (100 - passing) x 128 + 1) is in both SR and SPS but nothing calls it (no branch, no jump-table
+  entry, no address taken). Passing counts only in the next item.
+- All of them: the original's computer v computer result ($10460, called by the league at
+  $f25a): teams loaded at speed 200; rating = sum over the ten outfield of ((pace x stamina) x
+  passing / 10000) x shooting x tackling / 2000 (16-bit 68000 arithmetic); (half / 50) + 1
+  chances, each an attack 1 in 10; who attacks by random % rating; a goal when random % 110 >
+  the other keeper's keeping; every draw steps the generator 20 times ($21ce4). Now
+  OriginalQuickResult, used by the Goal! League's quick results (replacing v2's guess). With the
+  real squads at 2*3: Arsenal v Chelsea 56/24/20 % (win/draw/loss), Arsenal v Barnet 87/11/3,
+  Real Madrid v Airbus UK 97/3/1; goals grow with the match length, as the original's would.
+- Already used before: pace (top speed), shooting (shots), aggression and tackling (challenges,
+  fouls), resilience (injuries).
+- Not changed yet: the 2026/27 career's quick results still use v2's strength formula (could
+  move to OriginalQuickResult; slower, about 1 s a season).
+- Tests: 1002 checks, 0 failures (rating arithmetic, same seed same result, tiring by stamina,
+  keepers' own keeping).
+
+## 2 December 2026 (later): transfer market and squad in the 2026/27 career
+
+Owner: "is there a transfer market in career mode?" ... "yes do the other bits". Not in the
+original: all v2 (scripts/career26/c26_market.gd, C26Market; rules in its header):
+- values from the OpenSWOS price index (25,000 x 1.2 ^ index; Haaland about £158m, Tonali
+  £44m), kept with each converted player now (C26Bundled FORMAT 3 imports again);
+- windows: days 0-3 and 22-26; budget a fifth of the squad's value at the start (Tottenham
+  £46.3m), prize money at each season's end by division and place (shown in the history);
+- TRANSFERS: one division at a time, a position filter, dearest first; asking price value x 1.5
+  for a first-eleven player, x 1.1 otherwise; squads 16-30; the seller's eleven is refilled
+  from its bench;
+- SQUAD: first eleven and the rest; choose two to swap shirts and places; SELL sells the one
+  chosen (90% of value, to the division's club with the lowest squad value that has room);
+- the career keeps changed squads (C26Career.squads over the pack's), the budget and every
+  transfer in its save; old saves get the starting budget; the match plays the career's
+  squads (line-ups included), quick-result strength follows the squads.
+- Not yet: computer clubs buying and selling among themselves; wages; loans; contracts.
+- Tests: 1004 checks, 0 failures. Screens checked on the owner's career (save backed up and
+  restored). build/Goal-v2.exe rebuilt.
+
+## Next (for 3 December)
+
+- andre to try: the modern menus, the 2026/27 career (squad, transfers, a played match), the
+  2026/27 and European teams in Single Match and the League (build/Goal-v2.exe is current).
+- 2026/27 quick results with the original's formula (OriginalQuickResult) instead of v2's.
+- Computer clubs buying and selling among themselves; wages, loans, contracts if wanted.
+- Step A of the career plan: computer v computer played out.
+- Widescreen layouts for the original-style screens; Menu style on the original OPTIONS screen.
+- andre, 2 Dec: "a single match needs to be updated and use the 2026/27 teams, as does when
+  creating a league". Today the 2026/27 and European lists are already in both team pickers,
+  but only after the eight disk files (reached with < > in the blue bar, 83 more lists), and
+  the screens keep the original's 4:3 layout. To do: a modern Single Match and Design League
+  (team choice) screen that puts the 2026/27 teams first and is quick to browse (country and
+  division lists, search by name), with the disk's teams still there.
+- Nothing from 2 December is committed yet.

@@ -1,0 +1,213 @@
+class_name C26View
+extends RefCounted
+## What the 2026/27 career screens show, worked out from a C26Career (kept apart from the screens
+## so it can be tested): every fixture of the season with its competition, the club's matches,
+## a day's results, cup rounds, play-offs and the history, as plain text rows.
+
+
+## Every match of the season: {day, kind, comp, home, away, played, hg, ag, et, pens, tie}
+## (et and pens on a tie's last leg once settled), in day order.
+static func fixtures(c: C26Career) -> Array:
+	var s := c.season.s
+	var out := []
+	for d in s.divisions:
+		for r in d.rounds:
+			for m in r.matches:
+				out.append({"day": int(r.day), "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
+					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": []})
+	for id in s.cups:
+		var cup: Dictionary = s.cups[id]
+		for r in cup.rounds:
+			for t in r.ties:
+				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()])
+	for name in s.playoffs:
+		for st in s.playoffs[name].stages:
+			for t in st.ties:
+				_tie_legs(out, t, "%s %s" % [String(name).to_upper(), String(st.name).to_upper()])
+	out.sort_custom(func(a, b): return a.day < b.day)
+	return out
+
+
+static func _tie_legs(out: Array, t: Dictionary, comp: String) -> void:
+	for li in t.legs.size():
+		var l: Dictionary = t.legs[li]
+		var last: bool = li == t.legs.size() - 1
+		out.append({"day": int(l.day), "kind": "tie", "comp": comp + (" LEG %d" % (li + 1) if t.legs.size() > 1 else ""),
+			"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
+			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t})
+
+
+## "FA CUP", "EFL CUP", "COMMUNITY SHIELD" (the rules' names, upper case, shortened to fit).
+static func _short_cup(name: String) -> String:
+	var n := name.to_upper()
+	if n.begins_with("THE "):
+		n = n.substr(4)
+	if n.begins_with("FA COMMUNITY SHIELD"):
+		n = "COMMUNITY SHIELD"
+	n = n.replace("CHALLENGE CUP", "CUP")
+	return n
+
+
+## A result as one line: "ARSENAL 2 BARNET 1", with "AET" and the shoot-out "(4-3 P)".
+static func score_line(c: C26Career, f: Dictionary) -> String:
+	if not f.played:
+		return "%s V %s" % [c.name_of(f.home), c.name_of(f.away)]
+	var t := "%s %d %s %d" % [c.name_of(f.home), f.hg, c.name_of(f.away), f.ag]
+	if f.et:
+		t += " AET"
+	if f.pens.size() == 2:
+		t += " (%d-%d P)" % [int(f.pens[0]), int(f.pens[1])]
+	return t
+
+
+## The club's matches still to play (drawn ones only): [{day, comp, home (bool), opponent}].
+static func club_next(c: C26Career, count: int) -> Array:
+	var out := []
+	for f in fixtures(c):
+		if f.played or (f.home != c.club and f.away != c.club):
+			continue
+		out.append({"day": f.day, "comp": f.comp, "home": f.home == c.club, "opponent": c.name_of(f.away if f.home == c.club else f.home)})
+		if out.size() >= count:
+			break
+	return out
+
+
+## The club's latest played match, or {}.
+static func club_last(c: C26Career) -> Dictionary:
+	var last := {}
+	for f in fixtures(c):
+		if f.played and (f.home == c.club or f.away == c.club) and (last.is_empty() or f.day >= last.day):
+			last = f
+	return last
+
+
+## Days that have results, in order.
+static func result_days(c: C26Career) -> Array:
+	var days := {}
+	for f in fixtures(c):
+		if f.played:
+			days[f.day] = true
+	var out := days.keys()
+	out.sort()
+	return out
+
+
+## A day's results grouped by competition: rows [{text, heading, mine}].
+static func day_rows(c: C26Career, day: int) -> Array:
+	var rows := []
+	var comp := ""
+	for f in fixtures(c):
+		if f.day != day or not f.played:
+			continue
+		if f.comp != comp:
+			comp = f.comp
+			rows.append({"text": comp, "heading": true, "mine": false})
+		rows.append({"text": score_line(c, f), "heading": false, "mine": f.home == c.club or f.away == c.club})
+	return rows
+
+
+## The competitions to view: cups (id) then play-offs ("po:" + division), in the season.
+static func competitions(c: C26Career) -> Array:
+	var out := []
+	for id in ["CS", "FA", "EFL"]:
+		if c.season.s.cups.has(id):
+			out.append(id)
+	for d in c.season.s.divisions:
+		if d.stages.size() > 0:
+			out.append("po:" + String(d.name))
+	return out
+
+
+static func competition_name(c: C26Career, id: String) -> String:
+	if id.begins_with("po:"):
+		return "%s PLAY-OFFS" % id.substr(3).to_upper()
+	return _short_cup(String(c.season.s.cups[id].name))
+
+
+## A cup's or play-off's rounds and ties: rows [{text, heading, mine}]; a round not drawn yet
+## shows its day and who enters.
+static func competition_rows(c: C26Career, id: String) -> Array:
+	var rows := []
+	if id.begins_with("po:"):
+		var name := id.substr(3)
+		var po: Dictionary = c.season.s.playoffs.get(name, {})
+		if po.is_empty():
+			rows.append({"text": "AFTER THE LEAGUE SEASON", "heading": false, "mine": false})
+			var d: Dictionary = {}
+			for dv in c.season.s.divisions:
+				if dv.name == name:
+					d = dv
+			if not d.is_empty():
+				rows.append({"text": "PLACES %s" % ", ".join(d.playoff.map(func(p): return str(int(p)))), "heading": false, "mine": false})
+			return rows
+		for st in po.stages:
+			rows.append({"text": String(st.name).to_upper(), "heading": true, "mine": false})
+			for t in st.ties:
+				rows.append_array(_tie_rows(c, t))
+		if String(po.winner) != "":
+			rows.append({"text": "WINNERS: " + c.name_of(po.winner), "heading": true, "mine": po.winner == c.club})
+		return rows
+	var cup: Dictionary = c.season.s.cups[id]
+	for r in cup.rounds:
+		rows.append({"text": "%s  (DAY %d)" % [String(r.name).to_upper(), int(r.day)], "heading": true, "mine": false})
+		if not bool(r.drawn):
+			var n: int = r.entrants.size()
+			rows.append({"text": "NOT DRAWN YET" + (", %d CLUBS ENTER" % n if n > 0 else ""), "heading": false,
+				"mine": c.club in r.entrants})
+			continue
+		for t in r.ties:
+			rows.append_array(_tie_rows(c, t))
+		var byes: Array = r.get("byes", [])
+		if byes.size() > 0:
+			rows.append({"text": "BYES: %d CLUBS" % byes.size(), "heading": false, "mine": c.club in byes})
+	return rows
+
+
+static func _tie_rows(c: C26Career, t: Dictionary) -> Array:
+	var rows := []
+	var mine: bool = t.a == c.club or t.b == c.club
+	var legs: Array = t.legs
+	for li in legs.size():
+		var l: Dictionary = legs[li]
+		var last: bool = li == legs.size() - 1
+		var f := {"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
+			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else []}
+		rows.append({"text": score_line(c, f), "heading": false, "mine": mine})
+	if legs.size() > 1 and t.winner != "":
+		rows.append({"text": "  %s GO THROUGH" % c.name_of(t.winner), "heading": false, "mine": mine})
+	return rows
+
+
+## The history: per season, champions, promotions, relegations, cup winners and the club's place.
+static func history_rows(c: C26Career) -> Array:
+	var rows := []
+	for i in range(c.history.size() - 1, -1, -1):
+		var h: Dictionary = c.history[i]
+		rows.append({"text": String(h.season), "heading": true, "mine": false})
+		var club: Dictionary = h.get("club", {})
+		if not club.is_empty():
+			var t := "%s: %s IN %s" % [c.name_of(c.club), ordinal(int(club.position)), String(club.division).to_upper()]
+			if String(club.outcome) != "":
+				t += ", " + String(club.outcome).to_upper()
+			if club.has("prize"):
+				t += ", PRIZE " + C26Market.money(int(club.prize))
+			rows.append({"text": t, "heading": false, "mine": true})
+		for d in h.divisions:
+			rows.append({"text": "%s CHAMPIONS: %s" % [String(d.name).to_upper(), c.name_of(d.champions)], "heading": false, "mine": d.champions == c.club})
+			for x in d.promoted:
+				rows.append({"text": "  UP: " + c.name_of(x) + (" (PLAY-OFFS)" if x == d.get("playoff_winner", "") else ""), "heading": false, "mine": x == c.club})
+			for x in d.relegated:
+				rows.append({"text": "  DOWN: " + c.name_of(x), "heading": false, "mine": x == c.club})
+		for id in h.cups:
+			if String(h.cups[id]) != "":
+				var name: String = _short_cup(String(c.rules.cups.get(id, {}).get("name", id)))
+				rows.append({"text": "%s: %s" % [name, c.name_of(h.cups[id])], "heading": false, "mine": h.cups[id] == c.club})
+	if rows.is_empty():
+		rows.append({"text": "NO SEASONS FINISHED YET", "heading": false, "mine": false})
+	return rows
+
+
+static func ordinal(n: int) -> String:
+	if n % 100 in [11, 12, 13]:
+		return "%dTH" % n
+	return "%d%s" % [n, ["TH", "ST", "ND", "RD", "TH", "TH", "TH", "TH", "TH", "TH"][n % 10]]

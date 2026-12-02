@@ -1,0 +1,216 @@
+class_name C26Teams
+extends RefCounted
+## The 2026/27 squads from the owner's OpenSWOS World 2026-27 zip as team files for the rest of
+## the game (owner, 2 Dec: "include them", "i need to get all the european teams and players
+## too"). Virtual files that Teams reads like the disk's .tms files, so Single Match, the
+## League, the team editor (edits keyed as usual) and replays all see them:
+##  - England: one per division from the pack and its squads (C26Squads), "c26_premier_league.tms"
+##    and so on (the National League has no squads, so it isn't listed);
+##  - the rest of Europe: each country's divisions from its OpenSWOS file (teams/SPAIN.json:
+##    "league" 0 the top division, 1 the next ...), "c26_w_spain_1.tms"; and Europe's national
+##    teams (teams/EUROPE.json). Imported with the squads (import_world) into
+##    user://packs/world2627.json.
+## A list holds at most 33 teams (the original-style picker's 3 x 11 slots); longer ones are split
+## into parts. Names longer than a Goal! team name (19 characters) use the OpenSWOS short name;
+## OpenSWOS's capitals become title case (AC, FC and the like kept).
+
+const PREFIX := "c26_"
+const DIVISIONS := ["Premier League", "Championship", "League One", "League Two"]
+const WORLD := "user://packs/world2627.json"
+const MAX := 33
+## OpenSWOS team files of European countries (England comes from the pack; *_POOL files are
+## lower-league pools, left out).
+const EUROPE := ["ALBANIA", "ANDORRA", "ARMENIA", "AUSTRIA", "AZERBAIJAN", "BELARUS", "BELGIUM", "BOSNIA_HERZ",
+	"BULGARIA", "CROATIA", "CYPRUS", "CZECH_REPUBLIC", "DENMARK", "ESTONIA", "FAROE_ISLANDS", "FINLAND", "FRANCE",
+	"GEORGIA", "GERMANY", "GIBRALTAR", "GREECE", "HOLLAND", "HUNGARY", "ICELAND", "ISRAEL", "ITALY", "KAZAKHSTAN",
+	"KOSOVO", "LATVIA", "LIECHTENSTEIN", "LITHUANIA", "LUXEMBOURG", "MALTA", "MOLDOVA", "MONTENEGRO",
+	"NORTHERN_IRELAND", "NORWAY", "N_MACEDONIA", "POLAND", "PORTUGAL", "REPUBLIC_IRELAND", "ROMANIA", "RUSSIA",
+	"SAN_MARINO", "SCOTLAND", "SLOVAKIA", "SLOVENIA", "SPAIN", "SWEDEN", "SWITZERLAND", "TURKEY", "UKRAINE",
+	"WALES", "YUGOSLAVIA"]
+const KEEP_CAPS := ["AC", "FC", "SC", "SV", "CF", "CD", "UD", "SD", "RC", "AS", "US", "VFB", "VFL", "TSG", "PSV", "AZ",
+	"NEC", "AEK", "PAOK", "OFI", "CSKA", "PSG", "OGC", "RB", "BK", "IF", "FK", "NK", "HNK", "GNK", "SK", "KV", "KRC",
+	"AIK", "IFK", "SL", "II", "B", "HJK", "KuPS", "TPS", "PFC", "FCSB", "CFR", "MTK", "ZTE", "DAC", "MSK", "SFC", "OB",
+	"UK", "AF", "IMT", "KF", "FCI", "TNS", "HB", "KI", "NSI", "SJK", "VPS", "IFK", "GAIS", "BATE", "FCV"]
+
+static var _cache := {}        # file -> Array[TeamFile.Team]
+static var _files: Array = []
+static var _stamp := ""
+
+
+static func is_file(file_name: String) -> bool:
+	return file_name.begins_with(PREFIX)
+
+
+static func file_for(division: String) -> String:
+	return PREFIX + division.to_lower().replace(" ", "_") + ".tms"
+
+
+## [[file, title]]: England's divisions, then Europe's countries (empty before the import).
+static func files() -> Array:
+	_refresh()
+	return _files
+
+
+static func teams(file_name: String) -> Array[TeamFile.Team]:
+	_refresh()
+	var out: Array[TeamFile.Team] = []
+	for t in _cache.get(file_name, []):
+		out.append(_copy(t))   # callers may change them (edits are applied to the copies)
+	return out
+
+
+## Drops the cache (after an import).
+static func reload() -> void:
+	_stamp = ""
+
+
+## Reads Europe's clubs and national teams from the OpenSWOS zip or folder and keeps them,
+## converted to Goal! teams (C26Squads.convert_team), in user://packs/world2627.json:
+## [{file, title, squads}]. {ok, errors, teams, lists}.
+static func import_world(path: String, palette: Array) -> Dictionary:
+	var texts := {}
+	var wanted := {}
+	for c in EUROPE + ["EUROPE"]:
+		wanted["teams/%s.json" % c] = c
+	if path.to_lower().ends_with(".zip"):
+		var z := ZIPReader.new()
+		if z.open(path) != OK:
+			return {"ok": false, "errors": ["can't open %s" % path]}
+		for f in z.get_files():
+			for w in wanted:
+				if f.ends_with(w):
+					texts[wanted[w]] = z.read_file(f).get_string_from_utf8()
+		z.close()
+	else:
+		for w in wanted:
+			if FileAccess.file_exists(path.path_join(w)):
+				texts[wanted[w]] = FileAccess.get_file_as_string(path.path_join(w))
+	if texts.is_empty():
+		return {"ok": false, "errors": ["no European team files in %s" % path]}
+	var lists := []
+	var count := 0
+	for c in EUROPE + ["EUROPE"]:
+		if not texts.has(c):
+			continue
+		var d = JSON.parse_string(texts[c])
+		if not d is Dictionary or not d.has("teams"):
+			continue
+		var country := String(d.get("country_name", c)).replace("_", " ").capitalize() if c != "EUROPE" else "European Nations"
+		var by_league := {}
+		for entry in d.teams:
+			var lg := int(entry.team.get("league", 0)) if c != "EUROPE" else 0
+			if not by_league.has(lg):
+				by_league[lg] = []
+			by_league[lg].append(convert_entry(entry, palette))
+		var leagues := by_league.keys()
+		leagues.sort()
+		for lg in leagues:
+			var squads: Array = by_league[lg]
+			squads.sort_custom(func(a, b): return a.name < b.name)
+			var title := country if leagues.size() == 1 else "%s %d" % [country, int(lg) + 1]
+			var parts := ceili(squads.size() / float(MAX))
+			for p in parts:
+				var t := title + ("" if parts == 1 else " (%d/%d)" % [p + 1, parts])
+				var file := PREFIX + "w_" + t.to_lower().replace(" ", "_").replace("(", "").replace(")", "").replace("/", "of") + ".tms"
+				lists.append({"file": file, "title": t, "squads": squads.slice(p * MAX, (p + 1) * MAX)})
+			count += squads.size()
+	DirAccess.make_dir_recursive_absolute(WORLD.get_base_dir())
+	var f := FileAccess.open(WORLD, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "errors": ["can't write %s" % WORLD]}
+	f.store_string(JSON.stringify(lists))
+	f.close()
+	reload()
+	return {"ok": true, "errors": [], "teams": count, "lists": lists.size()}
+
+
+## An OpenSWOS team as a squad (C26Squads.convert_team) with its name made readable.
+static func convert_entry(entry: Dictionary, palette: Array) -> Dictionary:
+	var sq := C26Squads.convert_team(entry, palette)
+	sq.name = nice_name(String(sq.name))
+	return sq
+
+
+## "REAL MADRID" -> "Real Madrid", "AC MILAN" -> "AC Milan", "PSV" -> "PSV".
+static func nice_name(s: String) -> String:
+	var out := []
+	for w in s.strip_edges().split(" ", false):
+		var up := w.to_upper()
+		var keep := false
+		for k in KEEP_CAPS:
+			if k.to_upper() == up:
+				keep = true
+		if keep or (w.length() <= 3 and not _has_vowel(w)):
+			out.append(up)
+		else:
+			var parts := []
+			for piece in w.split("-"):
+				parts.append(piece.substr(0, 1).to_upper() + piece.substr(1).to_lower())
+			out.append("-".join(parts))
+	return " ".join(out)
+
+
+static func _has_vowel(w: String) -> bool:
+	for ch in w.to_upper():
+		if ch in "AEIOUY":
+			return true
+	return false
+
+
+static func _refresh() -> void:
+	var ids := C26Pack.installed().keys()
+	ids.sort()
+	var pack_id: String = ids[0] if not ids.is_empty() else ""
+	var squads_path := C26Pack.DIR.path_join(pack_id).path_join("squads.json") if pack_id != "" else ""
+	var stamp := "%s:%d:%d" % [pack_id, FileAccess.get_modified_time(squads_path) if squads_path != "" and FileAccess.file_exists(squads_path) else 0,
+		FileAccess.get_modified_time(WORLD) if FileAccess.file_exists(WORLD) else 0]
+	if stamp == _stamp:
+		return
+	_stamp = stamp
+	_files = []
+	_cache = {}
+	if pack_id != "":
+		var pack := C26Pack.load_pack(pack_id)
+		var squads := C26Squads.load_squads(pack_id)
+		for d in DIVISIONS:
+			var list: Array[TeamFile.Team] = []
+			for t in pack.get("teams", []):
+				if t.division == d and squads.has(t.id):
+					var team := C26Squads.to_team(squads[t.id])
+					var name := String(t.name)
+					team.name = name if name.length() <= 19 else nice_name(String(squads[t.id].name)).substr(0, 19)
+					team.index_name = team.name
+					list.append(team)
+			list.sort_custom(func(a, b): return a.name < b.name)
+			if not list.is_empty():
+				_cache[file_for(d)] = list
+				_files.append([file_for(d), "%s %s" % [d, String(pack.get("season", ""))]])
+	if FileAccess.file_exists(WORLD):
+		var lists = JSON.parse_string(FileAccess.get_file_as_string(WORLD))
+		if lists is Array:
+			for l in lists:
+				var list: Array[TeamFile.Team] = []
+				for sq in l.squads:
+					list.append(C26Squads.to_team(sq))
+				_cache[String(l.file)] = list
+				_files.append([String(l.file), String(l.title)])
+
+
+static func _copy(t: TeamFile.Team) -> TeamFile.Team:
+	var c := TeamFile.Team.new()
+	c.name = t.name
+	c.manager = t.manager
+	c.index_name = t.index_name
+	c.default_tactic = t.default_tactic
+	c.kit = t.kit.duplicate()
+	for p in t.players:
+		var q := TeamFile.Player.new()
+		q.name = p.name
+		q.position = p.position
+		q.shirt = p.shirt
+		q.role = p.role
+		q.skills = p.skills.duplicate()
+		q.pad = p.pad
+		q.look = p.look.duplicate()
+		c.players.append(q)
+	return c

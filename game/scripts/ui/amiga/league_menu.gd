@@ -40,17 +40,17 @@ func _w(i: int, fallback: String) -> String:
 
 
 func draw_screen() -> void:
-	draw_rect(Rect2(21, 47, 287, 160), NAVY)
-	draw_rect(Rect2(22, 47, 284, 3), SKY)
-	draw_rect(Rect2(21, 47, 4, 159), PALE)
-	draw_rect(Rect2(25, 50, 279, 14), BLUE)
+	fill_rect(Rect2(21, 47, 287, 160), NAVY)
+	fill_rect(Rect2(22, 47, 284, 3), SKY)
+	fill_rect(Rect2(21, 47, 4, 159), PALE)
+	fill_rect(Rect2(25, 50, 279, 14), BLUE)
 	label(Rect2(25, 51, 279, 14), title, GoalFont.Style.BIG_SILVER, Color(0.75, 0.9, 1.0))
-	draw_rect(Rect2(22, 66, 285, 121), BLUE)
+	fill_rect(Rect2(22, 66, 285, 121), BLUE)
 	for y in [69, 179]:
-		draw_rect(Rect2(25, y, 278, 2), NAVY)
-		draw_rect(Rect2(25, y + 2, 278, 1), SKY)
-	draw_rect(Rect2(22, 187, 284, 3), SKY)
-	draw_rect(Rect2(22, 190, 285, 16), BLUE)
+		fill_rect(Rect2(25, y, 278, 2), NAVY)
+		fill_rect(Rect2(25, y + 2, 278, 1), SKY)
+	fill_rect(Rect2(22, 187, 284, 3), SKY)
+	fill_rect(Rect2(22, 190, 285, 16), BLUE)
 	for i in buttons.size():
 		var face: Rect2 = buttons[i][2]
 		_button(face, i == _hover)
@@ -58,11 +58,11 @@ func draw_screen() -> void:
 
 
 func _button(face: Rect2, lit: bool) -> void:
-	draw_rect(Rect2(face.position + Vector2(4, 4), face.size + Vector2(3, 3)), BLACK)
-	draw_rect(face.grow(3), NAVY)
-	draw_rect(Rect2(face.position - Vector2(3, 3), Vector2(face.size.x + 3, 3)), TOP)
-	draw_rect(Rect2(face.position - Vector2(3, 2), Vector2(3, face.size.y + 2)), PALE)
-	draw_rect(face, SLATE.lightened(0.2) if lit else SLATE)
+	fill_rect(Rect2(face.position + Vector2(4, 4), face.size + Vector2(3, 3)), BLACK)
+	fill_rect(face.grow(3), NAVY)
+	fill_rect(Rect2(face.position - Vector2(3, 3), Vector2(face.size.x + 3, 3)), TOP)
+	fill_rect(Rect2(face.position - Vector2(3, 2), Vector2(3, face.size.y + 2)), PALE)
+	fill_rect(face, SLATE.lightened(0.2) if lit else SLATE)
 
 
 func _gui_input(event: InputEvent) -> void:

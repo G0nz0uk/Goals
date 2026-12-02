@@ -42,9 +42,12 @@ uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
 // Stairs (owner, 28 Nov: "stairs in between sections and the odd person walking up and down
 // them with refreshments"): a gangway every aisle_period along the stand, aisle_width wide,
-// centred at (k + 0.5) * aisle_period; no seats on it (v2_crowd.gd). depth_range: the stand's
+// flight k centred where along - aisle_slope * across = aisle_centres[k], so the flights follow
+// the stand's own walkways (v2_crowd.gd _walkways()); no seats on them. depth_range: the stand's
 // back and front along its depth (y front and back on, x side on), for the sellers' walk.
-uniform float aisle_period = 112.0;
+uniform float aisle_slope = 0.0;
+uniform float aisle_centres[48];
+uniform int aisle_count = 0;
 uniform float aisle_width = 6.0;
 uniform vec2 depth_range = vec2(0.0, 64.0);
 
@@ -280,6 +283,17 @@ float hash1(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
 }
 
+// The nearest flight of stairs: (distance along the stand from its middle, measured along the
+// walkways' slant; its number k). As v2_crowd.gd stair_offset().
+vec2 stair(float along, float across) {
+	float s = along - aisle_slope * across;
+	vec2 best = vec2(1e6, -1.0);
+	for (int k = 0; k < aisle_count; k++) {
+		if (abs(s - aisle_centres[k]) < abs(best.x)) best = vec2(s - aisle_centres[k], float(k));
+	}
+	return best;
+}
+
 // A seller on gangway k (some gangways only): walking up and down the steps with a tray of
 // drinks, pausing at each end. q from the gangway's middle (across) and the stand's back.
 void seller(inout vec3 col, vec2 q, float k, float along) {
@@ -295,7 +309,8 @@ void seller(inout vec3 col, vec2 q, float k, float along) {
 		// Side on: the walk runs across the stand (x, towards the pitch +x), the seller upright
 		// on the gangway, facing the way they walk; g: across the screen, then down from the cap.
 		float dir = towards ? 1.0 : -1.0;
-		vec2 g = vec2((q.x - at - 3.0) * dir, q.y + 8.0);
+		// q.y is measured along the slanting flight: put it back upright at the seller.
+		vec2 g = vec2((q.x - at - 3.0) * dir, q.y + aisle_slope * (q.x - at - 3.0) + 8.0);
 		if (abs(g.x) > 5.0 || g.y < -1.0 || g.y > 11.5) return;
 		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(walk * 1.2, 10.4), 0.8), TROUSERS[0] * 0.8);
 		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(-walk * 1.2, 10.4), 0.8), TROUSERS[0]);
@@ -307,7 +322,8 @@ void seller(inout vec3 col, vec2 q, float k, float along) {
 		paint(col, sd_box(g, vec2(0.1, 0.8), vec2(1.6, 0.6), 0.4), CAP);
 		return;
 	}
-	vec2 f = vec2(q.x, q.y - (view == 1 ? span - at : at));
+	float fy = q.y - (view == 1 ? span - at : at);
+	vec2 f = vec2(q.x + aisle_slope * fy, fy);
 	if (abs(f.x) > 5.0 || f.y < -1.0 || f.y > 11.5) return;
 	bool face = towards != (view == 1);
 	paint(col, sd_capsule(f, vec2(-0.9, 7.4), vec2(-0.9, 10.2 - max(walk, 0.0) * 0.8), 0.8), TROUSERS[0]);
@@ -338,9 +354,7 @@ void fragment() {
 		vec3 col = TERRACE;
 		if (view == 2) {
 			if (mod(p.x, cell.x) > cell.x - px * 1.5) col = NOSING;
-			float k = floor(p.y / aisle_period);
-			float ay = p.y - (k + 0.5) * aisle_period;
-			bool on_stairs = abs(ay) < aisle_width * 0.5;
+			bool on_stairs = abs(stair(p.y, p.x).x) < aisle_width * 0.5;
 			if (on_stairs) {
 				col = mod(p.x, cell.x) > cell.x - px ? STEP_EDGE : STEP_TOP;
 			}
@@ -361,9 +375,7 @@ void fragment() {
 			}
 		} else {
 			if (mod(p.y, cell.y) > cell.y - px * 1.5) col = NOSING;
-			float k = floor(p.x / aisle_period);
-			float ax = p.x - (k + 0.5) * aisle_period;
-			bool on_stairs = abs(ax) < aisle_width * 0.5;
+			bool on_stairs = abs(stair(p.x, p.y).x) < aisle_width * 0.5;
 			if (on_stairs) {
 				col = mod(p.y, cell.y) > cell.y - px ? STEP_EDGE : STEP_TOP;
 			}
@@ -380,8 +392,9 @@ void fragment() {
 			}
 		}
 		float along = view == 2 ? p.y : p.x;
-		float k = floor(along / aisle_period);
-		float a = along - (k + 0.5) * aisle_period;
+		vec2 st = view == 2 ? stair(p.y, p.x) : stair(p.x, p.y);
+		float k = st.y;
+		float a = st.x;
 		if (view == 2) seller(col, vec2(p.x - depth_range.x, a), k, along);
 		else seller(col, vec2(a, p.y - depth_range.x), k, along);
 		col *= mix(0.7, 1.0, clamp(dot(p, depth_line.xy) + depth_line.z, 0.0, 1.0));

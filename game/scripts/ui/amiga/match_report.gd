@@ -88,27 +88,27 @@ func draw_screen() -> void:
 		_inset(Rect2(258, y, 42, 7), BLACK)
 		label(Rect2(258, y, 42, 8), str(values[1]), GoalFont.Style.SMALL_SILVER)
 		if r != 0 and r != 7:
-			draw_rect(Rect2(80, y - 1, 174, 1), DARK)
+			fill_rect(Rect2(80, y - 1, 174, 1), DARK)
 		label(Rect2(80, y, 174, 8), _word(ROWS[r][0], key.to_upper()), GoalFont.Style.SMALL_SILVER)
 	button(CONTINUE_B, false, FIELD.lightened(0.15) if _hover else FIELD)
-	draw_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
+	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
 	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
 
 
 func _inset(r: Rect2, fill_colour: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), EDGE)
-	draw_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), EDGE)
-	draw_rect(r, fill_colour)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), EDGE)
+	fill_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), EDGE)
+	fill_rect(r, fill_colour)
 
 
 func _raised(r: Rect2, fill_colour: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), EDGE)
-	draw_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), EDGE)
-	draw_rect(r, fill_colour)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), EDGE)
+	fill_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), EDGE)
+	fill_rect(r, fill_colour)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -194,11 +194,11 @@ func _draw_break() -> void:
 	for i in _break_count():
 		var face: Rect2 = BREAK_B[i]
 		var o := face.grow(3)
-		draw_rect(Rect2(o.position + Vector2(2, 2), o.size), BLACK)
-		draw_rect(o, DARK)
-		draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), FIELD_HI)
-		draw_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), LIGHT)
-		draw_rect(face, FIELD.lightened(0.15) if _hover == BREAK_IDS[i] else FIELD)
+		fill_rect(Rect2(o.position + Vector2(2, 2), o.size), BLACK)
+		fill_rect(o, DARK)
+		fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), FIELD_HI)
+		fill_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), LIGHT)
+		fill_rect(face, FIELD.lightened(0.15) if _hover == BREAK_IDS[i] else FIELD)
 		label(face, fit_lines(String(words[i]).to_upper(), face.size.x - 4), GoalFont.Style.BIG_ORANGE)
 
 
@@ -218,7 +218,7 @@ func _draw_toss() -> void:
 		var c := Vector2(214 + i * 17, DIRECTION.get_center().y)
 		var tip := -5.0 if up else 5.0
 		draw_colored_polygon([c + Vector2(0, tip), c + Vector2(-4, 0), c + Vector2(4, 0)], ORANGE)
-		draw_rect(Rect2(c.x - 2, c.y + (0.0 if up else -3.0), 4, 3), ORANGE)
+		fill_rect(Rect2(c.x - 2, c.y + (0.0 if up else -3.0), 4, 3), ORANGE)
 	_button(CONTINUE_B, "continue")
 	label(CONTINUE_B, _t("MatchState", 0, "Continue").to_upper(), GoalFont.Style.SMALL_ORANGE)
 
@@ -229,7 +229,7 @@ func _draw_fire() -> void:
 	_button(FIRE_B[1], "")
 	label(FIRE_B[1], _t("InGameMessages", 37, "Computer").to_upper())
 	if fill > 0.0:
-		draw_rect(Rect2(FIRE_LINE.position, Vector2(roundf(FIRE_LINE.size.x * fill), FIRE_LINE.size.y)), _kit_colour[0])
+		fill_rect(Rect2(FIRE_LINE.position, Vector2(roundf(FIRE_LINE.size.x * fill), FIRE_LINE.size.y)), _kit_colour[0])
 
 
 ## A label with a right-pointing arrow, right-aligned to the fields as in the original.
@@ -238,7 +238,7 @@ func _row(y: float, text: String) -> void:
 	var c := Vector2(112, y + 7)
 	draw_colored_polygon([c + Vector2(4, 0), c + Vector2(-1, -5), c + Vector2(-1, 5)], DARK)
 	draw_colored_polygon([c + Vector2(3, -1), c + Vector2(-2, -6), c + Vector2(-2, 4)], LIGHT)
-	draw_rect(Rect2(c.x - 6, c.y - 3, 5, 3), LIGHT)
+	fill_rect(Rect2(c.x - 6, c.y - 3, 5, 3), LIGHT)
 
 
 ## "2▼ 4◄" as $15d20 draws it: |y / $3d70| with ▲ if the quotient is negative else ▼, then
@@ -295,19 +295,19 @@ func _ref_rect(i: int) -> Rect2:
 
 
 func _blue_panel(outer: Rect2, face: Rect2) -> void:
-	draw_rect(outer, BLUE_LO)
-	draw_rect(Rect2(outer.position, Vector2(outer.size.x - 1, 1)), BLUE_HI)
-	draw_rect(Rect2(outer.position, Vector2(1, outer.size.y - 1)), BLUE_HI)
-	draw_rect(face, BLUE)
+	fill_rect(outer, BLUE_LO)
+	fill_rect(Rect2(outer.position, Vector2(outer.size.x - 1, 1)), BLUE_HI)
+	fill_rect(Rect2(outer.position, Vector2(1, outer.size.y - 1)), BLUE_HI)
+	fill_rect(face, BLUE)
 
 
 func _blue_button(face: Rect2, id: String) -> void:
 	var o := face.grow(1)
-	draw_rect(Rect2(o.position + Vector2(1, 1), o.size + Vector2(1, 1)), BLACK)
-	draw_rect(o, BLUE_LO)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), BLUE_HI)
-	draw_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), BLUE_HI)
-	draw_rect(face, BLUE.lightened(0.2) if _hover == id else BLUE)
+	fill_rect(Rect2(o.position + Vector2(1, 1), o.size + Vector2(1, 1)), BLACK)
+	fill_rect(o, BLUE_LO)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 1)), BLUE_HI)
+	fill_rect(Rect2(o.position, Vector2(1, o.size.y - 1)), BLUE_HI)
+	fill_rect(face, BLUE.lightened(0.2) if _hover == id else BLUE)
 
 
 func _up_down(r: Rect2) -> void:
@@ -329,26 +329,26 @@ func _lit(fill_colour: Color, id: String) -> Color:
 ## Field sunk into the panel: dark top/left, light bottom/right.
 func _inset(r: Rect2, fill_colour: Color) -> void:
 	var o := r.grow(1)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), EDGE)
-	draw_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), EDGE)
-	draw_rect(r, fill_colour)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position.x, o.end.y - 1, o.size.x, 1), EDGE)
+	fill_rect(Rect2(o.end.x - 1, o.position.y, 1, o.size.y), EDGE)
+	fill_rect(r, fill_colour)
 
 
 ## Raised field: light top/left, dark bottom/right and a black drop shadow.
 func _raised(r: Rect2, fill_colour: Color, bevel := 1) -> void:
 	var o := r.grow(bevel)
-	draw_rect(Rect2(o.position + Vector2(bevel, bevel), o.size), BLACK)
-	draw_rect(o, DARK)
-	draw_rect(Rect2(o.position, Vector2(o.size.x - 1, bevel)), EDGE)
-	draw_rect(Rect2(o.position, Vector2(bevel, o.size.y - 1)), EDGE)
-	draw_rect(r, fill_colour)
+	fill_rect(Rect2(o.position + Vector2(bevel, bevel), o.size), BLACK)
+	fill_rect(o, DARK)
+	fill_rect(Rect2(o.position, Vector2(o.size.x - 1, bevel)), EDGE)
+	fill_rect(Rect2(o.position, Vector2(bevel, o.size.y - 1)), EDGE)
+	fill_rect(r, fill_colour)
 
 
 ## Blue button as on Single Match: $458 face with a $78C top.
 func _button(face: Rect2, id: String) -> void:
 	button(face, false, FIELD.lightened(0.15) if id != "" and _hover == id else FIELD)
-	draw_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 4, 2)), FIELD_HI)
+	fill_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 4, 2)), FIELD_HI)
 
 
 func _areas() -> Array:

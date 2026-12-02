@@ -11,6 +11,9 @@ const LeagueMenu := preload("res://scripts/ui/amiga/league_menu.gd")
 const DesignLeague := preload("res://scripts/ui/amiga/design_league.gd")
 const LeagueTable := preload("res://scripts/ui/amiga/league_table.gd")
 const CareerHub := preload("res://scripts/ui/amiga/career_hub.gd")
+const C26List := preload("res://scripts/ui/amiga/c26_list.gd")
+const ModernList := preload("res://scripts/ui/modern/modern_list.gd")
+const ModernMainMenu := preload("res://scripts/ui/modern/modern_main_menu.gd")
 ## DESIGN LEAGUE's choices while OPTIONS is open from it.
 static var _design := {}
 const AmigaMainMenu := preload("res://scripts/ui/amiga/main_menu.gd")
@@ -24,6 +27,7 @@ var _current := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	resized.connect(queue_redraw)
 	Settings.apply()
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
@@ -32,6 +36,8 @@ func _ready() -> void:
 	OriginalAssets.match_length_option = int(Settings.get_value("match", "length"))
 	if OriginalAssets.selected == ["", ""]:
 		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+	if GameData.ready_to_play():
+		C26Bundled.import_if_needed()  # the 2026/27 zips built into the owner's builds, for every team list
 	var start := "title"
 	if ReplayStore.return_screen != "":
 		start = ReplayStore.return_screen
@@ -100,6 +106,8 @@ func _show(screen_name: String) -> void:
 			_screen = _career_new()
 		"career_table":
 			_screen = _career_table()
+		_ when screen_name.begins_with("c26"):
+			_screen = _c26_screen(screen_name)
 		"browser":
 			var browser := AssetBrowser.new()
 			browser.change_files.connect(func(): GameData.forget(); _show("import"))
@@ -122,8 +130,9 @@ func _show(screen_name: String) -> void:
 		"extras":
 			_screen = _title()
 		_:
-			# The original's main menu (rebuilt from recordings); F10 opens v2's extras.
-			var menu := AmigaMainMenu.new()
+			# The original's main menu (rebuilt from recordings), or the modern one (Options >
+			# Display > Menu style); F10 opens v2's extras.
+			var menu: Control = ModernMainMenu.new() if _modern() else AmigaMainMenu.new()
 			menu.activated.connect(_main_menu_choice)
 			_screen = menu
 			screen_name = "title"
@@ -157,7 +166,8 @@ func _main_menu_choice(id: String) -> void:
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
-		"career": _show("career_menu" if Career.exists() else "career_new")
+		"career": _show("career_menu")
+		"extras": _show("extras")
 
 
 func _title() -> Control:
@@ -414,6 +424,14 @@ func _play_league_match(l: League, i: int) -> void:
 	var other: Dictionary = l.teams[f.home] if swapped else l.teams[f.away]
 	OriginalAssets.league_fixture = i
 	OriginalAssets.league_swapped = swapped
+	# Team speeds as the original's league match ($f2a2-$f348): every team at the league's
+	# computer level, then each human team at its human level (both NOVICE..ACE, the Single Match
+	# speed table A5-$4c70: 150/200/250/300/320). Difficulty comes from Options as in a single
+	# match (the original uses the league's own copy of the Options computer level, A5-$4abc).
+	var table := MatchFlow.speeds()
+	if table.size() == 5:
+		OriginalAssets.side_speed[0] = int(table[clampi(l.human_level, 0, 4)])
+		OriginalAssets.side_speed[1] = int(table[clampi(l.human_level if bool(other.human) else l.computer_level, 0, 4)])
 	OriginalAssets.select_teams(human.spec, other.spec)
 	_replace(_match_screen())
 
@@ -423,10 +441,10 @@ func _play_league_match(l: League, i: int) -> void:
 func _career_menu() -> Control:
 	var menu := LeagueMenu.new()
 	menu.title = "CAREER"
-	menu.buttons = [["new", -1, Rect2(50, 100, 101, 19), "NEW CAREER"], ["continue", 5, Rect2(179, 100, 101, 19)],
-		["exit", 4, Rect2(89, 157, 156, 14)]]
+	menu.buttons = [["new", -1, Rect2(50, 81, 101, 19), "NEW CAREER"], ["continue", 5, Rect2(179, 82, 101, 19)],
+		["c26", -1, Rect2(50, 120, 230, 19), "2026/27 SEASON"], ["exit", 4, Rect2(89, 157, 156, 14)]]
 	menu.chosen.connect(func(id: String):
-		var to := {"new": "career_new", "continue": "career"}
+		var to := {"new": "career_new", "continue": "career" if Career.exists() else "career_new", "c26": "c26_menu"}
 		_show(to.get(id, "title")))
 	return menu
 
@@ -508,6 +526,9 @@ func _play_career_match(c: Career, i: int) -> void:
 	OriginalAssets.league_fixture = i
 	OriginalAssets.league_swapped = swapped
 	OriginalAssets.career_match = true
+	# v2 career: both sides at the default speed (250, SEMI-PRO), so a league or single match
+	# played before doesn't carry its speeds over.
+	OriginalAssets.side_speed = [OriginalAssets.DEFAULT_SPEED, OriginalAssets.DEFAULT_SPEED]
 	OriginalAssets.select_teams(c.club, l.teams[f.home if swapped else f.away].spec)
 	_replace(_match_screen())
 
@@ -549,6 +570,11 @@ func _match_screen() -> Control:
 		screen.state = screen.State.BREAK
 		screen.score = [0, 7]
 	screen.quit.connect(func():
+		if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the match stays to play
+			OriginalAssets.c26_match = {}
+			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+			_show("c26")
+			return
 		var league_match := OriginalAssets.league_fixture >= 0
 		var career_match := OriginalAssets.career_match
 		OriginalAssets.league_fixture = -1
@@ -570,3 +596,503 @@ func _replace(screen: Control) -> void:
 		_screen.queue_free()
 	_screen = screen
 	add_child(_screen)
+
+
+# ---- the 2026/27 career (scripts/career26, docs/CAREER_2026_PLAN.md E) ----
+
+var _c26_message := ""          # the last import's outcome, on the 2026/27 menu
+var _c26_division := 0          # club choice and tables: the division shown
+var _c26_comp := 0              # cups: the competition shown
+var _c26_day := -1              # results: the day shown (-1 the latest)
+
+
+func _c26_pack_id() -> String:
+	var ids := C26Pack.installed().keys()
+	ids.sort()
+	return ids[0] if not ids.is_empty() else ""
+
+
+func _c26_screen(screen_name: String) -> Control:
+	var c: C26Career = null
+	if screen_name != "c26_menu" and screen_name != "c26_club":
+		c = C26Career.load_slot(C26Career.slot)
+		if c == null:
+			screen_name = "c26_menu"
+	match screen_name:
+		"c26_club":
+			return _c26_club()
+		"c26":
+			return _c26_hub(c)
+		"c26_table":
+			return _c26_table(c)
+		"c26_cups":
+			return _c26_cups(c)
+		"c26_results":
+			return _c26_results(c)
+		"c26_squad":
+			return _c26_squad(c)
+		"c26_transfers":
+			return _c26_transfers(c)
+		"c26_history":
+			var h = _c26_list()
+			h.title = "HISTORY"
+			h.rows = C26View.history_rows(c)
+			h.buttons = [["exit", "EXIT"]]
+			h.chosen.connect(func(_id): _show("c26"))
+			return h
+	return _c26_menu()
+
+
+## The 2026/27 menu: what's imported, and PACK / SQUADS (your files, read at runtime and kept in
+## user://packs, never in the project), NEW, CONTINUE, EXIT.
+func _c26_menu() -> Control:
+	var menu = _c26_list()
+	menu.title = "CAREER 2026/27"
+	var bundled := C26Bundled.import_if_needed()  # zips built into the owner's builds
+	if not bundled.is_empty():
+		_c26_message = "\n".join(bundled)
+	var pack_id := _c26_pack_id()
+	var pack := C26Pack.load_pack(pack_id) if pack_id != "" else {}
+	var squads := C26Squads.load_squads(pack_id) if pack_id != "" else {}
+	var saved := C26Career.load_slot(C26Career.slot)
+	menu.rows.append({"text": "YOUR FILES", "heading": true})
+	menu.rows.append({"text": ("PACK: %s, %d CLUBS" % [String(pack.get("season", pack_id)).to_upper(), pack.teams.size()]) if not pack.is_empty()
+		else "PACK: NOT IMPORTED (THE 2026/27 ZIP)"})
+	menu.rows.append({"text": ("SQUADS: %d CLUBS" % squads.size()) if not squads.is_empty()
+		else "SQUADS: NOT IMPORTED (OPENSWOS ZIP, OPTIONAL)"})
+	menu.rows.append({"text": "SAVED CAREER", "heading": true})
+	menu.rows.append({"text": ("%s, %s" % [saved.name_of(saved.club), saved.season.s.label]) if saved else "NONE"})
+	if _c26_message != "":
+		menu.rows.append({"text": "IMPORT", "heading": true})
+		for line in _c26_message.split("\n"):
+			menu.rows.append({"text": line.to_upper()})
+	menu.buttons = [["pack", "PACK"], ["squads", "SQUADS"], ["new", "NEW"], ["continue", "CONTINUE"], ["exit", "EXIT"]]
+	menu.chosen.connect(func(id: String):
+		match id:
+			"pack":
+				_c26_pick_file("Choose the 2026/27 pack (zip)", func(path: String):
+					var p := C26Pack.import(path)
+					_c26_message = ("Pack imported: %d clubs" % p.teams.size()) if p.ok else "Pack not imported:\n" + "\n".join(p.errors)
+					_show("c26_menu"))
+			"squads":
+				if pack.is_empty():
+					_c26_message = "Import the pack first"
+					_show("c26_menu")
+					return
+				_c26_pick_file("Choose the OpenSWOS World 2026-27 zip", func(path: String):
+					var r := C26Squads.import(path, pack, Kits.palette(OriginalBinary.file("master.dex")))
+					if r.ok:
+						_c26_message = "Squads imported: %d clubs" % r.matched
+						var w := C26Teams.import_world(path, Kits.palette(OriginalBinary.file("master.dex")))
+						if w.ok:
+							_c26_message += "\nEuropean teams: %d in %d lists" % [w.teams, w.lists]
+						if not r.unmatched.is_empty():
+							_c26_message += "\nNot matched: %s" % ", ".join(r.unmatched)
+					else:
+						_c26_message = "Squads not imported:\n" + "\n".join(r.errors)
+					_show("c26_menu"))
+			"new":
+				if pack.is_empty():
+					_c26_message = "Import the pack first"
+					_show("c26_menu")
+				else:
+					_show("c26_club")
+			"continue":
+				_show("c26" if saved else "c26_menu")
+			_:
+				_c26_message = ""
+				_show("career_menu")
+		pass)  # (a lambda can't end on a match block)
+	return menu
+
+
+func _c26_pick_file(title: String, done: Callable) -> void:
+	var d := FileDialog.new()
+	d.title = title
+	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	d.access = FileDialog.ACCESS_FILESYSTEM
+	d.use_native_dialog = true
+	d.filters = PackedStringArray(["*.zip ; Zip files"])
+	d.file_selected.connect(func(path: String):
+		d.queue_free()
+		done.call(path))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered_ratio(0.6)
+
+
+## Choosing the club: the played divisions in turn (OTHER DIVISION); a new career replaces the
+## saved one once a club is chosen.
+func _c26_club() -> Control:
+	var pack := C26Pack.load_pack(_c26_pack_id())
+	var unplayed: Array = C26Career.default_rules().get("feeder", {}).get("divisions", [])
+	var divisions: Array = pack.get("divisions", []).filter(func(d): return not d.name in unplayed)
+	var list = _c26_list()
+	list.title = "CHOOSE YOUR CLUB"
+	if divisions.is_empty():
+		list.buttons = [["exit", "EXIT"]]
+		list.chosen.connect(func(_id): _show("c26_menu"))
+		return list
+	_c26_division = posmod(_c26_division, divisions.size())
+	var dname: String = divisions[_c26_division].name
+	var squads := C26Squads.load_squads(String(pack.id))
+	var ids: Array = pack.teams.filter(func(t): return t.division == dname).map(func(t): return t.id)
+	var names := {}
+	for t in pack.teams:
+		names[t.id] = String(t.name).to_upper()
+	ids.sort_custom(func(a, b): return names[a] < names[b])
+	list.rows.append({"text": dname.to_upper(), "heading": true})
+	for id in ids:
+		list.rows.append({"text": names[id] + ("" if squads.has(id) or squads.is_empty() else "  (NO SQUAD)")})
+	list.selectable = true
+	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		if id == "division":
+			_c26_division += 1
+			_show("c26_club")
+		else:
+			_show("c26_menu"))
+	list.row_chosen.connect(func(i: int):
+		var c := C26Career.start(pack, ids[i - 1])
+		c.save(C26Career.slot)
+		_c26_day = -1
+		_show("c26"))
+	return list
+
+
+## The hub: the season and day, the club's place, today's match, the next ones and the last
+## result; PLAY (the real match) or QUICK (a quick result), CONTINUE (days without a match for
+## the club go by), NEXT SEASON at the end; TABLES, CUPS, RESULTS, HISTORY, EXIT.
+func _c26_hub(c: C26Career) -> Control:
+	var hub = _c26_list()
+	hub.title = c.name_of(c.club)
+	var m := c.pending()
+	c.save(C26Career.slot)  # the day's draws
+	var s := c.season.s
+	hub.rows.append({"text": "%s  DAY %d" % [s.label, int(s.day)], "heading": true})
+	var di := c.division_index()
+	if di >= 0:
+		var tb := c.season.table(di)
+		for i in tb.size():
+			if tb[i].team == c.club:
+				hub.rows.append({"text": "%s: %s OF %d, %d PTS FROM %d" % [String(s.divisions[di].name).to_upper(),
+					C26View.ordinal(i + 1), tb.size(), tb[i].pts, tb[i].p]})
+	hub.rows.append({"text": "BUDGET %s.  %s" % [C26Market.money(c.budget), C26Market.window_text(int(s.day))]})
+	var finished := c.season.finished()
+	if finished:
+		hub.rows.append({"text": "THE SEASON IS OVER", "heading": true})
+		for k in s.divisions.size():
+			var order := c.season.table(k)
+			hub.rows.append({"text": "%s CHAMPIONS: %s" % [String(s.divisions[k].name).to_upper(), c.name_of(order[0].team)], "mine": order[0].team == c.club})
+		for id in s.cups:
+			var w := C26Career._cup_winner(s.cups[id])
+			if w != "":
+				hub.rows.append({"text": "%s: %s" % [C26View.competition_name(c, id), c.name_of(w)], "mine": w == c.club})
+	else:
+		hub.rows.append({"text": "TODAY", "heading": true})
+		if m.is_empty():
+			hub.rows.append({"text": "NO MATCH TODAY"})
+		else:
+			var comp := String(s.divisions[m.ref[0]].name).to_upper() if m.kind == "league" else ""
+			for f in C26View.club_next(c, 1):
+				comp = f.comp
+			hub.rows.append({"text": "%s: %s V %s" % [comp, c.name_of(m.home), c.name_of(m.away)], "mine": true})
+		var next := C26View.club_next(c, 6)
+		if next.size() > (0 if m.is_empty() else 1):
+			hub.rows.append({"text": "NEXT MATCHES", "heading": true})
+			for f in next.slice(0 if m.is_empty() else 1):
+				hub.rows.append({"text": "DAY %d  %s  %s  (%s)" % [f.day, "H" if f.home else "A", f.opponent, f.comp]})
+	var last := C26View.club_last(c)
+	if not last.is_empty():
+		hub.rows.append({"text": "LAST RESULT", "heading": true})
+		hub.rows.append({"text": C26View.score_line(c, last) + "  (%s)" % last.comp})
+	if finished:
+		hub.top_buttons = [["next", "NEXT SEASON"]]
+	elif m.is_empty():
+		hub.top_buttons = [["continue", "CONTINUE"]]
+	else:
+		hub.top_buttons = [["play", "PLAY MATCH"], ["quick", "QUICK RESULT"]]
+	hub.buttons = [["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["table", "TABLES"], ["cups", "CUPS"], ["results", "RESULTS"],
+		["history", "HISTORY"], ["exit", "EXIT"]]
+	hub.chosen.connect(func(id: String):
+		match id:
+			"play":
+				_play_c26_match(c, m)
+				return
+			"quick":
+				c.quick_player(m)
+			"continue":
+				c.run_to_next()
+			"next":
+				c.next_season()
+				_c26_day = -1
+			"table":
+				_c26_division = maxi(c.division_index(), 0)
+				_show("c26_table")
+				return
+			"cups":
+				_show("c26_cups")
+				return
+			"results":
+				_c26_day = -1
+				_show("c26_results")
+				return
+			"history":
+				_show("c26_history")
+				return
+			"squad", "transfers":
+				_c26_sel = -1
+				_c26_note = ""
+				_c26_div = maxi(c.division_index(), 0)
+				_show("c26_" + id)
+				return
+			_:
+				_show("career_menu")
+				return
+		c.save(C26Career.slot)
+		_show("c26"))
+	return hub
+
+
+func _c26_table(c: C26Career) -> Control:
+	var s := c.season.s
+	_c26_division = posmod(_c26_division, s.divisions.size())
+	var d: Dictionary = s.divisions[_c26_division]
+	var list = _c26_list()
+	list.title = String(d.name).to_upper()
+	list.table = true
+	var tb := c.season.table(_c26_division)
+	var mine := 0
+	for i in tb.size():
+		var r: Dictionary = tb[i]
+		var zone := "up" if i + 1 in d.up else ("playoff" if i + 1 in d.playoff else ("down" if i + 1 in d.down else ""))
+		list.rows.append({"cells": [i + 1, c.name_of(r.team), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": r.team == c.club, "zone": zone})
+		if r.team == c.club:
+			mine = i
+	list.footer = ["GREEN UP, GOLD PLAY-OFFS, RED DOWN"]
+	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	list.ready.connect(func(): list.show_row(mine))
+	list.chosen.connect(func(id: String):
+		if id == "division":
+			_c26_division += 1
+			_show("c26_table")
+		else:
+			_show("c26"))
+	return list
+
+
+func _c26_cups(c: C26Career) -> Control:
+	var comps := C26View.competitions(c)
+	var list = _c26_list()
+	list.buttons = [["other", "OTHER"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		if id == "other":
+			_c26_comp += 1
+			_show("c26_cups")
+		else:
+			_show("c26"))
+	if comps.is_empty():
+		list.title = "CUPS"
+		return list
+	_c26_comp = posmod(_c26_comp, comps.size())
+	list.title = C26View.competition_name(c, comps[_c26_comp])
+	list.rows = C26View.competition_rows(c, comps[_c26_comp])
+	# Open at the latest round drawn.
+	var at := 0
+	for i in list.rows.size():
+		if list.rows[i].get("heading", false) and i + 1 < list.rows.size() and not String(list.rows[i + 1].text).begins_with("NOT DRAWN"):
+			at = i
+	list.ready.connect(func(): list.show_row(at + 2))
+	return list
+
+
+func _c26_results(c: C26Career) -> Control:
+	var days := C26View.result_days(c)
+	var list = _c26_list()
+	list.buttons = [["prev", "PREVIOUS DAY"], ["next", "NEXT DAY"], ["exit", "EXIT"]]
+	if days.is_empty():
+		list.title = "RESULTS"
+		list.rows = [{"text": "NO RESULTS YET"}]
+	else:
+		var i := days.find(_c26_day)
+		if i < 0:
+			i = days.size() - 1
+		_c26_day = days[i]
+		list.title = "RESULTS  DAY %d" % _c26_day
+		list.rows = C26View.day_rows(c, _c26_day)
+	list.chosen.connect(func(id: String):
+		if days.is_empty() or id == "exit":
+			_show("c26")
+			return
+		var i := clampi(days.find(_c26_day) + (1 if id == "next" else -1), 0, days.size() - 1)
+		_c26_day = days[i]
+		_show("c26_results"))
+	return list
+
+
+## The club's match in the real match: the club is side 0 (v2 controls side 0), the teams from
+## the imported squads (C26Squads), both at the default speed; full time records it
+## (match_view.gd, C26Career.record_played).
+func _play_c26_match(c: C26Career, m: Dictionary) -> void:
+	c.match_setup(m)
+	c.save(C26Career.slot)
+	var squads := C26Market.all_squads(c)  # the career's own squads (transfers, line-up)
+	var other: String = m.away if m.home == c.club else m.home
+	OriginalAssets.c26_match = m
+	OriginalAssets.c26_swapped = m.away == c.club
+	OriginalAssets.league_fixture = -1
+	OriginalAssets.career_match = false
+	OriginalAssets.side_speed = [OriginalAssets.DEFAULT_SPEED, OriginalAssets.DEFAULT_SPEED]
+	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
+	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
+	_replace(_match_screen())
+
+
+
+## Options > Display > Menu style: "modern" (v2's, ModernStyle) or "original" (the Amiga screens).
+func _modern() -> bool:
+	return str(Settings.get_value("display", "menu_style")) != "original"
+
+
+## The 2026/27 screens in the chosen menu style (both take the same settings).
+func _c26_list() -> Control:
+	return ModernList.new() if _modern() else C26List.new()
+
+
+
+## The modern style's page behind v2's own pages (the original-style and modern screens draw
+## their own).
+func _draw() -> void:
+	if _modern():
+		ModernStyle.page(self, size)
+
+
+
+# ---- the 2026/27 transfer market and squad (C26Market; v2) ----
+
+var _c26_sel := -1        # the row chosen on the squad or transfer screen
+var _c26_note := ""       # the last transfer's outcome
+var _c26_pos := -1        # transfers: position shown (-1 all, 0 G, 1 D, 2 M, 3 F)
+var _c26_div := 0         # transfers: division shown
+const _C26_POS := ["G", "D", "M", "F"]
+
+
+func _c26_player_line(p: Dictionary, extra := "") -> String:
+	var sk: Array = p.skills
+	var outfield := 0
+	for k in 7:
+		outfield += int(sk[k])
+	var rating := int(sk[7]) if int(p.position) == 0 else outfield / 7
+	return "%s  %s  %s  RATING %d  %s%s" % [str(int(p.shirt)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
+		String(p.name), rating, C26Market.money(C26Market.value(p)), extra]
+
+
+## The club's squad: the first eleven (shirts 1-11) and the rest. Choose two players to swap them
+## (shirt and place in the formation); SELL sells the one chosen.
+func _c26_squad(c: C26Career) -> Control:
+	var list = _c26_list()
+	var sq := C26Market.squad(c, c.club)
+	var players: Array = sq.get("players", [])
+	var order := range(players.size())
+	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
+	var map := []   # row -> player index (-1 headings)
+	list.title = "%s SQUAD" % c.name_of(c.club)
+	list.rows.append({"text": "FIRST ELEVEN", "heading": true})
+	map.append(-1)
+	var subs_heading := false
+	for i in order:
+		if int(players[i].shirt) > 11 and not subs_heading:
+			subs_heading = true
+			list.rows.append({"text": "SUBSTITUTES AND RESERVES", "heading": true})
+			map.append(-1)
+		list.rows.append({"text": _c26_player_line(players[i]), "mine": i == _c26_sel})
+		map.append(i)
+	list.selectable = true
+	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(int(c.season.s.day))],
+		_c26_note if _c26_note != "" else "CHOOSE TWO PLAYERS TO SWAP THEM; SELL SELLS THE ONE CHOSEN"]
+	list.buttons = [["sell", "SELL"], ["transfers", "TRANSFERS"], ["exit", "EXIT"]]
+	list.row_chosen.connect(func(r: int):
+		var i: int = map[r]
+		if i < 0:
+			return
+		if _c26_sel >= 0 and _c26_sel != i:
+			C26Market.swap(c, _c26_sel, i)
+			_c26_note = "%s AND %s SWAPPED" % [players[_c26_sel].name, players[i].name]
+			_c26_sel = -1
+			c.save(C26Career.slot)
+		else:
+			_c26_sel = -1 if _c26_sel == i else i
+			_c26_note = ""
+		_show("c26_squad"))
+	list.chosen.connect(func(id: String):
+		match id:
+			"sell":
+				if _c26_sel < 0:
+					_c26_note = "CHOOSE A PLAYER TO SELL FIRST"
+				else:
+					var r := C26Market.sell(c, _c26_sel)
+					_c26_note = ("%s SOLD TO %s FOR %s" % [r.name, c.name_of(r.buyer), C26Market.money(r.fee)]) if r.ok else String(r.error)
+					_c26_sel = -1
+					c.save(C26Career.slot)
+				_show("c26_squad")
+			"transfers":
+				_c26_sel = -1
+				_c26_note = ""
+				_show("c26_transfers")
+			_:
+				_show("c26")
+		pass)
+	return list
+
+
+## Players for sale in one division at a time (DIVISION), one position or all (POSITION), dearest
+## first; choose one and BUY.
+func _c26_transfers(c: C26Career) -> Control:
+	var list = _c26_list()
+	var divs: Array = c.season.s.divisions
+	_c26_div = posmod(_c26_div, divs.size())
+	var sale := C26Market.for_sale(c, _c26_pos, _c26_div)
+	list.title = "TRANSFERS: %s" % String(divs[_c26_div].name).to_upper()
+	for e in sale:
+		list.rows.append({"text": _c26_player_line(e.player, "  %s  ASKING %s" % [c.name_of(e.club), C26Market.money(e.asking)]),
+			"mine": list.rows.size() == _c26_sel})
+	if sale.is_empty():
+		list.rows.append({"text": "NOBODY FOR SALE"})
+	list.selectable = true
+	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(int(c.season.s.day))],
+		_c26_note if _c26_note != "" else "CHOOSE A PLAYER, THEN BUY"]
+	list.top_buttons = [["position", "POSITION: " + ("ALL" if _c26_pos < 0 else _C26_POS[_c26_pos])], ["division", "OTHER DIVISION"]]
+	list.buttons = [["buy", "BUY"], ["squad", "YOUR SQUAD"], ["exit", "EXIT"]]
+	if _c26_sel >= 0:
+		list.ready.connect(func(): list.show_row(_c26_sel))
+	list.row_chosen.connect(func(r: int):
+		_c26_sel = -1 if _c26_sel == r else r
+		_c26_note = ""
+		_show("c26_transfers"))
+	list.chosen.connect(func(id: String):
+		match id:
+			"position":
+				_c26_pos = _c26_pos + 1 if _c26_pos < 3 else -1
+				_c26_sel = -1
+			"division":
+				_c26_div += 1
+				_c26_sel = -1
+			"buy":
+				if _c26_sel < 0 or _c26_sel >= sale.size():
+					_c26_note = "CHOOSE A PLAYER TO BUY FIRST"
+				else:
+					var e: Dictionary = sale[_c26_sel]
+					var r := C26Market.buy(c, e.club, int(e.index))
+					_c26_note = ("%s SIGNED FROM %s FOR %s" % [r.name, c.name_of(e.club), C26Market.money(r.fee)]) if r.ok else String(r.error)
+					_c26_sel = -1
+					c.save(C26Career.slot)
+			"squad":
+				_c26_sel = -1
+				_c26_note = ""
+				_show("c26_squad")
+				return
+			_:
+				_show("c26")
+				return
+		_show("c26_transfers"))
+	return list

@@ -108,6 +108,52 @@ const FreeKickAIShot = preload("res://scripts/original_free_kick_ai_shot.gd")
 
 var duration := 15000
 var half := 1
+## Options SINGLE MATCH (options.men ids 50-52, A5-$4c5c; traced 1 Dec): 0 normal, 1 extra time,
+## 2 extra time then penalties. At match start ($deee) it sets bits 0 (and 1) of the match flags
+## A5-$2f10. At full time with the scores level and bit 0 ($1533e), extra time: two periods of a
+## third of the half's length each (-$2f0e / 3), ends changed and the kick-off passed over before
+## each ($15386); after them, still level and bit 1 ($154a8), penalties. v2: half 3 and 4 are
+## the extra-time periods; the break before each is short (no walk-off or match screen: the
+## original's screen there, $1054c, isn't traced), "EXTRA TIME" is v2's message.
+## v2 only (2026/27 career, not in the original): 3 is penalties straight after full time.
+var extra := 0
+## v2 only (2026/27 career): goals each side carries in from a tie's earlier leg, so extra time
+## and penalties come when the aggregate is level. [0, 0] everywhere else (the original).
+var carried := [0, 0]
+## Tiring (the original's $17e1e-$17e8a, OriginalFatigue): a cursor goes round the 22 players,
+## one step per update over a cycle of the half's updates / 120 ($15108: -$2f0e / $78), so each
+## player has 120 steps a half whatever the match length. A player still at 150 or more loses
+## current speed x (100 - stamina) x 4 sixteenths-of-a-pixel... (16.16) of his top speed: those
+## who run most, and the low-stamina ones, slow down; nothing restores it. v2 steps it with the
+## match clock (unverified: the original's loop may also run while the clock is stopped).
+## fatigue = false turns it off (tests that compare with v1's captures).
+var fatigue := true
+var _fatigue_cursor := 0
+var _fatigue_fraction: Array = []
+var _fatigue_model: GoalSimulation
+
+
+func _level() -> bool:
+	return score[0] + int(carried[0]) == score[1] + int(carried[1])
+## Seconds of football each period shows on the clock, and where it starts.
+const PERIOD_SECONDS := [2700, 2700, 900, 900]
+const PERIOD_START := [0, 2700, 5400, 6300]
+const EXTRA_BREAK := 150
+var _short_break := false
+## The penalty shoot-out (traced 1 Dec, SR $1e13a-$1e252): shoot-out mode A5-$4d0, five kicks
+## each (A5-$2b6), round A5-$2ac from 1. The first team kicks, then the second; each team's
+## taker is its next slot in turn (1-10, the keeper never; a counter 1-16 that only slots 1-10
+## match, $1e10a), skipping anyone off the pitch; "PENALTY n" and the team's name ($bc). The
+## goals go on the match score. Decided ($1e22e) when the gap >= max(5 - round, 0) + 2 after
+## the first team's kick, + 1 after the second's: sudden death from the fifth round.
+## v2: each kick is the penalty set piece; it is over when the ball is in the net or out, the
+## keeper holds it, or SHOOTOUT_WAIT updates pass; the next follows SHOOTOUT_PAUSE later. Each
+## team shoots at the goal it attacks (which end the original uses isn't traced).
+const SHOOTOUT_KICKS := 5
+const SHOOTOUT_WAIT := 150
+const SHOOTOUT_PAUSE := 75
+var _shootout := {}
+var _shootout_due := false
 var clock := {}
 var score := [0, 0]
 ## Sides as the original's messages name them ("GOAL! - COMPUTER", "THROW-IN TO PLAYER 1").
@@ -187,6 +233,16 @@ var swap_ends := true
 ## v2 option match/ball_stops_at_stand (owner, 28 Nov: "if the ball goes into the crowd it runs
 ## through as if the crowd or stadium don't exist"). See _ball_at_stand().
 var ball_stops_at_stand := false
+## v2 option match/kickoff_aim_held (owner, 29 Nov: "can't turn to face a team-mate to pass" at
+## the kick-off). The original's aim ($133fa, verified by v1's 32 kick-off traces) takes the
+## stick afresh every update and goes back to the long ball forward as soon as it's let go, and
+## a fire press held from before the taker reaches the ball kicks straight away with the starting
+## aim (the long ball forward). With this on, the aim stays on the last direction pushed during the
+## kick-off, and fire only counts once the taker has had one update to take the aim. The kick
+## itself (the original's 8 kicks a side, SR tables A5-$3d98/-$3dc8) is unchanged.
+var kickoff_aim_held := false
+var _ko_aim := -1                 # last stick direction pushed during this kick-off
+var _ko_aiming := 0               # updates the taker has spent aiming
 var _walk := {}
 var _screen_done := false
 var _break_ticks := 0
@@ -218,7 +274,12 @@ func _init(length_option := 2) -> void:
 
 func _start_period() -> void:
 	clock = {"sound_timer": 0, "sound_channel": 0, "sound_sample": 0, "update_counter": 0,
-		"clock_enabled": 1, "elapsed_counter": duration, "deadline": 0}
+		"clock_enabled": 1, "elapsed_counter": period_length(), "deadline": 0}
+
+
+## Updates in this period: a half, or a third of one in extra time (-$2f0e / 3, $15376).
+func period_length(which := -1) -> int:
+	return duration if (half if which < 0 else which) <= 2 else maxi(duration / 3, 1)
 
 
 ## True while the player's controls should drive the match.
@@ -241,6 +302,9 @@ func start(model: GoalSimulation, winner := -1) -> void:
 ## Call once per tick before model.tick(). False means: don't advance the simulation.
 func before_tick(model: GoalSimulation) -> bool:
 	sounds.clear()
+	_fatigue_model = model
+	if not _shootout.is_empty() and state not in [State.PENALTY, State.FULL_TIME]:
+		return _shootout_tick(model)
 	match state:
 		State.FULL_TIME:
 			_break_ticks += 1
@@ -252,6 +316,20 @@ func before_tick(model: GoalSimulation) -> bool:
 			_kick_off_tick(model)
 			return false  # the clock waits for the kick (OriginalKickoffEvent clears clock_enabled)
 		State.HALF_TIME:
+			if _short_break:
+				_timer -= 1
+				if _timer <= 0:
+					_short_break = false
+					if _shootout_due:
+						_shootout_due = false
+						_begin_shootout(model)
+						return false
+					half += 1
+					_start_period()
+					# The kick-off passes over every period ($15386): half 3 as half 1, half 4 as 2.
+					kicking_team = toss_winner if half == 4 else 1 - toss_winner
+					_return_to_places(model)
+				return false
 			if HALF_PAUSE - _timer < WALK_OFF:
 				_walk_off_tick(model)
 			if hold_for_screen and not _screen_done and HALF_PAUSE - _timer >= SCREEN_AFTER:
@@ -332,6 +410,7 @@ func _count_message() -> void:
 
 ## One update of the match clock; true when the period ended (half or full time begins).
 func _step_clock() -> bool:
+	_fatigue_step()
 	clock = OriginalMatchClock.step(clock)
 	sounds.append_array(clock.sounds)
 	if clock.end_period:
@@ -339,6 +418,17 @@ func _step_clock() -> bool:
 			state = State.HALF_TIME
 			message = "HALF TIME"
 			_timer = HALF_PAUSE
+		elif (half == 2 and extra in [1, 2] and _level()) or half == 3:
+			state = State.HALF_TIME
+			message = "EXTRA TIME"
+			_short_break = true
+			_timer = EXTRA_BREAK
+		elif ((half == 4 and extra == 2) or (half == 2 and extra == 3)) and _level():
+			state = State.HALF_TIME
+			message = "PENALTIES"
+			_short_break = true
+			_shootout_due = true
+			_timer = EXTRA_BREAK
 		else:
 			state = State.FULL_TIME
 			message = "FULL TIME"
@@ -517,6 +607,30 @@ func _sample(model: GoalSimulation, side: int) -> Dictionary:
 	return model.sample if side == 0 else model.opponents.sample
 
 
+func _fatigue_step() -> void:
+	var model := _fatigue_model
+	if not fatigue or model == null or model.opponents == null:
+		return
+	if _fatigue_fraction.size() != 22:
+		_fatigue_fraction.resize(22)
+		_fatigue_fraction.fill(0)
+	_fatigue_cursor = OriginalFatigue.next_actor(_fatigue_cursor, maxi(duration / 120, 1))
+	if _fatigue_cursor > 21:
+		return
+	var side := _fatigue_cursor / 11
+	var slot := _fatigue_cursor % 11
+	var stamina: Array = _sample(model, side).get("stamina_skills", [])
+	if slot >= stamina.size():
+		return
+	var mv := _mover(model, side, slot)
+	if mv == null:
+		return
+	var fixed := (mv.maximum_speed << 16) | int(_fatigue_fraction[_fatigue_cursor])
+	var after := OriginalFatigue.maximum_after_update(fixed, mv.speed_fixed, int(stamina[slot]))
+	mv.maximum_speed = after >> 16
+	_fatigue_fraction[_fatigue_cursor] = after & 0xffff
+
+
 ## A player by side (0 home, 1 away) and match slot (0 = keeper, 1-10 outfield).
 func _mover(model: GoalSimulation, side: int, slot: int) -> OriginalLocomotion:
 	if slot <= 0:
@@ -606,6 +720,11 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 	var m := _mover(model, side, slot)
 	if m:
 		m.maximum_speed = speed
+	if _fatigue_fraction.size() == 22:
+		_fatigue_fraction[side * 11 + slot] = 0  # fresh legs
+	if slot == 0:  # a keeper coming on keeps goal with his own keeping
+		var k: OriginalKeeperActor = model.v2_keeper if side == 0 else model.opposing_keeper
+		k.skill = int(incoming.skills[7]) >> 1
 	if not discipline.is_empty():
 		discipline.speeds[side][slot] = -1
 		discipline.resilience[side][slot] = int(incoming.skills[2]) >> 1
@@ -634,7 +753,7 @@ func screen_due() -> bool:
 	if not hold_for_screen:
 		return false
 	if state == State.HALF_TIME:
-		return not _screen_done and HALF_PAUSE - _timer >= SCREEN_AFTER
+		return not _short_break and not _screen_done and HALF_PAUSE - _timer >= SCREEN_AFTER
 	return state == State.FULL_TIME and _break_ticks >= SCREEN_AFTER
 
 
@@ -705,7 +824,7 @@ func after_tick(model: GoalSimulation) -> void:
 		# that got the goal as "NAME(1 OG)" (session 6, Ferguson's own goal; report frame 12214).
 		var scorer_side := int(last_toucher[0])
 		var scorer := int(last_toucher[1]) if scorer_side >= 0 else -1
-		goals.append({"side": side, "half": half, "elapsed": duration - int(clock.elapsed_counter),
+		goals.append({"side": side, "half": half, "shootout": in_shootout(), "elapsed": period_length() - int(clock.elapsed_counter),
 			"scorer": scorer, "scorer_side": scorer_side if scorer >= 0 else side})
 		sounds.append([2, 0])
 		sounds.append([3, 1])
@@ -716,9 +835,11 @@ func after_tick(model: GoalSimulation) -> void:
 		_start_celebration(model, side, scorer_side, scorer)
 	elif "touchline" in events or "end_line" in events:
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
-		restarts.append(_restart)
 		state = State.OUT
 		_timer = OUT_PAUSE
+		if in_shootout():
+			return  # a missed shoot-out kick: no restart (and none counted in the report)
+		restarts.append(_restart)
 		match _restart.kind:
 			"throw_in": message = "THROW-IN TO %s" % names[_restart.team]
 			"corner": message = "CORNER TO %s" % names[_restart.team]
@@ -979,7 +1100,7 @@ func in_tunnel(m: OriginalLocomotion) -> bool:
 
 ## True when the tunnel is on the world's right: the second half, ends changed.
 func tunnel_right() -> bool:
-	return swap_ends and half == 2
+	return swap_ends and half % 2 == 0
 
 
 ## A walk-out or walk-off place (worked out for the first half) for this half: turned round with
@@ -1038,8 +1159,8 @@ func scorers_text(side: int) -> String:
 	var order: Array = []
 	var minutes := {}
 	for g in goals:
-		if int(g.side) != side or int(g.get("scorer", -1)) < 0:
-			continue
+		if int(g.side) != side or int(g.get("scorer", -1)) < 0 or bool(g.get("shootout", false)):
+			continue  # v2: shoot-out goals count on the score but aren't listed as scorers
 		var from := int(g.get("scorer_side", side))
 		var key := [from, _player_name(from, int(g.scorer))]
 		if not minutes.has(key):
@@ -1058,8 +1179,9 @@ func scorers_text(side: int) -> String:
 ## The football minute of a goal (1-45 in the first half, 46-90 in the second), from the
 ## updates played in its half.
 func goal_minute(g: Dictionary) -> int:
-	var played := clampi(int(g.get("elapsed", 0)), 0, duration)
-	return mini(played * 45 / maxi(duration, 1) + 1, 45) + (45 if int(g.get("half", 1)) == 2 else 0)
+	var h := clampi(int(g.get("half", 1)), 1, 4)
+	var length: int = PERIOD_SECONDS[h - 1] / 60
+	return mini(clampi(int(g.get("elapsed", 0)), 0, period_length(h)) * length / maxi(period_length(h), 1) + 1, length) + PERIOD_START[h - 1] / 60
 
 
 ## Which restart, for whom, and where. team 0 = home (human, attacks the top goal), 1 = away.
@@ -1087,6 +1209,7 @@ func _kick_off(model: GoalSimulation) -> void:
 	model.v2_slide.referee_busy = 0
 	_clear_boundary(model)
 	model.v2_keeper = OriginalKeeperActor.new(1)
+	model.keeper_attributes(model.v2_keeper, 0)
 	_hold_sent_off(model)
 	state = State.KICK_OFF
 	_show("KICK-OFF", KICK_OFF_MESSAGE)  # from the start of the kick-off (session 7)
@@ -1124,6 +1247,8 @@ func _kick_off(model: GoalSimulation) -> void:
 	_ko_index = (model.players.find(_kicker) if kicking_team == 0 else model.opponents.actors.map(func(a): return a.movement).find(_kicker))
 	_ko_held = 20000
 	_ko_was_fire = false
+	_ko_aim = -1
+	_ko_aiming = 0
 
 
 ## One update of the kick-off: everyone else holds his cell; the kicker runs the original
@@ -1140,8 +1265,16 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 		_ko_held = 0 if not _ko_was_fire else mini(_ko_held + 1, 20000)
 	_ko_was_fire = input_fire
 	var to_ball := Vector2i(model.ball_motion.position_fixed.x >> 16, model.ball_motion.position_fixed.y >> 16) - Vector2i(_kicker.fixed_position.x >> 16, _kicker.fixed_position.y >> 16)
+	var aim := input_direction
+	var fire := input_fire
+	if kickoff_aim_held:
+		if input_direction >= 0:
+			_ko_aim = input_direction
+		aim = _ko_aim
+		_ko_aiming = _ko_aiming + 1 if _ko_actor.mode == "aim" else 0
+		fire = fire and _ko_aiming > 0
 	_ko_actor.tick_action(model.ball_motion, _kicker, model.aftertouch, model.shooting,
-		input_direction if _ko_actor.controlled else -1, input_fire and _ko_actor.controlled, _ko_held,
+		aim if _ko_actor.controlled else -1, fire and _ko_actor.controlled, _ko_held,
 		to_ball.length_squared(), 0, false)
 	if not _ko_actor.struck:
 		_ko_actor.animate(_kicker)
@@ -1771,7 +1904,67 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 ## area; the human's keeper makes the save picked with the stick after the kick ($19202,
 ## PenaltyKeeper), the computer's faces it with his normal routine; the taker is the nearest
 ## player.
-func _start_penalty(model: GoalSimulation) -> void:
+func _begin_shootout(model: GoalSimulation) -> void:
+	_shootout = {"round": 1, "team": 0, "next": [0, 0], "wait": 0, "dead": 0}
+	_shootout_kick(model)
+
+
+func _shootout_kick(model: GoalSimulation) -> void:
+	var team: int = _shootout.team
+	var c: int = _shootout.next[team]
+	for k in 10:
+		c = c % 10 + 1
+		if not sent_off(team).has(c):
+			break
+	_shootout.next[team] = c
+	_shootout.wait = 0
+	_shootout.dead = 0
+	_restart = {"kind": "shootout", "team": team, "spot": PENALTY_SPOTS[team]}
+	model.ball = PENALTY_SPOTS[team]
+	_start_penalty(model, c - 1)
+	message = "PENALTY %d %s" % [int(_shootout.round), names[team]]
+	message_timer = 0
+
+
+## One update between shoot-out kicks: the kick runs until the ball is dead, then the next.
+func _shootout_tick(model: GoalSimulation) -> bool:
+	if state == State.PLAY:
+		_shootout.wait = int(_shootout.wait) + 1
+		var held := model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()
+		if not held and int(_shootout.wait) < SHOOTOUT_WAIT:
+			return true
+		state = State.OUT  # the kick is over; wait, then the next
+		_timer = SHOOTOUT_PAUSE
+	_shootout.dead = int(_shootout.dead) + 1
+	if int(_shootout.dead) < SHOOTOUT_PAUSE:
+		return false
+	if shootout_decided(absi(int(score[0]) - int(score[1])), int(_shootout.round), int(_shootout.team) == 0):
+		_shootout = {}
+		state = State.FULL_TIME
+		message = "FULL TIME"
+		finished = true
+		_break_ticks = 0
+		_walk = {}
+		return false
+	if int(_shootout.team) == 1:
+		_shootout.round = int(_shootout.round) + 1
+	_shootout.team = 1 - int(_shootout.team)
+	_shootout_kick(model)
+	return false
+
+
+## $1e22e: over when the gap is at least the rounds left after this one, + 2 after the first
+## team's kick (the second still has this round's), + 1 after the second's.
+static func shootout_decided(gap: int, round: int, first_just_kicked: bool) -> bool:
+	return gap >= maxi(SHOOTOUT_KICKS - round, 0) + (2 if first_just_kicked else 1)
+
+
+## True during the penalty shoot-out.
+func in_shootout() -> bool:
+	return not _shootout.is_empty()
+
+
+func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 	var team := int(_restart.team)
 	var side := _pitch_side(team)
 	state = State.PENALTY
@@ -1780,7 +1973,7 @@ func _start_penalty(model: GoalSimulation) -> void:
 	var setup := SetPieces.penalty_setup(model.ball_motion, side, 0)
 	var spot := Vector2(model.ball)
 	var sector := OriginalTactics.ball_sector(model.ball_motion.position_fixed)
-	var idx := _taker(model, team, spot)
+	var idx := _taker(model, team, spot) if chosen < 0 else chosen
 	var top := spot.y < 696
 	for t in 2:
 		var movers := _side_movers(model, t)
@@ -1954,14 +2147,17 @@ func clock_text(style := "match") -> String:
 	if style == "original":
 		var seconds := left / 50
 		return "%d:%02d" % [seconds / 60, seconds % 60]
-	var played := clampi(duration - left, 0, duration) * 2700 / maxi(duration, 1) + (2700 if half == 2 else 0)
+	var h := clampi(half, 1, 4)
+	var length := period_length()
+	var played: int = clampi(length - left, 0, length) * PERIOD_SECONDS[h - 1] / maxi(length, 1) + PERIOD_START[h - 1]
 	return "%d:%02d" % [played / 60, played % 60]
 
 
 ## Match minute (no longer shown; the original shows time remaining).
 func minute() -> int:
-	var done := duration - int(clock.get("elapsed_counter", duration))
-	return clampi(done * 45 / maxi(duration, 1), 0, 45) + (45 if half == 2 else 0)
+	var h := clampi(half, 1, 4)
+	var done := period_length() - int(clock.get("elapsed_counter", period_length()))
+	return clampi(done * (PERIOD_SECONDS[h - 1] / 60) / maxi(period_length(), 1), 0, PERIOD_SECONDS[h - 1] / 60) + PERIOD_START[h - 1] / 60
 
 
 ## Goal celebration: the scorer's own routine (SPS $14b5c, SR $131b0), which the goal event
@@ -2060,6 +2256,7 @@ func _goal_return(model: GoalSimulation) -> void:
 			if old.holds_ball():
 				var fresh := OriginalKeeperActor.new(0 if which == "opposing_keeper" else 1)
 				fresh.movement = old.movement
+				fresh.skill = old.skill  # his own keeping (GoalSimulation.keeper_attributes)
 				model.set(which, fresh)
 	_goal_ball = []
 

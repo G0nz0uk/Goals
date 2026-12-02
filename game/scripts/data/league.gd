@@ -6,8 +6,8 @@ extends RefCounted
 ##  - fixture order: a round robin (circle method; its first round matches the recording),
 ##    repeated "number of plays" times with home and away swapped each time;
 ##  - table order: points, then goal difference, then goals scored, then the order of entry;
-##  - computer v computer matches (and SKIP) get a quick result from the two teams' skills
-##    instead of being played out (quick_result).
+##  - computer v computer matches (and SKIP) get the original's result for two computer teams
+##    (quick_result, OriginalQuickResult; traced 2 Dec) instead of being played out.
 ## The current league is kept in user://league_current.json; SAVE writes league_saved.json,
 ## which LOAD reads.
 
@@ -19,7 +19,7 @@ var name := "THE GOAL! LEAGUE"
 var teams: Array = []      # [{spec, name, human}]
 var plays := 2
 var win_points := 3
-var computer_level := 0    # DESIGN LEAGUE levels (kept; v2 play doesn't use them yet)
+var computer_level := 0    # DESIGN LEAGUE levels NOVICE..ACE: team speeds in play (main.gd _play_league_match)
 var human_level := 2
 var fixtures: Array = []   # [{home, away, played, home_goals, away_goals}]
 var last_result := ""
@@ -95,11 +95,29 @@ func record(i: int, home_goals: int, away_goals: int) -> void:
 
 ## v2 stand-in for a match nobody plays: goals drawn from each side's attacking strength
 ## against the other's defence (team file skills), with a small home advantage.
+## The original's computer v computer result (OriginalQuickResult, SR $10460, traced 2 Dec):
+## every player's pace, stamina, passing, shooting and tackling and the keepers' keeping count;
+## the match length is the Options one. (Before 2 Dec, v2's own guess from the skills' total.)
 func quick_result(i: int, rng: RandomNumberGenerator) -> Vector2i:
 	var f: Dictionary = fixtures[i]
-	var h := _strength(teams[f.home].spec)
-	var a := _strength(teams[f.away].spec)
-	return Vector2i(_goals(1.45 * h / maxf(a, 1.0), rng), _goals(1.15 * a / maxf(h, 1.0), rng))
+	var h := _figures(teams[f.home].spec)
+	var a := _figures(teams[f.away].spec)
+	if h.is_empty() or a.is_empty():
+		var sh := _strength(teams[f.home].spec)
+		var sa := _strength(teams[f.away].spec)
+		return Vector2i(_goals(1.45 * sh / maxf(sa, 1.0), rng), _goals(1.15 * sa / maxf(sh, 1.0), rng))
+	var d := MatchFlow.durations()
+	var half: int = int(d[clampi(OriginalAssets.match_length(), 0, 4)]) if d.size() == 5 else 15000
+	return OriginalQuickResult.play(h, a, half, OriginalQuickResult.generator(rng))
+
+
+## A team's figures at the original's computer-match speed, kept for the session.
+static var figures := {}
+static func _figures(spec: String) -> Dictionary:
+	if not figures.has(spec):
+		var t: TeamFile.Team = Teams.find(spec)
+		figures[spec] = OriginalAssets.sample_from(t, OriginalQuickResult.SPEED) if t != null and t.lineup().size() == 11 else {}
+	return figures[spec]
 
 
 ## Kept per team for the session (a season resolves hundreds of fixtures); Teams.write()
