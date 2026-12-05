@@ -222,6 +222,8 @@ var _set_piece := {}               # goal kick / throw-in in progress
 ## ($18a, lowered by injuries); the team's fouls ($74), yellow cards ($7a) and dismissals ($78);
 ## warnings, injuries, players sent off and injured players' reduced speeds.
 var discipline := {}
+## v2, for the 2026/27 career: each injury in the match, {side, name, serious}.
+var injury_log: Array = []
 var _foul_state := {}
 ## Set by the view in play (not in scripted runs): each half starts with the walk-out.
 var walk_out := false
@@ -528,6 +530,7 @@ func _foul_tick(model: GoalSimulation) -> void:
 	if ev.minor_injuries + ev.serious_injuries > injuries:
 		var victim := int(_foul_state.victim)
 		message = "%s %s" % [_player_name(team, victim), "IS HURT" if ev.serious_injuries == int(discipline.serious[team]) else "IS INJURED"]
+		injury_log.append({"side": team, "name": _player_name(team, victim), "serious": ev.serious_injuries != int(discipline.serious[team])})
 		discipline.speeds[team][victim] = ev.victim_maximum_speed
 		if _foul_state.victim_mover:
 			_foul_state.victim_mover.maximum_speed = ev.victim_maximum_speed

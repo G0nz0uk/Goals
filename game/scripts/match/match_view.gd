@@ -426,6 +426,13 @@ func _record_result() -> String:
 				pens[int(g.side)] += 1
 		var goals := [int(flow.score[0]) - pens[0], int(flow.score[1]) - pens[1]]
 		var shootout: bool = pens[0] + pens[1] > 0
+		# Who scored (own goals count for nobody) and who was hurt, for the career (side 0 = the club).
+		var scorers := []
+		for g in flow.goals:
+			if not bool(g.get("shootout", false)) and int(g.scorer) >= 0 and int(g.scorer_side) == int(g.side):
+				scorers.append([int(g.side), flow._player_name(int(g.side), int(g.scorer))])
+		m.scorers = scorers
+		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
 		# Back to the remembered single-match teams (the career's teams aren't in a team file).
 		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))

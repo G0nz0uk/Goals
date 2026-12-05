@@ -97,7 +97,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"c26_menu", "c26_club", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers",
+				"c26_menu", "c26_club", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
 				"c26_history", "match_screen"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -245,6 +245,31 @@ func _career_2026() -> void:
 	var again := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	_check(JSON.stringify(again.to_dict()) == JSON.stringify(c.to_dict()), "the 2026/27 career (league, cups, squads) loads back the same")
 	_check(_cup_ties_won(again) == played, "cup results load back")
+	# Transfers: SEARCH, type a name, the list narrows; a player opens with his stats and a bid.
+	var tr := await _show("c26_transfers")
+	var all_rows: int = tr.rows.size()
+	tr.chosen.emit("search")
+	await _frames(1)
+	tr = main._screen
+	for ch in "ARSENAL":
+		var k := InputEventKey.new()
+		k.pressed = true
+		k.unicode = ch.unicode_at(0)
+		tr._gui_input(k)
+		await _frames(1)
+		tr = main._screen
+	_check(String(tr.title).begins_with("TRANSFERS") and tr.rows.size() < all_rows and tr.rows.size() > 3, "typing ARSENAL narrows the transfer list (%d of %d)" % [tr.rows.size(), all_rows])
+	tr.row_chosen.emit(0)
+	await _frames(1)
+	var pl = main._screen
+	_check(pl.rows.any(func(r): return String(r.text).begins_with("SHOOTING")), "a player's page shows his skills")
+	_check(pl.rows.any(func(r): return String(r.text).begins_with("ASKING") or String(r.text).begins_with("NOT FOR SALE")), "a player's page says what his club wants")
+	pl.chosen.emit("club")
+	await _frames(1)
+	_check(main._screen.title == "ARSENAL" or String(main._screen.rows[0].text).begins_with("BUDGET"), "HIS CLUB shows the club's squad and budget")
+	for scr in ["c26_clubs", "c26_scorers"]:
+		var x := await _show(scr)
+		_check(is_instance_valid(x) and x.rows.size() > 0, "%s screen opens" % scr)
 
 
 func _cup_ties_won(c: C26Career) -> int:

@@ -25,6 +25,9 @@ var s := {}
 ## A new season. pack: C26Pack; rules: career26_rules.json (the career's copy); clubs: id ->
 ## {name, tier division name, strength, placeholder}; divisions: [{name, teams: [ids]}] best
 ## first, with the pack's rules; feeder: placeholder ids; european: ids in Europe; shield: [a, b].
+## v2: called with (match, home goals, away goals) for every result (C26Career: scorers, injuries).
+var on_result: Callable
+
 static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Array, feeder: Array, european: Array, shield: Array, rng: RandomNumberGenerator) -> C26Season:
 	var season := C26Season.new()
 	var s := season.s
@@ -266,6 +269,8 @@ func pending(club: String) -> Dictionary:
 ## A match's result: goals, and for a deciding cup or play-off match, extra time and the
 ## shoot-out ([home, away] or []).
 func record(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> void:
+	if on_result.is_valid():
+		on_result.call(m, hg, ag)
 	var ref: Array = m.ref
 	if m.kind == "league":
 		var x: Dictionary = s.divisions[ref[0]].rounds[ref[1]].matches[ref[2]]

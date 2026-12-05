@@ -8,6 +8,12 @@ extends AmigaScreen
 
 signal chosen(id: String)
 signal row_chosen(index: int)
+## v2 typed search (2026/27 transfers): while `typing`, letters, digits and spaces go into
+## search_text (Backspace deletes, Enter or Escape stops typing); search_changed after each change
+## and on stopping.
+signal search_changed(text: String)
+var typing := false
+var search_text := ""
 
 const BLUE := Color8(0x11, 0x55, 0x99)       # $159
 const NAVY := Color8(0x00, 0x22, 0x66)       # $026
@@ -164,6 +170,18 @@ func _row_at(p: Vector2) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if typing and event is InputEventKey and event.pressed:
+		if event.keycode == KEY_BACKSPACE:
+			search_text = search_text.left(-1)
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+			typing = false
+		elif event.unicode >= 32 and search_text.length() < 24:
+			search_text += char(event.unicode).to_upper()
+		else:
+			return
+		accept_event()
+		search_changed.emit(search_text)
+		return
 	if event is InputEventMouseMotion:
 		var p := to_amiga(event.position)
 		var h := _hit(p)

@@ -190,7 +190,7 @@ static func history_rows(c: C26Career) -> Array:
 			if String(club.outcome) != "":
 				t += ", " + String(club.outcome).to_upper()
 			if club.has("prize"):
-				t += ", PRIZE " + C26Market.money(int(club.prize))
+				t += ", PRIZE " + C26Market.money(int(club.prize) + int(club.get("cup_prize", 0)))
 			rows.append({"text": t, "heading": false, "mine": true})
 		for d in h.divisions:
 			rows.append({"text": "%s CHAMPIONS: %s" % [String(d.name).to_upper(), c.name_of(d.champions)], "heading": false, "mine": d.champions == c.club})
@@ -202,6 +202,10 @@ static func history_rows(c: C26Career) -> Array:
 			if String(h.cups[id]) != "":
 				var name: String = _short_cup(String(c.rules.cups.get(id, {}).get("name", id)))
 				rows.append({"text": "%s: %s" % [name, c.name_of(h.cups[id])], "heading": false, "mine": h.cups[id] == c.club})
+		for comp in h.get("scorers", {}):
+			var e: Dictionary = h.scorers[comp]
+			rows.append({"text": "TOP SCORER, %s: %s (%s) %d" % [String(comp).to_upper(), e.name, c.name_of(e.club), int(e.goals)],
+				"heading": false, "mine": e.club == c.club})
 	if rows.is_empty():
 		rows.append({"text": "NO SEASONS FINISHED YET", "heading": false, "mine": false})
 	return rows

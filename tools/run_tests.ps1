@@ -61,6 +61,12 @@ $data = & $Godot --headless --path $game --quit-after 900000 --script res://test
 if ($data -match 'SCRIPT ERROR' -or $data -notmatch 'DATA PROBE: 0 failures') { Write-Output "FAIL 2026/27 data:`n$data"; $code = 1 }
 else { Write-Output 'data: faces from OpenSWOS, overall ratings, CSV round trip OK' }
 
+# 2026/27 market (tests/market_probe.gd): search, club budgets, bids and refusals, prize money,
+# top scorers, injuries.
+$market = & $Godot --headless --path $game --quit-after 900000 --script res://tests/market_probe.gd 2>&1 | Out-String
+if ($market -match 'SCRIPT ERROR' -or $market -notmatch 'MARKET: \d+ checks, 0 failures') { Write-Output "FAIL 2026/27 market:`n$market"; $code = 1 }
+else { Write-Output 'market: search, budgets, bids, prizes, scorers, injuries OK' }
+
 # Saved replay round trip (in a test folder, so the player's replays are untouched).
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String
 $file = ([regex]::Match($save, 'replay saved: (\S+)')).Groups[1].Value

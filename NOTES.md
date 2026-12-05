@@ -2481,6 +2481,33 @@ Not checked by a person yet: the new screens by mouse, keys and pad on the real 
 - One menu test run failed once in the team picker ("Invalid access to property 'team' on Team")
   and passed on four runs after; not reproduced. Watch for it.
 
+## 5 December 2026 (night): 2026/27 transfers, budgets, injuries, top scorers
+
+Owner: "search for players and clubs and look at their teams and players and player stats and then
+offer a bid ... all teams have their own budget? ... win the league and cups you get money ... some
+teams just won't sell ... top goal scorer ... players can get injured like in SWOS". All v2 rules
+(not in the original Goal!); figures are v2's own, not SWOS's (its rules aren't traced here).
+
+- TRANSFERS: all divisions or one, position, SEARCH (type part of a player's or club's name).
+  Choosing a player opens his page: club, overall, value, skills, goals this season, injury,
+  the asking price or why he isn't for sale. LOWER BID / RAISE BID / OFFER. CLUBS lists every
+  club with its squad value and budget; a club's page shows its squad.
+- Bids: the club takes anything over its own minimum (80-100% of the asking price, fixed per
+  player and season), else says what it wants. A club's three best first-team players cost 30%
+  more and a stronger club won't sell them to you; one club in five keeps its first eleven for
+  the season.
+- Every club has a budget (a fifth of its squad value at the start). Season end: league prize
+  money for every club, plus cups (FA Cup 5M / 2.5M / 1M semi, EFL Cup 2M / 1M / 0.5M). Fees go
+  to the selling club; a club buying your player must be able to pay.
+- Top scorers for each division and cup (SCORERS on the hub; the winners go in HISTORY). Played
+  matches use the real scorers; other results pick a scorer weighted by position and shooting.
+- Injuries: 7 in 100 matches a side loses a first-team player for 1-8 matches; in a played match
+  "IS INJURED" means 2-6 matches, "IS HURT" one match one time in three. Injured players sit out
+  (their best substitute plays), weaken the quick results, and show on the hub, squad and player
+  pages. The summer heals everyone.
+- Test: tests/market_probe.gd (24 checks) in run_tests; menu test 115 checks. All passing.
+- Search on the Steam Deck: open the on-screen keyboard (Steam + X) after choosing SEARCH.
+
 ## Next (for 6 December)
 
 - andre to try: Single Match and the League with the new team picker (search, countries,
