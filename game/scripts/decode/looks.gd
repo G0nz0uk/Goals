@@ -53,6 +53,24 @@ static func look_for(player_name: String) -> Vector4i:
 
 
 
+## A 2026/27 player's look from his OpenSWOS "face" (owner, 5 Dec: "make sure the players have
+## the correct skin and hair colour"). SWOS has four faces, checked against well-known players
+## in OpenSWOS-World-2627 (5 Dec): 0 fair skin, dark hair (Declan Rice, Havertz); 1 fair skin,
+## blond hair (Ødegaard, Gyökeres); 2 Black, black hair (Saka, Saliba); 3 Black, blond hair
+## (Osimhen, Lemina). The shade within each (SKINS 0-1 or 3-4, HAIRS 0-2 for dark hair; one fair
+## blond in six ginger) is v2's pick from the name, as look_for: SWOS has no finer detail.
+static func from_face(face: int, player_name: String) -> Dictionary:
+	var h := ("face:" + player_name).hash() & 0x7fffffff
+	match face:
+		1:
+			return {"skin": 0, "hair": 4 if h % 6 == 0 else 3}
+		2:
+			return {"skin": 3 + h % 2, "hair": 0, "eyes": h / 2 % 2}
+		3:
+			return {"skin": 3 + h % 2, "hair": 3, "eyes": h / 2 % 2}
+	return {"skin": _pick(h & 0xffff, [6, 4]), "hair": _pick(h >> 16, [6, 6, 3])}
+
+
 ## A look set in the team editor or a data pack ({"skin", "hair", "eyes", "tail"}; see
 ## TeamFile.Player.look), checked and limited to the known colours; unknown keys are dropped.
 static func clean(look: Dictionary) -> Dictionary:

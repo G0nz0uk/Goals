@@ -203,13 +203,15 @@ static func convert_team(entry: Dictionary, palette: Array) -> Dictionary:
 		var role: int = role_of.get(k, 0)
 		players.append({"name": short_name(String(p.player_name)), "position": 0 if pos == 0 else (1 if pos <= 3 else (2 if pos <= 6 else 3)),
 			"shirt": role if role > 0 else 12 + (k - 11), "role": role if role > 0 else (1 if pos == 0 else 0),
-			"number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0))})
+			"number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0)),
+			"face": int(p.get("face", 0))})
 	for p in entry.get("extra_players", []):
 		if players.size() >= 30:
 			break
 		var pos := int(p.position)
 		players.append({"name": short_name(String(p.player_name)), "position": 0 if pos == 0 else (1 if pos <= 3 else (2 if pos <= 6 else 3)),
-			"shirt": 12 + players.size() - 11, "role": 1 if pos == 0 else 0, "number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0))})
+			"shirt": 12 + players.size() - 11, "role": 1 if pos == 0 else 0, "number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0)),
+			"face": int(p.get("face", 0))})
 	return {"name": String(t.team_name), "manager": String(t.get("coach_name", "")).substr(0, 19), "tactic": 2,
 		"kit": kit(t, "primary_", palette) + kit(t, "secondary_", palette), "players": players}
 
@@ -270,6 +272,9 @@ static func to_team(squad: Dictionary) -> TeamFile.Team:
 		pl.shirt = int(p.shirt)
 		pl.role = int(p.role)
 		pl.skills = PackedByteArray(p.skills.map(func(v): return int(v)))
+		pl.price = int(p.get("price", -1))
+		if p.has("face"):
+			pl.look = Looks.from_face(int(p.face), pl.name)
 		t.players.append(pl)
 	return t
 
@@ -299,6 +304,7 @@ static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.T
 		q.skills = p.skills.duplicate()
 		q.pad = p.pad
 		q.look = p.look.duplicate()
+		q.price = p.price
 		t.players.append(q)
 	return t
 

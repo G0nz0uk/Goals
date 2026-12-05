@@ -82,10 +82,10 @@ func _draw() -> void:
 		_want_row = -1
 	ModernStyle.page(self, size)
 	# Title bar.
-	ModernStyle.text(self, Rect2(_card.position.x, 34 * _u, _card.size.x, 44 * _u), title, 36 * _u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(_card.position.x, 22 * _u, _card.size.x, 44 * _u), title, 36 * _u, ModernStyle.TEXT, 0)
 	if subtitle != "":
-		ModernStyle.text(self, Rect2(_card.position.x, 76 * _u, _card.size.x, 24 * _u), subtitle, 18 * _u, ModernStyle.DIM, 0)
-	draw_rect(Rect2(_card.position.x, 100 * _u, 64 * _u, 3 * _u), ModernStyle.ACCENT)
+		ModernStyle.text(self, Rect2(_card.position.x, 64 * _u, _card.size.x, 24 * _u), _nice(subtitle, false), 18 * _u, ModernStyle.DIM, 0)
+	draw_rect(Rect2(_card.position.x, 94 * _u, 64 * _u, 3 * _u), ModernStyle.ACCENT)
 	ModernStyle.box(self, _card, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
 	var inner := _card.grow_individual(-16 * _u, 0, -28 * _u, 0)
 	var cols := _columns(inner)
@@ -141,6 +141,8 @@ const SMALL := ["OF", "V", "FROM", "AND", "IN", "AT", "PTS", "THE", "TO", "ON"]
 static func _nice(s: String, caps: bool) -> String:
 	if caps:
 		return s.to_upper()
+	if s != s.to_upper():
+		return s   # already written in ordinary case (v2's newer screens)
 	var out := []
 	for w in s.split(" "):
 		var lead := ""

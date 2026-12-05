@@ -26,6 +26,10 @@ static func value_of_price(price: int) -> int:
 
 
 static func value(p: Dictionary) -> int:
+	# v2 (owner, 5 Dec): the reference's value for a player it names (ClubStrength).
+	var ref := ClubStrength.player_value(String(p.get("name", "")))
+	if ref > 0:
+		return ref
 	if p.has("price"):
 		return value_of_price(int(p.price))
 	var total := 0
@@ -242,7 +246,12 @@ static func _free_shirt(sq: Dictionary) -> int:
 
 static func _restrength(c: C26Career, id: String) -> void:
 	var sq := squad(c, id)
-	if not sq.is_empty():
+	if sq.is_empty():
+		return
+	var base: Array = c.strength_base.get(id, [])
+	if base.size() == 2 and float(base[0]) > 0.0:
+		c.strength[id] = float(base[1]) * pow(C26Squads.strength(sq) / float(base[0]), c.strength_power)
+	else:
 		c.strength[id] = 100.0 * pow(C26Squads.strength(sq) / C26Career.SQUAD_MID, C26Career.SQUAD_POWER)
 
 

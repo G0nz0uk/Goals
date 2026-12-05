@@ -30,7 +30,16 @@ const EUROPE := ["ALBANIA", "ANDORRA", "ARMENIA", "AUSTRIA", "AZERBAIJAN", "BELA
 const KEEP_CAPS := ["AC", "FC", "SC", "SV", "CF", "CD", "UD", "SD", "RC", "AS", "US", "VFB", "VFL", "TSG", "PSV", "AZ",
 	"NEC", "AEK", "PAOK", "OFI", "CSKA", "PSG", "OGC", "RB", "BK", "IF", "FK", "NK", "HNK", "GNK", "SK", "KV", "KRC",
 	"AIK", "IFK", "SL", "II", "B", "HJK", "KuPS", "TPS", "PFC", "FCSB", "CFR", "MTK", "ZTE", "DAC", "MSK", "SFC", "OB",
-	"UK", "AF", "IMT", "KF", "FCI", "TNS", "HB", "KI", "NSI", "SJK", "VPS", "IFK", "GAIS", "BATE", "FCV"]
+	"UK", "AF", "SG", "IMT", "KF", "FCI", "TNS", "HB", "KI", "NSI", "SJK", "VPS", "IFK", "GAIS", "BATE", "FCV"]
+
+## Countries by today's names (owner, 5 Dec: "Yugoslavia doesn't exist anymore"): OpenSWOS keeps
+## SWOS's old file names; YUGOSLAVIA.json holds Serbia's SuperLiga (Red Star, Partizan ...).
+const COUNTRY_NAMES := {"YUGOSLAVIA": "Serbia", "HOLLAND": "Netherlands", "BOSNIA_HERZ": "Bosnia and Herzegovina",
+	"N_MACEDONIA": "North Macedonia", "REPUBLIC_IRELAND": "Republic of Ireland", "CZECH_REPUBLIC": "Czechia",
+	"FAROE_ISLANDS": "Faroe Islands", "NORTHERN_IRELAND": "Northern Ireland", "SAN_MARINO": "San Marino"}
+## National teams by today's names (at most 19 characters, a Goal! team name).
+const NATION_NAMES := {"BOSNIA-HERZ.": "Bosnia-Herzegovina", "HOLLAND": "Netherlands", "REPUBLIC IRELAND": "Rep. of Ireland",
+	"FAROE ISLES": "Faroe Islands"}
 
 static var _cache := {}        # file -> Array[TeamFile.Team]
 static var _files: Array = []
@@ -95,13 +104,16 @@ static func import_world(path: String, palette: Array) -> Dictionary:
 		var d = JSON.parse_string(texts[c])
 		if not d is Dictionary or not d.has("teams"):
 			continue
-		var country := String(d.get("country_name", c)).replace("_", " ").capitalize() if c != "EUROPE" else "European Nations"
+		var country: String = COUNTRY_NAMES.get(c, String(d.get("country_name", c)).replace("_", " ").capitalize()) if c != "EUROPE" else "European Nations"
 		var by_league := {}
 		for entry in d.teams:
 			var lg := int(entry.team.get("league", 0)) if c != "EUROPE" else 0
 			if not by_league.has(lg):
 				by_league[lg] = []
-			by_league[lg].append(convert_entry(entry, palette))
+			var sq := convert_entry(entry, palette)
+			if c == "EUROPE" and NATION_NAMES.has(String(entry.team.team_name)):
+				sq.name = NATION_NAMES[String(entry.team.team_name)]
+			by_league[lg].append(sq)
 		var leagues := by_league.keys()
 		leagues.sort()
 		for lg in leagues:
@@ -145,7 +157,11 @@ static func nice_name(s: String) -> String:
 		else:
 			var parts := []
 			for piece in w.split("-"):
-				parts.append(piece.substr(0, 1).to_upper() + piece.substr(1).to_lower())
+				var kept := false
+				for k in KEEP_CAPS:
+					if k.to_upper() == piece.to_upper():
+						kept = true
+				parts.append(piece.to_upper() if kept else piece.substr(0, 1).to_upper() + piece.substr(1).to_lower())
 			out.append("-".join(parts))
 	return " ".join(out)
 
@@ -212,5 +228,6 @@ static func _copy(t: TeamFile.Team) -> TeamFile.Team:
 		q.skills = p.skills.duplicate()
 		q.pad = p.pad
 		q.look = p.look.duplicate()
+		q.price = p.price
 		c.players.append(q)
 	return c

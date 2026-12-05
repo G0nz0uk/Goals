@@ -3,7 +3,7 @@ extends AmigaScreen
 ## panel, a blue $35B bar naming the competition, 3 columns x 11 magenta $A26 team buttons with
 ## tick boxes, and CANCEL / "TEAMS TO SELECT:n" / DONE at the bottom.
 ## v2 addition: the original's Single Match lists european.tms only; "<  >" in the blue bar
-## (or L1/R1, PageUp/PageDown) switches between all the team files on the disk.
+## (or L1/R1, PageUp/PageDown) switches between the team lists: the 2026/27 ones (Teams.match_files).
 ## League mode (want > 0, session3 frames 675-705): several teams, each marked in its box with
 ## C (computer) or J (joystick: a human team; text.eng SelectTeams); chosen names turn green.
 ## A click marks C, the next J, the next clears it (v2 order; unverified).
@@ -19,19 +19,14 @@ const TEAM := Color8(0xaa, 0x22, 0x66)       # $A26
 const BLUE := Color8(0x44, 0x55, 0x88)       # $458 button face
 const COLS := [12.0, 113.0, 213.0]
 const ROWS := [64.0, 75.0, 86.0, 98.0, 110.0, 121.0, 132.0, 144.0, 155.0, 167.0, 178.0]
-const DISK_FILES := [
-	["european.tms", "EUROPEAN CLUBS"], ["english.tms", "ENGLISH LEAGUE"], ["scotland.tms", "SCOTTISH LEAGUE"],
-	["national.tms", "NATIONAL TEAMS"], ["france.tms", "FRANCE"], ["german.tms", "GERMANY"],
-	["italy.tms", "ITALY"], ["spain.tms", "SPAIN"],
-]
 const CANCEL := Rect2(21, 199, 55, 12)
 const INFO := Rect2(83, 198, 159, 17)
 const DONE := Rect2(246, 199, 56, 12)
 const PREV := Rect2(14, 50, 14, 9)
 const NEXT := Rect2(293, 50, 14, 9)
 
-## The disk's team files, then the 2026/27 lists (C26Teams) once imported.
-var FILES: Array = Teams.all_files(DISK_FILES, true)
+## The 2026/27 lists (Teams.match_files; owner, 5 Dec); the Goal! career sets the disk's files.
+var FILES: Array = Teams.match_files(true)
 var subtitle := "SINGLE MATCH"
 var file_index := 0
 var _teams: Array = []

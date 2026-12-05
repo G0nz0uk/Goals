@@ -30,3 +30,6 @@ __pycache__/
 
 # The owner's 2026/27 pack and OpenSWOS squads: bundled in his own builds only, never committed
 game/data/football/
+
+# Claude Code worktrees (temporary working copies)
+.claude/worktrees/

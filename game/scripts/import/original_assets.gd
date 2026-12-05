@@ -118,6 +118,7 @@ static func match_team_copy(side: int) -> TeamFile.Team:
 			q.skills = p.skills.duplicate()
 			q.pad = p.pad
 			q.look = p.look.duplicate()
+			q.price = p.price
 			c.players.append(q)
 		match_team[side] = c
 	return match_team[side]

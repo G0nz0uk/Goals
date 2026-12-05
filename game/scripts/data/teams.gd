@@ -55,12 +55,56 @@ static func original(file_name: String) -> Array[TeamFile.Team]:
 	return TeamFile.decode(OriginalBinary.file(file_name))
 
 
+## The disk's team files, as the original names them.
+const DISK_FILES := [
+	["european.tms", "European Clubs"], ["english.tms", "English League"], ["scotland.tms", "Scottish League"],
+	["national.tms", "National Teams"], ["france.tms", "France"], ["german.tms", "Germany"],
+	["italy.tms", "Italy"], ["spain.tms", "Spain"],
+]
+
+
 ## Every team file: the disk's (`disk`: [[file, title]]), then the 2026/27 lists if imported.
 static func all_files(disk: Array, upper := false) -> Array:
-	var out := disk.duplicate()
+	var out := []
+	for f in disk:
+		out.append([f[0], String(f[1]).to_upper() if upper else String(f[1])])
 	for f in C26Teams.files():
 		out.append([f[0], String(f[1]).to_upper() if upper else String(f[1])])
 	return out
+
+
+## The team lists for Single Match, the League, practice and the team editor (owner, 5 Dec:
+## "allow all 2026/27 teams in friendly and custom leagues and forget the old teams"): the
+## 2026/27 lists only, once imported. The disk's teams come back with Options "Disk teams"
+## (Settings teams/disk_teams) and are the only ones before anything is imported.
+static func match_files(upper := false) -> Array:
+	var c26 := all_files([], upper)
+	if c26.is_empty() or disk_teams():
+		return all_files(DISK_FILES, upper)
+	return c26
+
+
+static func disk_teams() -> bool:
+	return bool(Settings.get_value("teams", "disk_teams"))
+
+
+## `spec` if its list is one of match_files(), else a default pairing's team (side 0 home,
+## 1 away): Arsenal v Chelsea from the 2026/27 Premier League when there, else the first two
+## teams of the first list.
+static func usable_spec(spec: String, side: int) -> String:
+	var files := match_files()
+	var file := spec.get_slice(":", 0)
+	for f in files:
+		if f[0] == file and find(spec) != null:
+			return spec
+	if files.is_empty():
+		return spec
+	var first: String = files[0][0]
+	var names := original(first).map(func(t): return t.name)
+	var want: String = ["Arsenal", "Chelsea"][clampi(side, 0, 1)]
+	if want in names:
+		return first + ":" + want
+	return first + ":" + (names[mini(side, names.size() - 1)] if not names.is_empty() else "")
 
 
 ## Finds a team by "file.tms:Original Name" (edits applied), or null.

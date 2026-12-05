@@ -8,7 +8,7 @@ extends RefCounted
 
 const DIR := "res://data/football"
 const STAMP := "user://packs/bundled.json"
-const FORMAT := "3"   # 2: Europe's teams, Goal!-style short player names; 3: player prices
+const FORMAT := "6"   # 2: Europe's teams, Goal!-style short player names; 3: player prices; 4: today's country names; 5: Paris-SG; 6: faces (skin and hair)
 
 
 ## The zips bundled with the game.

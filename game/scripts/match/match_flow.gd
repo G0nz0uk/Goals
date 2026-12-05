@@ -1769,7 +1769,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		for role in range(1, 11):
 			wall_rows.append({"role": role, "active": not sent_off(defenders).has(role), "stack_high_word": 1})
 		var params := SetPieces.wall_parameters(defenders == 0 and not scripted, model.shooting)
-		var wall := SetPieces.wall(foul, goal_y, int(params.depth), int(params.count), wall_rows)
+		var wall := SetPieces.wall(foul, goal_y, wall_depth(int(params.depth)), int(params.count), wall_rows)
 		var movers := _side_movers(model, defenders)
 		for row in wall.targets:
 			var m: OriginalLocomotion = movers[int(row.index)]
@@ -1822,13 +1822,26 @@ func _wall_input_tick(model: GoalSimulation, sp: Dictionary) -> void:
 		_pins = _pins.filter(func(pin): return not moved.has(pin[0]))
 		for cell in w.cells:
 			_place(movers[int(cell[0])], cell[1], int(Formation.word_bearing(cell[1], w.foul).direction))
-		var wall := SetPieces.wall(w.foul, int(w.goal_y), int(w.depth), int(w.count), w.rows)
+		var wall := SetPieces.wall(w.foul, int(w.goal_y), wall_depth(int(w.depth)), int(w.count), w.rows)
 		for row in wall.targets:
 			var m: OriginalLocomotion = movers[int(row.index)]
 			_pins = _pins.filter(func(pin): return pin[0] != m)
 			_place(m, row.target, int(Formation.word_bearing(row.target, w.foul).direction))
 	if w.finished:
 		sp.timer = maxi(int(sp.timer), 5)   # $1d61e ends with a 5-update wait (v1: _wait(5, ...))
+
+
+## v2 option (owner, 5 Dec: "the player walls on free kicks didn't seem right"): the original
+## stands the wall `depth` pixels from the ball, 144 for the human's (120-204 as he sets it) and
+## 120-168 for the computer's: about 14 yards (11-16) by the goal's 84 pixels for 8 yards. With
+## Settings match/wall_distance "ten_yards" the distance is scaled by 105/144, so the human's
+## starting wall is 10 yards away (the computer's 8-11); the original's numbers still drive the
+## setting and the random pick. Unverified against the original's footage which is right; the
+## traced placement is kept for "original" (default).
+static func wall_depth(depth: int) -> int:
+	if str(Settings.get_value("match", "wall_distance")) == "ten_yards" or "--wall-ten-yards" in OS.get_cmdline_user_args():
+		return roundi(depth * 105.0 / 144.0)
+	return depth
 
 
 ## The human's wall while he sets it: [players in it, updates left], or [] at other times.

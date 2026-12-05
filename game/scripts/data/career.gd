@@ -17,7 +17,8 @@ extends RefCounted
 ## division up to the player's next match and the others kept at the same stage.
 ## Kept in user://career.json after every change.
 
-const PATH := "user://career.json"
+## Overridable so tests never touch the player's career.
+static var PATH := "user://career.json"
 const RULES := "res://data/career_rules.json"
 static var _rules := {}
 
@@ -307,7 +308,9 @@ static func from_dict(d: Dictionary) -> Career:
 	return c if not c.divisions.is_empty() and c.club != "" else null
 
 
-func save(path := PATH) -> bool:
+func save(path := "") -> bool:
+	if path == "":
+		path = PATH
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -315,14 +318,18 @@ func save(path := PATH) -> bool:
 	return true
 
 
-static func load_from(path := PATH) -> Career:
+static func load_from(path := "") -> Career:
+	if path == "":
+		path = PATH
 	if not FileAccess.file_exists(path):
 		return null
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return from_dict(d) if d is Dictionary else null
 
 
-static func exists(path := PATH) -> bool:
+static func exists(path := "") -> bool:
+	if path == "":
+		path = PATH
 	return load_from(path) != null
 
 

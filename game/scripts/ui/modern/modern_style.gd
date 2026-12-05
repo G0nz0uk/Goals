@@ -110,3 +110,80 @@ static func _game_data_read(file_name: String) -> PackedByteArray:
 	var tree := Engine.get_main_loop() as SceneTree
 	var gd: Node = tree.root.get_node_or_null("GameData") if tree else null
 	return gd.call("read", file_name) if gd else PackedByteArray()
+
+
+static var _kits := {}
+static var _palette: Array = []
+
+
+## A team's kit as the original's kit-style icon (kit1ico.iff ... kit6ico.iff from the player's
+## disk) in its colours; `which` 0 first kit, 1 second. Cached per look.
+static func kit_icon(t: TeamFile.Team, which := 0) -> Texture2D:
+	if t == null or t.kit.size() < 6:
+		return null
+	if _palette.is_empty():
+		_palette = Kits.palette(OriginalBinary.file("master.dex"))
+		if _palette.is_empty():
+			return null
+	var kit := t.kit_of(which)
+	var key := "%d:%d:%d" % [kit.style, kit.main, kit.second]
+	if not _kits.has(key):
+		var img := Kits.icon(OriginalBinary.file("kit%dico.iff" % (mini(kit.style, 5) + 1)),
+			_palette[kit.main & 15].colour, _palette[kit.second & 15].colour)
+		if img:
+			# The icon's square (the kit designer's panel colour) made see-through.
+			var bg := img.get_pixel(0, 0)
+			for y in img.get_height():
+				for x in img.get_width():
+					if img.get_pixel(x, y).is_equal_approx(bg):
+						img.set_pixel(x, y, Color(0, 0, 0, 0))
+		_kits[key] = ImageTexture.create_from_image(img) if img else null
+	return _kits[key]
+
+
+## A team's first-kit colour (for stripes and badges).
+static func kit_colour(t: TeamFile.Team, second := false) -> Color:
+	if t == null or t.kit.size() < 6:
+		return ACCENT
+	if _palette.is_empty():
+		_palette = Kits.palette(OriginalBinary.file("master.dex"))
+		if _palette.is_empty():
+			return ACCENT
+	var kit := t.kit_of(0)
+	return _palette[(kit.second if second else kit.main) & 15].colour
+
+
+## A small rounded tag (a rating, "YOU", "CPU").
+static func tag(ci: CanvasItem, r: Rect2, s: String, u: float, fill: Color, colour := TEXT) -> void:
+	box(ci, r, fill, r.size.y / 2.0)
+	text(ci, r.grow(-4 * u), s, r.size.y * 0.6, colour, 1)
+
+
+## A search or text field: rounded, dim placeholder when empty, a caret when focused.
+static func field(ci: CanvasItem, r: Rect2, s: String, placeholder: String, u: float, focused: bool) -> void:
+	box(ci, r, Color(0, 0, 0, 0.35), r.size.y / 2.0, ACCENT if focused else Color(1, 1, 1, 0.14), 1.5 * u)
+	var inner := r.grow_individual(-18 * u, 0, -18 * u, 0)
+	if s == "":
+		text(ci, inner, placeholder, 17 * u, DIM, 0)
+	else:
+		text(ci, inner, s + ("|" if focused else ""), 18 * u, TEXT, 0)
+
+
+## A row with a label on the left and a value between < and > steppers on the right; returns
+## the two arrow rects [left, right] for hit testing.
+static func stepper(ci: CanvasItem, r: Rect2, label: String, value: String, u: float, focused: bool, hover := "") -> Array:
+	box(ci, r, BUTTON_HOVER if focused else Color(1, 1, 1, 0.05), 10 * u, ACCENT if focused else Color(0, 0, 0, 0), 1.5 * u if focused else 0.0)
+	text(ci, Rect2(r.position.x + 20 * u, r.position.y, r.size.x * 0.5, r.size.y), label, 18 * u, TEXT, 0)
+	var aw := r.size.y - 14 * u
+	var right := Rect2(r.end.x - 8 * u - aw, r.position.y + 7 * u, aw, aw)
+	var vw := 190 * u
+	var left := Rect2(right.position.x - vw - aw - 16 * u, right.position.y, aw, aw)
+	for a in [[left, "<", "left"], [right, ">", "right"]]:
+		box(ci, a[0], BUTTON_HOVER if hover == a[2] else BUTTON, aw / 2.0)
+		_triangle(ci, a[0].get_center(), 6 * u, -1 if a[1] == "<" else 1, TEXT)
+	text(ci, Rect2(left.end.x + 8 * u, r.position.y, vw, r.size.y), value, 19 * u, ACCENT if focused else TEXT, 1)
+	return [left, right]
+
+
+static func _triangle(ci: CanvasItem, c: Vector2, s: float, dir: int, colour: Color) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(dir * s, 0), c + Vector2(-dir * s * 0.7, -s), c + Vector2(-dir * s * 0.7, s)]), colour)

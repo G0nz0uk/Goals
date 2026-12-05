@@ -21,6 +21,9 @@ const EFFECTS := 54  # pointer table ends with a null at 54
 const SAMPLES := ["score1", "chant4", "chant7", "whistle4", "bounce1", "kick1", "ouch", "nearclap",
 	"whistles", "horn5", "hitpost1", "hitpost3", "chant10", "cheersv2", "bongo1", "bongo3"]
 
+## Tests (--log-sounds): how often each sample was started, "effect:kick1", "crowd:chant4" ...
+static var played := {}
+
 var _players: Array[AudioStreamPlayer] = []
 var _streams := {}
 var _effects := []
@@ -67,8 +70,10 @@ func play(channel: int, effect: int) -> void:
 		return
 	var e: Dictionary = _effects[effect]
 	var stream := stream_for(e.sample)
-	if stream == null:
+	if stream == null or stream.data.is_empty():
 		return
+	var key: String = "effect:" + SAMPLES[e.sample]
+	played[key] = played.get(key, 0) + 1
 	var player := _players[clampi(channel, 0, 3)]
 	player.stream = stream
 	var rate_of := func(period: int) -> float: return PAL_CLOCK / maxi(period, 1) / stream.mix_rate

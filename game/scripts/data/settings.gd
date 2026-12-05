@@ -49,7 +49,14 @@ const DEFAULTS := {
 		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
 		# "no_track" (every club: stands up to the pitch, full) or "original".
 		"ground": "by_club",
+		# Free-kick walls (owner, 5 Dec): "original" (about 14 yards) or "ten_yards" (MatchFlow.wall_depth).
+		"wall_distance": "original",
 		"home": "european.tms:Aberdeen", "away": "english.tms:Arsenal"},
+	# Team lists (owner, 5 Dec: "forget the old teams"): Single Match, the League, practice and
+	# the team editor list the 2026/27 teams only; disk_teams brings the disk's 1992 teams back.
+	# club_strengths (owner, 5 Dec: "you can just ask AI for answers and use to build"): the
+	# reference tables' strengths (ClubStrength) for the 2026/27 career, ratings and values.
+	"teams": {"disk_teams": false, "club_strengths": true},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
 	"keys": {"up": [], "down": [], "left": [], "right": [], "fire": []},

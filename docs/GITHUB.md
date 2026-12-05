@@ -208,6 +208,40 @@ gh release view v0.1.0 --web
 Releases hold only the port: players import their own Goal! disks.
 
 
+### Making the v1.0.0 release (Windows and Linux / Steam Deck)
+
+Claude has committed the work. In a terminal in `C:\ports\goal-v2-port`:
+
+```
+git push
+git tag -a v1.0.0 -m "Goal! v2 1.0.0"
+git push origin v1.0.0
+gh release create v1.0.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goal! v2 1.0.0" --notes-file docs/release-notes-v1.0.0.md --prerelease
+```
+
+- `git push` sends the new commits to GitHub.
+- `git tag -a v1.0.0 -m "..."` names the current commit "v1.0.0", the version in
+  `game/project.godot`.
+- `git push origin v1.0.0` sends the tag (tags don't go with a plain `git push`).
+- `gh release create ...` makes the release page for the tag and uploads both builds: the
+  Windows exe and the Linux build for the Steam Deck. `--prerelease` marks it as a test version;
+  leave it out when you're happy with it.
+- On the Deck, download `Goal-v2.x86_64` from the release page (Desktop Mode, the browser), then
+  follow docs/STEAM-DECK.md (make it executable, add it to Steam as a non-Steam game).
+- The builds carry the 2026/27 data packs (game/data/football) for your own testing, and the
+  repository is private, so its releases are too. If the repository ever goes public, make
+  releases from builds without those packs.
+
+If the release needs replacing (a fixed build, same version):
+
+```
+gh release upload v1.0.0 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber
+```
+
+- `gh release upload` adds files to an existing release; `--clobber` replaces files with the
+  same names.
+
+
 ## Who can see the repository
 
 ```

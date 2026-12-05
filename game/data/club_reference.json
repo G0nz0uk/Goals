@@ -1,0 +1,338 @@
+{
+ "_about": [
+  "v2 club strengths (owner, 5 Dec 2026: 'you can just ask AI for answers and use to build').",
+  "These are another AI's predicted 2026/27 final tables and player values, pasted by the owner: opinions, not data.",
+  "Edit any line: leagues give each club's predicted points (names as the 2026/27 team lists spell them);",
+  "the game fits each club's strength so its average points in the career's quick results match.",
+  "players: transfer values in pounds for the named player (the in-game name, as the squads spell it).",
+  "Left out (another player in the squads has the same name): Vitinha (Paris-SG) £120m, Lautaro Martinez (Inter) £75m, Estevao (Chelsea) £70m; Rodri isn't at Manchester City in the squads."
+ ],
+ "leagues": {
+  "Premier League": {
+   "points": {
+    "Arsenal": 86,
+    "Manchester City": 83,
+    "Liverpool": 75,
+    "Chelsea": 69,
+    "Brighton & Hove Albion": 65,
+    "Newcastle United": 61,
+    "Tottenham Hotspur": 59,
+    "AFC Bournemouth": 57,
+    "Brentford": 55,
+    "Aston Villa": 53,
+    "Leeds United": 50,
+    "Everton": 46,
+    "Hull City": 44,
+    "Manchester United": 42,
+    "Nottingham Forest": 40,
+    "Fulham": 38,
+    "Coventry City": 36,
+    "Ipswich Town": 32,
+    "Crystal Palace": 30,
+    "Sunderland": 28
+   }
+  },
+  "Spain 1": {
+   "points": {
+    "Barcelona": 96,
+    "Real Madrid": 90,
+    "Atletico Madrid": 82,
+    "Betis": 67,
+    "Athletic Bilbao": 62,
+    "Villarreal": 58,
+    "Real Sociedad": 55,
+    "Sevilla": 53,
+    "Racing Santander": 49,
+    "Alaves": 46,
+    "Espanyol": 45,
+    "Osasuna": 43,
+    "Celta": 42,
+    "Rayo": 41,
+    "Valencia": 39,
+    "Deportivo": 37,
+    "Getafe": 36,
+    "Levante": 33,
+    "Elche": 30,
+    "Malaga": 21
+   }
+  },
+  "France 1": {
+   "points": {
+    "Paris-SG": 86,
+    "Marseille": 68,
+    "Monaco": 64,
+    "Lille": 61,
+    "Paris FC": 59,
+    "Lyon": 57,
+    "Nice": 54,
+    "Brest": 52,
+    "Lens": 50,
+    "Rennes": 47,
+    "Toulouse": 44,
+    "Strasbourg": 42,
+    "Lorient": 39,
+    "Le Mans": 35,
+    "Auxerre": 33,
+    "Troyes": 30,
+    "Angers": 25,
+    "Le Havre": 15
+   }
+  },
+  "Italy 1": {
+   "points": {
+    "Inter": 87,
+    "Lazio": 84,
+    "Roma": 81,
+    "Milan": 78,
+    "Como": 69,
+    "Juventus": 66,
+    "Napoli": 63,
+    "Atalanta": 59,
+    "Bologna": 56,
+    "Frosinone": 51,
+    "Torino": 46,
+    "Genoa": 44,
+    "Fiorentina": 42,
+    "Cagliari": 40,
+    "Monza": 37,
+    "Udinese": 35,
+    "Lecce": 34,
+    "Sassuolo": 32,
+    "Parma": 29,
+    "Venezia": 25
+   }
+  }
+ },
+ "players": [
+  {
+   "name": "LAMINE YAMAL",
+   "club": "Barcelona",
+   "value": 190000000
+  },
+  {
+   "name": "KYLIAN MBAPPE",
+   "club": "Real Madrid",
+   "value": 175000000
+  },
+  {
+   "name": "ERLING HAALAND",
+   "club": "MANCHESTER CITY",
+   "value": 190000000
+  },
+  {
+   "name": "RAPHINHA",
+   "club": "Barcelona",
+   "value": 75000000
+  },
+  {
+   "name": "PEDRI",
+   "club": "Barcelona",
+   "value": 130000000
+  },
+  {
+   "name": "MICHAEL OLISE",
+   "club": "Bayern",
+   "value": 155000000
+  },
+  {
+   "name": "JUDE BELLINGHAM",
+   "club": "Real Madrid",
+   "value": 140000000
+  },
+  {
+   "name": "OUSMANE DEMBELE",
+   "club": "Paris-SG",
+   "value": 85000000
+  },
+  {
+   "name": "VINICIUS JUNIOR",
+   "club": "Real Madrid",
+   "value": 115000000
+  },
+  {
+   "name": "HARRY KANE",
+   "club": "Bayern",
+   "value": 65000000
+  },
+  {
+   "name": "DECLAN RICE",
+   "club": "ARSENAL",
+   "value": 110000000
+  },
+  {
+   "name": "BUKAYO SAKA",
+   "club": "ARSENAL",
+   "value": 105000000
+  },
+  {
+   "name": "K.KVARATSKHELIA",
+   "club": "Paris-SG",
+   "value": 120000000
+  },
+  {
+   "name": "JOAO NEVES",
+   "club": "Paris-SG",
+   "value": 120000000
+  },
+  {
+   "name": "JAMAL MUSIALA",
+   "club": "Bayern",
+   "value": 110000000
+  },
+  {
+   "name": "FLORIAN WIRTZ",
+   "club": "LIVERPOOL",
+   "value": 100000000
+  },
+  {
+   "name": "COLE PALMER",
+   "club": "CHELSEA",
+   "value": 95000000
+  },
+  {
+   "name": "JULIAN ALVAREZ",
+   "club": "Atletico Madrid",
+   "value": 100000000
+  },
+  {
+   "name": "DESIRE DOUE",
+   "club": "Paris-SG",
+   "value": 105000000
+  },
+  {
+   "name": "F.VALVERDE",
+   "club": "Real Madrid",
+   "value": 95000000
+  },
+  {
+   "name": "WILLIAM SALIBA",
+   "club": "ARSENAL",
+   "value": 90000000
+  },
+  {
+   "name": "MOISES CAICEDO",
+   "club": "CHELSEA",
+   "value": 95000000
+  },
+  {
+   "name": "ALEXANDER ISAK",
+   "club": "LIVERPOOL",
+   "value": 95000000
+  },
+  {
+   "name": "NUNO MENDES",
+   "club": "Paris-SG",
+   "value": 70000000
+  },
+  {
+   "name": "A.BASTONI",
+   "club": "Inter",
+   "value": 70000000
+  },
+  {
+   "name": "BRUNO FERNANDES",
+   "club": "MAN UTD",
+   "value": 45000000
+  },
+  {
+   "name": "ACHRAF HAKIMI",
+   "club": "Paris-SG",
+   "value": 70000000
+  },
+  {
+   "name": "VICTOR OSIMHEN",
+   "club": "Galatasaray",
+   "value": 65000000
+  },
+  {
+   "name": "PHIL FODEN",
+   "club": "MANCHESTER CITY",
+   "value": 70000000
+  },
+  {
+   "name": "ARDA GULER",
+   "club": "Real Madrid",
+   "value": 80000000
+  },
+  {
+   "name": "D.SZOBOSZLAI",
+   "club": "LIVERPOOL",
+   "value": 85000000
+  },
+  {
+   "name": "NICO PAZ",
+   "club": "Como",
+   "value": 70000000
+  },
+  {
+   "name": "PAU CUBARSI",
+   "club": "Barcelona",
+   "value": 80000000
+  },
+  {
+   "name": "FERMIN LOPEZ",
+   "club": "Barcelona",
+   "value": 85000000
+  },
+  {
+   "name": "GABRIEL",
+   "club": "ARSENAL",
+   "value": 65000000
+  },
+  {
+   "name": "T.COURTOIS",
+   "club": "Real Madrid",
+   "value": 25000000
+  },
+  {
+   "name": "G.DONNARUMMA",
+   "club": "MANCHESTER CITY",
+   "value": 45000000
+  },
+  {
+   "name": "KENAN YILDIZ",
+   "club": "Juventus",
+   "value": 70000000
+  },
+  {
+   "name": "A.TCHOUAMENI",
+   "club": "Real Madrid",
+   "value": 65000000
+  },
+  {
+   "name": "BRUNO GUIMARAES",
+   "club": "ARSENAL",
+   "value": 65000000
+  },
+  {
+   "name": "NICO WILLIAMS",
+   "club": "Athletic Bilbao",
+   "value": 60000000
+  },
+  {
+   "name": "HUGO EKITIKE",
+   "club": "LIVERPOOL",
+   "value": 70000000
+  },
+  {
+   "name": "JOSKO GVARDIOL",
+   "club": "MANCHESTER CITY",
+   "value": 65000000
+  },
+  {
+   "name": "R.GRAVENBERCH",
+   "club": "LIVERPOOL",
+   "value": 65000000
+  },
+  {
+   "name": "M.ZUBIMENDI",
+   "club": "ARSENAL",
+   "value": 70000000
+  },
+  {
+   "name": "DONYELL MALEN",
+   "club": "Roma",
+   "value": 40000000
+  }
+ ]
+}

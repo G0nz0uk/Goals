@@ -322,6 +322,11 @@ func _draw_stats() -> void:
 	fill_rect(Rect2(25, 197, 281, 20), STAT_BG)
 	_inset(Rect2(33, 200, 70, 12), STAT_BG)
 	_inset(Rect2(232, 200, 70, 12), STAT_BG)
+	# v2 (owner, 5 Dec): the player's overall rating and value in the two boxes, empty in the
+	# original's footage (PlayerRating, C26Market).
+	if p != null:
+		label(Rect2(34, 202, 68, 8), "OVERALL %d" % PlayerRating.of(p), GoalFont.Style.SMALL_ORANGE)
+		label(Rect2(233, 202, 68, 8), C26Market.money(PlayerRating.value_of(p)).to_upper(), GoalFont.Style.SMALL_ORANGE)
 	var d := ST_DONE
 	fill_rect(Rect2(d.position + Vector2(-1, -1), d.size + Vector2(4, 4)), BLACK)
 	fill_rect(Rect2(d.position - Vector2(3, 3), Vector2(d.size.x + 3, 3)), STAT_LABEL_HI)

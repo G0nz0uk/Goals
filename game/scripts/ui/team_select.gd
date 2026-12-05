@@ -3,14 +3,8 @@ extends Control
 
 signal back
 
-const DISK_FILES := [
-	["english.tms", "English League"], ["scotland.tms", "Scottish League"],
-	["european.tms", "European Clubs"], ["national.tms", "National Teams"],
-	["france.tms", "France"], ["german.tms", "Germany"], ["italy.tms", "Italy"],
-	["spain.tms", "Spain"],
-]
-## The disk's team files, then the 2026/27 lists (C26Teams) once imported.
-var FILES: Array = Teams.all_files(DISK_FILES)
+## The 2026/27 lists (Teams.match_files; the disk's with Options "Disk teams" or before an import).
+var FILES: Array = Teams.match_files()
 
 var _pal: Array
 var _icons: Array = []
@@ -79,6 +73,31 @@ func _ready() -> void:
 	play.custom_minimum_size = Vector2(220, 0)
 	play.pressed.connect(_play)
 	buttons.add_child(play)
+	# v2 (owner, 5 Dec): every team and player to a CSV file for a spreadsheet, and back (TeamCsv).
+	var csv := HBoxContainer.new()
+	csv.add_theme_constant_override("separation", 16)
+	csv.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(csv)
+	var csv_note := Label.new()
+	csv_note.theme_type_variation = "Note"
+	csv_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	csv_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	csv_note.text = "Teams and players as a spreadsheet: EXPORT writes %s; edit it, then IMPORT applies the changes as edits (the editor's Revert undoes them)." % ProjectSettings.globalize_path(TeamCsv.PATH)
+	for b in [["Export CSV", func():
+			var r := TeamCsv.export_all(Teams.match_files())
+			csv_note.text = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)],
+		["Import CSV", func():
+			var r := TeamCsv.import_file()
+			csv_note.text = ("Imported %d rows: %d teams changed.%s" % [r.rows, r.teams, ("  Problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok 				else "Import failed: " + "; ".join(r.errors)
+			_fill(_columns[0], _columns[0].files.selected)
+			_fill(_columns[1], _columns[1].files.selected)],
+		["Open folder", func(): DirAccess.make_dir_recursive_absolute(TeamCsv.PATH.get_base_dir()); OS.shell_open(ProjectSettings.globalize_path(TeamCsv.PATH.get_base_dir()))]]:
+		var btn := Button.new()
+		btn.text = b[0]
+		btn.custom_minimum_size = Vector2(180, 0)
+		btn.pressed.connect(b[1])
+		csv.add_child(btn)
+	root.add_child(csv_note)
 	_preselect(0, OriginalAssets.side_spec(0))
 	_preselect(1, OriginalAssets.side_spec(1))
 

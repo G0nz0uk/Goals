@@ -14,6 +14,13 @@ const CareerHub := preload("res://scripts/ui/amiga/career_hub.gd")
 const C26List := preload("res://scripts/ui/amiga/c26_list.gd")
 const ModernList := preload("res://scripts/ui/modern/modern_list.gd")
 const ModernMainMenu := preload("res://scripts/ui/modern/modern_main_menu.gd")
+const ModernTeamPicker := preload("res://scripts/ui/modern/modern_team_picker.gd")
+const ModernSingleMatch := preload("res://scripts/ui/modern/modern_single_match.gd")
+const ModernDesignLeague := preload("res://scripts/ui/modern/modern_design_league.gd")
+const ModernMenu := preload("res://scripts/ui/modern/modern_menu.gd")
+const ModernOptions := preload("res://scripts/ui/modern/modern_options.gd")
+## Where v2's Options page goes back to: the extras page, or the modern OPTIONS it was opened from.
+var _options_return := "extras"
 ## DESIGN LEAGUE's choices while OPTIONS is open from it.
 static var _design := {}
 const AmigaMainMenu := preload("res://scripts/ui/amiga/main_menu.gd")
@@ -85,13 +92,23 @@ func _show(screen_name: String) -> void:
 			_screen = _replays()
 		"options":
 			var options := OptionsScreen.new()
-			options.back.connect(func(): _show("extras"))
+			var back_from := _options_return
+			_options_return = "extras"
+			options.back.connect(func(): _show(back_from))
 			_screen = options
 		"original_options", "league_options":
-			var original := AmigaOptions.new()
 			var back_to := "league_design" if screen_name == "league_options" else "title"
-			original.back.connect(func(): _show(back_to))
-			_screen = original
+			var this := screen_name
+			if _modern():
+				var modern := ModernOptions.new()
+				modern.back.connect(func(): _show(back_to))
+				modern.more.connect(func(): _options_return = this; _show("options"))
+				modern.restyle.connect(func(): _show.call_deferred(this))
+				_screen = modern
+			else:
+				var original := AmigaOptions.new()
+				original.back.connect(func(): _show(back_to))
+				_screen = original
 		"league":
 			_screen = _league_menu()
 		"league_design":
@@ -120,9 +137,11 @@ func _show(screen_name: String) -> void:
 			_screen = editor
 		"single":
 			_screen = _single_match()
-		"picker":  # for tests and screenshots
-			var picker := AmigaTeamsPicker.new()
-			picker.setup(Settings.get_value("match", "home"))
+		"picker", "picker_league":  # for tests and screenshots
+			var picker := _team_picker()
+			if screen_name == "picker_league":
+				picker.want = 8
+			picker.setup(Teams.usable_spec(Settings.get_value("match", "home"), 0), "SINGLE MATCH")
 			picker.cancelled.connect(func(): _show("single"))
 			_screen = picker
 		"match_screen":  # for tests and screenshots
@@ -138,7 +157,7 @@ func _show(screen_name: String) -> void:
 			screen_name = "title"
 	# v2's own pages share V2Theme: menus in the original font; data screens (team editor,
 	# asset browser, import) in the same colours with the clearer system font.
-	if screen_name in ["extras", "teams", "options", "replays"]:
+	if screen_name in ["teams", "options"] or (screen_name in ["extras", "replays"] and not _modern()):
 		_screen.theme = GoalFont.menu_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	elif screen_name in ["browser", "import"] or screen_name.begins_with("edit:"):
@@ -146,7 +165,7 @@ func _show(screen_name: String) -> void:
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Menu size (Options > Display) applies to v2's pages only; the original's screens fill
 	# the window at their own scale.
-	var v2_page := screen_name in ["extras", "teams", "options", "replays", "browser", "import"] or screen_name.begins_with("edit:")
+	var v2_page := screen_name in ["teams", "options", "browser", "import"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
 	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
 	add_child(_screen)
 	_current = screen_name
@@ -171,6 +190,30 @@ func _main_menu_choice(id: String) -> void:
 
 
 func _title() -> Control:
+	if _modern():
+		var m := ModernMenu.new()
+		m.title = "Extras"
+		m.subtitle = "v2's own pages.  F10 or Start goes back to the main menu."
+		m.items = [
+			{"id": "teams", "text": "Play match", "detail": "Two teams side by side with their kits, the pitch and the length", "primary": true},
+			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
+			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
+			{"id": "browser", "text": "Asset browser", "detail": "Look through the pictures, sounds and data on your Goal! disks"},
+			{"id": "lab", "text": "v1 research lab", "detail": "The first port's test bench"},
+			{"id": "files", "text": "Change game files", "detail": "Import your Goal! disks again"},
+			{"id": "quit", "text": "Quit"},
+		]
+		m.chosen.connect(func(id: String):
+			match id:
+				"lab": get_tree().change_scene_to_file("res://v1/play.tscn")
+				"files":
+					GameData.forget()
+					_show("import")
+				"quit": get_tree().quit()
+				"exit": _show("title")
+				_: _show(id)
+			pass)
+		return m
 	var page := Control.new()
 	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -206,7 +249,10 @@ func _title() -> Control:
 	return page
 
 
+var _replay_sel := -1
 func _replays() -> Control:
+	if _modern():
+		return _modern_replays()
 	var page := VBoxContainer.new()
 	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
 	page.add_theme_constant_override("separation", 10)
@@ -261,6 +307,69 @@ func _replays() -> Control:
 	return page
 
 
+## The modern Replays page: the saved replays newest first (date, time, the teams); choose one,
+## then WATCH or DELETE (choosing it again watches it).
+func _modern_replays() -> Control:
+	var files := ReplayStore.list()
+	var list = ModernList.new()
+	list.title = "Action Replays"
+	list.subtitle = "%d saved" % files.size() if not files.is_empty() else "None saved yet"
+	_replay_sel = clampi(_replay_sel, -1, files.size() - 1)
+	for i in files.size():
+		list.rows.append({"text": _replay_title(files[i]), "mine": i == _replay_sel})
+	if files.is_empty():
+		list.rows.append({"text": "Save one during a match: Enter to watch the replay, then S"})
+	list.selectable = not files.is_empty()
+	list.footer = ["Watching: 1, 2, 3 change the speed; Escape comes back here"]
+	list.top_buttons = [["watch", "WATCH"]] if not files.is_empty() else []
+	list.buttons = ([["delete", "DELETE"]] if not files.is_empty() else []) + [["exit", "BACK"]]
+	var watch := func(i: int):
+		if i < 0 or i >= files.size():
+			return
+		var data := ReplayStore.load_file(files[i])
+		if data.is_empty():
+			list.footer = ["That replay could not be read (saved by an older version?)"]
+			list.queue_redraw()
+			return
+		ReplayStore.pending = data
+		get_tree().change_scene_to_file("res://scenes/match.tscn")
+	list.row_chosen.connect(func(r: int):
+		if r == _replay_sel:
+			watch.call(r)
+		else:
+			_replay_sel = r
+			_show("replays"))
+	list.chosen.connect(func(id: String):
+		match id:
+			"watch":
+				watch.call(_replay_sel if _replay_sel >= 0 else 0)
+			"delete":
+				if _replay_sel >= 0:
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(files[_replay_sel]))
+					_replay_sel = -1
+					_show("replays")
+			_:
+				_replay_sel = -1
+				_show("title")
+		pass)
+	if _replay_sel >= 0:
+		list.ready.connect(func(): list.show_row(_replay_sel))
+	return list
+
+
+## "2026-11-29T21-12-28_Aberdeen_v_Arsenal.replay" -> "29 Nov 2026, 21:12   Aberdeen v Arsenal".
+static func _replay_title(path: String) -> String:
+	var base := path.get_file().get_basename()
+	var stamp := base.get_slice("_", 0)
+	var teams := base.substr(stamp.length() + 1).replace("_", " ")
+	var d := stamp.get_slice("T", 0).split("-")
+	var t := stamp.get_slice("T", 1).split("-")
+	if d.size() == 3 and t.size() >= 2:
+		var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+		return "%d %s %s, %s:%s   %s" % [int(d[2]), months[clampi(int(d[1]) - 1, 0, 11)], d[0], t[0], t[1], teams]
+	return base.replace("_", " ")
+
+
 ## A frame later: focusing straight away was lost when the old screen was freed, so pad users
 ## had nothing focused on the extras and Options pages.
 func _focus_later(screen: Node) -> void:
@@ -297,16 +406,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The original Single Match screen; teams and speeds are remembered in Settings.
+## The team picker in the chosen menu style (both take the same settings and signals).
+func _team_picker() -> Control:
+	return ModernTeamPicker.new() if _modern() else AmigaTeamsPicker.new()
+
+
+## Single Match (the original's screen, or the modern one); teams and speeds are remembered in
+## Settings. Teams from lists no longer offered (the disk's, owner 5 Dec) give way to Arsenal v
+## Chelsea (Teams.usable_spec).
 func _single_match() -> Control:
-	var screen := AmigaSingleMatch.new()
+	var screen: Control = ModernSingleMatch.new() if _modern() else AmigaSingleMatch.new()
+	for side in 2:
+		var key := "home" if side == 0 else "away"
+		var spec := Teams.usable_spec(Settings.get_value("match", key), side)
+		if spec != Settings.get_value("match", key):
+			Settings.set_value("match", key, spec)
 	screen.teams = [Settings.get_value("match", "home"), Settings.get_value("match", "away")]
 	screen.speeds = Settings.get_value("match", "speeds").duplicate()
 	screen.quit.connect(func(): _show("title"))
 	screen.pick_team.connect(func(side: int):
 		Settings.set_value("match", "speeds", screen.speeds)
-		var picker := AmigaTeamsPicker.new()
-		picker.setup(screen.teams[side])
+		var picker := _team_picker()
+		picker.setup(screen.teams[side], "Single match: the %s team" % ("home" if side == 0 else "away") if _modern() else "SINGLE MATCH")
 		picker.cancelled.connect(func(): _show("single"))
 		picker.picked.connect(func(spec: String):
 			Settings.set_value("match", "home" if side == 0 else "away", spec)
@@ -322,11 +443,35 @@ func _single_match() -> Control:
 	return screen
 
 
-## LEAGUE: the original's league menu (session 3 frame 575).
+## LEAGUE: the original's league menu (session 3 frame 575), or the modern one, which says
+## what each choice would open (the league in progress, the one saved).
 func _league_menu() -> Control:
-	var menu := LeagueMenu.new()
-	menu.chosen.connect(_league_choice)
-	return menu
+	if not _modern():
+		var menu := LeagueMenu.new()
+		menu.chosen.connect(_league_choice)
+		return menu
+	var m := ModernMenu.new()
+	m.title = "League"
+	m.subtitle = "Your own league of 2026/27 teams" if not Teams.disk_teams() else "Your own league"
+	var current := League.load_from()
+	var saved := League.load_from(League.SAVED)
+	var describe := func(l: League) -> String:
+		var played := l.fixtures.filter(func(f): return f.played).size()
+		return "%s: %d teams, %d of %d matches played%s" % [String(l.name).capitalize(), l.teams.size(), played, l.fixtures.size(),
+			", finished" if l.completed() else ""]
+	var has_current := current != null and not current.teams.is_empty()
+	m.items = [
+		{"id": "continue", "text": "Continue", "detail": describe.call(current) if has_current else "No league in progress",
+			"primary": has_current, "enabled": has_current},
+		{"id": "new", "text": "New competition", "detail": "Name it, choose the rules, then the teams", "primary": not has_current},
+		{"id": "restart", "text": "Restart", "detail": "The same league again from the first match" if has_current else "No league in progress",
+			"enabled": has_current},
+		{"id": "load", "text": "Load", "detail": ("Saved with SAVE on the table: " + describe.call(saved)) if saved else "Nothing saved yet (SAVE on the league table)",
+			"enabled": saved != null},
+		{"id": "exit", "text": "Back"},
+	]
+	m.chosen.connect(_league_choice)
+	return m
 
 
 func _league_choice(id: String) -> void:
@@ -352,7 +497,7 @@ func _league_choice(id: String) -> void:
 
 
 func _league_design() -> Control:
-	var design := DesignLeague.new()
+	var design: Control = ModernDesignLeague.new() if _modern() else DesignLeague.new()
 	if not _design.is_empty():
 		design.settings = _design
 	design.cancelled.connect(func(): _show("league"))
@@ -361,9 +506,13 @@ func _league_design() -> Control:
 		_show("league_options"))
 	design.play.connect(func(settings: Dictionary):
 		_design = settings
-		var picker := AmigaTeamsPicker.new()
+		var picker := _team_picker()
 		picker.want = int(settings.teams)
-		picker.setup("national.tms:", settings.name)
+		if _modern():
+			picker.title = "Choose %d teams" % int(settings.teams)
+			picker.setup("", String(settings.name).capitalize())
+		else:
+			picker.setup("national.tms:", settings.name)
 		picker.cancelled.connect(func(): _show("league_design"))
 		picker.picked_many.connect(func(teams: Array):
 			var l := League.new()
@@ -391,12 +540,53 @@ func _league_table() -> Control:
 		table.league.record(0, 3, 1)
 	if table.league == null:
 		table.league = League.new()
-	table.chosen.connect(_table_choice.bind(table))
+	if _modern():
+		return _modern_league_table(table.league, "")
+	table.chosen.connect(_table_choice)
 	return table
 
 
-func _table_choice(id: String, table: Control) -> void:
-	var l: League = table.league
+## The modern league table: the table (the human teams tinted), the next match and the last
+## result, PLAY (a human team's match; otherwise a quick result, as SKIP), SKIP, SAVE, EXIT.
+## `club`: the Goal! career's club (its table), or "" for the League.
+var _league_note := ""
+func _modern_league_table(l: League, club: String) -> Control:
+	var list = ModernList.new()
+	list.title = String(l.name).capitalize() if l.name != "" else "League"
+	list.table = true
+	var mine := 0
+	var rows := l.table()
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var team: Dictionary = l.teams[r.team]
+		var own: bool = team.spec == club if club != "" else bool(team.human)
+		list.rows.append({"cells": [i + 1, String(team.name), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": own})
+		if own:
+			mine = i
+	var next := l.next_index()
+	if l.teams.is_empty():
+		list.subtitle = "No league in progress: choose New competition on the League menu"
+	elif next < 0:
+		list.subtitle = "League completed: %s are the champions" % String(l.teams[rows[0].team].name)
+	else:
+		list.subtitle = "Next: %s v %s%s" % [String(l.teams[l.fixtures[next].home].name), String(l.teams[l.fixtures[next].away].name),
+			"" if club != "" or l.human_in(next) else "  (two computer teams: a quick result)"]
+	if club == "":
+		list.footer = [("Last result: " + l.last_result) if l.last_result != "" else "No matches played yet", _league_note if _league_note != "" else
+			"Human teams' matches are played; SKIP gives the next match a quick result"]
+		_league_note = ""
+		list.top_buttons = [["play", "PLAY"]] if next >= 0 else []
+		list.buttons = ([["skip", "SKIP"]] if next >= 0 else []) + [["save", "SAVE"], ["exit", "EXIT"]]
+		list.chosen.connect(_table_choice)
+	list.ready.connect(func(): list.show_row(mine))
+	return list
+
+
+func _table_choice(id: String) -> void:
+	var l := League.load_from()
+	if l == null or l.teams.is_empty():
+		_show("league")
+		return
 	var next := l.next_index()
 	match id:
 		"play", "skip":
@@ -408,9 +598,10 @@ func _table_choice(id: String, table: Control) -> void:
 			var r := l.quick_result(next, RandomNumberGenerator.new())
 			l.record(next, r.x, r.y)
 			l.save()
-			table.queue_redraw()
+			_show("league_table")
 		"save":
-			l.save(League.SAVED)
+			_league_note = "Saved: LOAD on the League menu brings it back" if l.save(League.SAVED) else "Not saved: the file couldn't be written"
+			_show("league_table")
 		"exit":
 			_show("league")
 
@@ -439,6 +630,25 @@ func _play_league_match(l: League, i: int) -> void:
 ## v2 career mode (career.gd). CAREER on the main menu: a career in progress offers NEW
 ## CAREER / CONTINUE / EXIT (the league menu's look); otherwise straight to choosing a club.
 func _career_menu() -> Control:
+	if _modern():
+		var m := ModernMenu.new()
+		m.title = "Career"
+		m.subtitle = "Manage a club season after season"
+		var c26 := C26Career.load_slot(C26Career.slot)
+		var old := Career.load_from()
+		m.items = [
+			{"id": "c26", "text": "2026/27 season", "primary": true,
+				"detail": ("Your career: %s, %s, day %d" % [c26.name_of(c26.club).capitalize(), c26.season.s.label, int(c26.season.s.day)]) if c26
+					else "England's four divisions, the cups and the transfer market"},
+			{"id": "continue", "text": "Continue Goal! career", "enabled": old != null,
+				"detail": ("%s, %s" % [old.club_name().capitalize(), old.season_text().capitalize()]) if old else "No Goal! career yet"},
+			{"id": "new", "text": "New Goal! career", "detail": "The original's 1992 leagues, with promotion and relegation"},
+			{"id": "exit", "text": "Back"},
+		]
+		m.chosen.connect(func(id: String):
+			var dest := {"new": "career_new", "continue": "career" if Career.exists() else "career_new", "c26": "c26_menu"}
+			_show(dest.get(id, "title")))
+		return m
 	var menu := LeagueMenu.new()
 	menu.title = "CAREER"
 	menu.buttons = [["new", -1, Rect2(50, 81, 101, 19), "NEW CAREER"], ["continue", 5, Rect2(179, 82, 101, 19)],
@@ -453,6 +663,7 @@ func _career_menu() -> Control:
 ## or the national teams). The previous career is replaced only once a club is chosen.
 func _career_new() -> Control:
 	var picker := AmigaTeamsPicker.new()
+	picker.FILES = Teams.all_files(Teams.DISK_FILES, true)  # the Goal! career is built on the disk's leagues
 	picker.only_files = Career.countries().keys()
 	picker.setup("english.tms:", "CHOOSE YOUR CLUB")
 	picker.cancelled.connect(func(): _show("career_menu" if Career.exists() else "title"))
@@ -504,6 +715,16 @@ func _career_table() -> Control:
 	if c == null:
 		return _career_hub()
 	_career_division = clampi(_career_division, 0, c.divisions.size() - 1)
+	if _modern():
+		var list = _modern_league_table(c.divisions[_career_division], c.club)
+		list.buttons = ([["division", "OTHER DIVISION"]] if c.divisions.size() > 1 else []) + [["exit", "EXIT"]]
+		list.chosen.connect(func(id: String):
+			if id == "division":
+				_career_division = (_career_division + 1) % c.divisions.size()
+				_show("career_table")
+			else:
+				_show("career"))
+		return list
 	table.league = c.divisions[_career_division]
 	table.buttons = [["division", -1, Rect2(29, 207, 134, 10), "OTHER DIVISION"], ["exit", 19, Rect2(169, 207, 134, 10)]]
 	if c.divisions.size() < 2:
@@ -667,6 +888,24 @@ func _c26_menu() -> Control:
 		for line in _c26_message.split("\n"):
 			menu.rows.append({"text": line.to_upper()})
 	menu.buttons = [["pack", "PACK"], ["squads", "SQUADS"], ["new", "NEW"], ["continue", "CONTINUE"], ["exit", "EXIT"]]
+	if _modern():
+		var m := ModernMenu.new()
+		m.title = "Career 2026/27"
+		m.subtitle = "  ·  ".join(_c26_message.split("
+")) if _c26_message != "" else "England's four divisions, the cups and the transfer market"
+		m.items = [
+			{"id": "continue", "text": "Continue", "primary": saved != null, "enabled": saved != null,
+				"detail": ("%s, %s, day %d" % [saved.name_of(saved.club).capitalize(), saved.season.s.label, int(saved.season.s.day)]) if saved else "No career saved yet"},
+			{"id": "new", "text": "New career", "primary": saved == null and not pack.is_empty(),
+				"detail": "Choose a club in any of the four divisions (replaces the saved career)" if not pack.is_empty() else "Import the 2026/27 pack first"},
+			{"id": "pack", "text": "Import the pack", "detail": ("Imported: %s, %d clubs" % [String(pack.get("season", pack_id)), pack.teams.size()]) if not pack.is_empty()
+				else "Not imported: choose the 2026/27 zip"},
+			{"id": "squads", "text": "Import the squads", "detail": ("Imported: %d clubs" % squads.size()) if not squads.is_empty()
+				else "Not imported: the OpenSWOS World 2026-27 zip (optional)"},
+			{"id": "exit", "text": "Back"},
+		]
+		menu.queue_free()
+		menu = m
 	menu.chosen.connect(func(id: String):
 		match id:
 			"pack":
@@ -978,12 +1217,8 @@ const _C26_POS := ["G", "D", "M", "F"]
 
 
 func _c26_player_line(p: Dictionary, extra := "") -> String:
-	var sk: Array = p.skills
-	var outfield := 0
-	for k in 7:
-		outfield += int(sk[k])
-	var rating := int(sk[7]) if int(p.position) == 0 else outfield / 7
-	return "%s  %s  %s  RATING %d  %s%s" % [str(int(p.shirt)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
+	var rating := PlayerRating.of_dict(p)
+	return "%s  %s  %s  OVERALL %d  %s%s" % [str(int(p.shirt)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
 		String(p.name), rating, C26Market.money(C26Market.value(p)), extra]
 
 

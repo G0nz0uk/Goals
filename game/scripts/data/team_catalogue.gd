@@ -1,0 +1,107 @@
+class_name TeamCatalogue
+extends RefCounted
+## The team lists (Teams.match_files) arranged for the modern team picker: by country, each
+## with its divisions, the parts of a list split for the original-style picker (C26Teams.MAX)
+## joined again. England first, then Spain, Germany, Italy and France, then the other countries
+## A-Z, then the national teams, then the disk's 1992 teams when Options "Disk teams" is on.
+## v2 only (owner, 5 Dec).
+
+const BIG := ["England", "Spain", "Germany", "Italy", "France"]
+
+
+## [{country, divisions: [{title, files: [file]}]}]
+static func countries(files: Array) -> Array:
+	var by_country := {}
+	var order := []
+	for f in files:
+		var file: String = f[0]
+		var title := String(f[1])
+		var country := ""
+		var division := ""
+		if not C26Teams.is_file(file):
+			country = "1992 Teams"
+			division = title.capitalize() if title == title.to_upper() else title
+		elif not file.begins_with(C26Teams.PREFIX + "w_"):
+			country = "England"
+			division = title.get_slice(" 20", 0)          # "Premier League 2026/27" -> "Premier League"
+		else:
+			var base := _without_part(title)              # "Spain 2 (1/2)" -> "Spain 2"
+			if base == "European Nations":
+				country = "National Teams"
+				division = "Europe"
+			else:
+				var last := base.get_slice(" ", base.get_slice_count(" ") - 1)
+				if last.is_valid_int():
+					country = base.trim_suffix(" " + last)
+					division = "Top Division" if int(last) == 1 else "Division %s" % last
+				else:
+					country = base
+					division = "League"
+		if not by_country.has(country):
+			by_country[country] = {"country": country, "divisions": []}
+			order.append(country)
+		var divs: Array = by_country[country].divisions
+		var found := false
+		for d in divs:
+			if d.title == division:
+				d.files.append(file)
+				found = true
+		if not found:
+			divs.append({"title": division, "files": [file]})
+	order.sort_custom(func(a, b): return _rank(a) < _rank(b) or (_rank(a) == _rank(b) and a < b))
+	return order.map(func(c): return by_country[c])
+
+
+static func _rank(country: String) -> int:
+	if country in BIG:
+		return BIG.find(country)
+	if country == "National Teams":
+		return 100
+	if country == "1992 Teams":
+		return 101
+	return 50
+
+
+static func _without_part(title: String) -> String:
+	var i := title.rfind(" (")
+	return title.substr(0, i) if i > 0 and title.ends_with(")") else title
+
+
+## A team's strength for the picker, 0-100: its starting eleven's skills (keepers by keeping,
+## others by the mean of the seven outfield skills), halved from the 0-200 scale. v2 only.
+## The rating; with the 2026/27 spec ("file:name"), the reference's for a club it lists
+## (ClubStrength.rating).
+static func rating(t: TeamFile.Team, spec := "") -> int:
+	if spec != "":
+		var r := ClubStrength.rating(spec, skills_rating)
+		if r >= 0:
+			return r
+	return skills_rating(t)
+
+
+## The starting eleven's skills (keepers' keeping, the others' mean) / 2.
+static func skills_rating(t: TeamFile.Team) -> int:
+	var total := 0.0
+	var n := 0
+	for p in t.players:
+		if p.shirt < 1 or p.shirt > 11 or p.skills.size() < 8:
+			continue
+		if p.position == 0:
+			total += p.skills[7]
+		else:
+			var s := 0
+			for k in 7:
+				s += p.skills[k]
+			total += s / 7.0
+		n += 1
+	return clampi(roundi(total / maxf(n, 1) / 2.0), 0, 100)
+
+
+## "England · Premier League" for a team spec, or "" when its list isn't in `countries`.
+static func competition(spec: String, countries_list: Array) -> String:
+	var file := spec.get_slice(":", 0)
+	for c in countries_list:
+		for d in c.divisions:
+			if file in d.files:
+				return "%s · %s" % [c.country, d.title]
+	return ""

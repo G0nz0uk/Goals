@@ -97,7 +97,7 @@ func _ready() -> void:
 
 	_grid = Tree.new()
 	_grid.size_flags_vertical = SIZE_EXPAND_FILL
-	_grid.columns = 4 + TeamFile.SKILLS.size() + LOOK_COLUMNS.size()
+	_grid.columns = 4 + TeamFile.SKILLS.size() + LOOK_COLUMNS.size() + 2
 	_grid.column_titles_visible = true
 	_grid.hide_root = true
 	var titles := ["Player", "Pos", "Shirt", "Role"]
@@ -105,6 +105,7 @@ func _ready() -> void:
 		titles.append(s.label)
 	for c in LOOK_COLUMNS:
 		titles.append(c[1])
+	titles += ["Overall", "Value"]   # v2 (PlayerRating, C26Market), for reading
 	for c in titles.size():
 		_grid.set_column_title(c, titles[c])
 		_grid.set_column_expand(c, c == 0)
@@ -179,6 +180,16 @@ func _fill_grid() -> void:
 			elif v != null:
 				shown = int(v) + 1
 			_range(it, LOOK_FIRST + c, shown, 0, LOOK_COLUMNS[c][2].count(","), LOOK_COLUMNS[c][2])
+		_figures(it, p)
+
+
+## The read-only Overall and Value columns.
+func _figures(it: TreeItem, p: TeamFile.Player) -> void:
+	var c := LOOK_FIRST + LOOK_COLUMNS.size()
+	it.set_text(c, str(PlayerRating.of(p)))
+	it.set_text(c + 1, C26Market.money(PlayerRating.value_of(p)))
+	for k in 2:
+		it.set_editable(c + k, false)
 
 
 func _range(it: TreeItem, col: int, value: int, lo: int, hi: int, options := "") -> void:
@@ -199,6 +210,8 @@ func _cell_edited() -> void:
 		1: p.position = int(it.get_range(1))
 		2: p.shirt = int(it.get_range(2))
 		3: p.role = int(it.get_range(3))
+		_ when col >= LOOK_FIRST + LOOK_COLUMNS.size():
+			pass
 		_ when col >= LOOK_FIRST:
 			var key: String = LOOK_COLUMNS[col - LOOK_FIRST][0]
 			var v := int(it.get_range(col))
@@ -207,6 +220,7 @@ func _cell_edited() -> void:
 			else:
 				p.look[key] = (v == 2) if key == "tail" else v - 1
 		_: p.skills[col - 4] = int(it.get_range(col))
+	_figures(it, p)
 	_changed()
 
 

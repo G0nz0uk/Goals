@@ -16,7 +16,8 @@ extends RefCounted
 ## id, until a squad is imported (C26Squads; then from the squad). All v2 choices.
 
 const RULES := "res://data/career26_rules.json"
-const DIR := "user://career26"
+## Overridable so tests never touch the player's careers.
+static var DIR := "user://career26"
 const VERSION := 1
 const TIER_STRENGTH := [100.0, 85.0, 74.0, 65.0, 57.0, 50.0]
 
@@ -26,6 +27,11 @@ var year := 2026
 var rules := {}
 var clubs := {}                # id -> {name, placeholder}
 var strength := {}             # id -> float
+## For transfers (C26Market._restrength): each club's [skills, strength] at the start, and how
+## strength follows skills: strength = start strength x (skills / start skills) ^ power
+## (SQUAD_POWER; wider with ClubStrength's reference strengths).
+var strength_base := {}
+var strength_power := SQUAD_POWER
 var history: Array = []        # one entry per finished season
 var season: C26Season
 var rng := RandomNumberGenerator.new()
@@ -83,6 +89,12 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		if d.name in unplayed:
 			continue
 		divisions.append({"name": d.name, "teams": pack.teams.filter(func(t): return t.division == d.name).map(func(t): return t.id)})
+	# v2 (owner, 5 Dec): the reference strengths (ClubStrength), unless switched off.
+	if ClubStrength.enabled():
+		ClubStrength.apply_career(c, divisions, feeder)
+	for id in squads:
+		if c.strength.has(id):
+			c.strength_base[id] = [C26Squads.strength(squads[id]), float(c.strength[id])]
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := top.slice(0, int(c.rules.european_places.count))
@@ -303,7 +315,8 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "squads": squads, "transfers": transfers}
+		"budget": budget, "squads": squads, "transfers": transfers,
+		"strength_base": strength_base, "strength_power": strength_power}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -321,6 +334,8 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c._pack = d.get("pack", {})
 	c.squads = d.get("squads", {})
 	c.transfers = d.get("transfers", [])
+	c.strength_base = d.get("strength_base", {})
+	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.
 	c.budget = int(d.get("budget", C26Market.starting_budget(c) if c.club != "" else 0))
 	return c

@@ -1,0 +1,319 @@
+extends Node
+## Menu and save checks, run as a scene so the GameData autoload is there:
+##   godot --headless --path game res://tests/menu_flow.tscn
+## Opens every menu screen in both menu styles; goes through Single Match (the modern team
+## picker, its search), the League (design, choosing teams, quick results, SAVE, RESTART, LOAD),
+## the Goal! career, the 2026/27 career with its cups, and a saved replay; checks each is saved
+## and loads back the same. Everything is written under user://menu_test (Settings, team edits,
+## leagues, careers, replays are pointed there), so the player's own saves are untouched.
+## Prints "MENU FLOW: n checks, m failures".
+
+const DIR := "user://menu_test"
+
+var checks := 0
+var failures := 0
+var main: Control
+
+
+func _ready() -> void:
+	_clear(DIR)
+	DirAccess.make_dir_recursive_absolute(DIR)
+	Settings.PATH = DIR + "/settings.cfg"
+	Settings.reload()
+	Teams.EDITS = DIR + "/edits.json"
+	Teams.reload()
+	League.CURRENT = DIR + "/league_current.json"
+	League.SAVED = DIR + "/league_saved.json"
+	Career.PATH = DIR + "/career.json"
+	C26Career.DIR = DIR + "/career26"
+	ReplayStore.DIR = DIR + "/replays"
+	if not GameData.ready_to_play():
+		print("MENU FLOW: skipped (no game files imported)")
+		get_tree().quit(0)
+		return
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await _frames(3)
+	await _run()
+	print("MENU FLOW: %d checks, %d failures" % [checks, failures])
+	_clear(DIR)
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("  FAIL ", what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _clear(path: String) -> void:
+	var d := DirAccess.open(path)
+	if d == null:
+		return
+	for f in d.get_files():
+		d.remove(f)
+	for sub in d.get_directories():
+		_clear(path.path_join(sub))
+		d.remove(sub)
+
+
+func _show(screen_name: String) -> Control:
+	main._show(screen_name)
+	await _frames(2)
+	return main._screen
+
+
+func _key(target: Control, keycode: Key, unicode := 0) -> void:
+	var e := InputEventKey.new()
+	e.keycode = keycode
+	e.unicode = unicode
+	e.pressed = true
+	target._gui_input(e)
+
+
+func _action(target: Control, action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	target._gui_input(e)
+
+
+func _run() -> void:
+	await _team_lists()
+	await _single_match()
+	await _league()
+	await _goal_career()
+	await _career_2026()
+	await _replays()
+	await _options()
+	# Every screen in both menu styles, with the saves made above behind them.
+	for style in ["modern", "original"]:
+		Settings.set_value("display", "menu_style", style)
+		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
+				"career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
+				"c26_menu", "c26_club", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers",
+				"c26_history", "match_screen"]:
+			var screen := await _show(s)
+			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
+	Settings.set_value("display", "menu_style", "modern")
+
+
+## The 2026/27 teams only in match and league lists (owner, 5 Dec); the disk's back with the option.
+func _team_lists() -> void:
+	var files := Teams.match_files()
+	if C26Teams.files().is_empty():
+		print("  (no 2026/27 teams imported: the disk's teams are listed)")
+		_check(files.size() == Teams.DISK_FILES.size(), "without 2026/27 teams the disk's are listed")
+		return
+	_check(files.all(func(f): return C26Teams.is_file(f[0])), "match and league lists hold only 2026/27 teams")
+	var countries := TeamCatalogue.countries(files)
+	_check(not countries.is_empty() and countries[0].country == "England", "England is the first country")
+	_check(countries[0].divisions.size() == 4 and countries[0].divisions[0].title == "Premier League", "England's four divisions, the Premier League first")
+	_check(countries.any(func(c): return c.country == "National Teams"), "Europe's national teams are listed")
+	_check(not countries.any(func(c): return c.country == "1992 Teams"), "no 1992 teams")
+	Settings.set_value("teams", "disk_teams", true)
+	_check(Teams.match_files().any(func(f): return f[0] == "european.tms"), "Options Disk teams brings the disk's teams back")
+	Settings.set_value("teams", "disk_teams", false)
+	_check(Teams.usable_spec("european.tms:Aberdeen", 0).begins_with("c26_premier_league.tms:"), "an old team gives way to a 2026/27 one")
+
+
+func _single_match() -> void:
+	Settings.set_value("match", "home", "european.tms:Aberdeen")
+	var single := await _show("single")
+	_check(String(single.teams[0]).begins_with("c26_") and String(single.teams[1]).begins_with("c26_"), "Single Match opens on 2026/27 teams (%s)" % [single.teams])
+	if C26Teams.files().is_empty():
+		return
+	single.pick_team.emit(1)
+	await _frames(2)
+	var picker: Control = main._screen
+	_check(picker.get_script() == main.ModernTeamPicker, "the modern team picker opens")
+	for ch in "barcelona":
+		_key(picker, KEY_A, ch.unicode_at(0))
+	var found: Array = picker._teams.map(func(e): return String(e.team.name))
+	_check(found.any(func(n): return "Barcelona" in n), "searching \"barcelona\" finds Barcelona (%s)" % [found])
+	_action(picker, "ui_accept")
+	await _frames(2)
+	_check("Barcelona" in String(Settings.get_value("match", "away")), "the team chosen is remembered (%s)" % Settings.get_value("match", "away"))
+	_check(main._current == "single" or main._screen.get_script() == main.ModernSingleMatch, "back on Single Match")
+	# Keys on the picker: Escape clears a search before it goes back.
+	single = main._screen
+	single.pick_team.emit(0)
+	await _frames(2)
+	picker = main._screen
+	_key(picker, KEY_X, "x".unicode_at(0))
+	_key(picker, KEY_ESCAPE)
+	_check(picker._query == "" and main._screen == picker, "Escape clears the search first")
+	_key(picker, KEY_PAGEDOWN)
+	_check(picker._di == 1, "Page Down shows the next division")
+
+
+func _league() -> void:
+	var design := await _show("league_design")
+	_check(design.get_script() == main.ModernDesignLeague, "the modern Design League opens")
+	_action(design, "ui_right")                     # it opens on the number of teams
+	design.settings.name = "TEST LEAGUE"
+	_check(int(design.settings.teams) == 5, "right adds a team (%d)" % int(design.settings.teams))
+	design.settings.teams = 4
+	design.play.emit(design.settings)
+	await _frames(2)
+	var picker: Control = main._screen
+	_check(picker.get("want") == 4, "the picker asks for four teams")
+	picker._choose(0)
+	picker._choose(0)                                # CPU -> YOU
+	for i in [1, 2, 3]:
+		picker._choose(i)
+	picker._choose(4)                                # no more than four
+	_check(picker._marks.size() == 4, "four teams marked")
+	picker._done()
+	await _frames(2)
+	var l := League.load_from()
+	_check(l != null and l.teams.size() == 4 and l.name == "TEST LEAGUE", "the new league is saved")
+	if l == null:
+		return
+	_check(l.teams.filter(func(t): return t.human).size() == 1, "one human team")
+	_check(l.fixtures.size() == 12, "12 fixtures (4 teams, twice)")
+	_check(l.teams.all(func(t): return C26Teams.is_file(String(t.spec).get_slice(":", 0))) or C26Teams.files().is_empty(), "the league's teams are 2026/27 teams")
+	for i in 3:
+		main._table_choice("skip")
+		await _frames(1)
+	l = League.load_from()
+	_check(l.fixtures.filter(func(f): return f.played).size() == 3, "three quick results saved")
+	main._table_choice("save")
+	await _frames(1)
+	var saved := League.load_from(League.SAVED)
+	_check(saved != null and JSON.stringify(saved.to_dict()) == JSON.stringify(l.to_dict()), "SAVE keeps the league as it is")
+	var menu := await _show("league")
+	_check(menu.get("items") != null and menu.items[0].id == "continue" and menu.items[0].enabled and "3 of 12" in String(menu.items[0].detail),
+		"the League menu offers CONTINUE with the league's progress")
+	var lt := await _show("league_table")
+	_check(lt.get("rows") != null and lt.rows.size() == 4 and lt.rows.filter(func(r): return r.get("mine", false)).size() == 1, "the league table: four teams, the human one marked")
+	main._league_choice("restart")
+	await _frames(2)
+	_check(League.load_from().fixtures.all(func(f): return not f.played), "RESTART clears the results")
+	main._league_choice("load")
+	await _frames(2)
+	_check(League.load_from().fixtures.filter(func(f): return f.played).size() == 3, "LOAD brings the saved league back")
+
+
+func _goal_career() -> void:
+	var picker := await _show("career_new")
+	picker.picked.emit("english.tms:Arsenal")
+	await _frames(2)
+	var c := Career.load_from()
+	_check(c != null and c.club == "english.tms:Arsenal", "a Goal! career is started and saved")
+	if c == null:
+		return
+	var hub: Control = main._screen
+	hub.chosen.emit("skip")
+	await _frames(2)
+	var after := Career.load_from()
+	_check(after != null and JSON.stringify(after.to_dict()) != JSON.stringify(c.to_dict()), "SKIP is saved")
+	_check(JSON.stringify(Career.from_dict(after.to_dict()).to_dict()) == JSON.stringify(after.to_dict()), "the career loads back the same")
+
+
+func _career_2026() -> void:
+	if main._c26_pack_id() == "":
+		print("  (no 2026/27 pack imported: the 2026/27 career isn't checked)")
+		return
+	var clubs := await _show("c26_club")
+	clubs.row_chosen.emit(1)
+	await _frames(2)
+	var c := C26Career.load_slot(C26Career.slot)
+	_check(c != null, "a 2026/27 career is started and saved")
+	if c == null:
+		return
+	# Through the hub until cup ties have been played.
+	var played := 0
+	for step in 80:
+		var hub: Control = main._screen
+		c = C26Career.load_slot(C26Career.slot)
+		if c.season.finished():
+			break
+		hub.chosen.emit("quick" if not c.pending().is_empty() else "continue")
+		await _frames(1)
+		played = _cup_ties_won(C26Career.load_slot(C26Career.slot))
+		if played >= 20:
+			break
+	c = C26Career.load_slot(C26Career.slot)
+	_check(played > 0, "cup ties are played and saved (%d decided, day %d)" % [played, int(c.season.s.day)])
+	var again := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	_check(JSON.stringify(again.to_dict()) == JSON.stringify(c.to_dict()), "the 2026/27 career (league, cups, squads) loads back the same")
+	_check(_cup_ties_won(again) == played, "cup results load back")
+
+
+func _cup_ties_won(c: C26Career) -> int:
+	var n := 0
+	for cup in c.season.s.cups.values():
+		for r in cup.rounds:
+			for t in r.ties:
+				if String(t.winner) != "":
+					n += 1
+	return n
+
+
+func _replays() -> void:
+	var path := ReplayStore.save([{"tick": 0}], "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
+	_check(FileAccess.file_exists(path), "a replay is saved")
+	_check(ReplayStore.list().has(path), "the replay is listed")
+	var d := ReplayStore.load_file(path)
+	_check(d.get("home", "") == "c26_premier_league.tms:Arsenal" and d.get("score", []) == [2, 1], "the replay loads back")
+	var page := await _show("replays")
+	_check(page.get("rows") != null and page.rows.size() == 1 and "Arsenal v Chelsea" in String(page.rows[0].text), "the Replays page lists it (%s)" % [page.get("rows")])
+	page.row_chosen.emit(0)
+	await _frames(2)
+	_check(main._replay_sel == 0 and main._screen.rows[0].get("mine", false), "choosing a replay marks it")
+	main._screen.chosen.emit("delete")
+	await _frames(2)
+	_check(ReplayStore.list().is_empty(), "DELETE removes it")
+	ReplayStore.save([{"tick": 0}], "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
+
+
+func _options() -> void:
+	var o := await _show("original_options")
+	_check(o.get_script() == main.ModernOptions, "the modern OPTIONS opens from the main menu")
+	var length_row := -1
+	for i in o._rows.size():
+		if o._rows[i].key == "length":
+			length_row = i
+	o._press("pill:%d:3" % length_row)
+	_check(int(Settings.get_value("match", "length")) == 3, "a choice on OPTIONS is saved (length 2*10)")
+	o._focus = length_row
+	_action(o, "ui_left")
+	_check(int(Settings.get_value("match", "length")) == 2, "left changes the row's choice")
+	Settings.set_value("match", "length", 1)
+	o._press("button:more")
+	await _frames(2)
+	_check(main._current == "options", "MORE OPTIONS opens v2's Options page")
+	main._screen.back.emit()
+	await _frames(2)
+	_check(main._current == "original_options", "and back to OPTIONS")
+	var rows: Array = main._screen._rows
+	var strengths_row := -1
+	var style_row := -1
+	for i in rows.size():
+		if rows[i].key == "club_strengths":
+			strengths_row = i
+		if rows[i].key == "menu_style":
+			style_row = i
+	main._screen._press("pill:%d:0" % strengths_row)
+	_check(not bool(Settings.get_value("teams", "club_strengths")) and ClubStrength.rating("c26_premier_league.tms:Arsenal", TeamCatalogue.skills_rating) == -1,
+		"Club strengths SKILLS: the reference is off")
+	main._screen._press("pill:%d:1" % strengths_row)
+	_check(bool(Settings.get_value("teams", "club_strengths")), "Club strengths REFERENCE: back on")
+	main._screen._press("pill:%d:1" % style_row)
+	await _frames(3)
+	_check(Settings.get_value("display", "menu_style") == "original" and main._screen.get_script() == main.AmigaOptions, "Menu style ORIGINAL shows the original OPTIONS at once")
+	Settings.set_value("display", "menu_style", "modern")
+	var extras := await _show("extras")
+	_check(extras.get("items") != null and extras.items.size() == 7, "the modern extras page")
+	extras.chosen.emit("replays")
+	await _frames(2)
+	_check(main._current == "replays", "extras: Replays opens")
+	var c26 := await _show("c26_menu")
+	_check(c26.get("items") != null and c26.items.any(func(it): return it.id == "continue"), "the modern 2026/27 menu")

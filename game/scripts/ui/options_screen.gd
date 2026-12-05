@@ -47,6 +47,10 @@ func _ready() -> void:
 		maxi(0, styles.find(str(Settings.get_value("display", "menu_style")))),
 		func(i): Settings.set_value("display", "menu_style", styles[i]))
 
+	var team_lists := _section(root, "Teams")
+	_check(team_lists, "Disk teams (the original's 1992 teams in Single Match, the League and Edit Teams, beside the 2026/27 teams)", "teams", "disk_teams")
+	_check(team_lists, "Club strengths from the reference (v2: data/club_reference.json, predicted 2026/27 tables and player values; off: the squads' skills alone. New 2026/27 careers, ratings and values)", "teams", "club_strengths")
+
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
 	for n in MatchFlow.LENGTH_NAMES:
@@ -120,6 +124,10 @@ func _ready() -> void:
 	_choice(rules, "Substitutions (v2: up to 3 from a bench of 5; U or left-stick click at a stoppage; injured players are replaced)", PackedStringArray(["On", "Off"]),
 		maxi(0, subs_choices.find(str(Settings.get_value("match", "substitutions")))),
 		func(i): Settings.set_value("match", "substitutions", subs_choices[i]))
+	var walls := ["original", "ten_yards"]
+	_choice(rules, "Free-kick walls (original: about 14 yards from the ball; v2: 10 yards)", PackedStringArray(["Original", "10 yards (v2)"]),
+		maxi(0, walls.find(str(Settings.get_value("match", "wall_distance")))),
+		func(i): Settings.set_value("match", "wall_distance", walls[i]))
 	_check(rules, "Keepers sometimes tip hard, wide shots round the post for a corner (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")

@@ -11,8 +11,9 @@ extends RefCounted
 ## The current league is kept in user://league_current.json; SAVE writes league_saved.json,
 ## which LOAD reads.
 
-const CURRENT := "user://league_current.json"
-const SAVED := "user://league_saved.json"
+## Overridable so tests never touch the player's leagues.
+static var CURRENT := "user://league_current.json"
+static var SAVED := "user://league_saved.json"
 const MAX_TEAMS := 16      # v2 limit (the original's isn't traced)
 
 var name := "THE GOAL! LEAGUE"
@@ -217,7 +218,9 @@ static func from_dict(d: Dictionary) -> League:
 	return l
 
 
-func save(path := CURRENT) -> bool:
+func save(path := "") -> bool:
+	if path == "":
+		path = CURRENT
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -225,7 +228,9 @@ func save(path := CURRENT) -> bool:
 	return true
 
 
-static func load_from(path := CURRENT) -> League:
+static func load_from(path := "") -> League:
+	if path == "":
+		path = CURRENT
 	if not FileAccess.file_exists(path):
 		return null
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))

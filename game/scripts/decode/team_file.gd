@@ -60,6 +60,8 @@ class Player:
 	## v2 only (not in the .tms format): the player's look, {"skin", "hair", "eyes": indices into
 	## Looks.SKINS/HAIRS/EYES, "tail": bool}. Missing keys are picked from his name (Looks).
 	var look := {}
+	## v2 only: the OpenSWOS price index (0-49) for the 2026/27 squads; -1 when not known.
+	var price := -1
 
 
 class Team:

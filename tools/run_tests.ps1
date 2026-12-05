@@ -28,10 +28,16 @@ $so = & $Godot --headless --fixed-fps 50 --quit-after 30000 --audio-driver Dummy
 if ($so -match 'SCRIPT ERROR' -or $so -notmatch 'PENALTY 1 COMPUTER' -or $so -notmatch 'FULL TIME') { Write-Output "FAIL shoot-out:`n$so"; $code = 1 } else { Write-Output 'shoot-out: played to full time' }
 # Full 2*1 match at fixed 50 fps (runs as fast as possible): the original clock must reach half
 # time and full time at 3000 updates each, and a test shot at the top goal must score.
-$full = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=20000 --length=0 --test-shot=40 2>&1 | Out-String
+$full = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=20000 --length=0 --test-shot=40 --log-sounds 2>&1 | Out-String
 if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! - PLAYER 1 after \d+ clock updates, half 1, score 1-0' -or $full -notmatch 'HALF TIME after 3001 clock updates, half 1' -or $full -notmatch 'FULL TIME after 3001 clock updates, half 2') {
     Write-Output "FAIL full match:`n$full"; $code = 1
 } else { Write-Output 'full match: goal; half and full time after 3001 updates (original strict deadline)' }
+# Sound (owner, 5 Dec: "full testing of ... sound"): in that match every kind of sound was started:
+# the original's effects (kick, whistle, ball bounce, the goal roar) from master.dex's records and
+# the disks' samples, and v2's crowd (the bed, applause).
+$sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
+$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd bed:cheersv2', 'crowd bed:nearclap', 'crowd:nearclap') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
+if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
 $out = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=400 --test-out=120 2>&1 | Out-String
@@ -42,6 +48,18 @@ else { Write-Output 'out of play: kick-off, throw-in to the right side, thrown i
 $save = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=420 --test-save=200 --test-save-top=30,8,9 --log-keeper 2>&1 | Out-String
 if ($save -cmatch 'match: (CORNER|GOAL)' -or $save -notmatch 'mode=save holds=true' -or $save -notmatch 'mode=run_up ') { Write-Output "FAIL keeper save on the line:`n$((($save -split "`n") | Select-String 'match:|ERROR|t=2[01]\d |mode=run_up' | Select-Object -First 40) -join "`n")"; $code = 1 }
 else { Write-Output 'keeper save on the line: held, no restart, then distributed' }
+
+# Menus and saves (tests/menu_flow.gd): every menu screen in both styles; Single Match, the League,
+# the Goal! career, the 2026/27 career and its cups, replays saved and loaded back (in a test folder).
+$menus = & $Godot --headless --audio-driver Dummy --quit-after 40000 --path $game res://tests/menu_flow.tscn 2>&1 | Out-String
+if ($menus -match 'SCRIPT ERROR' -or $menus -notmatch 'MENU FLOW: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL menus and saves:`n$menus"; $code = 1 }
+else { Write-Output (([regex]::Match($menus, 'MENU FLOW: .*')).Value) }
+
+# 2026/27 data (tests/data_probe.gd): faces (skin, hair) from OpenSWOS, overall ratings and values,
+# a CSV export / import round trip (in a test folder).
+$data = & $Godot --headless --path $game --quit-after 900000 --script res://tests/data_probe.gd 2>&1 | Out-String
+if ($data -match 'SCRIPT ERROR' -or $data -notmatch 'DATA PROBE: 0 failures') { Write-Output "FAIL 2026/27 data:`n$data"; $code = 1 }
+else { Write-Output 'data: faces from OpenSWOS, overall ratings, CSV round trip OK' }
 
 # Saved replay round trip (in a test folder, so the player's replays are untouched).
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String

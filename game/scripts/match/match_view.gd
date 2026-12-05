@@ -126,6 +126,34 @@ var motion_log_path := ""
 var motion_log: Array = []
 
 
+## v2 sounds the original has records for but whose triggers aren't traced (NOTES, 22 Nov: effects
+## 9-16 play bounce1, 17-18 ouch; nothing in the traced code requests them, so the ball landed
+## silently). Assumptions, presentation only (owner, 5 Dec: "full testing of ... sound"):
+##  - the ball landing: when its fall (faster than 50000/65536 px an update; slower bounces
+##    are silent) turns into a rise at the ground, effects 16 (volume 7) to 9 (volume 64) by how
+##    fast it came down, as the kicks' 32-25 go by strength;
+##  - a foul: ouch (17 or 18) as the referee's whistle goes.
+var _ball_vz_was := 0
+var _state_was := -1
+func _v2_sounds(advanced: bool) -> void:
+	if advanced:
+		var vz: int = model.ball_motion.vertical_velocity_fixed
+		if _ball_vz_was < -50000 and vz > 0 and (model.ball_motion.height_fixed >> 16) <= 3:
+			sound.play(2, 16 - clampi((-_ball_vz_was - 50000) / 30000, 0, 7))
+		_ball_vz_was = vz
+	if flow.state == MatchFlow.State.FOUL and _state_was != MatchFlow.State.FOUL:
+		sound.play(1, 17 + model.frame % 2)
+	_state_was = flow.state
+
+
+## Tests: --log-sounds prints how often each sound was started when the match view closes.
+func _exit_tree() -> void:
+	if "--log-sounds" in OS.get_cmdline_user_args():
+		var keys := SoundBank.played.keys()
+		keys.sort()
+		print("SOUNDS: " + ", ".join(keys.map(func(k): return "%s %d" % [k, SoundBank.played[k]])))
+
+
 func _ready() -> void:
 	# A saved replay chosen on the Replays screen: its teams and pitch decide the textures.
 	var saved: Dictionary = ReplayStore.pending
@@ -579,6 +607,7 @@ func _physics_process(_delta: float) -> void:
 		flow.after_tick(model)
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
+	_v2_sounds(advance)
 	# The human side (0) always attacks the top goal in the simulation.
 	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0)
 	if flow.replay_due:

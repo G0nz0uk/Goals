@@ -70,6 +70,7 @@ func _ready() -> void:
 		add_child(p)
 		p.play(float(b[2]) / float(b[1]))
 		_bed.append(p)
+		SoundBank.played["crowd bed:" + String(b[0])] = SoundBank.played.get("crowd bed:" + String(b[0]), 0) + 1
 	_shout = _player()
 	_drum = _player()
 	_clap = _player()
@@ -107,6 +108,7 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 	var s := _stream(sample, rate)
 	if s == null or p == null:
 		return
+	SoundBank.played["crowd:" + sample] = SoundBank.played.get("crowd:" + sample, 0) + 1
 	p.stream = s
 	p.volume_db = linear_to_db(volume)
 	p.play()

@@ -2309,3 +2309,181 @@ original: all v2 (scripts/career26/c26_market.gd, C26Market; rules in its header
   (team choice) screen that puts the 2026/27 teams first and is quick to browse (country and
   division lists, search by name), with the disk's teams still there.
 - Nothing from 2 December is committed yet.
+
+## 5 December 2026: 2026/27 teams only, new menus, menus and saves checked
+
+Owner, 5 Dec: "allow all 2026/27 teams in friendly and custom leagues and forget the old teams.
+check all menues work and carry on with list. Make the menus look even better. check you can
+save replays, leagues, career, cups."
+
+Team lists
+- Teams.match_files(): Single Match, the League, Edit Teams / Play match (extras) list only the
+  2026/27 teams (England's four divisions, Europe's leagues, the national teams; 1,270 teams).
+  The disk's 1992 teams come back with a new option, Disk teams (Settings teams/disk_teams,
+  default off; on the modern OPTIONS screen and v2's Options page), and are the only lists
+  before anything is imported. Teams.DISK_FILES is now the one list of the disk's files.
+- The Goal! career (CAREER > New Goal! career) still uses the disk's leagues: it is built on them.
+- A Single Match side from a list no longer offered becomes Arsenal (home) or Chelsea (away)
+  from the 2026/27 Premier League (Teams.usable_spec), and is saved like that.
+
+New modern screens (Menu style MODERN; ORIGINAL still shows the original's screens)
+- Team picker (modern_team_picker.gd): countries down the left (England, Spain, Germany, Italy,
+  France, then A-Z, then the national teams; TeamCatalogue), the country's divisions as tabs,
+  the teams as cards with the kit (the disk's kit icons in the team's colours) and a rating;
+  typing searches every team (Backspace, Escape clears); League mode marks CPU, then YOU.
+  The rating is v2's own figure (the starting eleven's skills, 0-100), not the original's.
+- Single Match: the two teams as large cards (kits, competition, rating), speeds, the match
+  length and pitch from Options, PLAY.
+- Design League: the name and the five settings as rows with < >, matches per team, CHOOSE TEAMS.
+- League and Career menus (modern_menu.gd): cards saying what each choice opens (the league in
+  progress and how far it has got, the saved league, the careers' clubs and seasons); choices
+  with nothing behind them are greyed out.
+- League table and the Goal! career's tables: the modern table (human teams or the club
+  tinted), the next match and last result; SAVE says it saved. An empty league no longer says
+  LEAGUE COMPLETED.
+- OPTIONS from the main menu (modern_options.gd): the original screen's rows (its own words and
+  settings) as pills in two columns, plus Menu style and Disk teams; MORE OPTIONS opens v2's
+  page and comes back. Choosing Menu style ORIGINAL switches at once.
+- Extras (F10), Action Replays (date, time and teams; choose then WATCH or DELETE) and the
+  2026/27 career menu as the same cards and lists.
+- Shared list screen: text already in ordinary case is no longer forced into Title Case.
+
+Checks (tests/menu_flow.tscn, now in tools/run_tests.ps1; everything in user://menu_test, so
+the player's own saves and settings are untouched): every screen in both menu styles opens;
+Single Match picks a team by search; a league is designed, its teams chosen, quick results
+saved, SAVE / RESTART / LOAD work; a Goal! career is started, SKIP saved, loads back the same;
+a 2026/27 career is started and played on until 20 cup ties are decided, then saved and
+loaded back the same (league, cups, squads); a replay is saved, listed, loaded and deleted;
+OPTIONS choices are saved. 102 checks, 0 failures. All tests: 1004 checks, 0 failures; match,
+replay, shoot-out, out-of-play, keeper and saved-replay smokes OK. build/Goal-v2.exe rebuilt
+(smoke OK).
+- Save paths League.CURRENT/SAVED, Career.PATH and C26Career.DIR are now static vars (tests point
+  them elsewhere); the game uses the same files as before.
+
+Not checked by a person yet: the new screens by mouse, keys and pad on the real build; a played
+(not quick) League and career match from the new screens.
+
+## 5 December 2026 (later): today's country names; the ratings questioned
+
+- Owner: "Yugoslavia doesn't exist anymore". OpenSWOS keeps SWOS's old file names:
+  YUGOSLAVIA.json is Serbia's SuperLiga (Red Star, Partizan, Vojvodina ...). C26Teams now names
+  countries as today (Serbia, Netherlands, Bosnia and Herzegovina, North Macedonia, Republic of
+  Ireland, Czechia) and four national teams likewise; C26Bundled FORMAT 4 re-imports at start.
+  The lists' files are renamed with them (c26_w_serbia.tms ...).
+- Owner: Leeds better than Crystal Palace, Liverpool better than Man Utd, Spurs better than
+  Palace. Found: the picker's rating (mean of the eleven's skills / 2) runs only 82-87 across
+  the Premier League: C26Squads.skills turns SWOS's 0-7 scores into Goal! skills on a square-root
+  curve, which bunches everyone near the top (the match plays from the same skills, so big and
+  small clubs are probably too close on the pitch too). And the OpenSWOS data itself puts Palace
+  (eleven worth about £172m by its price index) above Spurs (£163m) and Leeds (£77m), and Man Utd
+  (£301m) above Liverpool (£261m). Waiting for the owner's choice of fix.
+
+- Season simulator (game/tests/season_sim.gd; godot --headless --path game --script
+  res://tests/season_sim.gd -- "Premier League" | "Spain 1" | "France 1" | "Italy 1" [seasons]):
+  plays a division hundreds of times with the career's quick results (C26Season.quick) and prints
+  the average table, for (a) the career's strength today (skills ^ 3.8), (b) the eleven's market
+  value (OpenSWOS prices) spread so champions average about 86 points, (c) strengths fitted to a
+  reference table. Found: (a) far too flat (Premier League champions 69 pts, bottom 35; Arsenal,
+  Man Utd and City level); (b) a sensible top but odd elsewhere (Man Utd above Liverpool, Palace
+  8th, Leeds 18th, Coventry and Hull down almost every time); (c) reproduces a reference within
+  1-3 points.
+- Reference tables: the owner pasted another AI's predicted 2026/27 tables (Premier League, La
+  Liga, Ligue 1, Serie A, Champions League league phase), kept in season_sim.gd as TARGETS.
+  They are opinions, not data: the "current standings" they quote aren't checked.
+- Proposed (waiting for the owner): club strengths fitted to reference tables the owner
+  corrects, kept in a data file; used for the picker's rating and the 2026/27 career's quick
+  results, and (as an option) to scale players' skills in played matches. Each league fitted on
+  its own gives strengths that only compare within it; the leagues' levels against each other
+  would come from the market values, checked against the Champions League table.
+- "Paris-Sg" now "Paris-SG" (C26Bundled FORMAT 5).
+
+- Cup simulator (game/tests/cup_sim.gd [seasons]): whole career seasons (C26Career.simulate_season)
+  counting FA Cup, EFL Cup and Premier League winners. Today's strengths: near random (FA Cup
+  Bournemouth 7%, Villa 6% ...; title Arsenal 18%, Man Utd 16%, Brighton 13%). With only the
+  Premier League fitted to the reference: FA Cup Arsenal 23%, City 21%, Liverpool 17%, Chelsea 7%
+  (the pasted prediction: City 23, Arsenal 20, Liverpool 17, Chelsea 13); title Arsenal 59%, City 33%.
+- Player check against the pasted award predictions: the stars are the stars in the data
+  (Haaland and Kane shooting 189, Gouiri, Schick, Yamal (Spain) 191; Courtois and Raya keeping 196;
+  Wirtz, Nico Paz, Yamal passing 194; Rice tackling 189), but good players crowd near the top
+  (Mbappé shooting 163 below Schick's 191): SWOS's 0-7 scores max out. The game keeps no
+  scorers, assists or awards, so those predictions can't be checked.
+
+- National teams (Europe's only; the game has no others): ranked by the starting eleven's value
+  the data gives Spain, France, England, Portugal, Norway, Netherlands, Germany, Italy, Belgium;
+  the pasted ranking's European order is the same apart from Norway (5th here, 9th there) and
+  Germany (7th, 5th). The data alone is good enough for national teams.
+
+- Player values against a pasted "top 50 players and values" (another AI's estimates): the
+  game's value is 25,000 x 1.2 ^ price index, capped at index 48 (£158m), so one step is 20%:
+  Yamal, Mbappé, Haaland, Raphinha and Kane all £158m (estimates: Raphinha £75m, Kane £65m);
+  Pedri, Olise, Vinícius £53m (estimates £115-155m). Some data looks wrong or stale: Foden index 24
+  (£2m), Bruno Fernandes 28 (£4m); my name search matched another Rodri and Lautaro, so those two
+  aren't compared. Skills: all fifty have a best skill of 187-197, so the top players can't be
+  told apart (the 0-7 ceiling again).
+- Owner: "you can just ask AI for answers and use to build". Plan offered: the AI's tables and
+  values as an editable reference file (opinions, marked so), clubs fitted to it, values from it
+  where given, a gentler value curve elsewhere, skills spread by value; matches as an option.
+
+## 5 December 2026 (evening): club strengths, faces, overall ratings, CSV, walls, v1.0
+
+- Club strengths from a reference (owner: "you can just ask AI for answers and use to build"):
+  game/data/club_reference.json holds another AI's predicted 2026/27 tables (Premier League, La
+  Liga, Ligue 1, Serie A: points by club) and 46 players' values. Opinions, editable. ClubStrength
+  (scripts/data/club_strength.gd) fits each listed club's quick-result strength so its expected
+  points (worked out exactly from C26Season's Poisson means) match. Option: Options > Teams > Club
+  strengths, and the modern OPTIONS' CLUB STRENGTHS (REFERENCE, default; SKILLS = as before).
+  - 2026/27 career (new careers only): Premier League as the reference; the other divisions keep
+    their order by skills, their medians spread by DIVISION_GAP 3 (Championship median about 55%
+    of the Premier League's, League Two 27%) and each spread so its best club expects 1.95 points
+    a match (v2 assumptions). Transfers move a club's strength by (skills now / at start) ^ 11.4.
+    tests/cup_sim.gd, 100 seasons: champions 90 pts, bottom 24; title Arsenal 58%, City 33%,
+    Liverpool 6%; FA Cup Arsenal 26%, City 19%, Liverpool 13%; promoted clubs finish 18th on
+    average the next season. (Skills alone: champions 69, Man Utd favourites, cups near random.)
+  - Ratings (picker, Single Match): every 2026/27 team's rating spread by power 3 about 85; listed
+    clubs in the reference's order. Premier League now Arsenal 94 ... Sunderland 79 (was 82-87).
+  - Values: a player the reference names is worth its value (Yamal £190m, Rice £110m ...).
+    Left out: Vitinha, Lautaro Martinez, Estevao (same names elsewhere); Rodri isn't at City.
+- Skin and hair (owner: "important"): the 2026/27 players' looks were picked from a hash of the
+  name. Now from OpenSWOS's "face" (re-import, C26Bundled FORMAT 6): 0 fair, dark hair (Rice);
+  1 fair, blond (Odegaard, Gyokeres); 2 Black (Saka, Saliba); 3 Black, blond (Osimhen). Shade
+  within each is v2's pick from the name. Team editor and CSV can still set any player's look.
+- Overall rating (PlayerRating): skills weighted by position, half from the OpenSWOS price index
+  (or the reference value); 35 + 0.65 x, so Premier League starters about 80, League Two about 60,
+  the best 90+ (Yamal, Mbappé 93). Shown on PLAYER STATISTICS (the two boxes under the bars,
+  with the value), in the 2026/27 squad and transfer lists (OVERALL), and in the team editor
+  (Overall and Value columns).
+- CSV (TeamCsv): Play match / Edit Teams page, EXPORT CSV writes every listed team's players to
+  %APPDATA%/Godot/app_userdata/Goal! v2/packs/export/teams.csv; IMPORT CSV applies the changes as
+  edits (Revert in the editor undoes them); OPEN FOLDER. The 2026/27 career keeps its own squads.
+- Free-kick walls (owner: "didn't seem right"): the traced original stands the wall 144 pixels
+  from the ball (the computer's 120-168): about 14 yards by the goal's 84 px for 8 yards. New
+  option Options > Match > Free-kick walls: Original (default) or 10 yards (v2). Owner to try.
+- Sound: the ball's bounces (effects 9-16, bounce1) and the foul cry (17-18, ouch) were decoded but
+  never played (their triggers in the original aren't traced). v2 now plays a bounce when the ball
+  lands from a fall faster than 50000/65536 px an update (harder = louder record) and ouch as a
+  foul is given (MatchView._v2_sounds; assumptions, presentation only). Unused records: hitpost
+  (39-40, 49-52), horn (36-37, the crowd uses horn5 itself), whistles (33-35, 38), and samples
+  16-18, which aren't in the disk's list. Tests log every sound started (--log-sounds) and fail if
+  the kick, whistle, bounce, goal roar or the crowd's bed and applause are missing. Set pieces
+  (fouls, free kicks for both sides, penalties both ends, a throw-in, a corner) each played on to
+  later restarts with no errors; a foul plays ouch.
+- Three full 2*3 matches with 2026/27 teams (Arsenal v Liverpool, Barcelona v Real Madrid, Inter
+  v Man City), scripted input: played to full time, no script errors. (The scripted side doesn't
+  really play, so the scores are one-sided.)
+- Version 1.0.0 (project.godot). Tests: tests/data_probe.gd, tests/strength_probe.gd,
+  tests/cup_sim.gd, tests/season_sim.gd.
+
+## Next (for 6 December)
+
+- andre to try: Single Match and the League with the new team picker (search, countries,
+  divisions), the new OPTIONS, League and Career menus, Replays.
+- 2026/27 quick results with the original's formula (OriginalQuickResult) instead of v2's: it
+  changes every quick result in the career, so to try as an option first.
+- Computer clubs buying and selling among themselves; wages, loans, contracts if wanted.
+- Step A of the career plan: computer v computer played out.
+- Still in the original's 4:3 layout with the modern skin: the match screen (toss, referee),
+  half time, the squad and team sheet screens, the Goal! career hub, Edit Teams.
+- Owner to try on the Steam Deck: v1.0.0 (docs/GITHUB.md, "Making the v1.0.0 release").
+- Owner to judge: the 10-yard walls; club strengths (correct data/club_reference.json as wanted).
+- The 2026/27 career could take the team editor's and CSV edits (today it keeps its own squads).
+
