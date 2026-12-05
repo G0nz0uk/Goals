@@ -89,7 +89,7 @@ func _draw() -> void:
 	ModernStyle.page(self, size)
 	var m := 40 * u
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), _w(0, "GOAL! OPTIONS").capitalize(), 36 * u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "The original's options, and two of v2's.  MORE OPTIONS for the display, sound, keys and match presentation.", 17 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "MENU STYLE ORIGINAL: to come back, choose MODERN at the bottom of the original OPTIONS.  MORE OPTIONS: display, sound, keys.", 17 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
 	var cols := 2
 	var per := ceili(_rows.size() / float(cols))

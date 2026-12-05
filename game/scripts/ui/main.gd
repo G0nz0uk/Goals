@@ -108,6 +108,7 @@ func _show(screen_name: String) -> void:
 			else:
 				var original := AmigaOptions.new()
 				original.back.connect(func(): _show(back_to))
+				original.restyle.connect(func(): _show.call_deferred(this))
 				_screen = original
 		"league":
 			_screen = _league_menu()

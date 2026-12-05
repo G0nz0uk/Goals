@@ -309,6 +309,10 @@ func _options() -> void:
 	main._screen._press("pill:%d:1" % style_row)
 	await _frames(3)
 	_check(Settings.get_value("display", "menu_style") == "original" and main._screen.get_script() == main.AmigaOptions, "Menu style ORIGINAL shows the original OPTIONS at once")
+	main._screen._press(Vector2i(main._screen.ROWS.size(), 2))
+	await _frames(3)
+	_check(Settings.get_value("display", "menu_style") == "modern" and main._screen.get_script() == main.ModernOptions,
+		"MODERN on the original OPTIONS brings the modern menus back")
 	Settings.set_value("display", "menu_style", "modern")
 	var extras := await _show("extras")
 	_check(extras.get("items") != null and extras.items.size() == 7, "the modern extras page")

@@ -2473,6 +2473,14 @@ Not checked by a person yet: the new screens by mouse, keys and pad on the real 
 - Version 1.0.0 (project.godot). Tests: tests/data_probe.gd, tests/strength_probe.gd,
   tests/cup_sim.gd, tests/season_sim.gd.
 
+## 5 December 2026 (late): the way back to the modern menus
+
+- Owner chose ORIGINAL menus on OPTIONS and couldn't get the modern ones back (the only way was
+  F10 / Start > Options > Display > Menu style). The original OPTIONS' CLEAR DISK (does nothing
+  in v2) is now MODERN: it switches straight back. Menu test checks it (105 checks).
+- One menu test run failed once in the team picker ("Invalid access to property 'team' on Team")
+  and passed on four runs after; not reproduced. Watch for it.
+
 ## Next (for 6 December)
 
 - andre to try: Single Match and the League with the new team picker (search, countries,

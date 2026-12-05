@@ -18,10 +18,12 @@ extends AmigaScreen
 ##    This SR build shows HARD / MEDIUM / EASY for the computer level too (text.eng also has
 ##    NOVICE ... ACE).
 ##  - CROWD FX: turns v2's crowd atmosphere on and off (scripts/audio/crowd_atmosphere.gd).
-##  - SAVE SETUP / LOAD SETUP: save or reload v2's settings file; CLEAR DISK does nothing (v2
-##    has no setup disk). EXIT goes back to the main menu.
+##  - SAVE SETUP / LOAD SETUP: save or reload v2's settings file. EXIT goes back to the main menu.
+##  - v2: CLEAR DISK (nothing to clear in v2: no setup disk) is MODERN, which switches back to the
+##    modern menus (owner, 5 Dec: chose the original menus here and couldn't find the way back).
 
 signal back
+signal restyle   # MODERN: main.gd shows this screen again in the modern style
 
 const BLUE := Color8(0x11, 0x55, 0x99)       # $159
 const BLUE_HI := Color8(0x88, 0xcc, 0xff)    # $8CF
@@ -144,7 +146,7 @@ func draw_screen() -> void:
 	for i in BOTTOM.size():
 		var face: Rect2 = BOTTOM[i]
 		_bevel(face, GREEN.lightened(0.15) if _hover == Vector2i(ROWS.size(), i) else GREEN, GREEN_HI, BLACK, 2)
-		label(face, _w(45 + i))
+		label(face, "MODERN" if BOTTOM_IDS[i] == "clear" else _w(45 + i))
 
 
 func _bevel(r: Rect2, fill: Color, hi: Color, lo: Color, width := 1) -> void:
@@ -175,6 +177,10 @@ func _press(at: Vector2i, step := 1) -> void:
 			"load":
 				Settings.reload()
 				OriginalAssets.pitch_surface = Settings.get_value("match", "pitch") if Settings.get_value("match", "pitch") != "random" else "norm"
+			"clear":
+				Settings.set_value("display", "menu_style", "modern")
+				restyle.emit()
+				return
 			"exit": back.emit()
 		queue_redraw()
 		return
