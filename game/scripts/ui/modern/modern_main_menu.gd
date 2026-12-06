@@ -8,7 +8,7 @@ signal activated(id: String)
 
 ## [id, words (text.eng MainMenu), group]
 const ITEMS := [
-	["single", "Single Match", 0], ["league", "League", 0], ["cup", "Cup", 0], ["career", "Career", 0],
+	["single", "Single Match", 0], ["league", "League", 0], ["cup", "Cup", 0], ["intl", "International", 0], ["career", "Career", 0],
 	["practice", "Practice", 0], ["arcade", "Arcade Challenge", 0],
 	["replays", "Action Replays", 1], ["edit", "Edit Teams", 1], ["options", "Options", 1],
 	["extras", "Extras", 1],

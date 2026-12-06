@@ -18,6 +18,8 @@ const BUTTONS := [
 	# v2 (5 Dec): the original's Cup (text.eng MainMenu has "Cup"; not on the recorded menu), in
 	# the free top left corner.
 	["cup", "Cup", Rect2(20, 56, 88, 22)],
+	# v2 (6 Dec): International (the World Cup and the Euros), centred below the bottom row.
+	["intl", "International", Rect2(111, 212, 95, 16)],
 ]
 const PANEL_RECT := Rect2(9, 43, 303, 189)
 const BALL_CENTRE := Vector2(162, 137)

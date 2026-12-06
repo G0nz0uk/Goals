@@ -53,6 +53,8 @@ func _ready() -> void:
 		start = ReplayStore.return_screen
 		ReplayStore.return_screen = ""
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--intl-file="):  # tests and screenshots: a tournament file of their own
+			Tournament.CURRENT = a.substr(12)
 		if a.begins_with("--screen="):
 			start = a.substr(9)
 		if a == "--match" and GameData.ready_to_play():
@@ -127,6 +129,12 @@ func _show(screen_name: String) -> void:
 			_screen = _cup_table()
 		"comp_stats":
 			_screen = _comp_stats()
+		"intl":
+			_screen = _intl_menu()
+		"intl_pick":
+			_screen = _intl_pick()
+		"intl_table":
+			_screen = _intl_table()
 		"career":
 			_screen = _career_hub()
 		"career_menu":
@@ -198,6 +206,7 @@ func _main_menu_choice(id: String) -> void:
 		"replays": _show("replays")
 		"league": _show("league")
 		"cup": _show("cup")
+		"intl": _show("intl")
 		"career": _show("career_menu")
 		"extras": _show("extras")
 
@@ -721,7 +730,14 @@ const _COMP_VIEWS := [["results", "RESULTS"], ["scorers", "SCORERS"], ["yellow",
 ## Every played match with its scorers and minutes, cards and man of the match, newest first.
 func _comp_results(comp) -> Array:
 	var games := []   # [home name, hg, away name, ag, extra, details, human]
-	if comp is League:
+	if comp is Tournament:
+		for i in comp.fixtures.size():
+			var tf: Dictionary = comp.fixtures[i]
+			if tf.played:
+				var extra: String = (" AET" if bool(tf.et) else "") + ((" (PENS %d-%d)" % [int(tf.pens[0]), int(tf.pens[1])]) if (tf.pens as Array).size() == 2 else "")
+				games.append([comp.team_name(tf.home), int(tf.hg), comp.team_name(tf.away), int(tf.ag), "  %s%s" % [comp.stage_name(i), extra],
+					tf.get("details", {}), comp.human_in(i)])
+	elif comp is League:
 		for i in comp.fixtures.size():
 			var f: Dictionary = comp.fixtures[i]
 			if f.played:
@@ -748,7 +764,7 @@ func _comp_results(comp) -> Array:
 ## RESULTS (every match's scorers, minutes, cards, man of the match), then the players' tables:
 ## top scorers, yellow cards, red cards, man of the match awards.
 func _comp_stats() -> Control:
-	var comp = League.load_from() if _comp_stats_of == "league" else Cup.load_from()
+	var comp = League.load_from() if _comp_stats_of == "league" else (Tournament.load_from() if _comp_stats_of == "intl" else Cup.load_from())
 	if "--league-demo" in OS.get_cmdline_user_args():  # screenshots: a league in memory only
 		var demo := League.new()
 		for t in ["England", "Denmark", "Cyprus", "R.C.S.", "Italy", "Spain"]:
@@ -764,7 +780,7 @@ func _comp_stats() -> Control:
 			if a.begins_with("--stats-view="):
 				_comp_stats_view = int(a.substr(13))
 	var list = _c26_list()
-	var back := "league_table" if _comp_stats_of == "league" else "cup_table"
+	var back: String = {"league": "league_table", "intl": "intl_table"}.get(_comp_stats_of, "cup_table")
 	if comp == null:
 		list.title = "NO COMPETITION"
 		list.buttons = [["back", "BACK"]]
@@ -793,6 +809,203 @@ func _comp_stats() -> Control:
 				return
 		_show(back))
 	return list
+
+
+# ---- International: the World Cup and the European Championship (Tournament; owner, 6 Dec) ----
+
+var _intl_kind := "world"
+var _intl_view := ""       # "groups" or "knockout"; "" follows the stage in play
+var _intl_note := ""
+
+
+func _intl_menu() -> Control:
+	C26Bundled.import_if_needed()   # the national teams come with the bundled squads
+	var t := Tournament.load_from()
+	var list = _c26_list()
+	list.title = "INTERNATIONAL"
+	list.rows = [{"text": "WORLD CUP", "heading": true},
+		{"text": "48 NATIONS IN 12 GROUPS OF 4: THE TOP TWO AND THE 8 BEST THIRDS GO THROUGH"},
+		{"text": "ROUND OF 32, ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, THIRD PLACE, FINAL"},
+		{"text": "EUROPEAN CHAMPIONSHIP", "heading": true},
+		{"text": "24 NATIONS IN 6 GROUPS OF 4: THE TOP TWO AND THE 4 BEST THIRDS GO THROUGH"},
+		{"text": "ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, FINAL"}]
+	if t:
+		var next := t.next_index()
+		list.rows.append({"text": "IN PROGRESS", "heading": true})
+		list.rows.append({"text": "%s: %s" % [t.name, ("CHAMPIONS " + t.team_name(t.champion()).to_upper()) if t.completed() else ("NEXT " + t.fixture_text(next) if next >= 0 else "")], "mine": true})
+	var missing: bool = Tournament.eligible("world").size() < 48
+	list.footer = [_intl_note if _intl_note != "" else ("THE NATIONAL TEAMS AREN'T IMPORTED: CHOOSE YOUR OPENSWOS FILE ON THE 2026/27 MENU" if missing
+		else "CHOOSE A TOURNAMENT, THEN YOUR NATION"), "KNOCKOUT MATCHES GO TO EXTRA TIME AND PENALTIES"]
+	_intl_note = ""
+	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		if id == "world" or id == "euro":
+			if Tournament.eligible(id).size() < int(Tournament.KINDS[id].teams):
+				_intl_note = "NOT ENOUGH NATIONAL TEAMS: IMPORT YOUR OPENSWOS FILE FIRST"
+				_show("intl")
+				return
+			_intl_kind = id
+			_show("intl_pick")
+		elif id == "continue":
+			_intl_view = ""
+			_show("intl_table")
+		else:
+			_show("title"))
+	return list
+
+
+## Choosing your nation: the tournament's teams first, then every other nation it may have (one
+## of those takes the place of the weakest team of its confederation); or none, to watch.
+func _intl_pick() -> Control:
+	var list = _c26_list()
+	var kind := _intl_kind
+	list.title = "%s: CHOOSE YOUR NATION" % Tournament.KINDS[kind].name
+	var field := Tournament.default_field(kind)
+	var specs := [""]
+	list.rows = [{"text": "NO NATION: WATCH THE TOURNAMENT (EVERY MATCH A QUICK RESULT)"}, {"text": "IN THE TOURNAMENT", "heading": true}]
+	specs.append("-")
+	var sorted := field.duplicate()
+	sorted.sort_custom(func(a, b): return String(a.name) < String(b.name))
+	for n in sorted:
+		list.rows.append({"text": "%s  (%s)" % [String(n.name).to_upper(), n.conf]})
+		specs.append(n.spec)
+	list.rows.append({"text": "OTHER NATIONS: REPLACE THE WEAKEST OF THEIR CONFEDERATION", "heading": true})
+	specs.append("-")
+	for n in Tournament.eligible(kind):
+		if not field.any(func(f): return f.spec == n.spec):
+			list.rows.append({"text": "%s  (%s)" % [String(n.name).to_upper(), n.conf]})
+			specs.append(n.spec)
+	list.selectable = true
+	list.footer = ["%d NATIONS" % field.size(), "CHOOSE THE NATION YOU PLAY"]
+	list.buttons = [["back", "BACK"]]
+	list.row_chosen.connect(func(r: int):
+		if r < 0 or r >= specs.size() or specs[r] == "-":
+			return
+		var t := Tournament.create(kind, String(specs[r]))
+		if not t.save():
+			_intl_note = "NOT SAVED: THE FILE COULDN'T BE WRITTEN"
+			_show("intl")
+			return
+		_intl_view = ""
+		_show("intl_table"))
+	list.chosen.connect(func(_id): _show("intl"))
+	return list
+
+
+func _intl_table() -> Control:
+	var t := Tournament.load_from()
+	var list = _c26_list()
+	if t == null:
+		list.title = "INTERNATIONAL"
+		list.rows = [{"text": "NO TOURNAMENT IN PROGRESS: CHOOSE THE WORLD CUP OR THE EUROS"}]
+		list.buttons = [["exit", "EXIT"]]
+		list.chosen.connect(func(_id): _show("intl"))
+		return list
+	var next := t.next_index()
+	var knockout_on := t.fixtures.any(func(f): return String(f.stage) != "group")
+	var view := _intl_view if _intl_view != "" else ("knockout" if knockout_on else "groups")
+	var mine := 0
+	if view == "groups":
+		list.table = true
+		var thirds := t.best_thirds()
+		for g in t.groups.size():
+			list.rows.append({"cells": ["", "GROUP " + Tournament.GROUP_LETTERS[g], "", "", "", "", "", "", ""], "heading": true})
+			var rows := t.group_table(g)
+			for k in rows.size():
+				var r: Dictionary = rows[k]
+				var human := bool(t.teams[r.team].human)
+				if human:
+					mine = list.rows.size()
+				list.rows.append({"cells": [k + 1, t.team_name(r.team), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": human,
+					"zone": "up" if k < 2 else ("playoff" if k == 2 and thirds.has(int(r.team)) else "")})
+	else:
+		var stage := ""
+		for i in t.fixtures.size():
+			var f: Dictionary = t.fixtures[i]
+			if String(f.stage) == "group":
+				continue
+			if String(f.stage) != stage:
+				stage = String(f.stage)
+				list.rows.append({"text": Tournament.STAGE_NAMES.get(stage, stage.to_upper()), "heading": true})
+			var human := t.human_in(i)
+			if human and (mine == 0 or not f.played):
+				mine = list.rows.size()
+			if f.played:
+				list.rows.append({"text": "%s %d  %s %d%s%s" % [t.team_name(f.home).to_upper(), int(f.hg), t.team_name(f.away).to_upper(), int(f.ag),
+					"  A.E.T." if bool(f.et) else "", ("  PENS %d-%d" % [int(f.pens[0]), int(f.pens[1])]) if (f.pens as Array).size() == 2 else ""], "mine": human})
+				var d := MatchDetails.line(f.get("details", {}))
+				if d != "":
+					list.rows.append({"text": "    " + d.to_upper(), "small": true, "mine": human})
+			else:
+				list.rows.append({"text": "%s V %s" % [t.team_name(f.home).to_upper(), t.team_name(f.away).to_upper()], "mine": human})
+		if list.rows.is_empty():
+			list.rows = [{"text": "THE KNOCKOUT ROUNDS ARE DRAWN WHEN THE GROUPS ARE OVER"}]
+	list.title = "%s: %s" % [t.name, "GROUPS" if view == "groups" else "KNOCKOUT"]
+	var next_text := ""
+	if t.completed():
+		next_text = "%s ARE THE CHAMPIONS" % t.team_name(t.champion()).to_upper()
+	elif next >= 0:
+		next_text = "NEXT: " + t.fixture_text(next)
+	list.footer = [next_text, _intl_note if _intl_note != "" else (("LAST: " + t.last_result) if t.last_result != "" else ""),
+		MatchDetails.line(t.last_details).to_upper() if not t.last_details.is_empty() else ""]
+	_intl_note = ""
+	if next >= 0:
+		list.top_buttons = [["play", "PLAY" if t.human_in(next) else "PLAY (QUICK)"], ["skip", "SKIP"]]
+	list.buttons = [["view", "KNOCKOUT" if view == "groups" else "GROUPS"], ["stats", "STATS"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		match id:
+			"play":
+				var at := t.next_index()
+				if at >= 0 and t.human_in(at):
+					_play_intl_match(t, at)
+					return
+				if at >= 0:
+					var r := t.quick(at, RandomNumberGenerator.new())
+					t.record(at, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+					t.save()
+				_intl_view = ""
+			"skip":
+				# Quick results up to your nation's next match (or the end).
+				var guard := 0
+				while guard < 300:
+					guard += 1
+					var a := t.next_index()
+					if a < 0 or (t.human_in(a) and guard > 1):
+						break
+					var r := t.quick(a, RandomNumberGenerator.new())
+					t.record(a, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+				t.save()
+				_intl_view = ""
+			"view":
+				_intl_view = "knockout" if view == "groups" else "groups"
+			"stats":
+				_comp_stats_of = "intl"
+				_comp_stats_view = 0
+				_show("comp_stats")
+				return
+			_:
+				_show("intl")
+				return
+		_show("intl_table"))
+	list.ready.connect(func(): list.show_row(mine))
+	return list
+
+
+## Your nation's match: your nation is side 0; knockout matches go to extra time and penalties
+## (match_view.gd), and the result comes back to Tournament.record.
+func _play_intl_match(t: Tournament, i: int) -> void:
+	var f: Dictionary = t.fixtures[i]
+	var swapped := not bool(t.teams[f.home].human)
+	var human: Dictionary = t.teams[f.away] if swapped else t.teams[f.home]
+	var other: Dictionary = t.teams[f.home] if swapped else t.teams[f.away]
+	OriginalAssets.intl_match = i
+	OriginalAssets.intl_swapped = swapped
+	var table := MatchFlow.speeds()
+	if table.size() == 5:
+		OriginalAssets.side_speed[0] = int(table[clampi(t.human_level, 0, 4)])
+		OriginalAssets.side_speed[1] = int(table[clampi(t.human_level if bool(other.human) else t.computer_level, 0, 4)])
+	OriginalAssets.select_teams(human.spec, other.spec)
+	_replace(_match_screen())
 
 
 func _play_cup_match(c: Cup, at: Array) -> void:

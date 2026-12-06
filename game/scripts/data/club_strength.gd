@@ -282,7 +282,7 @@ static func _mean_for(rating: float) -> float:
 ## Each team's target mean (index -> float) in a list.
 static func targets(title: String, teams: Array, file_used := false) -> Dictionary:
 	var out := {}
-	if title.begins_with("European Nations"):
+	if title.contains(" Nations"):
 		return out
 	if file_used:
 		# The player file sets the players: ClubElo only pulls its clubs ELO_BLEND of the way to
@@ -329,7 +329,7 @@ static func targets(title: String, teams: Array, file_used := false) -> Dictiona
 ## with the reference on, the clubs' targets, the named players' ratings (player_ratings) and the
 ## fastest players' pace.
 static func adjust(title: String, teams: Array) -> void:
-	var file_used := PlayerFile.apply(teams, title.begins_with("European Nations")) > 0
+	var file_used := PlayerFile.apply(teams, title.contains(" Nations")) > 0
 	if not enabled():
 		return
 	var want := targets(title, teams, file_used)

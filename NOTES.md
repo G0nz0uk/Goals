@@ -2744,10 +2744,33 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - Asked for, not done yet: the World Cup and the European Championship for the national teams
   (an International section): next.
 
+## 6 December 2026 (night): International section
+
+- Every continent's national teams now imported from the OpenSWOS zip (C26Teams.NATIONS:
+  African, Asian, North American, South American, Oceania Nations; bundled FORMAT 7, so the zip
+  is imported again on the next visit to the 2026/27 menu). They show under National Teams.
+- Tournament (scripts/data/tournament.gd): World Cup (48 teams, 12 groups, 8 best thirds,
+  round of 32, third-place match) and European Championship (24, 6 groups, 4 best thirds, round
+  of 16). Default fields: the 2026 World Cup's teams (play-off places: v2's pick, unverified);
+  Europe's strongest 24. Your nation replaces the weakest of its confederation if not in. Draw by
+  pots of strength and a seeded bracket: v2 simplifications. Scorers, cards, MOTM via MatchDetails.
+- tests/intl_probe.gd: both play through to a champion (104 and 51 matches). Not yet in
+  run_tests.ps1.
+- Screens (both menu styles): INTERNATIONAL on the main menu (original style: a v2 button below
+  the bottom row); WORLD CUP / EUROS / CONTINUE; choose your nation (the field first, then the
+  other nations, or none to watch); the tournament page with GROUPS (qualifying places marked,
+  best thirds amber) and KNOCKOUT views, PLAY, SKIP (to your nation's next match), STATS
+  (results, scorers, cards, MOTM). Saved as you go in user://intl_current.json.
+- Your matches: match_view takes OriginalAssets.intl_match; knockout matches go to extra time and
+  penalties; the result, scorers and cards go back to the tournament. Not yet tried in a real
+  played match here (the same path as the Cup's): andre to check.
+- tests/intl_probe.gd (10 checks) in the suite; tests/intl_shot_setup.gd makes a part-played
+  World Cup in a test file for screenshots (--intl-file=). Full suite passing.
+
 ## Next (for 7 December)
 
-- International section: World Cup and European Championship (groups, then knockouts) for
-  the national teams (owner, 6 Dec).
+- andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time
+  and penalties.
 - andre to test 1.1.0 on the Steam Deck (docs/STEAM-DECK.md checklist).
 - andre to check: the players and clubs with his file (Options > Teams; Edit Teams shows ratings,
   values and wages); correct anything in the CSV and import it again.

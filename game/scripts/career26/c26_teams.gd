@@ -39,7 +39,16 @@ const COUNTRY_NAMES := {"YUGOSLAVIA": "Serbia", "HOLLAND": "Netherlands", "BOSNI
 	"FAROE_ISLANDS": "Faroe Islands", "NORTHERN_IRELAND": "Northern Ireland", "SAN_MARINO": "San Marino"}
 ## National teams by today's names (at most 19 characters, a Goal! team name).
 const NATION_NAMES := {"BOSNIA-HERZ.": "Bosnia-Herzegovina", "HOLLAND": "Netherlands", "REPUBLIC IRELAND": "Rep. of Ireland",
-	"FAROE ISLES": "Faroe Islands"}
+	"FAROE ISLES": "Faroe Islands", "UNITED STATES": "USA", "UNITED ARAB EMIS": "UAE", "DR CONGO": "DR Congo",
+	"TRINIDAD-TOBAGO": "Trinidad and Tobago", "EQUAT. GUINEA": "Equatorial Guinea", "SURINAM": "Suriname",
+	"CENTRAL AFRICA": "Central African Rep.", "SAO TOME": "Sao Tome", "BRIT. VIRGIN IS.": "British Virgin Is.",
+	"US VIRGIN IS.": "US Virgin Islands", "DOMINICAN REP.": "Dominican Republic", "ST. KITTS-NEVIS": "St Kitts and Nevis",
+	"ST. VINCENT": "St Vincent", "ST. LUCIA": "St Lucia", "TURKS-CAICOS": "Turks and Caicos", "ANTIGUA-BARBUDA": "Antigua and Barbuda",
+	"GUINEA-BISSAU": "Guinea-Bissau", "TIMOR-LESTE": "Timor-Leste", "IVORY COAST": "Ivory Coast", "CURACAO": "Curacao"}
+## v2 (owner, 6 Dec: "World Cup and also Euros"): each continent's national teams, OpenSWOS file ->
+## list title. EUROPE first (the European Championship's), then the rest of the world's.
+const NATIONS := {"EUROPE": "European Nations", "AFRICA": "African Nations", "ASIA": "Asian Nations",
+	"NORTH_AMERICA": "North American Nations", "SOUTH_AMERICA": "South American Nations", "OCEANIA": "Oceania Nations"}
 
 static var _cache := {}        # file -> Array[TeamFile.Team]
 static var _files: Array = []
@@ -87,7 +96,7 @@ static func reload() -> void:
 static func import_world(path: String, palette: Array) -> Dictionary:
 	var texts := {}
 	var wanted := {}
-	for c in EUROPE + ["EUROPE"]:
+	for c in EUROPE + NATIONS.keys():
 		wanted["teams/%s.json" % c] = c
 	if path.to_lower().ends_with(".zip"):
 		var z := ZIPReader.new()
@@ -106,20 +115,21 @@ static func import_world(path: String, palette: Array) -> Dictionary:
 		return {"ok": false, "errors": ["no European team files in %s" % path]}
 	var lists := []
 	var count := 0
-	for c in EUROPE + ["EUROPE"]:
+	for c in EUROPE + NATIONS.keys():
 		if not texts.has(c):
 			continue
 		var d = JSON.parse_string(texts[c])
 		if not d is Dictionary or not d.has("teams"):
 			continue
-		var country: String = COUNTRY_NAMES.get(c, String(d.get("country_name", c)).replace("_", " ").capitalize()) if c != "EUROPE" else "European Nations"
+		var nations := NATIONS.has(c)
+		var country: String = NATIONS[c] if nations else COUNTRY_NAMES.get(c, String(d.get("country_name", c)).replace("_", " ").capitalize())
 		var by_league := {}
 		for entry in d.teams:
-			var lg := int(entry.team.get("league", 0)) if c != "EUROPE" else 0
+			var lg := int(entry.team.get("league", 0)) if not nations else 0
 			if not by_league.has(lg):
 				by_league[lg] = []
 			var sq := convert_entry(entry, palette)
-			if c == "EUROPE" and NATION_NAMES.has(String(entry.team.team_name)):
+			if nations and NATION_NAMES.has(String(entry.team.team_name)):
 				sq.name = NATION_NAMES[String(entry.team.team_name)]
 			by_league[lg].append(sq)
 		var leagues := by_league.keys()

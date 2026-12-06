@@ -344,6 +344,9 @@ func _ready() -> void:
 			if bool(rule.away_goals):
 				flow.away_side = 0 if sw else 1
 				flow.carried_away = [int(rule.carried_away[1]), int(rule.carried_away[0])] if sw else [int(rule.carried_away[0]), int(rule.carried_away[1])]
+	if OriginalAssets.intl_match >= 0:  # International: knockout matches go to extra time then penalties
+		var tour := Tournament.load_from()
+		flow.extra = 2 if tour and OriginalAssets.intl_match < tour.fixtures.size() and tour.is_knockout(OriginalAssets.intl_match) else 0
 	if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the tie's rule (C26Career.match_extra)
 		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
 		flow.extra = int(setup.extra)
@@ -443,6 +446,10 @@ func _open_break_screen() -> void:
 			OriginalAssets.cup_match = []
 			_leave("cup_table")
 			return
+		if OriginalAssets.intl_match >= 0:  # left early: the tournament match stays to play
+			OriginalAssets.intl_match = -1
+			_leave("intl_table")
+			return
 		if not OriginalAssets.c26_match.is_empty():  # left early: the career match stays to play
 			OriginalAssets.c26_match = {}
 			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
@@ -472,6 +479,23 @@ func _overlay_backdrop() -> Color:
 
 ## Full time: a league or career match's score goes where it belongs; the screen to go back to.
 func _record_result() -> String:
+	if OriginalAssets.intl_match >= 0:
+		var i := OriginalAssets.intl_match
+		OriginalAssets.intl_match = -1
+		var tour := Tournament.load_from()
+		if tour and i < tour.fixtures.size():
+			var pens := [0, 0]
+			for g in flow.goals:
+				if bool(g.get("shootout", false)):
+					pens[int(g.side)] += 1
+			var goals := [int(flow.score[0]) - pens[0], int(flow.score[1]) - pens[1]]
+			var sw := OriginalAssets.intl_swapped
+			var p := []
+			if pens[0] + pens[1] > 0:
+				p = [pens[1], pens[0]] if sw else pens
+			tour.record(i, goals[1] if sw else goals[0], goals[0] if sw else goals[1], flow.half >= 3, p, MatchDetails.from_flow(flow, sw))
+			tour.save()
+		return "intl_table"
 	if not OriginalAssets.cup_match.is_empty():
 		var at: Array = OriginalAssets.cup_match
 		OriginalAssets.cup_match = []

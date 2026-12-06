@@ -26,9 +26,11 @@ static func countries(files: Array) -> Array:
 			division = title.get_slice(" 20", 0)          # "Premier League 2026/27" -> "Premier League"
 		else:
 			var base := _without_part(title)              # "Spain 2 (1/2)" -> "Spain 2"
-			if base == "European Nations":
+			if base.ends_with(" Nations"):
 				country = "National Teams"
-				division = "Europe"
+				division = {"European Nations": "Europe", "African Nations": "Africa", "Asian Nations": "Asia",
+					"North American Nations": "North and Central America", "South American Nations": "South America",
+					"Oceania Nations": "Oceania"}.get(base, base)
 			else:
 				var last := base.get_slice(" ", base.get_slice_count(" ") - 1)
 				if last.is_valid_int():

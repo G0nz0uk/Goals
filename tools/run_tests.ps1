@@ -83,6 +83,11 @@ if ($pack -match 'SCRIPT ERROR' -or $pack -notmatch 'PACK: \d+ checks, 0 failure
 # matched, missing players moved with their team-mates, ratings from the skills.
 $pfile = & $Godot --headless --path $game --quit-after 900000 --script res://tests/playerfile_probe.gd 2>&1 | Out-String
 if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 0 failures') { Write-Output "FAIL player file:`n$pfile"; $code = 1 } else { Write-Output 'player file: import, matching, team-mates, ratings OK' }
+# International (tests/intl_probe.gd): a World Cup and a European Championship played through,
+# the human nation put in, groups, the knockout draw, saving.
+$intl = & $Godot --headless --path $game --quit-after 900000 --script res://tests/intl_probe.gd 2>&1 | Out-String
+if ($intl -match 'SCRIPT ERROR' -or $intl -notmatch 'INTL PROBE: \d+ checks, 0 failures') { Write-Output "FAIL international:`n$intl"; $code = 1 }
+else { Write-Output 'international: World Cup and Euros to a champion, groups, knockouts, saving OK' }
 # The Cup (tests/cup_probe.gd): every number of rounds and rule to a winner, legs, away goals,
 # replays, penalties, saving.
 $cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String

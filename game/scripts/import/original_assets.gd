@@ -50,6 +50,10 @@ static var cup_swapped := false
 ## whether the club is its away side (the club is always side 0). {} when not one.
 static var c26_match := {}
 static var c26_swapped := false
+## v2 International (tournament.gd): the fixture in play (-1 when not one), and whether the human
+## team is its away side (the human is always side 0).
+static var intl_match := -1
+static var intl_swapped := false
 ## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
 static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
 

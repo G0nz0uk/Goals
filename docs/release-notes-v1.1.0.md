@@ -12,6 +12,10 @@ A Godot port of Goal! (Amiga, 1993) with v2's own additions. It needs your own G
 
 ## New since 1.0.0
 
+- International: the World Cup (48 nations, 12 groups, round of 32 to the final) and the
+  European Championship (24 nations, 6 groups, round of 16). Choose your nation, play your
+  matches, quick results for the rest; group tables, knockout rounds, scorers, cards and STATS.
+  Every continent's national teams are now in the game (Brazil, Argentina, Morocco, Japan ...).
 - League and Cup: every result shows its scorers with their minutes, the yellow and red cards
   and the man of the match, for computer v computer matches too. A new STATS page lists all
   results, the top scorers, yellow cards, red cards and man of the match awards.
@@ -32,7 +36,8 @@ A Godot port of Goal! (Amiga, 1993) with v2's own additions. It needs your own G
 
 - Not yet tested on real Steam Deck hardware (checked on Windows at the Deck's 1280x800 with
   the Deck flag set).
-- No World Cup or European Championship yet: coming next.
+- The World Cup's six play-off places, the Euros' field, the draw and the knockout bracket are
+  v2's choices, not FIFA's or UEFA's exact rules.
 - Scorers and cards of quick results are made up from the team files (the original's quick
   result doesn't give any).
 
