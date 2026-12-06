@@ -241,18 +241,39 @@ func _draw_stats_modern() -> void:
 		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p)),
 		C26Market.wage_text(PlayerRating.value_of(p))]
 	ModernStyle.text(self, Rect2(x, y + 36 * u, w, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)
-	var rh := (card.size.y - 110 * u) / 8.0
+	var rh := (card.size.y - 140 * u) / 8.0
+	# v2 (owner, 6 Dec): each bar coloured from red (weak) to green (strong), and the player's two
+	# best and two worst skills named underneath. An outfield player's keeping doesn't count.
+	var keeper := p.position == 0
+	var ranked := []
 	for i in 8:
 		var ry := y + 76 * u + i * rh
 		var skill: int = ST_SKILLS[i]
 		var value := int(p.skills[skill]) if p.skills.size() == 8 else 0
-		ModernStyle.text(self, Rect2(x, ry, 180 * u, rh - 6 * u), _t("EditPlayer", 5 + i, SKILL_NAMES[i]).capitalize(), 18 * u, ModernStyle.TEXT, 0)
+		var skill_name := _t("EditPlayer", 5 + i, SKILL_NAMES[i]).capitalize()
+		if keeper or i != 4:
+			ranked.append([value, SKILL_NAMES[i]])
+		var colour := ModernStyle.skill_colour(value) if keeper or i != 4 else ModernStyle.DIM
+		ModernStyle.text(self, Rect2(x, ry, 180 * u, rh - 6 * u), skill_name, 18 * u, ModernStyle.TEXT if keeper or i != 4 else ModernStyle.DIM, 0)
 		var bar := Rect2(x + 190 * u, ry + rh * 0.3, w - 270 * u, rh * 0.3)
 		ModernStyle.box(self, bar, Color(1, 1, 1, 0.08), bar.size.y / 2.0)
 		var f := clampf(float(value) / TeamFile.SKILL_MAX, 0.0, 1.0)
 		if f > 0.0:
-			ModernStyle.box(self, Rect2(bar.position, Vector2(maxf(bar.size.x * f, bar.size.y), bar.size.y)), ModernStyle.ACCENT, bar.size.y / 2.0)
-		ModernStyle.text(self, Rect2(bar.end.x + 10 * u, ry, 60 * u, rh - 6 * u), str(value), 18 * u, ModernStyle.TEXT, 2)
+			ModernStyle.box(self, Rect2(bar.position, Vector2(maxf(bar.size.x * f, bar.size.y), bar.size.y)), colour, bar.size.y / 2.0)
+		ModernStyle.text(self, Rect2(bar.end.x + 10 * u, ry, 60 * u, rh - 6 * u), str(value), 18 * u, colour, 2)
+	ranked.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	if ranked.size() >= 4:
+		var by := y + 76 * u + 8 * rh + 4 * u
+		var half := w / 2.0
+		# Strengths: the best two that are at least good (green); weaknesses: the worst two below that.
+		var good := int(ModernStyle.SKILL_COLOURS[1][0])
+		var best := ranked.slice(0, 2).filter(func(e): return int(e[0]) >= good).map(func(e): return e[1])
+		var worst := ranked.slice(-2).filter(func(e): return int(e[0]) < good).map(func(e): return e[1])
+		worst.reverse()
+		ModernStyle.text(self, Rect2(x, by, half - 10 * u, 24 * u), ("Strengths: " + ", ".join(best)) if not best.is_empty() else "No real strengths",
+			17 * u, ModernStyle.skill_colour(200), 0)
+		ModernStyle.text(self, Rect2(x + half, by, half, 24 * u), ("Weaknesses: " + ", ".join(worst)) if not worst.is_empty() else "No real weaknesses",
+			17 * u, ModernStyle.skill_colour(0) if not worst.is_empty() else ModernStyle.skill_colour(200), 2)
 	ModernStyle.button(self, _rects.done, _t("EditPlayer", 1, "DONE"), u, _on("done"), true)
 
 

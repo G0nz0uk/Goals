@@ -231,6 +231,12 @@ static func from_dict(d: Dictionary) -> League:
 		if f.has("details"):
 			x.details = _ints(f.details)
 		l.fixtures.append(x)
+	# A league saved before v2 kept match details (before 6 Dec): made up as a quick result's.
+	for i in l.fixtures.size():
+		var fx: Dictionary = l.fixtures[i]
+		if fx.played and not fx.has("details"):
+			fx.details = MatchDetails.made_up(String(l.teams[fx.home].spec), String(l.teams[fx.away].spec), int(fx.home_goals), int(fx.away_goals), [], i)
+			MatchDetails.tally(l.stats, fx.details, l.team_name(fx.home), l.team_name(fx.away))
 	return l
 
 

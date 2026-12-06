@@ -2784,6 +2784,31 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - --shot-wait=N (frames before a screenshot), --still (no movement). Presentation only; full
   suite passing.
 
+## 6 December 2026 (late night): result cards, coloured skills, stats tabs
+
+- Owner: results should look like a results page, not one long line of text. Modern style:
+  every result in the Cup rounds, the International knockout view and the competitions' RESULTS
+  page is now a card. It shows the teams and the score either side of a bar, then FT, AET or
+  the penalties in the middle with each side's scorers under its name, then the bookings (a
+  small yellow or red card and the minute) and the man of the match. Unplayed matches are one
+  line ("Hull City v Liverpool"). The RESULTS page has a heading for each round. The
+  original-style screens are unchanged. (MatchDetails.card_rows; ModernList._draw_card_row.)
+- The footer lines read "Goals Kane 24' 67'  ·  Yellow Rice 33'  ·  MOTM Kane" now, with no
+  leading dash. The Cup and the knockout view don't repeat the last match's details in the
+  footer, because the cards show them.
+- STATS tabs: the view on show is in orange and the rest are plain, and the pad's highlight
+  starts on it. The players' tables have columns (position, player, club, number). A League or
+  Cup saved before details were kept had empty tables, so the tabs showed nothing. Their played
+  matches now get made-up details on loading, as quick results do, and the tables are counted
+  from them.
+- Player statistics: each skill bar and number is coloured from red (weak) through amber and
+  light green to green (strong). The bands are v2's own: 160+ green, 125+ light green, 90+
+  amber, under 90 red. Underneath it names the player's strengths (the best two, if 125+) and
+  weaknesses (the worst two under 125). An outfield player's keeping is greyed out and doesn't
+  count.
+- cup_probe: old saves get details, result card rows. Screenshot options --stats-of= and
+  --stats-view= work on the real League and Cup.
+
 ## Next (for 7 December)
 
 - andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time

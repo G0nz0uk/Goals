@@ -90,18 +90,57 @@ static func _poisson(mean: float, r: RandomNumberGenerator) -> int:
 	return k
 
 
-## "  Kane(24, 67)  -  Watkins(12)   Cards: Rice 33, Konsa 70 (red)   MOTM Kane". "" if empty.
+## One line (for footers): "Goals Kane 24' 67', Watkins 12'  ·  Yellow Rice 33'  ·  Red Konsa 70'
+## ·  MOTM Kane". "" if empty.
 static func line(d: Dictionary) -> String:
 	if d.is_empty():
 		return ""
-	var t := C26View.details_line({"goals": d.get("goals", []), "motm": []})
-	var cards: Array = d.get("cards", [])
-	if not cards.is_empty():
-		t += "   CARDS " + ", ".join(cards.map(func(c): return "%s %d%s" % [C26View.scorer_name(String(c[1])), int(c[2]), " (RED)" if bool(c[3]) else ""]))
+	var parts := []
+	var goals := ", ".join([0, 1].map(func(s): return side_goals(d, s)).filter(func(t): return t != ""))
+	if goals != "":
+		parts.append("Goals " + goals)
+	for red in [false, true]:
+		var cs: Array = (d.get("cards", []) as Array).filter(func(c): return bool(c[3]) == red)
+		if not cs.is_empty():
+			parts.append(("Red " if red else "Yellow ") + ", ".join(cs.map(func(c): return "%s %d'" % [C26View.scorer_name(String(c[1])), int(c[2])])))
 	var motm: Array = d.get("motm", [])
 	if not motm.is_empty():
-		t += "   MOTM " + C26View.scorer_name(String(motm[1]))
-	return t.strip_edges()
+		parts.append("MOTM " + C26View.scorer_name(String(motm[1])))
+	return "  ·  ".join(parts)
+
+
+## One side's scorers as the result cards show them: "Kane 24' 67'  Watkins 12' (og)".
+static func side_goals(d: Dictionary, side: int) -> String:
+	var order := []
+	var times := {}
+	for g in d.get("goals", []):
+		if int(g[0]) != side:
+			continue
+		var key := C26View.scorer_name(String(g[1]))
+		if not times.has(key):
+			order.append(key)
+			times[key] = []
+		times[key].append(C26View.minute_text(int(g[2]), int(g[3])) + "'" + (" og" if bool(g[4]) else ""))
+	return "  ".join(order.map(func(k): return "%s %s" % [k, ", ".join(times[k])]))
+
+
+## A result as a card of list rows (the modern list draws them; owner, 6 Dec: "show scores
+## better", like a results page): the teams and the score, then the time note (FT, AET, PENS)
+## with each side's scorers under its name, then the cards and the man of the match. An
+## unplayed match is just its first row ("ARSENAL V CHELSEA"). Each row also has "text", for
+## screens that don't draw cards.
+static func card_rows(home: String, away: String, hg: int, ag: int, played: bool, note: String, d: Dictionary, mine := false) -> Array:
+	var m := {"home": home, "away": away, "hg": hg, "ag": ag, "played": played, "note": note, "details": d}
+	var out := [{"card": "score", "m": m, "mine": mine,
+		"text": ("%s %d  %s %d  %s" % [home, hg, away, ag, note]) if played else "%s V %s" % [home, away]}]
+	if played:
+		out.append({"card": "goals", "m": m, "mine": mine, "text": "    " + line({"goals": d.get("goals", [])}), "small": true})
+		if not (d.get("cards", []) as Array).is_empty() or not (d.get("motm", []) as Array).is_empty():
+			out.append({"card": "cards", "m": m, "mine": mine, "small": true,
+				"text": "    " + line({"cards": d.get("cards", []), "motm": d.get("motm", [])})})
+	out[0].first = true
+	out[-1].last = true
+	return out
 
 
 ## Adds a match to a competition's tables (stats: {scorers, yellow, red}, keys "name|team").

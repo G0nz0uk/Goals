@@ -323,7 +323,21 @@ static func from_dict(d: Dictionary) -> Cup:
 					ms[-1].details = League._ints(m.details)
 			ties.append({"a": int(t.a), "b": int(t.b), "matches": ms, "winner": int(t.winner), "how": String(t.how)})
 		c.rounds.append({"name": String(r.name), "ties": ties})
+	c._fill_details()
 	return c
+
+
+## A cup saved before v2 kept match details (before 6 Dec): its played matches get made-up
+## details as a quick result's are, and the players' tables are counted from them.
+func _fill_details() -> void:
+	for r in rounds.size():
+		for t in rounds[r].ties.size():
+			var ms: Array = rounds[r].ties[t].matches
+			for k in ms.size():
+				var m: Dictionary = ms[k]
+				if m.played and not m.has("details"):
+					m.details = MatchDetails.made_up(String(teams[m.home].spec), String(teams[m.away].spec), int(m.hg), int(m.ag), [], hash([r, t, k]) + draw_seed)
+					MatchDetails.tally(stats, m.details, team_name(m.home), team_name(m.away))
 
 
 func save(path := "") -> bool:

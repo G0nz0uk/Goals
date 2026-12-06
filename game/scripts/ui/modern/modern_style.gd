@@ -118,6 +118,33 @@ static func box(ci: CanvasItem, r: Rect2, fill: Color, radius: float, edge := Co
 	sb.draw(ci.get_canvas_item(), r)
 
 
+## Part of a box spread over several list rows (a result card): only the top corners rounded on
+## its first row, only the bottom ones on its last.
+static func box_part(ci: CanvasItem, r: Rect2, fill: Color, radius: float, top: bool, bottom: bool) -> void:
+	var key := "part|%s|%d|%s|%s" % [fill.to_html(), int(radius), top, bottom]
+	var sb: StyleBoxFlat = _boxes.get(key)
+	if sb == null:
+		sb = StyleBoxFlat.new()
+		sb.bg_color = fill
+		sb.anti_aliasing = true
+		sb.corner_radius_top_left = int(radius) if top else 0
+		sb.corner_radius_top_right = int(radius) if top else 0
+		sb.corner_radius_bottom_left = int(radius) if bottom else 0
+		sb.corner_radius_bottom_right = int(radius) if bottom else 0
+		_boxes[key] = sb
+	sb.draw(ci.get_canvas_item(), r)
+
+
+## v2 (owner, 6 Dec: "colour these better showing weaks and strengths"): a skill's colour, from
+## red (weak) through amber to green (strong). v2's own bands, out of TeamFile.SKILL_MAX (200).
+const SKILL_COLOURS := [[160, Color8(0x3f, 0xbf, 0x6f)], [125, Color8(0x9c, 0xc8, 0x3e)], [90, Color8(0xf2, 0xa5, 0x31)], [0, Color8(0xe0, 0x4f, 0x4f)]]
+static func skill_colour(value: int) -> Color:
+	for band in SKILL_COLOURS:
+		if value >= int(band[0]):
+			return band[1]
+	return SKILL_COLOURS[-1][1]
+
+
 ## Text in a box: align 0 left, 1 centre, 2 right; vertically centred; shrunk to fit the width.
 static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT, align := 0) -> void:
 	var f := font()

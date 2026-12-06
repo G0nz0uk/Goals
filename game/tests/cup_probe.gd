@@ -165,6 +165,26 @@ func _init() -> void:
 	check(total > 0 and lgoals == total, "the league's top scorers add up to its goals (%d of %d)" % [lgoals, total])
 	check(cards > 0 and not MatchDetails.leaders(lg.stats, "yellow").is_empty(), "the league's cards (%d)" % cards)
 	check(MatchDetails.line(lg.last_details).contains("MOTM"), "the last result's line: %s" % MatchDetails.line(lg.last_details))
+	# A league or cup saved before details were kept (before 6 Dec) gets them made up on loading.
+	var old_lg := lg.to_dict()
+	old_lg.erase("stats")
+	for of in old_lg.fixtures:
+		of.erase("details")
+	var back_lg := League.from_dict(JSON.parse_string(JSON.stringify(old_lg)))
+	var back_goals := 0
+	for be in MatchDetails.leaders(back_lg.stats, "scorers", 999):
+		back_goals += int(be.n)
+	check(back_goals == total and back_lg.fixtures.all(func(bf): return bf.has("details")), "an old league's details are made up on loading (%d goals)" % back_goals)
+	var old_cup := dc.to_dict()
+	old_cup.erase("stats")
+	for orr in old_cup.rounds:
+		for ot in orr.ties:
+			for om in ot.matches:
+				om.erase("details")
+	var back_cup := Cup.from_dict(JSON.parse_string(JSON.stringify(old_cup)))
+	check(not MatchDetails.leaders(back_cup.stats, "scorers").is_empty(), "an old cup's top scorers are made up on loading")
+	var rows := MatchDetails.card_rows("ARSENAL", "CHELSEA", 2, 1, true, "FT", lg.last_details)
+	check(rows.size() >= 2 and rows[0].first and rows[-1].last and String(rows[0].card) == "score", "a result card's rows")
 	lg.restart()
 	check(lg.stats.is_empty() and lg.last_details.is_empty(), "a restarted league's tables are cleared")
 	print("CUP PROBE: %d checks, %d failures" % [checks, failures])

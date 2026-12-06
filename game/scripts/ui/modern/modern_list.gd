@@ -24,6 +24,7 @@ var selectable := false
 var footer: Array = []
 var buttons: Array = []
 var top_buttons: Array = []
+var picked := ""            # v2: the top button of the view on show (drawn in the accent; the rest plain)
 var scroll := 0
 
 var _hover_button := -1
@@ -48,6 +49,9 @@ func _ready() -> void:
 	grab_focus.call_deferred()
 	if selectable:
 		_focus_row = _next_choosable(-1, 1)
+	for i in top_buttons.size():
+		if top_buttons[i][0] == picked:
+			_focus_button = i
 	queue_redraw()
 
 
@@ -88,6 +92,8 @@ func _draw() -> void:
 	_layout()
 	if _want_row >= 0 and size.y > 0:
 		scroll = clampi(_want_row - 2, 0, maxi(rows.size() - visible_rows(), 0))
+		while scroll > 0 and rows[scroll].has("card") and not rows[scroll].get("first", false):
+			scroll -= 1   # a result card's top, not its middle
 		_want_row = -1
 	ModernStyle.page(self, size)
 	# Title bar.
@@ -110,6 +116,9 @@ func _draw() -> void:
 		# v2 animation: the rows ripple in from the left as the page opens.
 		draw_set_transform(Vector2((1.0 - ModernStyle.enter(i, _born)) * -28 * _u, 0))
 		var heading: bool = row.get("heading", false)
+		if row.has("card"):
+			_draw_card_row(row, r)
+			continue
 		if heading:
 			ModernStyle.box(self, r, ModernStyle.HEADING, 6 * _u)
 		elif row.get("mine", false):
@@ -125,6 +134,13 @@ func _draw() -> void:
 					draw_rect(Rect2(r.position.x, r.position.y + 5 * _u, 4 * _u, r.size.y - 10 * _u), ModernStyle.ZONES[row.zone])
 				var bold := c == 8
 				ModernStyle.text(self, cell, _nice(str(row.cells[c]), false) if c == 1 else str(row.cells[c]), (19 if bold else 18) * _u, ModernStyle.TEXT if c == 1 or bold else ModernStyle.DIM if c == 0 else ModernStyle.TEXT, 0 if c == 1 else 1)
+		elif row.has("rank"):  # a players' table: position, name, team, number
+			var rk: Array = row.rank
+			var inn := r.grow_individual(-12 * _u, 0, -12 * _u, 0)
+			ModernStyle.text(self, Rect2(inn.position.x, inn.position.y, 40 * _u, inn.size.y), str(rk[0]), 17 * _u, ModernStyle.DIM, 2)
+			ModernStyle.text(self, Rect2(inn.position.x + 60 * _u, inn.position.y, inn.size.x * 0.45, inn.size.y), String(rk[1]), 18 * _u, ModernStyle.TEXT, 0)
+			ModernStyle.text(self, Rect2(inn.position.x + 70 * _u + inn.size.x * 0.45, inn.position.y, inn.size.x * 0.4, inn.size.y), String(rk[2]), 17 * _u, ModernStyle.DIM, 0)
+			ModernStyle.text(self, Rect2(inn.end.x - 70 * _u, inn.position.y, 70 * _u, inn.size.y), str(rk[3]), 20 * _u, ModernStyle.ACCENT, 2)
 		elif row.get("small", false):  # a detail under the row above (a result's scorers)
 			ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), String(row.text), 15 * _u, ModernStyle.DIM, 0)
 		else:
@@ -145,7 +161,7 @@ func _draw() -> void:
 		var f: Array = _faces[i]
 		var lit := i == _hover_button or (has_focus() and i == _focus_button and _focus_row < 0)
 		draw_set_transform(Vector2(0, (1.0 - ModernStyle.enter(i + 4, _born)) * 24 * _u))
-		ModernStyle.button(self, f[1], _nice(String(f[2]), true), _u, lit, f[3])
+		ModernStyle.button(self, f[1], _nice(String(f[2]), true), _u, lit, f[3] and (picked == "" or f[0] == picked))
 		draw_set_transform(Vector2.ZERO)
 		if lit:
 			glow_to = f[1]
@@ -153,6 +169,71 @@ func _draw() -> void:
 	if glow_to.size != Vector2.ZERO and ModernStyle.animated():
 		_glow = ModernStyle.glide(_glow, glow_to)
 		ModernStyle.box(self, _glow.grow(4 * _u), Color(0, 0, 0, 0), 11 * _u, Color(ModernStyle.ACCENT, 0.5), 2 * _u)
+
+
+## v2 (owner, 6 Dec: "show scores better", like a results page): one row of a result card
+## (MatchDetails.card_rows). "score": home name, the score either side of a bar, away name;
+## "goals": the time note (FT, AET ...) in the middle and each side's scorers under its name;
+## "cards": each side's bookings (a yellow or red card and the minute), the man of the match in
+## the middle.
+func _draw_card_row(row: Dictionary, r: Rect2) -> void:
+	var m: Dictionary = row.m
+	var first: bool = row.get("first", false)
+	var last: bool = row.get("last", false)
+	var bg := r
+	bg.size.y = _row_h - (3 * _u if last else 0.0)
+	ModernStyle.box_part(self, bg, ModernStyle.MINE if row.get("mine", false) else Color(1, 1, 1, 0.05), 8 * _u, first, last)
+	var cx := r.get_center().x
+	var mid := 74 * _u      # half the middle column
+	var y := r.position.y
+	var h := _row_h - 3 * _u
+	var d: Dictionary = m.details
+	match String(row.card):
+		"score":
+			var big := 20 * _u
+			ModernStyle.text(self, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 16 * _u, h), C26Teams.nice_name(String(m.home)), big, ModernStyle.TEXT, 2)
+			ModernStyle.text(self, Rect2(cx + mid, y, r.end.x - cx - mid - 16 * _u, h), C26Teams.nice_name(String(m.away)), big, ModernStyle.TEXT, 0)
+			if bool(m.played):
+				ModernStyle.text(self, Rect2(cx - mid + 8 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.hg), 28 * _u, ModernStyle.TEXT, 2)
+				draw_rect(Rect2(cx - 1 * _u, y + 6 * _u, 2 * _u, h - 10 * _u), ModernStyle.DIM)
+				ModernStyle.text(self, Rect2(cx + 10 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.ag), 28 * _u, ModernStyle.TEXT, 0)
+			else:
+				ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), "v", 18 * _u, ModernStyle.DIM, 1)
+		"goals":
+			ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), String(m.note), 15 * _u, ModernStyle.ACCENT, 1)
+			ModernStyle.text(self, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 24 * _u, h), MatchDetails.side_goals(d, 0), 16 * _u, ModernStyle.TEXT, 2)
+			ModernStyle.text(self, Rect2(cx + mid + 8 * _u, y, r.end.x - cx - mid - 24 * _u, h), MatchDetails.side_goals(d, 1), 16 * _u, ModernStyle.TEXT, 0)
+		"cards":
+			var motm: Array = d.get("motm", [])
+			if not motm.is_empty():
+				ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), "MOTM " + C26View.scorer_name(String(motm[1])), 14 * _u, ModernStyle.DIM, 1)
+			for side in 2:
+				var items := (d.get("cards", []) as Array).filter(func(c): return int(c[0]) == side)
+				_draw_bookings(items, side, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 24 * _u, h) if side == 0
+					else Rect2(cx + mid + 8 * _u, y, r.end.x - cx - mid - 24 * _u, h))
+
+
+## A side's bookings in a row: a small yellow or red card, then "Rice 33'"; the home side's
+## against the right edge of its half, the away side's from the left of its own.
+func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
+	var f := ModernStyle.font()
+	var px := int(15 * _u)
+	var pieces := []
+	var total := 0.0
+	for c in items:
+		var t := "%s %d'" % [C26View.scorer_name(String(c[1])), int(c[2])]
+		var w := 10 * _u + 6 * _u + f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		pieces.append([t, bool(c[3]), w])
+		total += w + 16 * _u
+	total = maxf(total - 16 * _u, 0.0)
+	var x := maxf(area.end.x - total, area.position.x) if side == 0 else area.position.x
+	for pc in pieces:
+		if x + float(pc[2]) > area.end.x + 1 or x < area.position.x - 1:
+			break   # no room for more
+		var card := Rect2(x, area.get_center().y - 7 * _u, 10 * _u, 14 * _u)
+		ModernStyle.box(self, card, Color8(0xe0, 0x3c, 0x3c) if pc[1] else Color8(0xf5, 0xd0, 0x2a), 2 * _u)
+		ModernStyle.text(self, Rect2(x + 16 * _u, area.position.y, float(pc[2]) - 16 * _u + 2 * _u, area.size.y), String(pc[0]), 15 * _u, ModernStyle.DIM, 0)
+		x += float(pc[2]) + 16 * _u
 
 
 ## Words as the modern style shows them: headings and buttons in capitals, other rows in

@@ -659,6 +659,22 @@ func _cup_design_screen() -> Control:
 
 
 var _cup_round := -1   # the round shown (-1: the latest)
+
+
+## A cup round as result cards (modern style): each match of each tie, then how a tie of more
+## than one match was decided.
+func _cup_round_cards(c: Cup, r: int) -> Array:
+	var out := []
+	if c.rounds.is_empty():
+		return out
+	for t in c.rounds[r].ties:
+		var mine := bool(c.teams[t.a].human) or bool(c.teams[t.b].human)
+		for m in t.matches:
+			out.append_array(MatchDetails.card_rows(c.team_name(m.home), c.team_name(m.away), int(m.hg), int(m.ag), bool(m.played),
+				_time_note(bool(m.et), m.pens, String(m.kind)), m.get("details", {}), mine))
+		if t.matches.size() > 1 and String(t.how) != "":
+			out.append({"text": ("%s %s" % [c.team_name(t.winner), String(t.how)]) if int(t.winner) >= 0 else String(t.how), "small": true, "mine": mine})
+	return out
 var _cup_note := ""
 
 ## The cup: a round's ties and results, the next match; PLAY (a human team's match, else a
@@ -675,7 +691,7 @@ func _cup_table() -> Control:
 		return list
 	var shown := c.rounds.size() - 1 if _cup_round < 0 else clampi(_cup_round, 0, c.rounds.size() - 1)
 	list.title = "%s: %s" % [String(c.name), String(c.rounds[shown].name)]
-	list.rows = c.round_rows(shown)
+	list.rows = _cup_round_cards(c, shown) if _modern() else c.round_rows(shown)
 	var at := c.next_match()
 	var w := c.winner()
 	var next_text := ""
@@ -685,8 +701,9 @@ func _cup_table() -> Control:
 		var m := c.match_at(at)
 		next_text = "NEXT: %s V %s (%s)" % [c.team_name(m.home), c.team_name(m.away),
 			{"match": "ONE MATCH", "leg1": "1ST LEG", "leg2": "2ND LEG"}.get(String(m.kind), "REPLAY")]
-	list.footer = [next_text, _cup_note if _cup_note != "" else (("LAST: " + c.last_result) if c.last_result != "" else ""),
-		MatchDetails.line(c.last_details).to_upper() if not c.last_details.is_empty() else ""]
+	list.footer = [next_text, _cup_note if _cup_note != "" else (("LAST: " + c.last_result) if c.last_result != "" else "")]
+	if not _modern() and not c.last_details.is_empty():   # the modern cards show it in the list
+		list.footer.append(MatchDetails.line(c.last_details).to_upper())
 	_cup_note = ""
 	if not at.is_empty():
 		list.top_buttons = [["play", "PLAY" if c.human_in(at) else "PLAY (QUICK)"], ["skip", "SKIP"]]
@@ -741,20 +758,20 @@ const _COMP_VIEWS := [["results", "RESULTS"], ["scorers", "SCORERS"], ["yellow",
 
 ## Every played match with its scorers and minutes, cards and man of the match, newest first.
 func _comp_results(comp) -> Array:
-	var games := []   # [home name, hg, away name, ag, extra, details, human]
+	var games := []   # [home name, hg, away name, ag, extra, details, human, stage, note]
 	if comp is Tournament:
 		for i in comp.fixtures.size():
 			var tf: Dictionary = comp.fixtures[i]
 			if tf.played:
 				var extra: String = (" AET" if bool(tf.et) else "") + ((" (PENS %d-%d)" % [int(tf.pens[0]), int(tf.pens[1])]) if (tf.pens as Array).size() == 2 else "")
 				games.append([comp.team_name(tf.home), int(tf.hg), comp.team_name(tf.away), int(tf.ag), "  %s%s" % [comp.stage_name(i), extra],
-					tf.get("details", {}), comp.human_in(i)])
+					tf.get("details", {}), comp.human_in(i), comp.stage_name(i), _time_note(bool(tf.et), tf.pens)])
 	elif comp is League:
 		for i in comp.fixtures.size():
 			var f: Dictionary = comp.fixtures[i]
 			if f.played:
 				games.append([comp.team_name(f.home), int(f.home_goals), comp.team_name(f.away), int(f.away_goals), "",
-					f.get("details", {}), comp.human_in(i)])
+					f.get("details", {}), comp.human_in(i), "", "FT"])
 	else:
 		for r in comp.rounds:
 			for t in r.ties:
@@ -762,9 +779,18 @@ func _comp_results(comp) -> Array:
 					if m.played:
 						var extra: String = (" AET" if bool(m.et) else "") + ((" (PENS %d-%d)" % [int(m.pens[0]), int(m.pens[1])]) if (m.pens as Array).size() == 2 else "")
 						games.append([comp.team_name(m.home), int(m.hg), comp.team_name(m.away), int(m.ag), "  %s%s" % [String(r.name), extra],
-							m.get("details", {}), bool(comp.teams[m.home].human) or bool(comp.teams[m.away].human)])
+							m.get("details", {}), bool(comp.teams[m.home].human) or bool(comp.teams[m.away].human), String(r.name),
+							_time_note(bool(m.et), m.pens, String(m.kind))])
 	games.reverse()
 	var rows := []
+	if _modern():
+		var stage := "-"
+		for g in games:
+			if String(g[7]) != stage and String(g[7]) != "":
+				stage = String(g[7])
+				rows.append({"text": stage.to_upper(), "heading": true})
+			rows.append_array(MatchDetails.card_rows(String(g[0]), String(g[2]), g[1], g[3], true, String(g[8]), g[5], g[6]))
+		return rows
 	for g in games:
 		rows.append({"text": "%s %d  %s %d%s" % [String(g[0]).to_upper(), g[1], String(g[2]).to_upper(), g[3], g[4]], "mine": g[6]})
 		var d := MatchDetails.line(g[5])
@@ -773,9 +799,23 @@ func _comp_results(comp) -> Array:
 	return rows
 
 
+## A result card's note under the score: "FT", "AET", "AET  ·  Pens 3-4", "1st leg  ·  FT" ...
+func _time_note(et: bool, pens: Array, kind := "") -> String:
+	var t := "AET" if et else "FT"
+	if pens.size() == 2:
+		t += "  ·  Pens %d-%d" % [int(pens[0]), int(pens[1])]
+	var leg: String = {"leg1": "1st leg", "leg2": "2nd leg"}.get(kind, "Replay" if kind.begins_with("replay") else "")
+	return (leg + "  ·  " + t) if leg != "" else t
+
+
 ## RESULTS (every match's scorers, minutes, cards, man of the match), then the players' tables:
 ## top scorers, yellow cards, red cards, man of the match awards.
 func _comp_stats() -> Control:
+	for a in OS.get_cmdline_user_args():   # screenshots
+		if a.begins_with("--stats-of="):
+			_comp_stats_of = a.substr(11)
+		elif a.begins_with("--stats-view="):
+			_comp_stats_view = int(a.substr(13))
 	var comp = League.load_from() if _comp_stats_of == "league" else (Tournament.load_from() if _comp_stats_of == "intl" else Cup.load_from())
 	if "--league-demo" in OS.get_cmdline_user_args():  # screenshots: a league in memory only
 		var demo := League.new()
@@ -788,9 +828,6 @@ func _comp_stats() -> Control:
 			var q: Vector2i = demo.quick_result(k, rr)
 			demo.record(k, q.x, q.y)
 		comp = demo
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--stats-view="):
-				_comp_stats_view = int(a.substr(13))
 	var list = _c26_list()
 	var back: String = {"league": "league_table", "intl": "intl_table"}.get(_comp_stats_of, "cup_table")
 	if comp == null:
@@ -807,11 +844,13 @@ func _comp_stats() -> Control:
 		var i := 0
 		for e in MatchDetails.leaders(comp.stats, view[0], 50):
 			i += 1
-			list.rows.append({"text": "%2d  %s  (%s)  %d" % [i, C26View.scorer_name(e.name).to_upper(), String(e.team).to_upper(), e.n]})
+			list.rows.append({"text": "%2d  %s  (%s)  %d" % [i, C26View.scorer_name(e.name).to_upper(), String(e.team).to_upper(), e.n],
+				"rank": [i, C26Teams.nice_name(String(e.name)), C26Teams.nice_name(String(e.team)), e.n]})
 	if list.rows.is_empty():
 		list.rows = [{"text": "NOTHING YET: PLAY OR SKIP SOME MATCHES"}]
 	list.footer = ["QUICK RESULTS' SCORERS AND CARDS ARE MADE UP FROM THE TEAM FILES"]
 	list.top_buttons = _COMP_VIEWS.map(func(v): return [v[0], v[1]])
+	list.set("picked", view[0])   # the modern list marks the view on show
 	list.buttons = [["back", "BACK"]]
 	list.chosen.connect(func(id: String):
 		for k in _COMP_VIEWS.size():
@@ -942,7 +981,10 @@ func _intl_table() -> Control:
 			var human := t.human_in(i)
 			if human and (mine == 0 or not f.played):
 				mine = list.rows.size()
-			if f.played:
+			if _modern():
+				list.rows.append_array(MatchDetails.card_rows(t.team_name(f.home), t.team_name(f.away), int(f.hg), int(f.ag), bool(f.played),
+					_time_note(bool(f.et), f.pens), f.get("details", {}), human))
+			elif f.played:
 				list.rows.append({"text": "%s %d  %s %d%s%s" % [t.team_name(f.home).to_upper(), int(f.hg), t.team_name(f.away).to_upper(), int(f.ag),
 					"  A.E.T." if bool(f.et) else "", ("  PENS %d-%d" % [int(f.pens[0]), int(f.pens[1])]) if (f.pens as Array).size() == 2 else ""], "mine": human})
 				var d := MatchDetails.line(f.get("details", {}))
@@ -959,7 +1001,7 @@ func _intl_table() -> Control:
 	elif next >= 0:
 		next_text = "NEXT: " + t.fixture_text(next)
 	list.footer = [next_text, _intl_note if _intl_note != "" else (("LAST: " + t.last_result) if t.last_result != "" else ""),
-		MatchDetails.line(t.last_details).to_upper() if not t.last_details.is_empty() else ""]
+		MatchDetails.line(t.last_details) if not t.last_details.is_empty() and not (_modern() and view == "knockout") else ""]
 	_intl_note = ""
 	if next >= 0:
 		list.top_buttons = [["play", "PLAY" if t.human_in(next) else "PLAY (QUICK)"], ["skip", "SKIP"]]
