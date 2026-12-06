@@ -261,6 +261,8 @@ func fit_lines(text: String, width: float, style := GoalFont.Style.BIG_ORANGE) -
 ## window's resolution, flat rounded boxes in the modern colours, no bevels, the normal cursor.
 
 static func modern() -> bool:
+	for a in OS.get_cmdline_user_args():  # screenshots: --menu-style=original, without saving it
+		if a.begins_with("--menu-style="): return a.get_slice("=", 1) != "original"
 	return str(Settings.get_value("display", "menu_style")) != "original"
 
 

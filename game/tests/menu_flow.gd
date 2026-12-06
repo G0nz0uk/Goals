@@ -468,7 +468,7 @@ func _options() -> void:
 		if rows[i].key == "menu_style":
 			style_row = i
 	main._screen._press("pill:%d:0" % strengths_row)
-	_check(not bool(Settings.get_value("teams", "club_strengths")) and ClubStrength.rating("c26_premier_league.tms:Arsenal", TeamCatalogue.skills_rating) == -1,
+	_check(not bool(Settings.get_value("teams", "club_strengths")) and _rating_is_skills(),
 		"Club strengths SKILLS: the reference is off")
 	main._screen._press("pill:%d:1" % strengths_row)
 	_check(bool(Settings.get_value("teams", "club_strengths")), "Club strengths REFERENCE: back on")
@@ -487,3 +487,12 @@ func _options() -> void:
 	_check(main._current == "replays", "extras: Replays opens")
 	var c26 := await _show("c26_menu")
 	_check(c26.get("items") != null and c26.items.any(func(it): return it.id == "continue"), "the modern 2026/27 menu")
+
+
+## With the reference off, a 2026/27 team's rating is its skills' (no spread, no adjusting).
+func _rating_is_skills() -> bool:
+	var teams := Teams.load_file("c26_premier_league.tms")
+	if teams.is_empty():
+		return true
+	var t: TeamFile.Team = teams[0]
+	return TeamCatalogue.rating(t, "c26_premier_league.tms:" + t.name) == TeamCatalogue.skills_rating(t)

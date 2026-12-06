@@ -486,7 +486,7 @@ func _record_result() -> String:
 			var p := []
 			if pens[0] + pens[1] > 0:
 				p = [pens[1], pens[0]] if sw else pens
-			cup.record(at, goals[1] if sw else goals[0], goals[0] if sw else goals[1], flow.half >= 3, p)
+			cup.record(at, goals[1] if sw else goals[0], goals[0] if sw else goals[1], flow.half >= 3, p, MatchDetails.from_flow(flow, sw))
 			cup.save()
 		return "cup_table"
 	if not OriginalAssets.c26_match.is_empty():
@@ -537,10 +537,11 @@ func _record_league() -> String:
 	var l := League.load_from()
 	if l and i >= 0 and i < l.fixtures.size():
 		var s: Array = flow.score
+		var details := MatchDetails.from_flow(flow, OriginalAssets.league_swapped)
 		if OriginalAssets.league_swapped:
-			l.record(i, int(s[1]), int(s[0]))
+			l.record(i, int(s[1]), int(s[0]), details)
 		else:
-			l.record(i, int(s[0]), int(s[1]))
+			l.record(i, int(s[0]), int(s[1]), details)
 		l.save()
 	return "league_table"
 

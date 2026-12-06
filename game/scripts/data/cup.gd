@@ -42,6 +42,8 @@ var teams: Array = []      # [{spec, name, human}]
 var rounds: Array = []
 var draw_seed := 0
 var last_result := ""
+var last_details := {}     # v2: the last match's goals, cards and MOTM (MatchDetails)
+var stats := {}            # v2: the scorers' and cards' tables (MatchDetails.tally)
 
 
 static func teams_for(round_count: int) -> int:
@@ -66,6 +68,8 @@ func start(new_seed := 0) -> void:
 	draw_seed = new_seed if new_seed != 0 else int(Time.get_ticks_usec() & 0x7fffffff)
 	rounds = []
 	last_result = ""
+	last_details = {}
+	stats = {}
 	_draw(range(teams.size()))
 
 
@@ -167,9 +171,16 @@ func match_rule(at: Array) -> Dictionary:
 ## A result: goals (extra time included), whether extra time was played, the shoot-out [home,
 ## away] or []. Settles the tie (a replay added if needed) and draws the next round when every
 ## tie is settled.
-func record(at: Array, hg: int, ag: int, et := false, pens := []) -> void:
+## details: the match's goals, cards and MOTM (MatchDetails.from_flow); a quick result's are made
+## up (ft: the goals after 90 minutes, when extra time was played).
+func record(at: Array, hg: int, ag: int, et := false, pens := [], details := {}, ft := []) -> void:
 	var t: Dictionary = rounds[at[0]].ties[at[1]]
 	var m := match_at(at)
+	if details.is_empty():
+		details = MatchDetails.made_up(String(teams[m.home].spec), String(teams[m.away].spec), hg, ag, ft, hash(at) + draw_seed)
+	m.details = details
+	last_details = details
+	MatchDetails.tally(stats, details, team_name(m.home), team_name(m.away))
 	m.played = true
 	m.hg = hg
 	m.ag = ag
@@ -241,7 +252,7 @@ func quick(at: Array, rng: RandomNumberGenerator) -> Dictionary:
 		ag += League._goals((g.y + 0.6) / 3.0, rng)
 	if _level_with(rule, hg, ag) and int(rule.extra) in [2, 3]:
 		pens = C26Season.shootout(rng)
-	return {"hg": hg, "ag": ag, "et": et, "pens": pens}
+	return {"hg": hg, "ag": ag, "et": et, "pens": pens, "ft": [g.x, g.y]}
 
 
 static func _level_with(rule: Dictionary, hg: int, ag: int) -> bool:
@@ -281,7 +292,8 @@ func round_rows(r := -1) -> Array:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "rounds_count": rounds_count, "stages": stages, "computer_level": computer_level,
-		"human_level": human_level, "teams": teams, "rounds": rounds, "seed": draw_seed, "last_result": last_result}
+		"human_level": human_level, "teams": teams, "rounds": rounds, "seed": draw_seed, "last_result": last_result,
+		"last_details": last_details, "stats": stats}
 
 
 static func from_dict(d: Dictionary) -> Cup:
@@ -298,6 +310,8 @@ static func from_dict(d: Dictionary) -> Cup:
 	c.teams = d.get("teams", [])
 	c.draw_seed = int(d.get("seed", 0))
 	c.last_result = String(d.get("last_result", ""))
+	c.last_details = League._ints(d.get("last_details", {}))
+	c.stats = League._counts(d.get("stats", {}))
 	for r in d.get("rounds", []):
 		var ties := []
 		for t in r.ties:
@@ -305,6 +319,8 @@ static func from_dict(d: Dictionary) -> Cup:
 			for m in t.matches:
 				ms.append({"home": int(m.home), "away": int(m.away), "kind": String(m.kind), "played": bool(m.played),
 					"hg": int(m.hg), "ag": int(m.ag), "et": bool(m.et), "pens": (m.pens as Array).map(func(x): return int(x))})
+				if m.has("details"):
+					ms[-1].details = League._ints(m.details)
 			ties.append({"a": int(t.a), "b": int(t.b), "matches": ms, "winner": int(t.winner), "how": String(t.how)})
 		c.rounds.append({"name": String(r.name), "ties": ties})
 	return c

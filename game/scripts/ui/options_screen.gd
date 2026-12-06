@@ -49,7 +49,8 @@ func _ready() -> void:
 
 	var team_lists := _section(root, "Teams")
 	_check(team_lists, "Disk teams (the original's 1992 teams in Single Match, the League and Edit Teams, beside the 2026/27 teams)", "teams", "disk_teams")
-	_check(team_lists, "Club strengths from the reference (v2: data/club_reference.json, predicted 2026/27 tables and player values; off: the squads' skills alone. New 2026/27 careers, ratings and values)", "teams", "club_strengths")
+	_player_file(team_lists)
+	_check(team_lists, "Club strengths from the reference (v2: data/club_reference.json, predicted 2026/27 tables, ClubElo, top speeds and player values: the players' skills are set to match; off: the squads as imported. New 2026/27 careers, ratings, skills and values)", "teams", "club_strengths")
 	var results := ["v2", "original"]
 	_choice(team_lists, "2026/27 career results for matches you don't play (v2: club strengths with a home advantage; original: the original's computer-match formula from every player's skills, no home advantage)", PackedStringArray(["v2", "Original"]),
 		maxi(0, results.find(str(Settings.get_value("teams", "career_results")))),
@@ -284,6 +285,30 @@ func _graphics_pack(parent: Node) -> void:
 		DirAccess.make_dir_recursive_absolute(GraphicsPack.root)
 		OS.shell_open(ProjectSettings.globalize_path(GraphicsPack.root)))
 	buttons.add_child(open)
+
+
+## andre's player file (PlayerFile): import a CSV, and use it or not.
+func _player_file(parent: Node) -> void:
+	_check(parent, "Your player file (v2: players' skills from your own CSV, only the attributes Goal! has: sprint speed, stamina, strength, aggression, passing, finishing, tackling, keeping; off: the squads' own)", "teams", "player_file")
+	var n := PlayerFile.count()
+	var row := _row(parent, "Import a player file", "A CSV with a row a player (first_name, last_name, club, attributes 0-99). Kept on this computer only")
+	var b := Button.new()
+	b.text = ("%d players imported: import again" % n) if n > 0 else "Choose a CSV file"
+	b.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	b.size_flags_vertical = SIZE_SHRINK_BEGIN
+	b.pressed.connect(func():
+		var dlg := FileDialog.new()
+		dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		dlg.access = FileDialog.ACCESS_FILESYSTEM
+		dlg.filters = PackedStringArray(["*.csv ; Player files"])
+		dlg.use_native_dialog = true
+		dlg.file_selected.connect(func(path: String):
+			b.text = "Reading..."
+			var r := PlayerFile.import(path)
+			b.text = ("%d players imported: import again" % int(r.players)) if r.ok else String(r.error))
+		add_child(dlg)
+		dlg.popup_centered_ratio(0.7))
+	row.add_child(b)
 
 
 func _check(parent: Node, text: String, section: String, key: String) -> void:

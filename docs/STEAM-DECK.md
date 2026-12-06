@@ -34,3 +34,16 @@ A different fire button: Options > Set pad fire button.
 
 Not yet tested on real Deck hardware. The fullscreen switch, pad layout and folder search were
 checked on Windows with the Deck's 1280x800 resolution and a simulated Deck flag.
+
+## Testing a new version on the Deck (andre's checklist)
+
+1. Download `Goal-v2.x86_64` from the GitHub release (Desktop Mode, the browser), replace the
+   old one in `~/Games/Goal-v2/`, and make it executable again (step 3 above).
+2. Start it from Steam in Game Mode. Check it fills the screen and the pad moves through menus.
+3. Play a Single Match for a minute: controls, sound, replay (Y), leave (View).
+4. League: SKIP a computer v computer match, then STATS: results show scorers, minutes, cards.
+5. Cup: the same, and STATS.
+6. 2026/27 career > Transfers > FILTERS: change a filter, SHOW PLAYERS.
+7. Teams > edit a team: everything fits without scrolling sideways; "Show looks" switches.
+8. Anything wrong: a photo of the screen, or `~/.local/share/godot/app_userdata/Goal! v2/logs/`
+   (the log files), and tell Claude what happened.

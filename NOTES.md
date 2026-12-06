@@ -2637,8 +2637,120 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - Tests: full suite passing (1004 decoder checks, menu flow 153, market 45, computer v
   computer 11, corners 7, packs 7, cup).
 
+## 6 December 2026 (evening): club ratings from ClubElo, players' skills to match
+
+- Owner: the top clubs should be PSG, Real Madrid, Barcelona, Bayern and Arsenal; then a
+  screenshot of ClubElo's top 20 (5 Dec 2026), "do their players stats match these teams ratings,
+  make sure they do", and the Premier League's top speeds.
+- data/club_reference.json gains europe_elo (the top 20 by ClubElo, from the owner's screenshot;
+  the clubelo.com page itself only gave Spain's and part of England's tables to the fetch, which
+  confirmed Barcelona 2043 and Arsenal 2037; the full-list address refused the connection) and
+  fastest (seven players' best speeds).
+- ClubStrength.adjust (when C26Teams loads the lists, reference option on): each club's players'
+  skills are scaled so the eleven's mean matches its target: the leagues with predicted points
+  as before, the Elo clubs from rating 85 (Sporting, 20th) to 96 (Barcelona), every other club
+  held to 84. The team rating (TeamCatalogue.rating, display()) is now worked out from the
+  players, so it always matches them, the team editor's changes included. Before, the rating was
+  a separate fitted number and the skills were left alone.
+- The career's squads (C26Squads.load_squads) get the same skills as the lists, so played
+  matches, quick results and values follow too. New careers only; saved careers keep theirs.
+- Fastest: Barnes and Elanga pace 200, Barcola 197, Van de Ven 196, Semenyo 195 (was 153),
+  Schade 194, Barry 193; every other Premier League player 192 at most.
+- Top 10 now: Barcelona 96, Arsenal 96, Bayern 95, Man City 94, Real Madrid 93, PSG 93, Inter 91,
+  Liverpool 90, Atletico 89, Dortmund 88. The 85-96 scale and the 84 cap are v2's choices.
+- Tests: full suite passing; the menu test now checks the rating is the skills' with the option off.
+
+## 6 December 2026 (night): wages; andre's player file
+
+- Every player now shows a weekly wage beside his transfer value (owner: "in each players stats
+  show their transfer value and wages"): the career player page, the squad screen's player
+  statistics (both styles; the original style's right box holds "£2.4M £11K/WK"), the team
+  editor (a Wage column) and the CSV export (weekly_wage, ignored on import).
+  C26Market.wage(): £5K a week for a £1M player, rising as value ^ 0.89 (£100M about £300K,
+  £250K about £1.5K), at least £500. v2's figures, unverified. Wages aren't paid in the career yet.
+- Screenshot switch --menu-style=original/modern (not saved).
+- andre's own player file (OneDrive "players (1).csv", about 17,800 men's players with
+  attributes): compared with the squads, not imported yet. About 90% of England's squads and
+  most top European divisions match by name and club (some clubs named differently: Spurs,
+  Man Utd, Newcastle Utd, Lombardia FC = Inter, Milano FC = Milan, Latium = Lazio, Bergamo
+  Calcio = Atalanta). Plan agreed so far: one file attribute per Goal! skill only (sprint speed,
+  stamina, strength, aggression, short+long passing, finishing, standing+sliding tackle, the
+  four keeping ones); team ratings from the players; the overall rating's weights fitted to the
+  file (Kane, Mbappe, Haaland top); ClubElo order and top-speed list then dropped. Open: Goal!
+  has no dribbling skill, so Yamal and Kvaratskhelia rate about 84; check in v1 whether the
+  original's close control reads one of the eight skills.
+
+## 6 December 2026 (late): andre's player file in the game, star ratings, values
+
+- Owner: "use all these and the csv files and work it all out": his player file, ClubElo, a
+  market-value list, a top-ten ranking, Harry Kane's 2026 Ballon d'Or, the top speeds; "each
+  player should only use what goal uses".
+- PlayerFile (scripts/data/player_file.gd): Options > Teams > Import a player file reads a CSV
+  and keeps, per men's player, only the eight values Goal!'s skills need (sprint speed, stamina,
+  strength, aggression, short+long passing, finishing, standing+sliding tackle, the four keeping
+  ones) in user://packs/players.json (on this computer only; andre's file was imported: 17,849
+  players). Option "Your player file", on.
+  - Matching: full name, common name, surname or initial+surname, at the club sharing most name
+    words (ALIASES for Spurs, Man Utd, Lombardia FC = Inter and so on); a club the file names
+    differently is found by its squad's full names (OM, Stade Rennais FC, 1. FC Nurnberg); a
+    name alone only for national teams (it had matched an Icelandic Rodri to Barcelona's).
+  - Mapping: a x value + b per skill (MAPS), fitted to keep the squads' average and spread.
+  - Players the file lacks: at a club with 3+ found, moved with their team-mates (SLOPE);
+    elsewhere only brought down to the fitted line, never raised. Without this, OpenSWOS's many
+    191-shooting forwards (Zoma, Glushenkov, Gouiri) outranked the stars.
+- PlayerRating: from the skills alone, weights per position fitted to the file's overall ratings
+  (typical difference 2-3). Forwards: shooting then passing; midfielders: passing then
+  shooting; defenders: tackling then passing; keepers: keeping (a keeper tops out about 86).
+  The OpenSWOS price/reference value no longer mixes in.
+- ClubStrength with the file: ClubElo pulls its 20 clubs half way to its order (ELO_BLEND); no
+  predicted-table fit or cap on ratings (the career's quick results still fit the predicted
+  Premier League points); player_ratings (31 players, v2's judgement of the owner's lists) sets
+  each named player's rating by scaling his weighted skills; top speeds only raise pace.
+  Without the file it works as in the evening's version.
+- Values: the market-value list (EUR x 0.86) in the reference; Vitinha left out (two in the
+  lists).
+- Results: clubs PSG 97, Barcelona 95, Man City 95, Real Madrid 94, Arsenal 93, Bayern 92,
+  Atletico 91, Inter 90, Liverpool 87, then Galatasaray, Spurs, Man Utd 85. Players Yamal 93,
+  Mbappe 93, Kane 92, Haaland 92, Olise 91, Dembele 90, Rodri 90, Bellingham 90, Pedri 90,
+  Kvaratskhelia 89, Vitinha 89. Fastest in the Premier League pace 200: Barcola, Frimpong,
+  Victor Munoz, Haaland, Van de Ven, Lacroix, Elanga, Barnes, Emegha.
+- Unverified (v2's): the mappings and weights, the star ratings, the 0.5 blend; what the
+  original uses aggression and shooting for is not traced (v1 calls aggression "aerial").
+- Tests: tests/playerfile_probe.gd (14 checks) in the suite; full suite passing.
+
+## 6 December 2026 (late evening): transfer filters, team editor, League and Cup details, 1.1.0
+
+- Transfer market FILTERS (owner: "filters to quickly find the player you want"): minimum
+  rating, maximum price or "within my budget", only players their club will sell (stance()),
+  first eleven or reserves, sort by dearest, cheapest, rating, value for money (rating against
+  log price, v2's measure) or name. C26Market.for_sale takes them as a dictionary; the transfer
+  list shows how many it found and a summary of the filters in use. market_probe: 6 new checks.
+- Team editor (owner: "how do we scroll over to the stats on the right? hard to use"): one view
+  at a time so nothing is off the edge: SKILLS (positions, eight skills, overall, value, wage a
+  week) or LOOKS (skin, hair, eyes, ponytail), switched by "Show looks"/"Show skills".
+- League and Cup details (owner: results should show "the scores and their times or any yellow
+  or red cards, plus ... players stats"; "the same on the cup too"): MatchDetails keeps each
+  match's goals with minutes, cards and man of the match. A played match's come from the match
+  (MatchFlow now logs every card with its minute, card_log); a quick result's are made up from
+  the team files (scorers and times as the 2026/27 career; cards: v2 figures, about 1.8 yellows
+  a side and a 5% chance of a red, unverified). The last result's line shows under the table; a
+  new STATS page (League and Cup, both menu styles; the original-style table got a fifth button)
+  lists RESULTS, SCORERS, YELLOWS, REDS and MOTM. Saved with the competition. Results already
+  played before this have no details. cup_probe: 7 new checks.
+- main.gd's _modern() now honours --menu-style= for screenshots (AmigaScreen.modern()).
+- Version 1.1.0: docs/release-notes-v1.1.0.md; builds made (tools/export.ps1, Windows smoke OK).
+  Steam Deck: checked on Windows at 1280x800 with SteamDeck=1 only (no Linux on this PC);
+  andre's checklist added to docs/STEAM-DECK.md. Full suite passing.
+- Asked for, not done yet: the World Cup and the European Championship for the national teams
+  (an International section): next.
+
 ## Next (for 7 December)
 
+- International section: World Cup and European Championship (groups, then knockouts) for
+  the national teams (owner, 6 Dec).
+- andre to test 1.1.0 on the Steam Deck (docs/STEAM-DECK.md checklist).
+- andre to check: the players and clubs with his file (Options > Teams; Edit Teams shows ratings,
+  values and wages); correct anything in the CSV and import it again.
 - andre to try: a snow match (orange ball, grass showing through slides), the grounds of a few
   clubs, the corner run-up, the scorers and MOTM on the fixtures pages.
 - Added time in played matches, if wanted: the original's clock stops at stoppages, so it would

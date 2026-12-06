@@ -50,6 +50,32 @@ static func value(p: Dictionary) -> int:
 	return value_of_price(clampi(int((total / 7.0 - 100.0) / 2.0), 0, 49))
 
 
+## v2 (owner, 6 Dec: "in each players stats show their transfer value and wages"): a weekly wage
+## from the player's value, WAGE_AT_1M a week for a £1M player, rising as value ^ WAGE_POWER (a
+## £100M player about £300K a week, a £250K player about £1.5K), at least WAGE_MIN. Rounded to
+## £100 under £10K, £1K above. v2's figures, unverified: no wage is in the original or the squads.
+const WAGE_AT_1M := 5000.0
+const WAGE_POWER := 0.89
+const WAGE_MIN := 500
+
+
+static func wage(value: int) -> int:
+	var w := maxf(WAGE_AT_1M * pow(maxf(value, 1.0) / 1000000.0, WAGE_POWER), WAGE_MIN)
+	var step := 100.0 if w < 10000.0 else 1000.0
+	return int(round(w / step) * step)
+
+
+## "£120K a week", "£1.5K a week", "£800 a week" (short: "£120K/WK").
+static func wage_text(value: int, short := false) -> String:
+	var w := wage(value)
+	var t := "£%d" % w
+	if w >= 10000:
+		t = "£%dK" % int(w / 1000)
+	elif w >= 1000:
+		t = "£%.1fK" % (w / 1000.0)
+	return t + ("/WK" if short else " a week")
+
+
 ## "£25.4M", "£850K".
 static func money(v: int) -> String:
 	if absi(v) >= 1000000:
@@ -423,10 +449,23 @@ static func cup_prize(cups: Dictionary) -> Dictionary:
 	return out
 
 
-## Players for sale: [{club, index, player, asking}] from the career's played divisions,
+## Players for sale: [{club, index, player, asking, rating}] from the career's played divisions,
 ## position filter (-1 all, 0 G, 1 D, 2 M, 3 F), division (-1 all), search (part of the player's
 ## or the club's name, "" all), dearest first. Asking: stars' 30% included (stance()).
-static func for_sale(c: C26Career, position := -1, division := -1, search := "") -> Array:
+## filters (owner, 6 Dec: "filters to quickly find the player you want"; all optional):
+##   min_rating   overall at least this (PlayerRating);
+##   max_price    asking at most this (-1 any; "budget": the player's budget);
+##   available    true: only players their club will sell (stance());
+##   eleven       1: first eleven only (shirts 1-11), 2: the rest only;
+##   sort         SORTS: "dearest" (default), "cheapest", "rating", "value" (rating for the money), "name".
+const SORTS := ["dearest", "cheapest", "rating", "value", "name"]
+static func for_sale(c: C26Career, position := -1, division := -1, search := "", filters := {}) -> Array:
+	var min_rating := int(filters.get("min_rating", 0))
+	var max_price: int = filters.get("max_price", -1) if filters.get("max_price", -1) is int else -1
+	if str(filters.get("max_price", "")) == "budget":
+		max_price = c.budget
+	var available := bool(filters.get("available", false))
+	var eleven := int(filters.get("eleven", 0))
 	var out := []
 	search = search.strip_edges().to_upper()
 	for di in c.season.s.divisions.size():
@@ -445,11 +484,32 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "")
 					continue
 				if search != "" and not club_hit and not String(p.name).to_upper().contains(search):
 					continue
+				var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
+				if (eleven == 1 and not first) or (eleven == 2 and first):
+					continue
+				var rating := PlayerRating.of_dict(p)
+				if rating < min_rating:
+					continue
 				var ask := asking(p)
 				if i in top:
 					ask = int(ask * 1.3 / 1000) * 1000
-				out.append({"club": id, "index": i, "player": p, "asking": ask})
-	out.sort_custom(func(a, b): return a.asking > b.asking)
+				if max_price >= 0 and ask > max_price:
+					continue
+				if available and not stance(c, id, i).for_sale:
+					continue
+				out.append({"club": id, "index": i, "player": p, "asking": ask, "rating": rating})
+	match String(filters.get("sort", "dearest")):
+		"cheapest":
+			out.sort_custom(func(a, b): return a.asking < b.asking)
+		"rating":
+			out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and a.asking < b.asking))
+		"value":
+			# Rating for the money: each 5 rating points worth doubling the price (v2's measure).
+			out.sort_custom(func(a, b): return a.rating - 7.2 * log(maxf(a.asking, 1.0)) > b.rating - 7.2 * log(maxf(b.asking, 1.0)))
+		"name":
+			out.sort_custom(func(a, b): return String(a.player.name) < String(b.player.name))
+		_:
+			out.sort_custom(func(a, b): return a.asking > b.asking)
 	return out
 
 

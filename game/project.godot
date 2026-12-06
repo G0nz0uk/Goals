@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="Goal! v2"
-config/version="1.0.0"
 config/description="Enhanced Godot port of Goal! (Amiga). Requires the player's own original game disks."
+config/version="1.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
 

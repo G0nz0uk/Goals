@@ -70,7 +70,9 @@ const DEFAULTS := {
 	# career_results (owner, 6 Dec, an option to try first): the 2026/27 career's quick results by
 	# "v2" (strengths, Poisson goals) or "original" (OriginalQuickResult, the original's formula
 	# from every player's skills).
-	"teams": {"disk_teams": false, "club_strengths": true, "career_results": "v2",
+	# player_file (owner, 6 Dec): players' skills from andre's own player file (PlayerFile), once
+	# imported.
+	"teams": {"disk_teams": false, "club_strengths": true, "player_file": true, "career_results": "v2",
 		# computer_transfers (owner's list, 5 Dec): computer clubs trade among themselves in the
 		# 2026/27 career's windows (C26Market.computer_deals).
 		"computer_transfers": true,

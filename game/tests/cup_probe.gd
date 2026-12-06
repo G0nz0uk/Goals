@@ -122,5 +122,50 @@ func _init() -> void:
 	var g := Cup.load_from()
 	check(g != null and JSON.stringify(g.to_dict()) == JSON.stringify(f.to_dict()), "a cup loads back the same")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Cup.CURRENT))
+	# Scorers with minutes, cards and the man of the match (MatchDetails; owner, 6 Dec), in the
+	# Cup and the League, kept through saving.
+	var dc := Cup.new()
+	dc.rounds_count = 2
+	dc.teams = _teams(4)
+	dc.start(11)
+	_run(dc, rng)
+	var all_goals := 0
+	var all_scorers := 0
+	var timed := true
+	for dr in dc.rounds:
+		for dt in dr.ties:
+			for mm in dt.matches:
+				all_goals += int(mm.hg) + int(mm.ag)
+				var dd: Dictionary = mm.get("details", {})
+				all_scorers += (dd.get("goals", []) as Array).size()
+				for gg in dd.get("goals", []):
+					timed = timed and int(gg[2]) >= 1 and int(gg[2]) <= 120
+	check(all_goals > 0 and all_scorers == all_goals and timed, "every cup goal has a scorer and a minute (%d of %d)" % [all_scorers, all_goals])
+	check(not MatchDetails.leaders(dc.stats, "scorers").is_empty() and not dc.last_details.is_empty(), "the cup's top scorers and the last match's details")
+	dc.save("user://cup_details_test.json")
+	var dc2 := Cup.load_from("user://cup_details_test.json")
+	check(dc2 != null and dc2.stats == dc.stats and MatchDetails.line(dc2.last_details) == MatchDetails.line(dc.last_details),
+		"the cup's details and tables are saved")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://cup_details_test.json"))
+	var lg := League.new()
+	lg.teams = _teams(6)
+	lg.make_fixtures()
+	var cards := 0
+	while lg.next_index() >= 0:
+		var i := lg.next_index()
+		var q := lg.quick_result(i, rng)
+		lg.record(i, q.x, q.y)
+		cards += (lg.fixtures[i].details.cards as Array).size()
+	var lgoals := 0
+	for le in MatchDetails.leaders(lg.stats, "scorers", 999):
+		lgoals += int(le.n)
+	var total := 0
+	for lf in lg.fixtures:
+		total += int(lf.home_goals) + int(lf.away_goals)
+	check(total > 0 and lgoals == total, "the league's top scorers add up to its goals (%d of %d)" % [lgoals, total])
+	check(cards > 0 and not MatchDetails.leaders(lg.stats, "yellow").is_empty(), "the league's cards (%d)" % cards)
+	check(MatchDetails.line(lg.last_details).contains("MOTM"), "the last result's line: %s" % MatchDetails.line(lg.last_details))
+	lg.restart()
+	check(lg.stats.is_empty() and lg.last_details.is_empty(), "a restarted league's tables are cleared")
 	print("CUP PROBE: %d checks, %d failures" % [checks, failures])
 	quit()

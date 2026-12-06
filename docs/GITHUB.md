@@ -242,6 +242,22 @@ gh release upload v1.0.0 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber
   same names.
 
 
+### Making the v1.1.0 release
+
+Claude has committed the work. In a terminal in `C:\ports\goal-v2-port`:
+
+```
+git push
+git tag -a v1.1.0 -m "Goal! v2 1.1.0"
+git push origin v1.1.0
+gh release create v1.1.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goal! v2 1.1.0" --notes-file docs/release-notes-v1.1.0.md --prerelease
+```
+
+The same four steps as v1.0.0 above, with the new number: send the commits, name the commit
+"v1.1.0", send the name, then make the release page with both builds (Windows, and Linux for
+the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
+
+
 ## Who can see the repository
 
 ```

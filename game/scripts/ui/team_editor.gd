@@ -20,6 +20,13 @@ var _badge: TextureRect
 var _strip: TextureRect
 var _grid: Tree
 var _status: Label
+## Owner, 6 Dec ("how do we scroll over to the stats on the right? this screen is hard to use"):
+## the squad shows one view at a time, so every column fits: SKILLS (positions, the eight skills,
+## overall, value, wage) or LOOKS (skin, hair, eyes, ponytail). _cols: the logical columns shown
+## (as the numbering below: 0 name ... LOOK_FIRST looks ... FIGURES overall, value, wage).
+var _view := "skills"
+var _cols: Array = []
+var _view_button: Button
 
 
 func setup(p_file: String, p_original_name: String) -> void:
@@ -97,22 +104,11 @@ func _ready() -> void:
 
 	_grid = Tree.new()
 	_grid.size_flags_vertical = SIZE_EXPAND_FILL
-	_grid.columns = 4 + TeamFile.SKILLS.size() + LOOK_COLUMNS.size() + 2
 	_grid.column_titles_visible = true
 	_grid.hide_root = true
-	var titles := ["Player", "Pos", "Shirt", "Role"]
-	for s in TeamFile.SKILLS:
-		titles.append(s.label)
-	for c in LOOK_COLUMNS:
-		titles.append(c[1])
-	titles += ["Overall", "Value"]   # v2 (PlayerRating, C26Market), for reading
-	for c in titles.size():
-		_grid.set_column_title(c, titles[c])
-		_grid.set_column_expand(c, c == 0)
-		_grid.set_column_custom_minimum_width(c, 150 if c == 0 else 76)
 	_grid.item_edited.connect(_cell_edited)
 	root.add_child(_grid)
-	_fill_grid()
+	_set_view("skills")
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,6 +116,10 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	root.add_child(buttons)
+	_view_button = Button.new()
+	_view_button.pressed.connect(func(): _set_view("looks" if _view == "skills" else "skills"))
+	buttons.add_child(_view_button)
+	_set_view(_view)
 	_button(buttons, "Save", _save)
 	_button(buttons, "Revert to original", _revert)
 	_button(buttons, "Export .tms", _export)
@@ -155,6 +155,45 @@ const LOOK_COLUMNS := [
 	["tail", "Ponytail", "Auto,No,Yes"],
 ]
 const LOOK_FIRST := 4 + 8
+const FIGURES := LOOK_FIRST + 4
+
+
+## Shows the SKILLS or LOOKS columns.
+func _set_view(view: String) -> void:
+	_view = view
+	var titles := ["Player", "Pos", "Shirt", "Role"]
+	for s in TeamFile.SKILLS:
+		titles.append(s.label)
+	for c in LOOK_COLUMNS:
+		titles.append(c[1])
+	titles += ["Overall", "Value", "Wage a week"]   # v2 (PlayerRating, C26Market), for reading
+	if view == "skills":
+		_cols = range(0, LOOK_FIRST) + [FIGURES, FIGURES + 1, FIGURES + 2]
+	else:
+		_cols = [0, 1, 2] + range(LOOK_FIRST, FIGURES) + [FIGURES]
+	_grid.columns = _cols.size()
+	for c in _cols.size():
+		var logical: int = _cols[c]
+		_grid.set_column_title(c, titles[logical])
+		_grid.set_column_expand(c, c == 0)
+		_grid.set_column_clip_content(c, false)
+		var width := 64
+		if c == 0:
+			width = 190
+		elif logical <= 3:
+			width = 52
+		elif logical >= LOOK_FIRST and logical < FIGURES:
+			width = 130
+		_grid.set_column_custom_minimum_width(c, width)
+	if _view_button:
+		_view_button.text = "Show looks" if view == "skills" else "Show skills"
+	if _team:
+		_fill_grid()
+
+
+## The tree column showing a logical column, or -1.
+func _tc(logical: int) -> int:
+	return _cols.find(logical)
 
 
 func _fill_grid() -> void:
@@ -166,6 +205,7 @@ func _fill_grid() -> void:
 		it.set_metadata(0, i)
 		it.set_editable(0, true)
 		it.set_text(0, p.name)
+		it.set_tooltip_text(0, p.name)
 		_range(it, 1, p.position, 0, 3, "G,D,M,F")
 		_range(it, 2, p.shirt, 0, 99)
 		_range(it, 3, p.role, 0, 11)
@@ -183,16 +223,20 @@ func _fill_grid() -> void:
 		_figures(it, p)
 
 
-## The read-only Overall and Value columns.
+## The read-only Overall, Value and Wage columns.
 func _figures(it: TreeItem, p: TeamFile.Player) -> void:
-	var c := LOOK_FIRST + LOOK_COLUMNS.size()
-	it.set_text(c, str(PlayerRating.of(p)))
-	it.set_text(c + 1, C26Market.money(PlayerRating.value_of(p)))
-	for k in 2:
-		it.set_editable(c + k, false)
+	var texts := [str(PlayerRating.of(p)), C26Market.money(PlayerRating.value_of(p)), C26Market.wage_text(PlayerRating.value_of(p), true).trim_suffix("/WK")]
+	for k in 3:
+		var c := _tc(FIGURES + k)
+		if c >= 0:
+			it.set_text(c, texts[k])
+			it.set_editable(c, false)
 
 
-func _range(it: TreeItem, col: int, value: int, lo: int, hi: int, options := "") -> void:
+func _range(it: TreeItem, logical: int, value: int, lo: int, hi: int, options := "") -> void:
+	var col := _tc(logical)
+	if col < 0:
+		return
 	it.set_cell_mode(col, TreeItem.CELL_MODE_RANGE)
 	if options != "":
 		it.set_text(col, options)
@@ -203,23 +247,24 @@ func _range(it: TreeItem, col: int, value: int, lo: int, hi: int, options := "")
 
 func _cell_edited() -> void:
 	var it := _grid.get_edited()
-	var col := _grid.get_edited_column()
+	var tc := _grid.get_edited_column()
+	var col: int = _cols[tc]
 	var p := _team.players[int(it.get_metadata(0))]
 	match col:
-		0: p.name = it.get_text(0).left(15)
-		1: p.position = int(it.get_range(1))
-		2: p.shirt = int(it.get_range(2))
-		3: p.role = int(it.get_range(3))
-		_ when col >= LOOK_FIRST + LOOK_COLUMNS.size():
+		0: p.name = it.get_text(tc).left(15)
+		1: p.position = int(it.get_range(tc))
+		2: p.shirt = int(it.get_range(tc))
+		3: p.role = int(it.get_range(tc))
+		_ when col >= FIGURES:
 			pass
 		_ when col >= LOOK_FIRST:
 			var key: String = LOOK_COLUMNS[col - LOOK_FIRST][0]
-			var v := int(it.get_range(col))
+			var v := int(it.get_range(tc))
 			if v == 0:
 				p.look.erase(key)
 			else:
 				p.look[key] = (v == 2) if key == "tail" else v - 1
-		_: p.skills[col - 4] = int(it.get_range(col))
+		_: p.skills[col - 4] = int(it.get_range(tc))
 	_figures(it, p)
 	_changed()
 

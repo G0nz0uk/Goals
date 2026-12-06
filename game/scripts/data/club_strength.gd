@@ -11,15 +11,14 @@ class_name ClubStrength
 ##
 ## Used, when Settings teams/club_strengths is on (default; off gives the strengths by skills):
 ##  - C26Career.start: new 2026/27 careers' strengths (saved careers keep theirs);
-##  - TeamCatalogue.rating: the 2026/27 teams' ratings (the listed clubs in the reference's
-##    order; every team's spread wider);
+##  - C26Teams: the 2026/27 squads' skills set to these strengths (adjust(); owner, 6 Dec), and
+##    their ratings worked out from the players (display(); TeamCatalogue.rating);
 ##  - C26Market.value: the listed players' values.
-## Played matches are not changed: the players' skills are the squads'.
+## Played matches use the adjusted skills.
 
 const REFERENCE := "res://data/club_reference.json"
 
 static var _ref := {}
-static var _ratings := {}        # c26 file -> {team name -> rating}
 static var _values := {}         # player name -> value
 
 
@@ -223,56 +222,213 @@ static func _spread_for(today: Array, dm: float, m: float) -> float:
 	return _spreads[key]
 
 
-# ---- the team picker ----
+# ---- the 2026/27 teams' skills and ratings ----
 
-## RATING_SPREAD: v2's ratings (the starting eleven's skills / 2) bunch (most top-flight clubs
-## 80-88), so with the reference on, every 2026/27 team's rating is spread by this power about
-## RATING_ANCHOR (a typical Premier League club). Clubs the reference lists are first put in its
-## order (their fitted strengths, brought back to the skills' scale).
+## Owner, 6 Dec: "do their players stats match these teams ratings, make sure they do". The
+## players' skills are set so each club's starting eleven matches its strength (adjust(), when
+## C26Teams loads the lists), and a 2026/27 team's rating is worked out from its players
+## (display()), so the two always agree, the team editor's changes included. Played matches use
+## the same skills.
+##
+## RATING_SPREAD: the eleven's mean skill / 2 bunches (most top-flight clubs 80-88), so the rating
+## shown is that mean spread by this power about RATING_ANCHOR (a typical Premier League club).
+## The order is the skills' order. Targets, in the skills' scale:
+##  - leagues with reference points: fitted to them (their median kept);
+##  - europe_elo's clubs: rating ELO_RATING[0] for ELO[0] up to ELO_RATING[1] for ELO[1];
+##  - every other club in a 2026/27 club list: rating OTHERS_MAX at most;
+##  - otherwise their own skills. National teams are left as they are.
+## Every player's skills are scaled by one factor per club (clamped 0-200). fastest's players
+## then get their pace (TOP_PACE for the fastest, a point less per 0.1 km/h) and the rest of
+## that list is held below them; the other skills are scaled again to keep the target.
 const RATING_SPREAD := 3.0
 const RATING_ANCHOR := 85.0
+const ELO := [1853.0, 2043.0]
+const ELO_RATING := [85.0, 96.0]
+const OTHERS_MAX := 84.0
+const ELO_BLEND := 0.5           # with the player file: how far ClubElo moves its clubs (owner, 6 Dec: "that top 10 looks good")
+const TOP_PACE := 36.21          # km/h given pace 200
+const TOP_PACE_VALUE := 200
 
 
-## A 2026/27 team's rating by its spec ("c26_w_spain_1.tms:Barcelona"), or -1 (the reference
-## off, or not a 2026/27 team).
-static func rating(spec: String, skills_rating: Callable) -> int:
-	if not enabled() or not spec.begins_with(C26Teams.PREFIX):
-		return -1
-	var file := spec.get_slice(":", 0)
-	if not _ratings.has(file):
-		_ratings[file] = _league_ratings(file, skills_rating)
-	return int(_ratings[file].get(spec.substr(file.length() + 1), -1))
+## A 2026/27 team's rating, from its players.
+static func display(t: TeamFile.Team) -> int:
+	return clampi(roundi(RATING_ANCHOR * pow(skills_mean(t) / RATING_ANCHOR, RATING_SPREAD)), 1, 99)
 
 
-static func _league_ratings(file: String, skills_rating: Callable) -> Dictionary:
-	var title := ""
-	for f in C26Teams.files():
-		if f[0] == file:
-			title = String(f[1])
+## The starting eleven's mean skill / 2 (keepers by keeping, the others by their seven outfield
+## skills' mean), unrounded.
+static func skills_mean(t: TeamFile.Team) -> float:
+	var total := 0.0
+	var n := 0
+	for p in t.players:
+		if p.shirt < 1 or p.shirt > 11 or p.skills.size() < 8:
+			continue
+		if p.position == 0:
+			total += p.skills[7]
+		else:
+			var s := 0
+			for k in 7:
+				s += p.skills[k]
+			total += s / 7.0
+		n += 1
+	return total / maxf(n, 1) / 2.0
+
+
+## The skills' mean for a rating shown.
+static func _mean_for(rating: float) -> float:
+	return RATING_ANCHOR * pow(rating / RATING_ANCHOR, 1.0 / RATING_SPREAD)
+
+
+## Each team's target mean (index -> float) in a list.
+static func targets(title: String, teams: Array, file_used := false) -> Dictionary:
+	var out := {}
+	if title.begins_with("European Nations"):
+		return out
+	if file_used:
+		# The player file sets the players: ClubElo only pulls its clubs ELO_BLEND of the way to
+		# its order; no predicted tables, no cap.
+		var clubs: Dictionary = refs().get("europe_elo", {}).get("clubs", {})
+		for i in teams.size():
+			var e := _target(clubs, teams[i].name)
+			if e > 0.0:
+				var r: float = ELO_RATING[0] + (e - ELO[0]) / (ELO[1] - ELO[0]) * (ELO_RATING[1] - ELO_RATING[0])
+				out[i] = lerpf(skills_mean(teams[i]), _mean_for(r), ELO_BLEND)
+		return out
 	var table := {}
 	for league in refs().get("leagues", {}):
 		if title == league or title.begins_with(league + " 20"):   # "Premier League 2026/27"
 			table = points(league)
-	var teams := C26Teams.teams(file)
-	var base := []
-	for t in teams:
-		base.append(float(skills_rating.call(t)))
 	if not table.is_empty():
 		var start := []
 		var target := []
+		var base := []
 		for t in teams:
 			start.append(100.0 * pow(team_skill(t) / C26Career.SQUAD_MID, C26Career.SQUAD_POWER))
 			target.append(_target(table, t.name))
+			base.append(skills_mean(t))
 		var fitted := fit(start, target)
 		var k := spread(start, fitted)
 		var med_s := _median(fitted)
 		var med_r := _median(base)
 		for i in teams.size():
-			base[i] = med_r * pow(fitted[i] / med_s, 1.0 / (C26Career.SQUAD_POWER * k))
-	var out := {}
-	for i in teams.size():
-		out[teams[i].name] = clampi(roundi(RATING_ANCHOR * pow(base[i] / RATING_ANCHOR, RATING_SPREAD)), 1, 99)
+			out[i] = med_r * pow(fitted[i] / med_s, 1.0 / (C26Career.SQUAD_POWER * k))
+	var elo: Dictionary = refs().get("europe_elo", {}).get("clubs", {})
+	if not elo.is_empty():
+		var cap := _mean_for(OTHERS_MAX)
+		for i in teams.size():
+			var e := _target(elo, teams[i].name)
+			if e > 0.0:
+				var r: float = ELO_RATING[0] + (e - ELO[0]) / (ELO[1] - ELO[0]) * (ELO_RATING[1] - ELO_RATING[0])
+				out[i] = _mean_for(r)
+			elif float(out.get(i, skills_mean(teams[i]))) > cap:
+				out[i] = cap
 	return out
+
+
+## Sets the list's players' skills: from andre's player file (PlayerFile) where it has them; then,
+## with the reference on, the clubs' targets, the named players' ratings (player_ratings) and the
+## fastest players' pace.
+static func adjust(title: String, teams: Array) -> void:
+	var file_used := PlayerFile.apply(teams, title.begins_with("European Nations")) > 0
+	if not enabled():
+		return
+	var want := targets(title, teams, file_used)
+	for i in want:
+		_scale(teams[i], float(want[i]), range(8))
+	_stars(teams)
+	_fastest(title, teams, file_used, want)
+
+
+## player_ratings (owner, 6 Dec: his lists of the world's best players, their market values, Harry
+## Kane's Ballon d'Or): each named player at his club gets the rating given, his skills that the
+## rating weighs scaled to it (PlayerRating). Names and clubs as the 2026/27 lists write them.
+static func _stars(teams: Array) -> void:
+	var table: Array = refs().get("player_ratings", {}).get("players", [])
+	if table.is_empty():
+		return
+	var by_name := {}
+	for e in table:
+		by_name[String(e.name)] = e
+	for t in teams:
+		for p in t.players:
+			var e = by_name.get(p.name)
+			if e == null or (String(e.get("club", "")) != "" and String(e.club).to_lower() != t.name.to_lower()):
+				continue
+			rate(p, float(e.rating))
+
+
+## Scales a player's weighted skills so PlayerRating gives him `rating` (as near as 0-200 allows).
+static func rate(p: TeamFile.Player, rating: float) -> void:
+	var w: Array = PlayerRating.WEIGHTS[clampi(p.position, 0, 3)]
+	for attempt in 6:
+		var now := PlayerRating.exact(p.skills, p.position)
+		if absf(now - rating) < 0.3:
+			return
+		var weighted := now - float(w[8])
+		if weighted <= 0.0:
+			return
+		var f := (rating - float(w[8])) / weighted
+		for k in 8:
+			if float(w[k]) > 0.0:
+				p.skills[k] = clampi(roundi(p.skills[k] * f), 1, TeamFile.SKILL_MAX)
+
+
+## fastest: the listed players' pace from their top speed. Without the player file every other
+## player of that list is held below them (6 Dec, first version); with it, the file's sprint
+## speeds stand and a listed player only gets faster.
+static func _fastest(title: String, teams: Array, file_used: bool, want: Dictionary) -> void:
+	var fast: Dictionary = refs().get("fastest", {})
+	if String(fast.get("list", "")) != title or fast.get("players", []).is_empty():
+		return
+	var pace := {}   # "club|name" -> pace
+	var slowest := TOP_PACE_VALUE
+	for f in fast.players:
+		var v := clampi(TOP_PACE_VALUE - roundi((TOP_PACE - float(f.kmh)) * 10.0), 1, TeamFile.SKILL_MAX)
+		var key := "%s|%s" % [String(f.club).to_lower(), String(f.name)]
+		pace[key] = maxi(v, int(pace.get(key, 0)))
+		slowest = mini(slowest, v)
+	for i in teams.size():
+		var t: TeamFile.Team = teams[i]
+		var before := skills_mean(t)
+		for p in t.players:
+			var key := "%s|%s" % [t.name.to_lower(), p.name]
+			if pace.has(key):
+				p.skills[0] = maxi(pace[key], p.skills[0]) if file_used else pace[key]
+			elif not file_used and p.skills[0] >= slowest:
+				p.skills[0] = slowest - 1
+		if not file_used:
+			_scale(t, float(want.get(i, before)), range(1, 8))
+
+
+## Scales the given skills of every player so the eleven's mean comes to `target`.
+static func _scale(t: TeamFile.Team, target: float, which: Array) -> void:
+	for attempt in 4:   # again for what the clamping and rounding lost
+		var now := skills_mean(t)
+		if now <= 0.0 or absf(now - target) < 0.05:
+			return
+		# Only the skills changed move the mean: the factor on them alone.
+		var moving := 0.0
+		var n := 0
+		for p in t.players:
+			if p.shirt < 1 or p.shirt > 11 or p.skills.size() < 8:
+				continue
+			n += 1
+			if p.position == 0:
+				moving += p.skills[7] if which.has(7) else 0.0
+			else:
+				var s := 0.0
+				for k in 7:
+					if which.has(k):
+						s += p.skills[k]
+				moving += s / 7.0
+		moving = moving / maxf(n, 1) / 2.0
+		if moving <= 0.0:
+			return
+		var f := (moving + target - now) / moving
+		for p in t.players:
+			for k in which:
+				if k < p.skills.size():
+					p.skills[k] = clampi(roundi(p.skills[k] * f), 0, TeamFile.SKILL_MAX)
 
 
 ## C26Squads.strength for a team file's team.
@@ -291,4 +447,4 @@ static func team_skill(t: TeamFile.Team) -> float:
 static func reload() -> void:
 	_ref = {}
 	_values = {}
-	_ratings = {}
+	C26Teams.reload()

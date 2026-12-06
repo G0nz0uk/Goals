@@ -79,6 +79,10 @@ if ($corner -match 'SCRIPT ERROR' -or $corner -notmatch 'CORNER: \d+ checks, 0 f
 # a pack's changed file is used, a wrong-sized one ignored.
 $pack = & $Godot --headless --path $game --quit-after 900000 --script res://tests/pack_probe.gd 2>&1 | Out-String
 if ($pack -match 'SCRIPT ERROR' -or $pack -notmatch 'PACK: \d+ checks, 0 failures') { Write-Output "FAIL graphics packs:`n$pack"; $code = 1 } else { Write-Output 'graphics packs: template, replacement, wrong size ignored' }
+# andre's player file (tests/playerfile_probe.gd): only Goal!'s attributes kept, names and clubs
+# matched, missing players moved with their team-mates, ratings from the skills.
+$pfile = & $Godot --headless --path $game --quit-after 900000 --script res://tests/playerfile_probe.gd 2>&1 | Out-String
+if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 0 failures') { Write-Output "FAIL player file:`n$pfile"; $code = 1 } else { Write-Output 'player file: import, matching, team-mates, ratings OK' }
 # The Cup (tests/cup_probe.gd): every number of rounds and rule to a winner, legs, away goals,
 # replays, penalties, saving.
 $cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String

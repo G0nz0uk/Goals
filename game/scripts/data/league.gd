@@ -24,6 +24,8 @@ var computer_level := 0    # DESIGN LEAGUE levels NOVICE..ACE: team speeds in pl
 var human_level := 2
 var fixtures: Array = []   # [{home, away, played, home_goals, away_goals}]
 var last_result := ""
+var last_details := {}     # v2: the last match's goals, cards and MOTM (MatchDetails)
+var stats := {}            # v2: the scorers' and cards' tables (MatchDetails.tally)
 
 
 static func matches_per_team(team_count: int, play_count: int) -> int:
@@ -86,12 +88,18 @@ func human_in(i: int) -> bool:
 	return bool(teams[fixtures[i].home].human) or bool(teams[fixtures[i].away].human)
 
 
-func record(i: int, home_goals: int, away_goals: int) -> void:
+## details: the match's goals, cards and MOTM (MatchDetails.from_flow); a quick result's are made up.
+func record(i: int, home_goals: int, away_goals: int, details := {}) -> void:
 	var f: Dictionary = fixtures[i]
 	f.played = true
 	f.home_goals = home_goals
 	f.away_goals = away_goals
 	last_result = "%s %d %s %d" % [team_name(f.home), home_goals, team_name(f.away), away_goals]
+	if details.is_empty():
+		details = MatchDetails.made_up(String(teams[f.home].spec), String(teams[f.away].spec), home_goals, away_goals, [], i)
+	f.details = details
+	last_details = details
+	MatchDetails.tally(stats, details, team_name(f.home), team_name(f.away))
 
 
 ## v2 stand-in for a match nobody plays: goals drawn from each side's attacking strength
@@ -195,12 +203,15 @@ func restart() -> void:
 		f.played = false
 		f.home_goals = 0
 		f.away_goals = 0
+		f.erase("details")
 	last_result = ""
+	last_details = {}
+	stats = {}
 
 
 func to_dict() -> Dictionary:
 	return {"name": name, "teams": teams, "plays": plays, "win_points": win_points, "computer_level": computer_level,
-		"human_level": human_level, "fixtures": fixtures, "last_result": last_result}
+		"human_level": human_level, "fixtures": fixtures, "last_result": last_result, "last_details": last_details, "stats": stats}
 
 
 static func from_dict(d: Dictionary) -> League:
@@ -212,10 +223,37 @@ static func from_dict(d: Dictionary) -> League:
 	l.computer_level = int(d.get("computer_level", 0))
 	l.human_level = int(d.get("human_level", 2))
 	l.last_result = d.get("last_result", "")
+	l.last_details = _ints(d.get("last_details", {}))
+	l.stats = League._counts(d.get("stats", {}))
 	for f in d.get("fixtures", []):
-		l.fixtures.append({"home": int(f.home), "away": int(f.away), "played": bool(f.played),
-			"home_goals": int(f.home_goals), "away_goals": int(f.away_goals)})
+		var x := {"home": int(f.home), "away": int(f.away), "played": bool(f.played),
+			"home_goals": int(f.home_goals), "away_goals": int(f.away_goals)}
+		if f.has("details"):
+			x.details = _ints(f.details)
+		l.fixtures.append(x)
 	return l
+
+
+static func _counts(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[k] = {}
+		for key in d[k]:
+			out[k][String(key)] = int(d[k][key])
+	return out
+
+
+## JSON gives numbers back as floats: the details' sides and minutes as ints again.
+static func _ints(d: Dictionary) -> Dictionary:
+	var out := {"goals": [], "cards": [], "motm": []}
+	for g in d.get("goals", []):
+		out.goals.append([int(g[0]), String(g[1]), int(g[2]), int(g[3]), bool(g[4])])
+	for c in d.get("cards", []):
+		out.cards.append([int(c[0]), String(c[1]), int(c[2]), bool(c[3])])
+	var m: Array = d.get("motm", [])
+	if m.size() == 2:
+		out.motm = [int(m[0]), String(m[1])]
+	return out if not d.is_empty() else {}
 
 
 func save(path := "") -> bool:

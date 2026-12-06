@@ -24,8 +24,9 @@ const KEYS := ["pos", "name", "p", "w", "d", "l", "gf", "ga", "pts"]
 const VISIBLE := 14
 const UP := Rect2(294, 50, 11, 10)
 const DOWN := Rect2(294, 177, 11, 10)
-const BUTTONS := [["play", 17, Rect2(29, 207, 64, 10)], ["skip", 20, Rect2(99, 207, 64, 10)],
-	["save", 18, Rect2(169, 207, 64, 10)], ["exit", 19, Rect2(240, 207, 63, 10)]]
+## The original's four buttons, narrowed for v2's STATS (results, scorers and cards; owner, 6 Dec).
+const BUTTONS := [["play", 17, Rect2(29, 207, 51, 10)], ["skip", 20, Rect2(85, 207, 51, 10)],
+	["stats", -1, Rect2(141, 207, 51, 10), "STATS"], ["save", 18, Rect2(197, 207, 51, 10)], ["exit", 19, Rect2(253, 207, 50, 10)]]
 
 var league: League
 ## The buttons [id, text.eng LeagueCup word (-1: none), face, own text]; career mode

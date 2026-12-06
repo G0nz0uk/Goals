@@ -69,13 +69,11 @@ static func _without_part(title: String) -> String:
 
 ## A team's strength for the picker, 0-100: its starting eleven's skills (keepers by keeping,
 ## others by the mean of the seven outfield skills), halved from the 0-200 scale. v2 only.
-## The rating; with the 2026/27 spec ("file:name"), the reference's for a club it lists
-## (ClubStrength.rating).
+## The rating; with the 2026/27 spec ("file:name") and the reference on, from the same skills,
+## spread wider (ClubStrength.display).
 static func rating(t: TeamFile.Team, spec := "") -> int:
-	if spec != "":
-		var r := ClubStrength.rating(spec, skills_rating)
-		if r >= 0:
-			return r
+	if ClubStrength.enabled() and spec.begins_with(C26Teams.PREFIX):
+		return ClubStrength.display(t)   # from its players, spread (ClubStrength)
 	return skills_rating(t)
 
 

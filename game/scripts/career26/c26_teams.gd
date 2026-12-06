@@ -44,6 +44,7 @@ const NATION_NAMES := {"BOSNIA-HERZ.": "Bosnia-Herzegovina", "HOLLAND": "Netherl
 static var _cache := {}        # file -> Array[TeamFile.Team]
 static var _files: Array = []
 static var _stamp := ""
+static var _skills := {}       # England squad id -> each player's skills after ClubStrength.adjust
 
 
 static func is_file(file_name: String) -> bool:
@@ -66,6 +67,13 @@ static func teams(file_name: String) -> Array[TeamFile.Team]:
 	for t in _cache.get(file_name, []):
 		out.append(_copy(t))   # callers may change them (edits are applied to the copies)
 	return out
+
+
+## The England squads' skills as the lists have them (ClubStrength.adjust): squad id -> each
+## player's skills, in squad order.
+static func adjusted_skills() -> Dictionary:
+	_refresh()
+	return _skills
 
 
 ## Drops the cache (after an import).
@@ -178,28 +186,35 @@ static func _refresh() -> void:
 	ids.sort()
 	var pack_id: String = ids[0] if not ids.is_empty() else ""
 	var squads_path := C26Pack.DIR.path_join(pack_id).path_join("squads.json") if pack_id != "" else ""
-	var stamp := "%s:%d:%d" % [pack_id, FileAccess.get_modified_time(squads_path) if squads_path != "" and FileAccess.file_exists(squads_path) else 0,
+	var stamp := "%s:%s:%s:%d:%d" % [ClubStrength.enabled(), PlayerFile.stamp(), pack_id, FileAccess.get_modified_time(squads_path) if squads_path != "" and FileAccess.file_exists(squads_path) else 0,
 		FileAccess.get_modified_time(WORLD) if FileAccess.file_exists(WORLD) else 0]
 	if stamp == _stamp:
 		return
 	_stamp = stamp
 	_files = []
 	_cache = {}
+	_skills = {}
 	if pack_id != "":
 		var pack := C26Pack.load_pack(pack_id)
-		var squads := C26Squads.load_squads(pack_id)
+		var squads := C26Squads.load_raw(pack_id)
 		for d in DIVISIONS:
 			var list: Array[TeamFile.Team] = []
+			var club_id := {}
 			for t in pack.get("teams", []):
 				if t.division == d and squads.has(t.id):
 					var team := C26Squads.to_team(squads[t.id])
 					team.name = team_name(t, squads[t.id])
 					team.index_name = team.name
 					list.append(team)
+					club_id[team] = String(t.id)
 			list.sort_custom(func(a, b): return a.name < b.name)
 			if not list.is_empty():
+				var title := "%s %s" % [d, String(pack.get("season", ""))]
+				ClubStrength.adjust(title, list)
+				for team in list:
+					_skills[club_id[team]] = team.players.map(func(p): return p.skills)
 				_cache[file_for(d)] = list
-				_files.append([file_for(d), "%s %s" % [d, String(pack.get("season", ""))]])
+				_files.append([file_for(d), title])
 	if FileAccess.file_exists(WORLD):
 		var lists = JSON.parse_string(FileAccess.get_file_as_string(WORLD))
 		if lists is Array:
@@ -207,6 +222,7 @@ static func _refresh() -> void:
 				var list: Array[TeamFile.Team] = []
 				for sq in l.squads:
 					list.append(C26Squads.to_team(sq))
+				ClubStrength.adjust(String(l.title), list)
 				_cache[String(l.file)] = list
 				_files.append([String(l.file), String(l.title)])
 

@@ -7,7 +7,7 @@ class_name TeamCsv
 ## to and must stay as exported; `player` is the player's place in the squad (0 first).
 ## Importing applies the differences as edits (Teams' edits.json, as the team editor saves them):
 ## the team files themselves are never changed, and "Revert to original" in the editor undoes
-## them. The columns after `ponytail` (overall, value) are for reading and are ignored on import.
+## them. The columns after `ponytail` (overall, value, weekly_wage) are for reading and are ignored on import.
 ## Look columns: empty is "picked by the game"; skin 1-5, hair black/dark brown/brown/blond/ginger,
 ## eyes dark/brown/blue/green, ponytail yes/no.
 ## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
@@ -17,7 +17,7 @@ const PATH := "user://packs/export/teams.csv"
 const HEADER := ["list", "file", "team", "name", "manager", "tactic", "kit1_main", "kit1_second", "kit1_style",
 	"kit2_main", "kit2_second", "kit2_style", "player", "player_name", "position", "shirt", "role",
 	"pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping",
-	"skin", "hair", "eyes", "ponytail", "overall", "value"]
+	"skin", "hair", "eyes", "ponytail", "overall", "value", "weekly_wage"]
 const POSITIONS := ["G", "D", "M", "F"]
 const HAIR_WORDS := ["black", "dark brown", "brown", "blond", "ginger"]
 const EYE_WORDS := ["dark", "brown", "blue", "green"]
@@ -61,6 +61,7 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 	row.append(("yes" if p.look.tail else "no") if p.look.has("tail") else "")
 	row.append(str(PlayerRating.of(p)))
 	row.append(str(PlayerRating.value_of(p)))
+	row.append(str(C26Market.wage(PlayerRating.value_of(p))))
 	return row
 
 

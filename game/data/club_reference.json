@@ -5,7 +5,8 @@
   "Edit any line: leagues give each club's predicted points (names as the 2026/27 team lists spell them);",
   "the game fits each club's strength so its average points in the career's quick results match.",
   "players: transfer values in pounds for the named player (the in-game name, as the squads spell it).",
-  "Left out (another player in the squads has the same name): Vitinha (Paris-SG) £120m, Lautaro Martinez (Inter) £75m, Estevao (Chelsea) £70m; Rodri isn't at Manchester City in the squads."
+  "Left out (another player in the squads has the same name): Vitinha (Paris-SG) £120m, Lautaro Martinez (Inter) £75m, Estevao (Chelsea) £70m; Rodri isn't at Manchester City in the squads.",
+  "6 Dec: players' values updated from the owner's market-value list (EUR at 0.86 to the pound); Vitinha left out (Genoa has a Vitinha too)."
  ],
  "leagues": {
   "Premier League": {
@@ -107,17 +108,17 @@
   {
    "name": "LAMINE YAMAL",
    "club": "Barcelona",
-   "value": 190000000
+   "value": 189000000
   },
   {
    "name": "KYLIAN MBAPPE",
    "club": "Real Madrid",
-   "value": 175000000
+   "value": 172000000
   },
   {
    "name": "ERLING HAALAND",
    "club": "MANCHESTER CITY",
-   "value": 190000000
+   "value": 189000000
   },
   {
    "name": "RAPHINHA",
@@ -127,7 +128,7 @@
   {
    "name": "PEDRI",
    "club": "Barcelona",
-   "value": 130000000
+   "value": 129000000
   },
   {
    "name": "MICHAEL OLISE",
@@ -137,7 +138,7 @@
   {
    "name": "JUDE BELLINGHAM",
    "club": "Real Madrid",
-   "value": 140000000
+   "value": 138000000
   },
   {
    "name": "OUSMANE DEMBELE",
@@ -147,7 +148,7 @@
   {
    "name": "VINICIUS JUNIOR",
    "club": "Real Madrid",
-   "value": 115000000
+   "value": 112000000
   },
   {
    "name": "HARRY KANE",
@@ -157,12 +158,12 @@
   {
    "name": "DECLAN RICE",
    "club": "ARSENAL",
-   "value": 110000000
+   "value": 103000000
   },
   {
    "name": "BUKAYO SAKA",
    "club": "ARSENAL",
-   "value": 105000000
+   "value": 95000000
   },
   {
    "name": "K.KVARATSKHELIA",
@@ -192,12 +193,12 @@
   {
    "name": "JULIAN ALVAREZ",
    "club": "Atletico Madrid",
-   "value": 100000000
+   "value": 95000000
   },
   {
    "name": "DESIRE DOUE",
    "club": "Paris-SG",
-   "value": 105000000
+   "value": 103000000
   },
   {
    "name": "F.VALVERDE",
@@ -212,7 +213,7 @@
   {
    "name": "MOISES CAICEDO",
    "club": "CHELSEA",
-   "value": 95000000
+   "value": 86000000
   },
   {
    "name": "ALEXANDER ISAK",
@@ -252,7 +253,7 @@
   {
    "name": "ARDA GULER",
    "club": "Real Madrid",
-   "value": 80000000
+   "value": 86000000
   },
   {
    "name": "D.SZOBOSZLAI",
@@ -267,12 +268,12 @@
   {
    "name": "PAU CUBARSI",
    "club": "Barcelona",
-   "value": 80000000
+   "value": 86000000
   },
   {
    "name": "FERMIN LOPEZ",
    "club": "Barcelona",
-   "value": 85000000
+   "value": 95000000
   },
   {
    "name": "GABRIEL",
@@ -333,6 +334,270 @@
    "name": "DONYELL MALEN",
    "club": "Roma",
    "value": 40000000
+  },
+  {
+   "name": "YAN DIOMANDE",
+   "club": "Real Madrid",
+   "value": 103000000
+  },
+  {
+   "name": "ELLIOT ANDERSON",
+   "club": "Manchester City",
+   "value": 103000000
+  },
+  {
+   "name": "MORGAN ROGERS",
+   "club": "Chelsea",
+   "value": 103000000
+  },
+  {
+   "name": "ENZO FERNANDEZ",
+   "club": "Manchester City",
+   "value": 103000000
+  },
+  {
+   "name": "RAYAN CHERKI",
+   "club": "Manchester City",
+   "value": 95000000
+  },
+  {
+   "name": "BRADLEY BARCOLA",
+   "club": "Liverpool",
+   "value": 86000000
   }
- ]
+ ],
+ "europe_elo": {
+  "_about": [
+   "ClubElo ratings, 5 December 2026 (clubelo.com, the owner's screenshot of its top 20; Barcelona 2043 and Arsenal 2037 checked on the page).",
+   "Names as the 2026/27 team lists spell them. Each listed club's players' skills are set so its team rating runs from 85 (the 20th) to 96 (the 1st), by its Elo; every other club in a 2026/27 club list is held to 84 at most."
+  ],
+  "clubs": {
+   "Barcelona": 2043,
+   "Arsenal": 2037,
+   "Bayern": 2028,
+   "Real Madrid": 1998,
+   "Manchester City": 1996,
+   "Paris-SG": 1991,
+   "Inter": 1951,
+   "Liverpool": 1941,
+   "Atletico Madrid": 1916,
+   "Dortmund": 1901,
+   "Brighton": 1893,
+   "Aston Villa": 1889,
+   "AFC Bournemouth": 1886,
+   "Chelsea": 1881,
+   "Leverkusen": 1879,
+   "Brentford": 1872,
+   "Roma": 1871,
+   "Newcastle United": 1866,
+   "Benfica": 1860,
+   "Sporting": 1853
+  }
+ },
+ "fastest": {
+  "_about": [
+   "Top speeds in the Premier League 2026/27 (the owner's screenshot of the league's list). Each player's pace is set from his best speed: 200 for 36.21 km/h, a point less for each 0.1 km/h slower; every other Premier League player's pace is held below the slowest of them."
+  ],
+  "list": "Premier League 2026/27",
+  "players": [
+   {
+    "name": "HARVEY BARNES",
+    "club": "Newcastle United",
+    "kmh": 36.21
+   },
+   {
+    "name": "ANTHONY ELANGA",
+    "club": "Newcastle United",
+    "kmh": 36.2
+   },
+   {
+    "name": "BRADLEY BARCOLA",
+    "club": "Liverpool",
+    "kmh": 35.93
+   },
+   {
+    "name": "M.VAN DE VEN",
+    "club": "Tottenham Hotspur",
+    "kmh": 35.84
+   },
+   {
+    "name": "ANTOINE SEMENYO",
+    "club": "Manchester City",
+    "kmh": 35.74
+   },
+   {
+    "name": "KEVIN SCHADE",
+    "club": "Brentford",
+    "kmh": 35.65
+   },
+   {
+    "name": "THIERNO BARRY",
+    "club": "Everton",
+    "kmh": 35.5
+   }
+  ]
+ },
+ "player_ratings": {
+  "_about": [
+   "The world's best players' ratings (owner, 6 Dec), worked out from his lists: a top-ten ranking (Yamal, Mbappe, Olise, Rodri, Haaland, Kane, Dembele, Bellingham ...), a market-value list (Yamal and Haaland EUR 220M ...), Harry Kane's 2026 Ballon d'Or, and his player file's own ratings. v2's judgement of them together.",
+   "Each player's skills that his rating weighs are scaled to give this rating. name and club as the 2026/27 lists write them; an empty club: any club."
+  ],
+  "players": [
+   {
+    "name": "LAMINE YAMAL",
+    "club": "Barcelona",
+    "rating": 93
+   },
+   {
+    "name": "KYLIAN MBAPPE",
+    "club": "Real Madrid",
+    "rating": 93
+   },
+   {
+    "name": "HARRY KANE",
+    "club": "Bayern",
+    "rating": 92
+   },
+   {
+    "name": "ERLING HAALAND",
+    "club": "Manchester City",
+    "rating": 92
+   },
+   {
+    "name": "MICHAEL OLISE",
+    "club": "Bayern",
+    "rating": 91
+   },
+   {
+    "name": "RODRI",
+    "club": "Barcelona",
+    "rating": 90
+   },
+   {
+    "name": "OUSMANE DEMBELE",
+    "club": "Paris-SG",
+    "rating": 90
+   },
+   {
+    "name": "JUDE BELLINGHAM",
+    "club": "Real Madrid",
+    "rating": 90
+   },
+   {
+    "name": "PEDRI",
+    "club": "Barcelona",
+    "rating": 90
+   },
+   {
+    "name": "VITINHA",
+    "club": "Paris-SG",
+    "rating": 89
+   },
+   {
+    "name": "K.KVARATSKHELIA",
+    "club": "Paris-SG",
+    "rating": 89
+   },
+   {
+    "name": "PAU CUBARSI",
+    "club": "Barcelona",
+    "rating": 88
+   },
+   {
+    "name": "JOAO NEVES",
+    "club": "Paris-SG",
+    "rating": 88
+   },
+   {
+    "name": "VINICIUS JUNIOR",
+    "club": "Real Madrid",
+    "rating": 88
+   },
+   {
+    "name": "DECLAN RICE",
+    "club": "Arsenal",
+    "rating": 88
+   },
+   {
+    "name": "RAPHINHA",
+    "club": "Barcelona",
+    "rating": 88
+   },
+   {
+    "name": "BRUNO FERNANDES",
+    "club": "Manchester United",
+    "rating": 88
+   },
+   {
+    "name": "F.VALVERDE",
+    "club": "Real Madrid",
+    "rating": 88
+   },
+   {
+    "name": "COLE PALMER",
+    "club": "Chelsea",
+    "rating": 87
+   },
+   {
+    "name": "BUKAYO SAKA",
+    "club": "Arsenal",
+    "rating": 87
+   },
+   {
+    "name": "JULIAN ALVAREZ",
+    "club": "Atletico Madrid",
+    "rating": 87
+   },
+   {
+    "name": "DESIRE DOUE",
+    "club": "Paris-SG",
+    "rating": 86
+   },
+   {
+    "name": "ELLIOT ANDERSON",
+    "club": "Manchester City",
+    "rating": 86
+   },
+   {
+    "name": "MORGAN ROGERS",
+    "club": "Chelsea",
+    "rating": 86
+   },
+   {
+    "name": "ENZO FERNANDEZ",
+    "club": "Manchester City",
+    "rating": 86
+   },
+   {
+    "name": "RAYAN CHERKI",
+    "club": "Manchester City",
+    "rating": 86
+   },
+   {
+    "name": "FERMIN LOPEZ",
+    "club": "Barcelona",
+    "rating": 86
+   },
+   {
+    "name": "ARDA GULER",
+    "club": "Real Madrid",
+    "rating": 86
+   },
+   {
+    "name": "BRADLEY BARCOLA",
+    "club": "Liverpool",
+    "rating": 86
+   },
+   {
+    "name": "MOISES CAICEDO",
+    "club": "Chelsea",
+    "rating": 86
+   },
+   {
+    "name": "YAN DIOMANDE",
+    "club": "Real Madrid",
+    "rating": 85
+   }
+  ]
+ }
 }

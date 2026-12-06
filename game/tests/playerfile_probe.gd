@@ -1,0 +1,95 @@
+extends SceneTree
+## andre's player file (PlayerFile, owner 6 Dec), on a small made-up CSV in a test folder (the
+## player's own imported file is untouched): only the Goal! attributes are kept, women's rows
+## left out; names found with accents, initials and other clubs' names; two players of one
+## name told apart by club; a club named differently found by its squad; a missing player
+## moved with his team-mates; the rating from the skills, and a named player's rating reached
+## (ClubStrength.rate). Prints "PLAYER FILE: n checks, m failures".
+
+var checks := 0
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	print(("PASS " if ok else "FAIL ") + what)
+	if not ok:
+		failures += 1
+
+
+const HEADER := "player_id,common_name,first_name,last_name,overall_rating,position,club,gender,movement_sprint_speed,power_stamina,power_strength,mentality_aggression,attacking_short_passing,skill_long_passing,attacking_finishing,defending_standing_tackle,defending_sliding_tackle,goalkeeping_diving,goalkeeping_handling,goalkeeping_positioning,goalkeeping_reflexes,skill_dribbling"
+
+
+func _row(id: int, common: String, first: String, last: String, overall: int, pos: String, club: String, gender: String, v: Array) -> String:
+	return ",".join([str(id), common, first, last, str(overall), pos, "\"%s\"" % club, gender] + v.map(func(x): return str(x)))
+
+
+func _init() -> void:
+	var real_settings := Settings.PATH
+	Settings.PATH = "user://playerfile_probe_settings.cfg"
+	Settings.reload()
+	PlayerFile.path = "user://playerfile_probe/players.json"
+	var csv := "user://playerfile_probe/players.csv"
+	DirAccess.make_dir_recursive_absolute("user://playerfile_probe")
+	var outfield := [70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 10, 10, 10, 10, 99]
+	var lines := [HEADER,
+		_row(1, "", "Kylian", "Mbappé", 91, "ST", "Real Madrid", "Men's Football", [97, 83, 77, 61, 87, 74, 95, 34, 24, 10, 10, 10, 10, 92]),
+		_row(2, "", "Micky", "van de Ven", 81, "CB", "Spurs", "Men's Football", [95, 80, 82, 75, 75, 65, 40, 85, 84, 10, 10, 10, 10, 70]),
+		_row(3, "", "Zoï", "van de Ven", 71, "CB", "FC Nantes", "Men's Football", [72] + outfield.slice(1)),
+		_row(4, "", "Alexia", "Putellas", 91, "CM", "London City", "Women's Football", outfield),
+		_row(5, "Rodri", "Rodrigo", "Hernández", 90, "CDM", "FC Barcelona", "Men's Football", [62, 81, 80, 85, 93, 91, 74, 86, 85, 10, 10, 10, 10, 75]),
+		_row(6, "", "Jan", "Oblak", 88, "GK", "Atlético de Madrid", "Men's Football", [50, 40, 70, 30, 40, 40, 10, 15, 12, 87, 90, 88, 89, 20])]
+	for i in 6:   # a club named differently: six of its players
+		lines.append(_row(10 + i, "", "Player", "Number" + "ABCDEF"[i], 70 + i, "CM", "Stade Rennais FC", "Men's Football", outfield))
+	var f := FileAccess.open(csv, FileAccess.WRITE)
+	f.store_string("\n".join(lines) + "\n")
+	f.close()
+	var r := PlayerFile.import(csv)
+	check(r.ok and int(r.players) == 11, "the men's players are imported, the women's row left out (%s)" % str(r))
+	var saved := FileAccess.get_file_as_string(PlayerFile.path)
+	check(not saved.contains("99") and not saved.contains("skill_dribbling"), "attributes Goal! has no skill for (dribbling) are not kept")
+	check(PlayerFile.find("KYLIAN MBAPPE", "Real Madrid").size() > 0, "an accented name is found (Mbappé)")
+	var vdv := PlayerFile.find("M.VAN DE VEN", "Tottenham Hotspur")
+	check(not vdv.is_empty() and int(vdv[PlayerFile.OVERALL]) == 81, "initial and surname at a club the file calls Spurs: Micky, not the Nantes van de Ven")
+	check(PlayerFile.find("RODRI", "Ka Akureyri").is_empty() and not PlayerFile.find("RODRI", "Barcelona").is_empty(),
+		"a club player isn't found by name alone at another club (Rodri at KA Akureyri)")
+	check(not PlayerFile.find("RODRI", "Spain", true).is_empty(), "a national team's player is found by name alone")
+	# Skills: one attribute a skill, on Goal!'s scale.
+	var mb := PlayerFile.skills(PlayerFile.find("KYLIAN MBAPPE", "Real Madrid"), false, PackedByteArray([1, 1, 1, 1, 1, 1, 1, 42]))
+	check(mb[0] > mb[3] and mb[5] > mb[6] and mb[7] == 42, "Mbappé: pace from sprint speed, shooting from finishing; an outfield player's keeping kept (%s)" % [Array(mb)])
+	var ob := PlayerFile.skills(PlayerFile.find("JAN OBLAK", "Atletico Madrid"), true, PackedByteArray([1, 1, 1, 1, 1, 1, 1, 1]))
+	check(ob[7] > 190, "a keeper's keeping from the four keeping attributes (%d)" % ob[7])
+	# apply(): found players get the file's skills; the one not in the file moves with them.
+	var team := TeamFile.Team.new()
+	team.name = "Rennes"
+	for i in 7:
+		var p := TeamFile.Player.new()
+		p.name = ("PLAYER NUMBER" + "ABCDEF"[i]) if i < 6 else "UNKNOWN STRIKER"
+		p.position = 3 if i == 6 else 2
+		p.shirt = i + 1
+		p.skills = PackedByteArray([191, 191, 191, 191, 191, 191, 191, 20]) if i == 6 else PackedByteArray([150, 150, 150, 150, 150, 150, 150, 20])
+		team.players.append(p)
+	var n := PlayerFile.apply([team])
+	check(n == 6, "a club the file names differently (Stade Rennais FC) is found by its squad (%d found)" % n)
+	check(team.players[0].skills[0] == clampi(roundi(PlayerFile.MAPS[0][0] * 70 + PlayerFile.MAPS[0][1]), 1, 200), "found players get the file's skills")
+	check(team.players[6].skills[5] < 191, "a player not in the file is brought onto the file's scale with his team-mates (shooting %d)" % team.players[6].skills[5])
+	# The rating weighs the skills by position, and a named player's rating is reached.
+	var striker := PackedByteArray([150, 150, 150, 150, 150, 190, 150, 20])
+	var defender := PackedByteArray([150, 150, 150, 150, 150, 190, 150, 20])
+	check(PlayerRating.exact(striker, 3) > PlayerRating.exact(defender, 1), "shooting counts most for a forward")
+	var star := TeamFile.Player.new()
+	star.position = 2
+	star.skills = PackedByteArray([150, 150, 150, 150, 150, 150, 150, 20])
+	ClubStrength.rate(star, 93.0)
+	check(absf(PlayerRating.exact(star.skills, 2) - 93.0) < 0.6 and PlayerRating.overall(star.skills, 2) == 93, "a named player's skills are scaled to his rating (%.1f)" % PlayerRating.exact(star.skills, 2))
+	Settings.set_value("teams", "player_file", false)
+	check(PlayerFile.apply([team]) == 0, "the option off: the file isn't used")
+	for x in ["players.json", "players.csv"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://playerfile_probe/" + x))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://playerfile_probe"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	PlayerFile.path = PlayerFile.PATH
+	Settings.PATH = real_settings
+	Settings.reload()
+	print("PLAYER FILE: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures > 0 else 0)

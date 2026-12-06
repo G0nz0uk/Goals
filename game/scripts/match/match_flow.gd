@@ -238,6 +238,8 @@ var _set_piece := {}               # goal kick / throw-in in progress
 var discipline := {}
 ## v2, for the 2026/27 career: each injury in the match, {side, name, serious}.
 var injury_log: Array = []
+## v2 (owner, 6 Dec: results with "yellow or red cards"): every card shown, {side, name, minute, red}.
+var card_log: Array = []
 var _foul_state := {}
 ## Set by the view in play (not in scripted runs): each half starts with the walk-out.
 var walk_out := false
@@ -536,11 +538,14 @@ func _foul_tick(model: GoalSimulation) -> void:
 			1:
 				message = fouler_name + "-WARNING!"
 				discipline.warnings[fs] += 1
-			2: message = fouler_name + "-YELLOW CARD!"
+			2:
+				message = fouler_name + "-YELLOW CARD!"
+				card_log.append({"side": fs, "name": fouler_name, "minute": goal_minute({"half": half, "elapsed": period_length() - int(clock.elapsed_counter)}), "red": false})
 			3:
 				if ev.fouler_action == "send_off":
 					message = fouler_name + "-RED CARD!"
 					discipline.sent_off[fs].append(int(_foul_state.fouler))
+					card_log.append({"side": fs, "name": fouler_name, "minute": goal_minute({"half": half, "elapsed": period_length() - int(clock.elapsed_counter)}), "red": true})
 	if ev.minor_injuries + ev.serious_injuries > injuries:
 		var victim := int(_foul_state.victim)
 		message = "%s %s" % [_player_name(team, victim), "IS HURT" if ev.serious_injuries == int(discipline.serious[team]) else "IS INJURED"]

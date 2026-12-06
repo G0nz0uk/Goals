@@ -235,7 +235,23 @@ static func import(path: String, pack: Dictionary, palette: Array) -> Dictionary
 	return {"ok": true, "errors": [], "matched": squads.size(), "unmatched": m.unmatched}
 
 
+## The pack's squads, their skills as the 2026/27 team lists have them (andre's player file and
+## the clubs' strengths: ClubStrength.adjust).
 static func load_squads(pack_id: String) -> Dictionary:
+	var squads := load_raw(pack_id)
+	var skills := C26Teams.adjusted_skills()
+	for id in squads:
+		if not skills.has(id):
+			continue
+		var players: Array = squads[id].players
+		var list: Array = skills[id]
+		for i in mini(players.size(), list.size()):
+			players[i].skills = Array(list[i])
+	return squads
+
+
+## The pack's squads as imported.
+static func load_raw(pack_id: String) -> Dictionary:
 	var p := C26Pack.DIR.path_join(pack_id).path_join("squads.json")
 	if not FileAccess.file_exists(p):
 		return {}

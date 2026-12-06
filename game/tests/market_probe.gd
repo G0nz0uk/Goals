@@ -36,6 +36,20 @@ func _init() -> void:
 	var by_name := C26Market.for_sale(c, -1, -1, String(some.name))
 	check(by_name.any(func(e): return e.player.name == some.name), "search by player name")
 	check(C26Market.for_sale(c, -1, -1, "ZZZQQQ").is_empty(), "search with no match is empty")
+	# Filters (owner, 6 Dec): rating, price, willing to sell, first eleven, sort.
+	var all := C26Market.for_sale(c, -1, 0)
+	var good := C26Market.for_sale(c, -1, 0, "", {"min_rating": 80})
+	check(not good.is_empty() and good.size() < all.size() and good.all(func(e): return e.rating >= 80), "minimum rating filter (%d of %d)" % [good.size(), all.size()])
+	var cheap := C26Market.for_sale(c, -1, 0, "", {"max_price": 5000000, "sort": "cheapest"})
+	check(not cheap.is_empty() and cheap.all(func(e): return e.asking <= 5000000) and cheap[0].asking <= cheap[-1].asking, "maximum price, cheapest first")
+	var afford := C26Market.for_sale(c, -1, 0, "", {"max_price": "budget"})
+	check(afford.all(func(e): return e.asking <= c.budget), "within the budget")
+	var willing := C26Market.for_sale(c, -1, 0, "", {"available": true})
+	check(willing.size() < all.size() and willing.all(func(e): return C26Market.stance(c, e.club, e.index).for_sale), "only players their clubs will sell")
+	var subs := C26Market.for_sale(c, -1, 0, "", {"eleven": 2})
+	check(not subs.is_empty() and subs.all(func(e): return int(e.player.shirt) > 11 or int(e.player.shirt) < 1), "substitutes and reserves only")
+	var best := C26Market.for_sale(c, -1, 0, "", {"sort": "rating"})
+	check(best[0].rating >= best[-1].rating and best[0].rating == all.map(func(e): return e.rating).max(), "sorted by rating, best first")
 
 	# Every club has a budget.
 	var all_budgets := true
