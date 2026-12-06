@@ -34,7 +34,7 @@ const EDGE := Color8(0xaa, 0xbb, 0xaa)       # $ABA bevel light
 const FIELD := Color8(0x44, 0x55, 0x88)      # $458 button face
 const FIELD_HI := Color8(0x77, 0x88, 0xcc)   # $78C button top
 const ORANGE := Color8(0xff, 0xaa, 0x44)     # direction arrows
-const SURFACES := ["norm", "wet", "muddy", "wembl"]
+const SURFACES := ["norm", "wet", "muddy", "wembl", "snow", "dry", "plastic"]  # v2's last three (V2Surfaces)
 const SquadScreen := preload("res://scripts/ui/amiga/squad_screen.gd")
 ## Hold time to fill the fire line. Unverified: not measured (4 frames a second in the footage).
 const FILL_SECONDS := 0.5
@@ -84,6 +84,7 @@ var wind := Vector2i.ZERO        # A5-$60fe/-$60fa, 16.16 fixed; x + right, y + 
 var score := [0, 0]
 var break_text := "HALF TIME"    # BREAK: the middle slot
 var full_time := false           # BREAK: no QUIT button
+var motm := ""                   # v2, full time: "MAN OF THE MATCH: NAME (8.4)" (MatchFlow.player_ratings)
 var _text := {}
 var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
@@ -177,7 +178,7 @@ func draw_screen() -> void:
 	_raised(PITCH_ARROWS, _lit(GREY, "pitch"))
 	_up_down(PITCH_ARROWS)
 	_raised(PITCH_F, _lit(GREY, "pitch"))
-	label(PITCH_F, _t("Options", 2 + surface, SURFACES[surface]).to_upper())
+	label(PITCH_F, _surface_name())
 	_raised(WIND_F, _lit(GREY, "wind"))
 	if wind != Vector2i.ZERO:
 		_draw_wind()
@@ -187,6 +188,14 @@ func draw_screen() -> void:
 		State.TOSS: _draw_toss()
 		State.FIRE: _draw_fire()
 		State.BREAK: _draw_break()
+	if state == State.BREAK and motm != "":
+		label(Rect2(10, 225, 302, 9), motm, GoalFont.Style.SMALL_ORANGE)  # v2: under the panel
+
+
+## The pitch's name: the original's from text.eng, v2's surfaces their own (V2Surfaces).
+func _surface_name() -> String:
+	var s: String = SURFACES[surface]
+	return V2Surfaces.NAMES[s] if V2Surfaces.is_v2(s) else _t("Options", 2 + surface, s).to_upper()
 
 
 func _draw_break() -> void:
@@ -458,7 +467,7 @@ func _move_referees(action: String) -> void:
 
 ## PICK/VIEW TEAMS on top of this screen; OK comes back here with everything else kept.
 func _open_squad(side: int) -> void:
-	var squad := SquadScreen.new()
+	var squad: SquadScreen = load("res://scripts/ui/modern/modern_squad_screen.gd").new() if AmigaScreen.modern() else SquadScreen.new()
 	squad.side = side
 	squad.side_name = names[side]
 	add_child(squad)

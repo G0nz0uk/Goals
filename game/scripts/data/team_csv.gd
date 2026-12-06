@@ -10,8 +10,8 @@ class_name TeamCsv
 ## them. The columns after `ponytail` (overall, value) are for reading and are ignored on import.
 ## Look columns: empty is "picked by the game"; skin 1-5, hair black/dark brown/brown/blond/ginger,
 ## eyes dark/brown/blue/green, ponytail yes/no.
-## The 2026/27 career keeps its own squads (squads.json, with the transfers made): edits made
-## here are for Single Match, the League and practice.
+## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
+## C26Squads.with_edits); a career already started keeps its own (with the transfers made).
 
 const PATH := "user://packs/export/teams.csv"
 const HEADER := ["list", "file", "team", "name", "manager", "tactic", "kit1_main", "kit1_second", "kit1_style",

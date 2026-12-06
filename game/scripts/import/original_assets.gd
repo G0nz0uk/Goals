@@ -42,6 +42,10 @@ static var selected := ["", ""]
 static var league_fixture := -1
 static var league_swapped := false
 static var career_match := false    # v2: league_fixture is in the career's division (career.gd)
+## v2 Cup (cup.gd): the match in play [round, tie, match] ([] when not one), and whether the human
+## team is its away side (the human is always side 0).
+static var cup_match: Array = []
+static var cup_swapped := false
 ## v2 2026/27 career (scripts/career26): the player's match (C26Season.matches_on's entry) and
 ## whether the club is its away side (the club is always side 0). {} when not one.
 static var c26_match := {}
@@ -83,10 +87,21 @@ static func surface() -> String:
 
 
 static func pitch_file() -> String:
-	return "v%s1" % surface()
+	return "v%s1" % V2Surfaces.base(surface())
+
+
+## v2: a computer v computer single match (the Single Match screen's home J/C set to C): the
+## match view runs the home side with GoalSimulation.set_home_computer. select_teams clears it.
+static var home_computer := false
+
+
+## Drops every decoded image (a different graphics pack was chosen).
+static func clear_images() -> void:
+	_cache.clear()
 
 
 static func select_teams(home: String, away: String) -> void:
+	home_computer = false
 	selected = [home, away]
 	match_team = [null, null]
 	_cache.clear()  # kit-coloured sheets depend on the teams
@@ -178,14 +193,25 @@ static func image_for(v1_path: String) -> Image:
 		var kit := side_kit(int(stem[1]) - 1)
 		if not kit.is_empty():
 			var pal := Kits.palette(OriginalBinary.file("master.dex"))
-			return Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [mini(kit.style, 5) + 1, stem[2]]),
-				pal[kit.main & 15].colour, pal[kit.second & 15].colour)
+			var style := mini(kit.style, 5) + 1
+			var main: Color = pal[kit.main & 15].colour
+			var second: Color = pal[kit.second & 15].colour
+			var sheet := Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [style, stem[2]]), main, second)
+			var packed := GraphicsPack.image("players/s%d%s.png" % [style, stem[2]], sheet)  # v2 graphics pack
+			return GraphicsPack.kit_sheet(packed, main, second) if packed else sheet
+	var img: Image
 	if "/pitches/" in v1_path:
-		var pit := PitchMap.decode(OriginalBinary.file(stem + ".pit"))
-		return pit.to_image() if pit.ok() else null
-	if stem == "ball" or stem == "shadow":
-		return AmigaSprites.decode_spr(OriginalBinary.file(stem + ".spr"))
-	return AmigaSprites.decode_sheet(OriginalBinary.file(stem + ".iff"))
+		# v2 surfaces (V2Surfaces): the base pitch's picture, recoloured.
+		var name := stem.substr(1, stem.length() - 2)
+		var pit := PitchMap.decode(OriginalBinary.file(stem[0] + V2Surfaces.picture(name) + "1.pit"))
+		img = V2Surfaces.recolour(pit.to_image(), name) if pit.ok() else null
+	elif stem == "ball" or stem == "shadow":
+		img = AmigaSprites.decode_spr(OriginalBinary.file(stem + ".spr"))
+	else:
+		img = AmigaSprites.decode_sheet(OriginalBinary.file(stem + ".iff"))
+	# v2 graphics pack: the same file under the pack's folder ("pitches/vnorm1.png", "ball.png").
+	var packed := GraphicsPack.image(v1_path.trim_prefix("res://assets/original/"), img)
+	return packed if packed else img
 
 
 ## The same player sheet with the kit in two colours that are never hair or skin, for finding
@@ -196,8 +222,10 @@ static func mask_sheet(v1_path: String) -> Image:
 	if stem.length() == 3 and stem[0] == "s" and stem[1] in "12" and stem[2] in "ab":
 		var kit := side_kit(int(stem[1]) - 1)
 		var style: int = mini(kit.style, 5) + 1 if not kit.is_empty() else int(stem[1])
-		return Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [style, stem[2]]),
+		var sheet := Kits.player_sheet(OriginalBinary.file("s%d%s.iff" % [style, stem[2]]),
 			Color8(0x20, 0x40, 0xf0), Color8(0xf0, 0x20, 0xf0))
+		var packed := GraphicsPack.image("players/s%d%s.png" % [style, stem[2]], sheet)
+		return GraphicsPack.kit_sheet(packed, GraphicsPack.KEY_MAIN, GraphicsPack.KEY_SECOND) if packed else sheet
 	return null
 
 

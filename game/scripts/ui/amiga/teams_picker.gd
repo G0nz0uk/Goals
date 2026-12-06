@@ -7,6 +7,13 @@ extends AmigaScreen
 ## League mode (want > 0, session3 frames 675-705): several teams, each marked in its box with
 ## C (computer) or J (joystick: a human team; text.eng SelectTeams); chosen names turn green.
 ## A click marks C, the next J, the next clears it (v2 order; unverified).
+## v2 (owner, 5 Dec): clicking the list's name in the blue bar (or X / Y on the pad, A on the
+## keyboard) adds every team in the list, strongest first; with grow_to > 0 (the League) the
+## number of teams grows to fit it (up to grow_to).
+## RANDOM (v2): clicking "TEAMS TO SELECT" (or R on the keyboard, the pad's Back) fills the places
+## left with teams at random from the list shown, then from the other lists.
+var grow_to := 0
+const BAR_NAME := Rect2(30, 49, 262, 11)
 
 signal picked(spec: String)
 signal picked_many(teams: Array)
@@ -117,6 +124,10 @@ func _gui_input(event: InputEvent) -> void:
 			cancelled.emit()
 		elif DONE.grow(2).has_point(p):
 			_done()
+		elif want > 0 and BAR_NAME.has_point(p):
+			add_list()
+		elif want > 0 and INFO.has_point(p):
+			add_random()
 		elif PREV.grow(3).has_point(p):
 			_file(-1)
 		elif NEXT.grow(3).has_point(p):
@@ -135,6 +146,15 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif want > 0 and event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
 		_done()
+		accept_event()
+	elif want > 0 and ((event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_X, JOY_BUTTON_Y])
+			or (event is InputEventKey and event.pressed and event.keycode == KEY_A)):
+		add_list()
+		accept_event()
+	elif want > 0 and ((event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK)
+			or (event is InputEventKey and event.pressed and event.keycode == KEY_R)):
+		add_random()
+		accept_event()
 	elif event.is_action_pressed("ui_cancel"):
 		cancelled.emit()
 		accept_event()
@@ -189,6 +209,37 @@ func _mark(i: int) -> void:
 				_marks[spec] = "C"
 		"C": _marks[spec] = "J"
 		_: _marks.erase(spec)
+
+
+## Every team in the list shown, strongest first (TeamCatalogue.rating).
+func add_list() -> void:
+	var order := range(mini(_teams.size(), 33))
+	var ratings := order.map(func(i): return TeamCatalogue.rating(_teams[i], _spec(i)))
+	order.sort_custom(func(a, b): return ratings[a] > ratings[b])
+	var fresh := order.filter(func(i): return not _marks.has(_spec(i)))
+	if grow_to > 0:
+		want = clampi(_marks.size() + fresh.size(), 2, grow_to)
+	for i in fresh:
+		if _marks.size() >= want:
+			break
+		_marks[_spec(i)] = "C"
+	queue_redraw()
+
+
+func add_random() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var order := [file_index]
+	for k in FILES.size():
+		if k != file_index and (only_files.is_empty() or FILES[k][0] in only_files):
+			order.append(k)
+	for k in order:
+		var left := Teams.original(FILES[k][0]).map(func(t): return "%s:%s" % [FILES[k][0], t.name]).filter(func(sp): return not _marks.has(sp))
+		while _marks.size() < want and not left.is_empty():
+			_marks[left.pop_at(rng.randi_range(0, left.size() - 1))] = "C"
+		if _marks.size() >= want:
+			break
+	queue_redraw()
 
 
 func _done() -> void:

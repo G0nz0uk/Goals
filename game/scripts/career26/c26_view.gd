@@ -14,7 +14,8 @@ static func fixtures(c: C26Career) -> Array:
 		for r in d.rounds:
 			for m in r.matches:
 				out.append({"day": int(r.day), "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
-					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": []})
+					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": [],
+					"goals": m.get("goals", []), "motm": m.get("motm", [])})
 	for id in s.cups:
 		var cup: Dictionary = s.cups[id]
 		for r in cup.rounds:
@@ -34,7 +35,8 @@ static func _tie_legs(out: Array, t: Dictionary, comp: String) -> void:
 		var last: bool = li == t.legs.size() - 1
 		out.append({"day": int(l.day), "kind": "tie", "comp": comp + (" LEG %d" % (li + 1) if t.legs.size() > 1 else ""),
 			"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
-			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t})
+			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t,
+			"goals": l.get("goals", []), "motm": l.get("motm", [])})
 
 
 ## "FA CUP", "EFL CUP", "COMMUNITY SHIELD" (the rules' names, upper case, shortened to fit).
@@ -102,8 +104,58 @@ static func day_rows(c: C26Career, day: int) -> Array:
 		if f.comp != comp:
 			comp = f.comp
 			rows.append({"text": comp, "heading": true, "mine": false})
-		rows.append({"text": score_line(c, f), "heading": false, "mine": f.home == c.club or f.away == c.club})
+		var mine: bool = f.home == c.club or f.away == c.club
+		rows.append({"text": score_line(c, f), "heading": false, "mine": mine})
+		var d := details_line(f)
+		if d != "":
+			rows.append({"text": d, "heading": false, "mine": mine, "small": true})
 	return rows
+
+
+## v2 (owner, 6 Dec): a played match's scorers with their minutes, home then away, and the man of
+## the match: "  Kane(24, 67) Saka(45+2)  -  Watkins(12)   MOTM Saka". "" when there's nothing.
+static func details_line(f: Dictionary) -> String:
+	var goals: Array = f.get("goals", [])
+	var motm: Array = f.get("motm", [])
+	if goals.is_empty() and motm.is_empty():
+		return ""
+	var sides := ["", ""]
+	for side in 2:
+		var order := []
+		var times := {}
+		for g in goals:
+			if int(g[0]) != side:
+				continue
+			var key := scorer_name(String(g[1])) + (" og" if bool(g[4]) else "")
+			if not times.has(key):
+				order.append(key)
+				times[key] = []
+			times[key].append(minute_text(int(g[2]), int(g[3])))
+		sides[side] = " ".join(order.map(func(k): return "%s(%s)" % [k, ", ".join(times[k])]))
+	var t: String = "  " + String(sides[0])
+	if sides[1] != "":
+		t += ("  -  " if sides[0] != "" else "-  ") + sides[1]
+	if not motm.is_empty():
+		t += "   MOTM " + scorer_name(String(motm[1]))
+	return t
+
+
+## "24", "45+2", "90+4".
+static func minute_text(minute: int, added: int) -> String:
+	return "%d+%d" % [minute, added] if added > 0 else str(minute)
+
+
+## A player's name as the results show it: the surname in normal case ("HARRY KANE" -> "Kane",
+## "R.CALAFIORI" -> "Calafiori", "VIRGIL VAN DIJK" -> "Van Dijk", "RODRI" -> "Rodri").
+static func scorer_name(full: String) -> String:
+	var n := full.strip_edges()
+	if n.contains("."):
+		n = n.substr(n.rfind(".") + 1).strip_edges()
+	else:
+		var words := n.split(" ", false)
+		if words.size() >= 2:
+			n = " ".join(words.slice(1))
+	return C26Teams.nice_name(n)
 
 
 ## The competitions to view: cups (id) then play-offs ("po:" + division), in the season.
@@ -173,6 +225,9 @@ static func _tie_rows(c: C26Career, t: Dictionary) -> Array:
 		var f := {"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
 			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else []}
 		rows.append({"text": score_line(c, f), "heading": false, "mine": mine})
+		var d := details_line(l)
+		if d != "":
+			rows.append({"text": d, "heading": false, "mine": mine, "small": true})
 	if legs.size() > 1 and t.winner != "":
 		rows.append({"text": "  %s GO THROUGH" % c.name_of(t.winner), "heading": false, "mine": mine})
 	return rows
@@ -209,6 +264,11 @@ static func history_rows(c: C26Career) -> Array:
 	if rows.is_empty():
 		rows.append({"text": "NO SEASONS FINISHED YET", "heading": false, "mine": false})
 	return rows
+
+
+## "J.SMITH  BURNLEY TO LEEDS UNITED  £4.5M" (a transfer entry, C26Market).
+static func deal_line(c: C26Career, t: Dictionary) -> String:
+	return "%s  %s TO %s  %s" % [t.player, c.name_of(t.from), c.name_of(t.to), C26Market.money(int(t.fee))]
 
 
 static func ordinal(n: int) -> String:

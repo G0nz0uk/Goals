@@ -12,7 +12,9 @@ signal pick_team(side: int)
 const SPEEDS := ["NOVICE", "AMATEUR", "SEMI-PRO", "PRO", "ACE"]
 
 var teams := ["", ""]
-var controllers := ["J", "C"]     # v1's engine: one human side (home) v the computer
+## Who plays each side: the home side J (Player 1) or C (the computer: a computer v computer match
+## to watch, GoalSimulation.set_home_computer); the away side is always the computer.
+var controllers := ["J", "C"]
 var speeds := [2, 2]
 
 var _u := 1.0
@@ -24,7 +26,7 @@ var _team_cache := {}
 
 
 ## Keys and pad move over this grid.
-const GRID := [["team0", "team1"], ["speed0", "speed1"], ["back", "play"]]
+const GRID := [["team0", "team1"], ["jc0", "jc1"], ["speed0", "speed1"], ["back", "play"]]
 
 
 func _ready() -> void:
@@ -76,7 +78,7 @@ func _draw() -> void:
 	var li := clampi(int(Settings.get_value("match", "length")), 0, MatchFlow.LENGTH_NAMES.size() - 1)
 	var pitch := str(Settings.get_value("match", "pitch"))
 	var note := "Match length %s  ·  pitch %s  ·  change these in Options" % [MatchFlow.LENGTH_NAMES[li].replace("*", " x "),
-		{"norm": "normal", "wet": "wet", "muddy": "muddy", "wembl": "Wembley", "random": "random"}.get(pitch, pitch)]
+		{"norm": "normal", "wet": "wet", "muddy": "muddy", "wembl": "Wembley", "random": "random", "plastic": "artificial"}.get(pitch, pitch)]
 	ModernStyle.text(self, Rect2(m, size.y - 130 * u, size.x - 2 * m, 24 * u), note, 16 * u, ModernStyle.DIM, 1)
 	var bw := 240 * u
 	var bh := 54 * u
@@ -99,8 +101,13 @@ func _side_card(r: Rect2, side: int) -> void:
 	ModernStyle.text(self, Rect2(r.position.x + 24 * u, r.position.y + 24 * u, r.size.x - 48 * u, 24 * u),
 		"HOME" if side == 0 else "AWAY", 16 * u, ModernStyle.DIM, 0)
 	var who := "Player 1" if controllers[side] == "J" else "Computer"
-	ModernStyle.tag(self, Rect2(r.end.x - 24 * u - 120 * u, r.position.y + 22 * u, 120 * u, 28 * u), who.to_upper(), u,
-		ModernStyle.ACCENT if controllers[side] == "J" else Color(1, 1, 1, 0.12), ModernStyle.DARK_TEXT if controllers[side] == "J" else ModernStyle.TEXT)
+	var tag_r := Rect2(r.end.x - 24 * u - 120 * u, r.position.y + 22 * u, 120 * u, 28 * u)
+	var tag_lit := _hover == "jc%d" % side or (_focus == "jc%d" % side and has_focus())
+	ModernStyle.tag(self, tag_r, who.to_upper(), u,
+		ModernStyle.ACCENT if controllers[side] == "J" else Color(1, 1, 1, 0.24 if tag_lit else 0.12), ModernStyle.DARK_TEXT if controllers[side] == "J" else ModernStyle.TEXT)
+	if tag_lit:
+		draw_rect(tag_r.grow(3 * u), ModernStyle.ACCENT, false, 2 * u)
+	_areas.insert(0, ["jc%d" % side, tag_r])   # before the card, which it sits on
 	if t == null:
 		ModernStyle.text(self, r, "Choose a team", 24 * u, ModernStyle.DIM, 1)
 		return
@@ -176,6 +183,7 @@ func _press(id: String, step: int) -> void:
 		"play": play.emit()
 		"back": quit.emit()
 		"team0", "team1": pick_team.emit(int(base.right(1)))
+		"jc0": controllers[0] = "C" if controllers[0] == "J" else "J"
 		"speed0", "speed1":
 			var side := int(base.right(1))
 			var d := -1 if id.ends_with(":left") else 1

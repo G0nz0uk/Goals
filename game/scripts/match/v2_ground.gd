@@ -40,6 +40,20 @@ const CONCRETE := 0x333340      # in place of grass colours inside a stand
 const TERRACE := Color8(0x44, 0x44, 0x77)
 const STEP := Color8(0x00, 0x11, 0x11)
 
+## v2 (owner, 6 Dec: "the tops of the stadiums different too and some stadiums should have more
+## levels and amount of fans"): each club's ground has its own roof and number of levels,
+## fixed by its name (choose()). Roofs: "sheet" (grey corrugated, as before), "colour" (sheeting
+## in the club's colour), "glass" (panes in frames, a lighter shadow), "white" (a membrane over
+## ribs). Levels: a big club's stand has 2 or 3, a middling club's 1 or 2, each upper level's
+## front a balcony wall; more levels come with a shallower roof, so more of the stand (and more
+## fans) shows. Choices and colours are v2's.
+const ROOFS := ["sheet", "colour", "glass", "white"]
+const ROOF_BY_TIERS := [52, 52, 38, 26]   # roof depth for 1, 2 or 3 levels (index = levels)
+const BALCONY := 6                         # px of each upper level's front wall
+var roof_style := "sheet"
+var tiers := 1
+var club_colour := Color8(0x8a, 0x90, 0x9a)
+
 var kind := Kind.ORIGINAL
 var attendance := 1.0
 var depth := 0                  # widest stand area after the change (for the animated crowd)
@@ -53,6 +67,17 @@ func by_club(level: int) -> void:
 	attendance = [1.0, 0.7, 0.5][clampi(level, 0, 2)]
 
 
+## This club's roof and levels (fixed by its name; level 0 big ... 2 small; colour: its kit's).
+func choose(club: String, level: int, colour: Color) -> void:
+	var h := absi(hash(club))
+	roof_style = ROOFS[h % ROOFS.size()]
+	match clampi(level, 0, 2):
+		0: tiers = 2 + (h >> 4) % 2
+		1: tiers = 1 + (h >> 4) % 2
+		_: tiers = 1
+	club_colour = colour
+
+
 ## The pitch picture with this ground. horizontal: the picture is the horizontal view's.
 func apply(img: Image, horizontal: bool) -> Image:
 	if kind == Kind.ORIGINAL:
@@ -60,7 +85,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%d|%s|%d" % [horizontal, kind, attendance, hash(img.get_data())]
+	var key := "%s|%d|%s|%s|%d|%s|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data())]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -336,7 +361,7 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# gangways' slope (rows of the tunnel taken from one repeat along), or a small ground's
 	# roof (drawn below).
 	var small := kind == Kind.SMALL or period < 8
-	_roof = shift if small else mini(ROOF, shift)
+	_roof = shift if small else mini(ROOF_BY_TIERS[clampi(tiers, 1, 3)], shift)
 	if not small:
 		var odd: PackedByteArray = dinfo.odd
 		var tiles := (shift + period - 1) / period
@@ -398,23 +423,63 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 				var n: int = nd[y * nw + x] * 4 / 5 + ((x * 73856093) ^ (y * 19349663)) % 51
 				if n > limit:
 					_put(d, w, x, y, step if x % 4 == 0 else terrace)
+	# Upper levels: the stand between the roof and its front split evenly into tiers levels, a
+	# balcony wall at each split (dark edge, a band in the club's colour, a light lip towards the
+	# pitch).
+	if not small and tiers > 1:
+		var band_colour := club_colour.to_rgba32() >> 8
+		var front: int = shift + mini(info.stand, a)
+		for k in range(1, tiers):
+			var x0 := _roof + (front - _roof) * k / tiers
+			if x0 - BALCONY <= _roof + 2 or x0 >= w:
+				continue
+			for y in h:
+				# Solid in the middle, so the animated crowd (which seats fans only on speckled
+				# crowd pixels) leaves the wall showing.
+				_put(d, w, x0 - 6, y, ROOF_EDGE)
+				for x in range(x0 - 5, x0 - 1):
+					_put(d, w, x, y, band_colour)
+				_put(d, w, x0 - 1, y, FASCIA)
 	# The roof along the back, and its shadow on the stand in front.
+	var tint := club_colour.to_rgba32() >> 8
 	for y in h:
 		var bay := y % ROOF_BAY < 2
 		for x in _roof:
-			var c: int = SHEET[y % 4]
+			var c: int
+			match roof_style:
+				"colour":
+					c = _mix(tint, SHEET[y % 4], 0.35)
+				"glass":
+					c = 0xa8bccb if (y / 4) % 2 == 0 else 0x98adbd
+					if y % 24 < 2 or x % 14 == 0:
+						c = 0xe6ecf0
+				"white":
+					c = 0xb4b8c0 if y % 18 < 2 else (0xeceef2 if (y % 18) < 9 else 0xdcdfe5)
+				_:
+					c = SHEET[y % 4]
+					if bay:
+						c = FRAME
 			if x == _roof - 1:
 				c = ROOF_EDGE
 			elif x >= _roof - 3:
-				c = FASCIA
-			elif bay:
-				c = FRAME
+				c = FASCIA if roof_style != "white" else 0x40444c
 			_put(d, w, x, y, c)
+		var glass := roof_style == "glass"   # glass lets some light through: a quarter darker, not half
 		for x in range(_roof, mini(w, _roof + SHADOW)):
 			var o := (y * w + x) * 4
 			for k in 3:
-				d[o + k] = d[o + k] >> 1
+				d[o + k] = d[o + k] - (d[o + k] >> 2) if glass else d[o + k] >> 1
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
+
+
+## a and b mixed (0xRRGGBB), share of b.
+static func _mix(a: int, b: int, share: float) -> int:
+	var out := 0
+	for s in [16, 8, 0]:
+		var ca: int = (a >> s) & 255
+		var cb: int = (b >> s) & 255
+		out |= clampi(int(ca + (cb - ca) * share), 0, 255) << s
+	return out
 
 
 static func _hash(x: int, y: int) -> int:

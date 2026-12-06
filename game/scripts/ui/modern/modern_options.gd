@@ -16,7 +16,10 @@ const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 ## v2 rows: [key, label, choice words, values].
 const V2_ROWS := [["menu_style", "Menu style", ["MODERN", "ORIGINAL"], ["modern", "original"]],
 	["disk_teams", "Disk teams", ["OFF", "ON"], [false, true]],
-	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]]]
+	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]],
+	["career_results", "Career results", ["V2", "ORIGINAL"], ["v2", "original"]],
+	["computer_transfers", "Computer transfers", ["OFF", "ON"], [false, true]],
+	["career_edits", "Edited squads in career", ["OFF", "ON"], [false, true]]]
 
 var _words := PackedStringArray()
 var _referees: Array = []
@@ -55,6 +58,9 @@ func _value(row: Dictionary) -> Variant:
 		"menu_style": return str(Settings.get_value("display", "menu_style"))
 		"disk_teams": return bool(Settings.get_value("teams", "disk_teams"))
 		"club_strengths": return bool(Settings.get_value("teams", "club_strengths"))
+		"career_results": return str(Settings.get_value("teams", "career_results"))
+		"computer_transfers": return bool(Settings.get_value("teams", "computer_transfers"))
+		"career_edits": return bool(Settings.get_value("teams", "career_edits"))
 	return AmigaOptions.value(row.key)
 
 
@@ -68,6 +74,12 @@ func _apply(row: Dictionary, v: Variant) -> void:
 		"club_strengths":
 			Settings.set_value("teams", "club_strengths", v)
 			ClubStrength.reload()
+		"career_results":
+			Settings.set_value("teams", "career_results", v)
+		"computer_transfers":
+			Settings.set_value("teams", "computer_transfers", v)
+		"career_edits":
+			Settings.set_value("teams", "career_edits", v)
 		_:
 			AmigaOptions.set_choice(row.key, v)
 	queue_redraw()

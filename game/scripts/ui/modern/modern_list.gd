@@ -120,6 +120,8 @@ func _draw() -> void:
 					draw_rect(Rect2(r.position.x, r.position.y + 5 * _u, 4 * _u, r.size.y - 10 * _u), ModernStyle.ZONES[row.zone])
 				var bold := c == 8
 				ModernStyle.text(self, cell, _nice(str(row.cells[c]), false) if c == 1 else str(row.cells[c]), (19 if bold else 18) * _u, ModernStyle.TEXT if c == 1 or bold else ModernStyle.DIM if c == 0 else ModernStyle.TEXT, 0 if c == 1 else 1)
+		elif row.get("small", false):  # a detail under the row above (a result's scorers)
+			ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), String(row.text), 15 * _u, ModernStyle.DIM, 0)
 		else:
 			ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), _nice(String(row.text), heading), (17 if heading else 18) * _u,
 				ModernStyle.TEXT if not heading else Color(1, 1, 1, 0.92), 0)

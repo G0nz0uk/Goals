@@ -104,8 +104,40 @@ func _init() -> void:
 		if id != "CS":
 			check(not c.top_scorers(String(c.season.s.cups[id].name), 1).is_empty(), "top scorers in %s" % id)
 	check(injured_seen > 0, "players get injured (%d injured-days seen)" % injured_seen)
+	# Each result keeps its scorers with minutes and a man of the match (owner, 6 Dec).
+	var played := C26View.fixtures(c).filter(func(f): return f.played)
+	var with_squads := played.filter(func(f): return not c._eleven(f.home).is_empty() and not c._eleven(f.away).is_empty())
+	var counts_ok := true
+	var minutes_ok := true
+	var added := 0
+	var total_goals := 0
+	for f in with_squads:
+		var g: Array = f.goals
+		if g.filter(func(e): return int(e[0]) == 0).size() != int(f.hg) or g.filter(func(e): return int(e[0]) == 1).size() != int(f.ag):
+			counts_ok = false
+		for e in g:
+			total_goals += 1
+			var mins := int(e[2])
+			if mins < 1 or mins > (120 if f.et else 90) or (int(e[3]) > 0 and not mins in [45, 90, 105, 120]):
+				minutes_ok = false
+			if int(e[3]) > 0:
+				added += 1
+	check(with_squads.size() > 100 and counts_ok, "every result lists one scorer a goal (%d results)" % with_squads.size())
+	check(minutes_ok, "goal minutes are 1-90 (1-120 after extra time), added time only at 45, 90, 105, 120")
+	check(added > 0 and added < total_goals / 5, "some goals come in added time (%d of %d)" % [added, total_goals])
+	check(with_squads.all(func(f): return f.motm.size() == 2), "every result has a man of the match")
+	var sample: Dictionary = with_squads.filter(func(f): return int(f.hg) + int(f.ag) >= 2)[0]
+	var line := C26View.details_line(sample)
+	print("  ", C26View.score_line(c, sample), "
+  ", line)
+	check(line.contains("(") and line.contains("MOTM"), "a result shows its scorers with minutes and the man of the match")
+	check(C26View.minute_text(90, 2) == "90+2" and C26View.scorer_name("HARRY KANE") == "Kane" and C26View.scorer_name("R.CALAFIORI") == "Calafiori"
+		and C26View.scorer_name("VIRGIL VAN DIJK") == "Van Dijk", "names and minutes are written as Kane(24), Saka(90+2)")
 	var champions: String = c.season.table(0)[0].team
 	var fa_winner := C26Career._cup_winner(c.season.s.cups["FA"])
+	# Budgets just before the season's end (computer clubs spend during the season).
+	for id in budgets_before:
+		budgets_before[id] = C26Market.budget_of(c, id)
 	var entry := c.next_season()
 	check(entry.has("scorers") and not entry.scorers.is_empty(), "the season's history has its top scorers")
 	check(c.injuries.is_empty(), "the summer heals everyone")
@@ -128,5 +160,80 @@ func _init() -> void:
 	# Saved and loaded.
 	var d2 := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	check(d2.budgets.size() == c.budgets.size() and d2.injuries.has(other), "budgets and injuries are saved")
+
+	# Options "Career results" ORIGINAL (owner, 6 Dec): the original's formula (OriginalQuickResult)
+	# for the matches nobody plays; a whole season still plays out to its end.
+	var real_settings := Settings.PATH
+	Settings.PATH = "user://market_probe_settings.cfg"
+	Settings.reload()
+	Settings.set_value("teams", "career_results", "original")
+	var o := C26Career.start(pack, club, 11, squads)
+	var f := o.figures_for(o.season.matches_on(1))
+	check(f.size() >= 20 and f.values().all(func(v): return not v.is_empty()), "every club on a matchday has the original's figures (%d)" % f.size())
+	o.simulate_season()
+	var goals := 0
+	var games := 0
+	for rd in o.season.s.divisions[0].rounds:
+		for m in rd.matches:
+			goals += int(m.hg) + int(m.ag)
+			games += 1
+	var per_game := float(goals) / maxf(games, 1)
+	check(o.season.finished() and games == 380, "a season with the original's results plays out (%d games)" % games)
+	check(per_game > 0.5 and per_game < 6.0, "the original's results give %.2f goals a game" % per_game)
+	print("original results: %.2f goals a game in the Premier League, champions %s" % [per_game, o.name_of(o.season.table(0)[0].team)])
+	Settings.set_value("teams", "career_results", "v2")
+	check(o.figures_for(o.season.matches_on(1)).is_empty(), "v2 results need no figures")
+
+	# Computer clubs trade among themselves in the windows (Settings teams/computer_transfers).
+	var cpu: Array = o.transfers.filter(func(t): return t.from != o.club and t.to != o.club)
+	var summer := cpu.filter(func(t): return int(t.day) <= 3).size()
+	var january := cpu.filter(func(t): return int(t.day) >= 22 and int(t.day) <= 26).size()
+	print("computer deals in a season: %d (summer %d, January %d)" % [cpu.size(), summer, january])
+	check(summer > 0 and january > 0 and summer + january == cpu.size(), "computer clubs buy and sell in both windows, and only then")
+	var sizes_ok := true
+	for d in o.season.s.divisions:
+		for id in d.teams:
+			var n: int = C26Market.squad(o, id).get("players", []).size()
+			if n > 0 and (n < C26Market.MIN_SQUAD or n > C26Market.MAX_SQUAD):
+				sizes_ok = false
+	check(sizes_ok, "squads stay between %d and %d players" % [C26Market.MIN_SQUAD, C26Market.MAX_SQUAD])
+	var t0: Dictionary = cpu[0] if not cpu.is_empty() else {}
+	check(not t0.is_empty() and C26Market.squad(o, t0.to).players.any(func(p): return String(p.name) == String(t0.player)) or cpu.size() > 1,
+		"a bought player is in his new squad")
+	check(not o.transfers.any(func(t): return (t.from == o.club or t.to == o.club)), "the player's club is left alone")
+	var replay := C26Career.from_dict(JSON.parse_string(JSON.stringify(C26Career.start(pack, club, 11, squads).to_dict())))
+	replay.run_to_next()
+	var again := C26Career.start(pack, club, 11, squads)
+	again.run_to_next()
+	check(JSON.stringify(replay.transfers) == JSON.stringify(again.transfers), "the same deals from a saved career")
+	Settings.set_value("teams", "computer_transfers", false)
+	var none := C26Career.start(pack, club, 11, squads)
+	none.run_to_next()
+	check(none.transfers.is_empty(), "Computer transfers OFF: no deals")
+
+	# The team editor's and CSV edits start a new career (Settings teams/career_edits).
+	var real_edits := Teams.EDITS
+	Teams.EDITS = "user://market_probe_edits.json"
+	Teams.reload()
+	var team_def: Dictionary = pack.teams.filter(func(t): return t.id == other)[0]
+	var key := C26Teams.file_for(team_def.division) + ":" + C26Teams.team_name(team_def, squads[other])
+	Teams.pack().teams[key] = {"manager": "A. Tester", "players": {"0": {"name": "EDITED KEEPER", "skills": [200, 200, 200, 200, 200, 200, 200, 200]}}}
+	var plain := C26Career.start(pack, club, 11, squads)
+	var ed := C26Career.start(pack, club, 11, squads)   # career_edits is on by default
+	check(Teams.find(key) != null and Teams.find(key).players[0].name == "EDITED KEEPER", "the edit is found under the club's list name")
+	Settings.set_value("teams", "career_edits", false)
+	plain = C26Career.start(pack, club, 11, squads)
+	Settings.set_value("teams", "career_edits", true)
+	var sq_ed := C26Market.squad(ed, other)
+	check(String(sq_ed.players[0].name) == "EDITED KEEPER" and String(sq_ed.manager) == "A. Tester", "an edited club starts the career with its edits")
+	check(String(C26Market.squad(plain, other).players[0].name) != "EDITED KEEPER", "Edited squads OFF: the imported squad")
+	check(float(ed.strength[other]) > float(plain.strength[other]), "the edited skills raise the club's strength (%.1f from %.1f)" % [float(ed.strength[other]), float(plain.strength[other])])
+	check(C26Squads.to_team(sq_ed).players[0].skills[0] == 200, "the match team has the edited skills")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Teams.EDITS))
+	Teams.EDITS = real_edits
+	Teams.reload()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	Settings.PATH = real_settings
+	Settings.reload()
 	print("MARKET: %d checks, %d failures" % [checks, failures])
 	quit()

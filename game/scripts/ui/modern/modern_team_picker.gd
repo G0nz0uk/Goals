@@ -20,6 +20,11 @@ signal cancelled
 var title := "Choose a team"
 var subtitle := ""
 var want := 0                    # league: teams to choose (0: one team)
+## v2 (owner, 5 Dec: "choose the country and which league and teams"): ADD THIS LEAGUE marks every
+## team of the division shown, strongest first. With grow_to > 0 (the League) the number of teams
+## grows to fit, up to grow_to; otherwise (the Cup) it fills up to `want`. CLEAR unmarks all.
+var grow_to := 0
+var _want_start := 0
 var files: Array = Teams.match_files()
 
 var _countries: Array = []
@@ -137,7 +142,7 @@ func _layout() -> void:
 	_u = ModernStyle.unit(size)
 	var m := 40 * _u
 	var top := 120 * _u
-	var bottom := size.y - 96 * _u
+	var bottom := size.y - (126 if want > 0 else 96) * _u   # several teams: a line for the count above the buttons
 	_list = Rect2(m, top, 270 * _u, bottom - top)
 	var gx := _list.end.x + 20 * _u
 	_grid = Rect2(gx, top + 54 * _u, size.x - m - gx, bottom - top - 54 * _u)
@@ -152,6 +157,10 @@ func _layout() -> void:
 	var out := []
 	out.append([_buttons[0][0], Rect2(m, y, bw, bh), _buttons[0][1], _buttons[0][2]])
 	if want > 0:
+		var mid := size.x / 2.0
+		out.append(["whole", Rect2(mid - 1.5 * bw - 12 * _u, y, bw, bh), "ADD THIS LEAGUE", false])
+		out.append(["random", Rect2(mid - 0.5 * bw, y, bw, bh), "RANDOM", false])
+		out.append(["clear", Rect2(mid + 0.5 * bw + 12 * _u, y, bw, bh), "CLEAR", false])
 		out.append(["done", Rect2(size.x - m - bw, y, bw, bh), "DONE", _marks.size() == want])
 	_buttons = out
 
@@ -248,15 +257,17 @@ func _draw() -> void:
 	# Bottom bar.
 	var info := ""
 	if want > 0:
-		var parts := []
+		var yours := []
 		for s in _marks:
-			parts.append("%s%s" % [_names.get(s, s.get_slice(":", 1)), " (you)" if _marks[s] == "J" else ""])
-		info = "%d of %d chosen%s" % [_marks.size(), want, (":  " + ",  ".join(parts)) if not parts.is_empty() else
-			".  Choose a team once for the computer (CPU), twice for a human player (YOU)."]
+			if _marks[s] == "J":
+				yours.append(_names.get(s, s.get_slice(":", 1)))
+		info = "%d of %d chosen.  %s" % [_marks.size(), want, ("Yours: " + ", ".join(yours)) if not yours.is_empty() else
+			"Choose a team once for the computer (CPU), twice for yours (YOU)."]
+		ModernStyle.text(self, Rect2(m, size.y - 120 * _u, size.x - 2 * m, 28 * _u), info, 16 * _u, ModernStyle.DIM, 1)
 	else:
 		info = "Choose a team: click it, or the arrows and fire.  Escape goes back."
-	var bar := Rect2(m + 220 * _u, size.y - 72 * _u, size.x - 2 * m - 440 * _u, 48 * _u)
-	ModernStyle.text(self, bar, info, 16 * _u, ModernStyle.DIM, 1)
+		var bar := Rect2(m + 220 * _u, size.y - 72 * _u, size.x - 2 * m - 440 * _u, 48 * _u)
+		ModernStyle.text(self, bar, info, 16 * _u, ModernStyle.DIM, 1)
 	for i in _buttons.size():
 		var b: Array = _buttons[i]
 		var lit: bool = _hover == "button:" + b[0] or (_zone == "buttons" and _focus == i and has_focus())
@@ -375,6 +386,57 @@ func _button(id: String) -> void:
 		cancelled.emit()
 	elif id == "done":
 		_done()
+	elif id == "whole":
+		add_division()
+	elif id == "random":
+		add_random()
+	elif id == "clear":
+		_marks.clear()
+		if _want_start > 0:
+			want = _want_start
+			if title.begins_with("Choose "):
+				title = "Choose %d teams" % want
+		queue_redraw()
+
+
+## RANDOM (owner, 5 Dec: "the computer to randomly pick the teams ... in your chosen country /
+## league"): fills the places left with teams picked at random from the division shown (or the
+## search's teams), then, if it hasn't enough, from the rest of its country.
+func add_random() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var pools := [_teams.map(func(e): return e.spec)]
+	if _query == "" and not _countries.is_empty():
+		var rest := []
+		for d in _countries[_ci].divisions:
+			for f in d.files:
+				for t in Teams.original(f):
+					rest.append("%s:%s" % [f, t.name])
+					_names["%s:%s" % [f, t.name]] = t.name
+		pools.append(rest)
+	for pool in pools:
+		var left: Array = pool.filter(func(sp): return not _marks.has(sp))
+		while _marks.size() < want and not left.is_empty():
+			_marks[left.pop_at(rng.randi_range(0, left.size() - 1))] = "C"
+	queue_redraw()
+
+
+## Marks the division shown (or the search's teams), strongest first (ADD THIS LEAGUE).
+func add_division() -> void:
+	var list := _teams.duplicate()
+	list.sort_custom(func(a, b): return _rating(a) > _rating(b))
+	var fresh := list.filter(func(e): return not _marks.has(e.spec))
+	if _want_start == 0:
+		_want_start = want
+	if grow_to > 0:
+		want = clampi(_marks.size() + fresh.size(), 2, grow_to)
+		if title.begins_with("Choose "):
+			title = "Choose %d teams" % want
+	for e in fresh:
+		if _marks.size() >= want:
+			break
+		_marks[e.spec] = "C"
+	queue_redraw()
 
 
 func _show_country(i: int) -> void:

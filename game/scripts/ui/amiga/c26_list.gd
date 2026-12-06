@@ -117,7 +117,8 @@ func draw_screen() -> void:
 			else:
 				var lit := selectable and i + scroll == _hover_row
 				_box(r, BLACK if row.get("mine", false) else (SLATE.lightened(0.2) if lit else SLATE), TOP, NAVY)
-				label(Rect2(r.position.x + 3, r.position.y, r.size.x - 3, r.size.y + 2), String(row.text), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+				label(Rect2(r.position.x + 3, r.position.y, r.size.x - 3, r.size.y + 2), String(row.text).to_upper(),
+					GoalFont.Style.SMALL_SILVER if row.get("small", false) else GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
 	# Scroll bar.
 	fill_rect(Rect2(292, 47, 16, 143), SKY)
 	fill_rect(Rect2(293, 61, 13, 115), SLATE)

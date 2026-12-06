@@ -55,7 +55,8 @@ deliberately changes gameplay, and gameplay changes sit behind an option.
    (all 8 team files, kit badges, clash switching), pitch choice with the original pitch physics,
    HUD with teams and controlled player. Next: score and clock (waiting on v1 match flow), per-side
    stats (needs a v1 change), sound (Paula rate), camera tuned for wide views.
-6. Data packs: team editor, kit editor, sprite/pitch replacement.
+6. Data packs. Done: team editor (squads, skills, looks, kits, default tactic), CSV import and
+   export, 2026/27 packs. Not yet: sprite and pitch replacement packs.
 
 ## v1 relationship
 
@@ -64,11 +65,11 @@ comparisons. v2 imports v1 modules as they become verified and records the v1 co
 each one came from. v1 bundles extracted assets in `game/assets/original`. v2 must not.
 
 
-## Next (24 November 2026, owner's list)
+## Next (24 November 2026, owner's list; brought up to date 6 December 2026)
 
 1. ✅ Horizontal view poses: every direction-indexed pose (locomotion, aerial, header,
    overhead, falls, keeper standing/running/throw) turned with its anchor (PoseTurn).
-2. Steam Deck: Linux build that starts fullscreen on the Deck, menus fully usable with the
+2. ✅ (owner to try on the Deck) Steam Deck: Linux build that starts fullscreen on the Deck, menus fully usable with the
    pad (focus, A/B, Start/Back in matches), import screen usable without a mouse.
 3. Real 2026/27 English leagues as a data pack: Premier League, Championship, League One,
    League Two. Club names, kits and squads (player names, positions, shirt numbers) from
@@ -79,7 +80,7 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
    like the game disks: never copied into the repository or a release
    (docs/CAREER_2026_PLAN.md). Kept outside the public repository unless the owner decides
    otherwise.
-4. Career mode: manage a club through seasons in those leagues (fixtures, tables, promotion
+4. ✅ (first version; NOTES.md for what's next) Career mode: manage a club through seasons in those leagues (fixtures, tables, promotion
    and relegation, squad changes), playing your matches and resolving the rest.
 5. Restarts (throw-ins, corners, goal kicks) and kick-offs: v1's verified kernels run on its
    newer roster engine, whose normal-play comparison is unfinished (v1 NOTES, 17 Nov). Doing
@@ -87,7 +88,10 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
    match integration, or for a decision to do that work (in v1, from here).
 6. Fatigue and substitutions; cups and leagues from the original menus. League done (25 Nov):
    the original league screens with a v2 quick result for computer v computer fixtures; the
-   original Options screen too. Still to do: the Cup, substitutions, the levels.
+   original Options screen too. Since done: the Cup, substitutions, the levels (Options), the
+   Goal! career and the 2026/27 career (quick results v2's or the original's formula, computer
+   clubs' transfers). Computer v computer can now be played out (Single Match, home side C;
+   GoalSimulation.set_home_computer); not used for career results until the owner has judged it.
 
 8. Owner's playtest (25 November 2026), in match play:
    - No slide tackles or fouls: the player can't slide-tackle, and fouls are never given.
@@ -95,12 +99,13 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
      opponent on the ball down, and the match referee gives fouls (free kick / penalty).
      Done (25 Nov, later): computer players slide (the original $1a7ae choice), the original
      foul sequence $1854e with warnings/yellow/red cards ($18af4) and injuries ($18bae), and
-     the original free-kick (with wall) and penalty routines. Not yet: the wall-size input,
-     substitutions, the penalty keeper's save choice ($19202).
+     the original free-kick (with wall) and penalty routines. Since done: the wall input ($1d61e),
+     substitutions, the penalty keeper's save choice ($19202). Owner to judge the 10-yard walls.
    - Corners are a mess (v2 still uses its simplified restart, see 5). Goal kicks and throw-ins
      now also run the original taker routines (25 Nov).
      Done (25 Nov): original corner cells, spot, human modal aim with preview marks, computer
-     plan and kick impulse. Players are placed rather than walking; no taker run-up yet.
+     plan and kick impulse. Players are placed rather than walking; taker run-up done (6 Dec,
+     the original corner actor $1ca78, option "Corner run-up"); players walking to places to do.
    - Dribbling at low speed: the ball should stay closer to the player when slowing down.
      Done (25 Nov): the original owner dribble ($1af68: trap / touch in the stick's direction /
      pull back on sharp turns). Letting go at full speed still loses the ball, as v1's verified
@@ -109,6 +114,8 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
      Done (25 Nov): the receiver takes the ball on the update it arrives ($1abe8 -> $1ac52).
    Each needs checking against the original (v1's kernels and the recordings) before any
    change, as they are gameplay.
-7. Presentation (owner, later): an on-pitch referee, more pitch surfaces, animated crowds,
-   stadiums without a running track, better goal nets, rain, stadium shadows, better sound.
+7. ✅ (first version, 6 Dec) Presentation: an on-pitch referee, three more pitch surfaces (snow,
+   dry, artificial), rain and snow, stadium shadows, a rain sound, grounds with their own roofs
+   and levels, graphics packs. Done before: animated crowds, stadiums without a running track,
+   goal nets.
    New artwork must be original (not copied from SWOS or other games).

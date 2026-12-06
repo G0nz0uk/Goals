@@ -4,7 +4,7 @@ extends AmigaScreen
 ## the name on $A05 magenta, five rows (label, ◄, value on magenta, ►), "NUMBER OF MATCHES PER
 ## TEAM ✱ n" and PLAY / OPTIONS / CANCEL. Words from text.eng (DesignLeague, Options).
 ## v2: the name is typed on the keyboard when the name box is clicked; the team range is
-## 2-16 and plays 1-4 (the original's limits aren't traced); points for a win 1-5.
+## 2-20 and plays 1-4 (the original's limits aren't traced); points for a win 1-5.
 
 signal play(settings: Dictionary)
 signal options

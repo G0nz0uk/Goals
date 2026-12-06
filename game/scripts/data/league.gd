@@ -14,7 +14,7 @@ extends RefCounted
 ## Overridable so tests never touch the player's leagues.
 static var CURRENT := "user://league_current.json"
 static var SAVED := "user://league_saved.json"
-const MAX_TEAMS := 16      # v2 limit (the original's isn't traced)
+const MAX_TEAMS := 20      # v2 limit (owner, 5 Dec: "up to 20 teams"; the original's isn't traced)
 
 var name := "THE GOAL! LEAGUE"
 var teams: Array = []      # [{spec, name, human}]

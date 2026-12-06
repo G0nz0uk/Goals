@@ -91,7 +91,7 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			next_nearest = index
 		var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
 		var env := {"side":side,"self_index":index,"clock":int(context.clock),"difficulty":difficulty,
-			"goal_y":1391,"preference_goal_y":1415,"keeper_x":int(context.enemy_keeper_x),"skill":int(sample.shooting_skills[index]),
+			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":int(sample.shooting_skills[index]),
 			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
 			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO}
 		actor.owner = owner

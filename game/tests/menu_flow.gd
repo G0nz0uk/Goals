@@ -24,6 +24,8 @@ func _ready() -> void:
 	Teams.reload()
 	League.CURRENT = DIR + "/league_current.json"
 	League.SAVED = DIR + "/league_saved.json"
+	Cup.CURRENT = DIR + "/cup_current.json"
+	Cup.SAVED = DIR + "/cup_saved.json"
 	Career.PATH = DIR + "/career.json"
 	C26Career.DIR = DIR + "/career26"
 	ReplayStore.DIR = DIR + "/replays"
@@ -88,20 +90,64 @@ func _run() -> void:
 	await _team_lists()
 	await _single_match()
 	await _league()
+	await _whole_league()
+	await _cup()
 	await _goal_career()
 	await _career_2026()
 	await _replays()
 	await _options()
+	await _modern_match_screen()
 	# Every screen in both menu styles, with the saves made above behind them.
 	for style in ["modern", "original"]:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
-				"career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
+				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
 				"c26_menu", "c26_club", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
 				"c26_history", "match_screen"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
 	Settings.set_value("display", "menu_style", "modern")
+
+
+## The match screen in the modern style: a wide layout over the original screen's logic; keys
+## move a highlight in the original's order, the referee list opens and closes, the pitch
+## steps both ways and CONTINUE goes on to PRESS FIRE TO START.
+func _modern_match_screen() -> void:
+	Settings.set_value("display", "menu_style", "modern")
+	var ms := await _show("match_screen")
+	_check(ms.get_script() == main.ModernMatchScreen, "the modern match screen opens")
+	for i in 4:
+		_action(ms, "ui_down")                       # side0 -> pick -> side1 -> referee
+	_check(ms._hover == "referee", "keys move the highlight to REFEREE (%s)" % ms._hover)
+	_action(ms, "ui_accept")
+	_check(ms.picking, "REFEREE opens the referee list")
+	_action(ms, "ui_cancel")
+	_check(not ms.picking and ms._hover == "referee", "Escape closes it")
+	_action(ms, "ui_down")
+	var before: int = ms.surface
+	_action(ms, "ui_right")
+	_action(ms, "ui_right")
+	_action(ms, "ui_left")
+	_check(ms.surface == posmod(before + 1, ms.SURFACES.size()), "left and right step the pitch")
+	ms._press("side0", 1)
+	var sq = ms.get_children().filter(func(n): return n.get_script() != null and String(n.get_script().resource_path).ends_with("modern_squad_screen.gd"))
+	_check(sq.size() == 1, "PICK/VIEW TEAMS opens the modern squad screen")
+	if sq.size() == 1:
+		var s = sq[0]
+		_check(s._areas().size() >= 4 and s._areas()[0][1] == "sq0", "its areas: the squad rows, then the tactic arrows and buttons")
+		s._press("pick")
+		var a = s.team.players[0]
+		var b = s.team.players[1]
+		var shirts := [a.shirt, b.shirt]
+		s._pick(0)
+		s._pick(1)
+		_check(a.shirt == shirts[1] and b.shirt == shirts[0], "PICK PLAYERS: two clicks swap shirts")
+		s._press("pk_ok")
+		s._press("ok")
+		await get_tree().process_frame
+	ms._press("continue", 1)
+	_check(ms.state == ms.State.FIRE, "CONTINUE: press fire to start")
+	await _show("title")
 
 
 ## The 2026/27 teams only in match and league lists (owner, 5 Dec); the disk's back with the option.
@@ -151,6 +197,101 @@ func _single_match() -> void:
 	_check(picker._query == "" and main._screen == picker, "Escape clears the search first")
 	_key(picker, KEY_PAGEDOWN)
 	_check(picker._di == 1, "Page Down shows the next division")
+	# J/C (career plan A): the home side can be the computer, a match to watch; the away side
+	# stays the computer.
+	_key(picker, KEY_ESCAPE)
+	await _frames(2)
+	single = await _show("single")
+	single._press("jc0", 1)
+	single._press("jc1", 1)
+	_check(single.controllers == ["C", "C"], "J/C: the home side switches to the computer, the away side stays C (%s)" % [single.controllers])
+	single.play.emit()
+	_check(OriginalAssets.home_computer, "PLAY starts a computer v computer match")
+	await _frames(2)
+	OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+	_check(not OriginalAssets.home_computer, "choosing teams again puts the human back")
+	await _show("title")
+
+
+## ADD THIS LEAGUE: the Premier League's 20 teams in one go (owner, 5 Dec: "up to 20 teams ...
+## choose the country and which league").
+func _whole_league() -> void:
+	if C26Teams.files().is_empty():
+		return
+	var design := await _show("league_design")
+	design.settings.teams = 4
+	design.play.emit(design.settings)
+	await _frames(2)
+	var picker: Control = main._screen
+	_check(picker.get("grow_to") == 20, "the League picker can grow to 20 teams")
+	picker._button("whole")                          # the first division shown: the Premier League
+	_check(picker._marks.size() == 20 and picker.want == 20, "ADD THIS LEAGUE marks all 20 (%d)" % picker._marks.size())
+	picker._button("clear")
+	_check(picker._marks.is_empty() and picker.want == 4, "CLEAR goes back to four")
+	picker._button("whole")
+	picker._choose(0)                                # one of them: CPU -> YOU
+	picker._done()
+	await _frames(2)
+	var l := League.load_from()
+	_check(l != null and l.teams.size() == 20 and l.fixtures.size() == 380, "a 20-team league, 380 matches")
+	var lt := await _show("league_table")
+	_check(lt.rows.size() == 20, "the table shows 20 teams")
+
+
+## The Cup: design (rounds and rules), teams, quick results to the end, save and load.
+func _cup() -> void:
+	var menu := await _show("cup")
+	_check(menu.get("items") != null and menu.items[1].id == "new", "the Cup menu opens")
+	var design := await _show("cup_design")
+	_check(design.get("cup") == true, "Design Cup opens (modern)")
+	design._step(0, 1)                               # rounds 3 -> 4
+	_check(int(design.settings.rounds) == 4, "right adds a round")
+	design._step(1, 1)                               # the semi-finals' rules
+	design._step(2, 1)                               # legs: one -> two (aggregate)
+	_check(int(design.settings.stages.semi.legs) == 2, "the semi-finals' legs change to two with away goals")
+	design.play.emit(design.settings)
+	await _frames(2)
+	var picker: Control = main._screen
+	_check(picker.get("want") == 16, "the Cup picker asks for 16 teams")
+	picker._button("random")
+	_check(picker._marks.size() == 16, "RANDOM picks 16 teams (%d)" % picker._marks.size())
+	picker._button("clear")
+	if not C26Teams.files().is_empty():
+		picker._button("whole")
+		_check(picker._marks.size() == 16, "ADD THIS LEAGUE fills the cup with the 16 strongest")
+	else:
+		for i in 16:
+			picker._choose(i)
+	picker._done()
+	await _frames(2)
+	var c := Cup.load_from()
+	_check(c != null and c.teams.size() == 16 and c.rounds.size() == 1 and c.rounds[0].ties.size() == 8, "the cup is drawn: 8 ties")
+	var table := await _show("cup_table")
+	_check(table.rows.size() == 8, "the cup screen lists the ties")
+	for k in 40:
+		table.chosen.emit("skip")
+		await _frames(1)
+		table = main._screen
+		if Cup.load_from().completed():
+			break
+	c = Cup.load_from()
+	_check(c.completed() and c.winner() >= 0, "SKIP plays the cup to the end (%s)" % c.team_name(c.winner()))
+	table.chosen.emit("save")
+	await _frames(1)
+	_check(Cup.load_from(Cup.SAVED) != null, "SAVE keeps the cup")
+	Settings.set_value("display", "menu_style", "original")
+	var op = await _show("picker_league")
+	if op.get("want") != null and int(op.want) > 0:
+		op.add_random()
+		_check(op._marks.size() == int(op.want), "the original-style picker's RANDOM fills the places")
+	var od := await _show("cup_design")
+	_check(od.get("settings") != null and od.get("cup") == null, "the original-style Design Cup opens")
+	var before := int(od.settings.stages.semi.legs)
+	od._cycle("cell01")
+	_check(int(od.settings.stages.semi.legs) == (before + 1) % 3, "a grid cell changes the semi-finals' legs")
+	var om := await _show("cup")
+	_check(om.get("title") == "CUP COMPETITION", "the original-style Cup menu")
+	Settings.set_value("display", "menu_style", "modern")
 
 
 func _league() -> void:

@@ -1,0 +1,50 @@
+extends "res://scripts/ui/amiga/team_sheet_screen.gd"
+## The team sheet before kick-off in the modern style: both starting elevens side by side as
+## cards (kit, team, tactic; shirt number, name and position for each player), over the match
+## as the original-style sheet is. Everything else is TeamSheetScreen's (fire goes on).
+
+const POSITIONS := ["G", "D", "M", "F"]
+
+
+func _draw() -> void:
+	if backdrop.a >= 1.0:
+		ModernStyle.page(self, size)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), backdrop)
+	var u := ModernStyle.unit(size)
+	var m := 40 * u
+	var cx := size.x / 2.0
+	var cw := minf((size.x - 2 * m - 80 * u) / 2.0, 480 * u)
+	var top := 40 * u
+	var h := size.y - top - 100 * u
+	for side in 2:
+		var r := Rect2(cx - 40 * u - cw if side == 0 else cx + 40 * u, top, cw, h)
+		_card(r, side, u)
+	draw_circle(Vector2(cx, top + 50 * u), 28 * u, ModernStyle.ACCENT)
+	ModernStyle.text(self, Rect2(cx - 28 * u, top + 22 * u, 56 * u, 56 * u), "V", 26 * u, ModernStyle.DARK_TEXT, 1)
+	ModernStyle.text(self, Rect2(0, size.y - 80 * u, size.x, 40 * u), "PRESS FIRE", 24 * u, ModernStyle.ACCENT, 1)
+
+
+func _card(r: Rect2, side: int, u: float) -> void:
+	ModernStyle.box(self, r, ModernStyle.CARD, 16 * u, ModernStyle.CARD_EDGE, 1.0 * u)
+	var t: TeamFile.Team = _teams[side]
+	var kit_size := 56 * u
+	if _kits[side]:
+		draw_texture_rect(_kits[side], Rect2(r.position.x + 20 * u, r.position.y + 16 * u, kit_size, kit_size), false)
+	var tx := r.position.x + 20 * u + kit_size + 14 * u
+	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 20 * u, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 20 * u, 22 * u),
+		("HOME" if side == 0 else "AWAY") + "  ·  " + _tactics[side], 15 * u, ModernStyle.DIM, 0)
+	draw_rect(Rect2(r.position.x + 20 * u, r.position.y + 86 * u, r.size.x - 40 * u, 1 * u), ModernStyle.CARD_EDGE)
+	if t == null:
+		return
+	var xi := t.lineup()
+	var row_h := minf((r.size.y - 110 * u) / 11.0, 44 * u)
+	for i in xi.size():
+		var y := r.position.y + 98 * u + i * row_h
+		var row := Rect2(r.position.x + 12 * u, y, r.size.x - 24 * u, row_h - 4 * u)
+		if i % 2 == 0:
+			ModernStyle.box(self, row, ModernStyle.ROW, 6 * u)
+		ModernStyle.text(self, Rect2(row.position.x + 8 * u, y, 36 * u, row.size.y), str(xi[i].shirt), 19 * u, ModernStyle.ACCENT, 2)
+		ModernStyle.text(self, Rect2(row.position.x + 58 * u, y, row.size.x - 120 * u, row.size.y), xi[i].name.to_upper(), 19 * u, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(row.end.x - 44 * u, y, 36 * u, row.size.y), POSITIONS[clampi(xi[i].position, 0, 3)], 16 * u, ModernStyle.DIM, 1)

@@ -1,0 +1,259 @@
+extends "res://scripts/ui/amiga/squad_screen.gd"
+## PICK/VIEW TEAMS in the modern style, laid out for a wide window. Everything it does is the
+## original-style screen's (amiga/squad_screen.gd, which this extends): the squad in shirt
+## order with the formation and the tactic, PICK PLAYERS (two clicks swap two players' shirts
+## and roles), PLAYER STATISTICS (click a name on the squad, right-click or the pad's Y on PICK
+## PLAYERS). Only the drawing and the hit areas are new; keys and the pad move a highlight.
+
+const SKILL_NAMES := ["Pace", "Stamina", "Aggression", "Resilience", "Keeping", "Tackling", "Passing", "Shooting"]
+
+var _rects := {}
+var _order: Array = []
+var _u := 1.0
+
+
+func _ready() -> void:
+	super._ready()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _input(_event: InputEvent) -> void:
+	pass  # no ball pointer
+
+
+func _process(_delta: float) -> void:
+	pass
+
+
+func to_amiga(p: Vector2) -> Vector2:
+	return p
+
+
+func _layout() -> void:
+	k = 1.0
+	origin = Vector2.ZERO
+
+
+func _areas() -> Array:
+	_lay_out()
+	var out := []
+	for id in _order:
+		out.append([_rects[id], id])
+	return out
+
+
+func _lay_out() -> void:
+	_u = ModernStyle.unit(size)
+	var u := _u
+	_rects = {}
+	_order = []
+	var m := 40 * u
+	var top := 118 * u
+	var bottom := size.y - 40 * u
+	match view:
+		View.SQUAD:
+			var lw := minf(size.x * 0.52, 680 * u)
+			var left := Rect2(m, top, lw, bottom - top)
+			_rects.list = left
+			var rh := (left.size.y - 56 * u) / SQ_ROWS
+			for i in mini(_squad.size(), SQ_ROWS):
+				var id := "sq%d" % i
+				_rects[id] = Rect2(left.position.x + 12 * u, left.position.y + 44 * u + i * rh, left.size.x - 24 * u, rh - 3 * u)
+				_order.append(id)
+			var right := Rect2(left.end.x + 30 * u, top, size.x - m - left.end.x - 30 * u, bottom - top)
+			_rects.side = right
+			var pw := minf(right.size.x - 120 * u, 260 * u)
+			var ph := minf(right.size.y - 260 * u, pw * 1.3)
+			_rects.pitch = Rect2(right.get_center().x - pw / 2.0, right.position.y + 100 * u, pw, ph)
+			var ty: float = (_rects.pitch as Rect2).end.y + 16 * u
+			var aw := 40 * u
+			_rects.tactic_l = Rect2(_rects.pitch.position.x - aw - 10 * u, ty, aw, aw)
+			_rects.tactic_r = Rect2(_rects.pitch.end.x + 10 * u, ty, aw, aw)
+			_rects.tactic = Rect2(_rects.pitch.position.x, ty, pw, aw)
+			var bw := (right.size.x - 60 * u) / 2.0
+			_rects.pick = Rect2(right.position.x + 20 * u, right.end.y - 72 * u, bw, 52 * u)
+			_rects.ok = Rect2(right.end.x - 20 * u - bw, right.end.y - 72 * u, bw, 52 * u)
+			_order.append_array(["tactic_l", "tactic_r", "pick", "ok"])
+		View.PICK:
+			var area := Rect2(m, top, size.x - 2 * m, bottom - top - 80 * u)
+			_rects.area = area
+			var cw := (area.size.x - 40 * u) / 2.0
+			var rh := (area.size.y - 52 * u) / PK_ROWS
+			for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
+				var id := "pk%d" % i
+				var col := i / PK_ROWS
+				_rects[id] = Rect2(area.position.x + 12 * u + col * (cw + 16 * u), area.position.y + 42 * u + (i % PK_ROWS) * rh, cw - 8 * u, rh - 3 * u)
+				_order.append(id)
+			_rects.pk_ok = Rect2(size.x - m - 220 * u, bottom - 60 * u, 220 * u, 52 * u)
+			_rects.chosen = Rect2(m, bottom - 60 * u, size.x - 2 * m - 240 * u, 52 * u)
+			_order.append("pk_ok")
+		View.STATS:
+			var cw := minf(size.x - 2 * m, 760 * u)
+			_rects.card = Rect2(size.x / 2.0 - cw / 2.0, top, cw, bottom - top - 80 * u)
+			_rects.done = Rect2(size.x / 2.0 - 120 * u, bottom - 60 * u, 240 * u, 52 * u)
+			_order.append("done")
+
+
+func _on(id: String) -> bool:
+	return _hover == id
+
+
+func _draw() -> void:
+	_lay_out()
+	if backdrop.a >= 1.0:
+		ModernStyle.page(self, size)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), backdrop)
+	var u := _u
+	var m := 40 * u
+	var title: String = {View.SQUAD: "Pick/View Teams", View.PICK: "Pick Players", View.STATS: "Player Statistics"}[view]
+	var sub: String = {View.SQUAD: "%s: the squad, the formation and the tactic for this match" % (team.name if team else side_name),
+		View.PICK: "Choose a player, then another to swap their places (right-click: his statistics)",
+		View.STATS: "Skills from 0 to 200"}[view]
+	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), sub, 18 * u, ModernStyle.DIM, 0)
+	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
+	match view:
+		View.SQUAD: _draw_squad_modern()
+		View.PICK: _draw_pick_modern()
+		View.STATS: _draw_stats_modern()
+
+
+func _draw_squad_modern() -> void:
+	var u := _u
+	var left: Rect2 = _rects.list
+	ModernStyle.box(self, left, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
+	var hy := left.position.y + 12 * u
+	var x0 := left.position.x + 12 * u
+	var w := left.size.x - 24 * u
+	ModernStyle.text(self, Rect2(x0, hy, 50 * u, 24 * u), "No.", 15 * u, ModernStyle.DIM, 1)
+	ModernStyle.text(self, Rect2(x0 + 64 * u, hy, w - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(x0 + w - 130 * u, hy, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
+	ModernStyle.text(self, Rect2(x0 + w - 66 * u, hy, 60 * u, 24 * u), "Ovr", 15 * u, ModernStyle.DIM, 1)
+	for i in mini(_squad.size(), SQ_ROWS):
+		var id := "sq%d" % i
+		var r: Rect2 = _rects[id]
+		var p: TeamFile.Player = _squad[i]
+		var bench := p.shirt > 11
+		if _on(id):
+			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * u, ModernStyle.ACCENT, 1.5 * u)
+		elif i % 2 == 0:
+			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
+		var colour := ModernStyle.DIM if bench else ModernStyle.TEXT
+		var px := r.size.y * 0.62
+		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(p.shirt), px, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.position.x + 64 * u, r.position.y, r.size.x - 200 * u, r.size.y), p.name.to_upper(), px, colour, 0)
+		ModernStyle.text(self, Rect2(r.end.x - 130 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
+		ModernStyle.text(self, Rect2(r.end.x - 66 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, colour, 1)
+	# The side: kit, name, formation, tactic, buttons.
+	var right: Rect2 = _rects.side
+	ModernStyle.box(self, right, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
+	var kit_size := 56 * u
+	if _kit:
+		draw_texture_rect(_kit, Rect2(right.position.x + 20 * u, right.position.y + 20 * u, kit_size, kit_size), false)
+	var tx := right.position.x + 20 * u + kit_size + 14 * u
+	ModernStyle.text(self, Rect2(tx, right.position.y + 20 * u, right.end.x - tx - 20 * u, 30 * u), team.name if team else "", 24 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(tx, right.position.y + 50 * u, right.end.x - tx - 20 * u, 22 * u), side_name, 15 * u, ModernStyle.DIM, 0)
+	_draw_pitch_modern(_rects.pitch)
+	for a in [["tactic_l", -1], ["tactic_r", 1]]:
+		var ar: Rect2 = _rects[a[0]]
+		ModernStyle.box(self, ar, ModernStyle.BUTTON_HOVER if _on(a[0]) else ModernStyle.BUTTON, ar.size.x / 2.0,
+			ModernStyle.ACCENT if _on(a[0]) else Color(0, 0, 0, 0), 1.5 * u if _on(a[0]) else 0.0)
+		ModernStyle._triangle(self, ar.get_center(), 7 * u, a[1], ModernStyle.TEXT)
+	ModernStyle.text(self, _rects.tactic, TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] if team else "?", 24 * u, ModernStyle.TEXT, 1)
+	ModernStyle.button(self, _rects.pick, _t("SquadOptions", 25, "PICK PLAYERS"), u, _on("pick"))
+	ModernStyle.button(self, _rects.ok, _t("SquadOptions", 11, "OK"), u, _on("ok"), true)
+
+
+func _draw_pitch_modern(pr: Rect2) -> void:
+	var u := _u
+	ModernStyle.box(self, pr, Color(0.16, 0.45, 0.22), 8 * u)
+	var line := Color(1, 1, 1, 0.35)
+	var lw := 2 * u
+	draw_rect(pr.grow(-8 * u), line, false, lw)
+	draw_line(Vector2(pr.position.x + 8 * u, pr.get_center().y), Vector2(pr.end.x - 8 * u, pr.get_center().y), line, lw)
+	draw_arc(pr.get_center(), pr.size.x * 0.14, 0, TAU, 32, line, lw)
+	var box_w := pr.size.x * 0.5
+	draw_rect(Rect2(pr.get_center().x - box_w / 2.0, pr.end.y - 8 * u - pr.size.y * 0.14, box_w, pr.size.y * 0.14), line, false, lw)
+	draw_rect(Rect2(pr.get_center().x - box_w / 2.0, pr.position.y + 8 * u, box_w, pr.size.y * 0.14), line, false, lw)
+	if team == null:
+		return
+	for p in team.lineup():
+		var spot: Vector2
+		if p.role >= 2 and p.role - 2 < _formation.size():
+			var f: Vector2 = _formation[p.role - 2]
+			spot = pr.position + Vector2(f.x / TacticFile.PITCH.x * pr.size.x, f.y / TacticFile.PITCH.y * pr.size.y)
+		elif p.role == 1:
+			spot = Vector2(pr.get_center().x, pr.end.y - 18 * u)
+		else:
+			continue
+		draw_circle(spot, 14 * u, ModernStyle.ACCENT if p.role != 1 else Color(0.9, 0.9, 0.9))
+		ModernStyle.text(self, Rect2(spot.x - 14 * u, spot.y - 14 * u, 28 * u, 28 * u), str(p.shirt), 14 * u, ModernStyle.DARK_TEXT, 1)
+
+
+func _draw_pick_modern() -> void:
+	var u := _u
+	var area: Rect2 = _rects.area
+	ModernStyle.box(self, area, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
+	var cw := (area.size.x - 40 * u) / 2.0
+	for col in 2:
+		var x := area.position.x + 12 * u + col * (cw + 16 * u)
+		ModernStyle.text(self, Rect2(x + 12 * u, area.position.y + 10 * u, cw - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
+		ModernStyle.text(self, Rect2(x + cw - 150 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
+		ModernStyle.text(self, Rect2(x + cw - 80 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Shirt", 15 * u, ModernStyle.DIM, 1)
+	for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
+		var id := "pk%d" % i
+		var r: Rect2 = _rects[id]
+		var p: TeamFile.Player = team.players[i]
+		var chosen := p == _selected
+		if chosen:
+			ModernStyle.box(self, r, Color(ModernStyle.ACCENT, 0.3), 6 * u, ModernStyle.ACCENT, 2 * u)
+		elif _on(id):
+			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * u, ModernStyle.ACCENT, 1.5 * u)
+		elif p.shirt >= 1 and p.shirt <= 11:
+			ModernStyle.box(self, r, ModernStyle.MINE, 6 * u)
+		elif i % 2 == 0:
+			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
+		var px := r.size.y * 0.6
+		ModernStyle.text(self, Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 180 * u, r.size.y), p.name.to_upper(), px, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
+		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(p.shirt) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
+	var c: Rect2 = _rects.chosen
+	ModernStyle.box(self, c, Color(1, 1, 1, 0.05), 10 * u)
+	ModernStyle.text(self, c.grow_individual(-16 * u, 0, -16 * u, 0),
+		("Swap %s with ..." % _selected.name.to_upper()) if _selected else "Shirts 1-11 start; 12 and up are on the bench", 17 * u,
+		ModernStyle.ACCENT if _selected else ModernStyle.DIM, 0)
+	ModernStyle.button(self, _rects.pk_ok, _t("SquadOptions", 11, "OK"), u, _on("pk_ok"), true)
+
+
+func _draw_stats_modern() -> void:
+	var u := _u
+	var card: Rect2 = _rects.card
+	ModernStyle.box(self, card, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
+	var p := _stats_player
+	if p == null:
+		return
+	var x := card.position.x + 30 * u
+	var w := card.size.x - 60 * u
+	var y := card.position.y + 20 * u
+	ModernStyle.text(self, Rect2(x, y, w, 34 * u), p.name.to_upper(), 28 * u, ModernStyle.TEXT, 0)
+	var facts := "No. %s   ·   %s   ·   Overall %d   ·   %s" % [str(p.shirt) if p.shirt > 0 else "-",
+		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p))]
+	ModernStyle.text(self, Rect2(x, y + 36 * u, w, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)
+	var rh := (card.size.y - 110 * u) / 8.0
+	for i in 8:
+		var ry := y + 76 * u + i * rh
+		var skill: int = ST_SKILLS[i]
+		var value := int(p.skills[skill]) if p.skills.size() == 8 else 0
+		ModernStyle.text(self, Rect2(x, ry, 180 * u, rh - 6 * u), _t("EditPlayer", 5 + i, SKILL_NAMES[i]).capitalize(), 18 * u, ModernStyle.TEXT, 0)
+		var bar := Rect2(x + 190 * u, ry + rh * 0.3, w - 270 * u, rh * 0.3)
+		ModernStyle.box(self, bar, Color(1, 1, 1, 0.08), bar.size.y / 2.0)
+		var f := clampf(float(value) / TeamFile.SKILL_MAX, 0.0, 1.0)
+		if f > 0.0:
+			ModernStyle.box(self, Rect2(bar.position, Vector2(maxf(bar.size.x * f, bar.size.y), bar.size.y)), ModernStyle.ACCENT, bar.size.y / 2.0)
+		ModernStyle.text(self, Rect2(bar.end.x + 10 * u, ry, 60 * u, rh - 6 * u), str(value), 18 * u, ModernStyle.TEXT, 2)
+	ModernStyle.button(self, _rects.done, _t("EditPlayer", 1, "DONE"), u, _on("done"), true)
+
+
+func focus_rect() -> Rect2:
+	return Rect2()

@@ -124,8 +124,13 @@ func _press(id: String, step: int) -> void:
 		"quit": quit.emit()
 		"team0": pick_team.emit(0)
 		"team1": pick_team.emit(1)
-		"jc0", "jc1":
-			pass  # v1's engine runs one human side v the computer only, so J v C stays fixed
+		"jc0":
+			# v2: the home side J or C (C v C: a match to watch, GoalSimulation.set_home_computer).
+			# The away side stays C: the engine has one human side.
+			controllers[0] = "C" if controllers[0] == "J" else "J"
+			names[0] = "PLAYER 1" if controllers[0] == "J" else "COMPUTER 1"
+		"jc1":
+			pass
 		"speed0", "speed1":
 			var side := int(id.right(1))
 			speeds[side] = posmod(speeds[side] + step, SPEEDS.size())

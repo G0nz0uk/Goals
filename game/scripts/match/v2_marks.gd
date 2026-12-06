@@ -14,6 +14,7 @@ const FALLBACK := Color8(0x88, 0x66, 0x33)   # assumed, only if the muddy pictur
 const FIELD := Vector2(912, 1392)
 
 var brown := FALLBACK
+var strong := false   # snow: the grass shows through solidly (find_grass)
 var marks: Array = []           # [ground point, kind ("dive" or "slide"), seed]
 var _pending: Array = []        # marks not yet painted on the overlay
 
@@ -39,6 +40,30 @@ func find_brown(muddy: Image, goal_rect: Rect2i) -> void:
 			best = k
 	if best >= 0:
 		brown = Color.hex(best)
+
+
+## On snow (match view): the marks are the grass under it, the commonest green in this
+## rectangle of the normal pitch's picture, and they show more strongly.
+func find_grass(normal: Image, rect: Rect2i) -> void:
+	if normal == null:
+		return
+	var counts := {}
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, normal.get_size()))
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := normal.get_pixel(x, y)
+			if c.g > c.r + 0.06 and c.g > c.b + 0.06:
+				var key := c.to_rgba32()
+				counts[key] = counts.get(key, 0) + 1
+	var best := -1
+	var best_n := 0
+	for k in counts:
+		if counts[k] > best_n:
+			best_n = counts[k]
+			best = k
+	if best >= 0:
+		brown = Color.hex(best)
+		strong = true
 
 
 func add(ground: Vector2, kind: String) -> void:
@@ -68,6 +93,6 @@ func paint(overlay: Image, to_picture: Callable, all := false) -> bool:
 			# Subtle: a mark's pixel is half brown over what is already there.
 			var under := overlay.get_pixelv(p)
 			var c := brown
-			c.a = minf(under.a + 0.5, 0.85)
+			c.a = minf(under.a + (0.8 if strong else 0.5), 1.0 if strong else 0.85)
 			overlay.set_pixelv(p, c)
 	return true

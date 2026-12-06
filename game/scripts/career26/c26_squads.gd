@@ -273,7 +273,9 @@ static func to_team(squad: Dictionary) -> TeamFile.Team:
 		pl.role = int(p.role)
 		pl.skills = PackedByteArray(p.skills.map(func(v): return int(v)))
 		pl.price = int(p.get("price", -1))
-		if p.has("face"):
+		if p.has("look") and p.look is Dictionary:   # set in the team editor or a CSV (with_edits)
+			pl.look = Looks.clean(p.look)
+		elif p.has("face"):
 			pl.look = Looks.from_face(int(p.face), pl.name)
 		t.players.append(pl)
 	return t
@@ -307,6 +309,45 @@ static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.T
 		q.price = p.price
 		t.players.append(q)
 	return t
+
+
+## The pack's squads with the player's edits (Teams' edits.json: the team editor and CSV
+## imports, keyed by the club's 2026/27 list and name, C26Teams.team_name) applied: club id ->
+## edited squad, only for clubs with edits. The club keeps its pack name in the career.
+static func with_edits(pack: Dictionary, squads: Dictionary) -> Dictionary:
+	var out := {}
+	var edits: Dictionary = Teams.pack().teams
+	if edits.is_empty():
+		return out
+	for t in pack.get("teams", []):
+		if not squads.has(t.id) or not t.division in C26Teams.DIVISIONS:
+			continue
+		var key := C26Teams.file_for(t.division) + ":" + C26Teams.team_name(t, squads[t.id])
+		if edits.has(key):
+			out[t.id] = apply_edits(squads[t.id], edits[key])
+	return out
+
+
+## A copy of a squad with one team's edits (Teams.apply's fields) applied.
+static func apply_edits(squad: Dictionary, e: Dictionary) -> Dictionary:
+	var team := to_team(squad)
+	Teams.apply(team, e)
+	var sq := squad.duplicate(true)
+	sq.manager = team.manager
+	sq.tactic = team.default_tactic
+	sq.kit = Array(team.kit)
+	var edited: Dictionary = e.get("players", {})
+	for i in mini(sq.players.size(), team.players.size()):
+		var p: Dictionary = sq.players[i]
+		var q: TeamFile.Player = team.players[i]
+		p.name = q.name
+		p.position = q.position
+		p.shirt = q.shirt
+		p.role = q.role
+		p.skills = Array(q.skills)
+		if edited.has(str(i)) and edited[str(i)].has("look"):
+			p.look = q.look.duplicate()
+	return sq
 
 
 ## Strength for quick results: the starting eleven's skills (keeping for the keeper only), on the

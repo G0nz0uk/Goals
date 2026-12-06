@@ -228,6 +228,177 @@ static func bid(c: C26Career, club: String, index: int, fee: int) -> Dictionary:
 	return buy(c, club, index, fee)
 
 
+## Computer clubs trading among themselves (v2; owner's list, 5 Dec: "computer clubs buying and
+## selling among themselves"; Settings teams/computer_transfers). On each window day, each club
+## but the player's goes shopping with chance BUY_CHANCE: it looks for a player in the same
+## position as its weakest first-eleven player (by PlayerRating) who is at least BUY_GAIN better,
+## whose club will sell him to it (the stance() rules: squad above MIN_SQUAD, the club's
+## first-eleven policy, stars not sold to smaller clubs) and whose asking price is within
+## BUY_SHARE of its budget, the best gain for the money. He takes the weak player's shirt and
+## role; the weak player goes to the bench. A squad over KEEP players then lets its weakest
+## outfield substitute go to the club with the fewest players that can pay 90% of his value
+## (else nobody). Clubs pay the asking price. Draws from a generator seeded by the season, day
+## and career, so a career plays the same from a save. The player's club is never involved:
+## computer clubs don't bid for its players (that needs offers on screen).
+const BUY_CHANCE := 0.15
+const BUY_GAIN := 3
+const BUY_SHARE := 0.7
+const KEEP := 26
+
+static func computer_transfers_on() -> bool:
+	return bool(Settings.get_value("teams", "computer_transfers"))
+
+
+## The day's computer deals (none outside a window). Returns the transfers made.
+static func computer_deals(c: C26Career) -> Array:
+	var day := int(c.season.s.day)
+	if not window_open(day) or not computer_transfers_on():
+		return []
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("deals:%s:%d:%d" % [c.season.s.label, day, c.rng.seed])
+	var ids := []
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			if id != c.club and not squad(c, id).get("players", []).is_empty():
+				ids.append(id)
+	# The market today: every player at the clubs, with his rating and the club's terms.
+	var pool := []
+	for id in ids:
+		var sq := squad(c, id)
+		var players: Array = sq.players
+		if players.size() <= MIN_SQUAD:
+			continue
+		var top := stars(sq)
+		var closed := (hash("stance:%s:%s" % [id, c.season.s.label]) & 0x7fffffff) % 5 == 0
+		for i in players.size():
+			var p: Dictionary = players[i]
+			var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
+			if first and closed:
+				continue
+			var star := i in top
+			pool.append({"club": id, "name": String(p.name), "position": int(p.position), "rating": PlayerRating.of_dict(p),
+				"star": star, "asking": int(asking(p) * (1.3 if star else 1.0) / 1000) * 1000})
+	var touched := {}   # clubs whose squads changed today: their entries in the pool are stale
+	var out := []
+	for k in range(ids.size() - 1, 0, -1):   # a fair order each day
+		var j := r.randi_range(0, k)
+		var t = ids[k]
+		ids[k] = ids[j]
+		ids[j] = t
+	for id in ids:
+		if r.randf() >= BUY_CHANCE or touched.has(id):
+			continue
+		var sq := squad(c, id)
+		if sq.players.size() >= MAX_SQUAD:
+			continue
+		var weak := -1
+		var weak_r := 1 << 30
+		for i in sq.players.size():
+			var p: Dictionary = sq.players[i]
+			if int(p.shirt) >= 1 and int(p.shirt) <= 11:
+				var pr := PlayerRating.of_dict(p)
+				if pr < weak_r:
+					weak_r = pr
+					weak = i
+		if weak < 0:
+			continue
+		var pos := int(sq.players[weak].position)
+		var cash := budget_of(c, id)
+		var mine := float(c.strength.get(id, 0.0))
+		var best: Dictionary = {}
+		var best_score := 0.0
+		for e in pool:
+			if e.club == id or touched.has(e.club) or e.position != pos or int(e.rating) < weak_r + BUY_GAIN:
+				continue
+			if int(e.asking) > int(cash * BUY_SHARE):
+				continue
+			if e.star and float(c.strength.get(e.club, 0.0)) > mine:
+				continue
+			var score := float(int(e.rating) - weak_r) / sqrt(maxf(float(e.asking), 100000.0))
+			if score > best_score:
+				best_score = score
+				best = e
+		if best.is_empty():
+			continue
+		var deal := _computer_move(c, best.club, best.name, id, int(best.asking), weak)
+		if deal.is_empty():
+			continue
+		out.append(deal)
+		touched[id] = true
+		touched[best.club] = true
+		var bench := _computer_release(c, id, ids)
+		if not bench.is_empty():
+			out.append(bench)
+			touched[bench.to] = true
+	return out
+
+
+## Moves the named player from seller to buyer for fee. replace: the buyer's first-eleven player
+## he replaces (-1: he joins the bench). The transfer entry, or {}.
+static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_id: String, fee: int, replace := -1) -> Dictionary:
+	var seller := _own(c, seller_id)
+	var buyer := _own(c, buyer_id)
+	var index := -1
+	for i in seller.players.size():
+		if String(seller.players[i].name) == name:
+			index = i
+	if index < 0 or seller.players.size() <= MIN_SQUAD or buyer.players.size() >= MAX_SQUAD:
+		return {}
+	var p: Dictionary = seller.players[index]
+	seller.players.remove_at(index)
+	_fill_gap(seller, p)
+	p = p.duplicate(true)
+	if replace >= 0 and replace < buyer.players.size():
+		var w: Dictionary = buyer.players[replace]
+		p.shirt = int(w.shirt)
+		p.role = int(w.role)
+		w.shirt = _free_shirt(buyer)
+		w.role = 1 if int(w.position) == 0 else 0
+	else:
+		p.shirt = _free_shirt(buyer)
+		p.role = 1 if int(p.position) == 0 else 0
+	buyer.players.append(p)
+	add_budget(c, buyer_id, -fee)
+	add_budget(c, seller_id, fee)
+	_restrength(c, seller_id)
+	_restrength(c, buyer_id)
+	var deal := {"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": seller_id, "to": buyer_id, "fee": fee}
+	c.transfers.append(deal)
+	return deal
+
+
+## A squad over KEEP players lets its weakest outfield substitute go (see computer_deals).
+static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionary:
+	var sq := squad(c, id)
+	if sq.players.size() <= KEEP:
+		return {}
+	var low := -1
+	var low_r := 1 << 30
+	for i in sq.players.size():
+		var p: Dictionary = sq.players[i]
+		if int(p.shirt) > 11 and int(p.position) != 0:
+			var pr := PlayerRating.of_dict(p)
+			if pr < low_r:
+				low_r = pr
+				low = i
+	if low < 0:
+		return {}
+	var p: Dictionary = sq.players[low]
+	var fee := int(value(p) * 0.9 / 1000) * 1000
+	var to := ""
+	var fewest := MAX_SQUAD
+	for other in ids:
+		if other == id:
+			continue
+		var n: int = squad(c, other).players.size()
+		if n < fewest and budget_of(c, other) >= fee:
+			fewest = n
+			to = other
+	if to == "":
+		return {}
+	return _computer_move(c, id, String(p.name), to, fee)
+
+
 ## Cup prize money (v2 figures, millions): FA Cup winner 5, runner-up 2.5, losing semi-finalists
 ## 1; EFL Cup 2, 1, 0.5. {club id -> amount}.
 static func cup_prize(cups: Dictionary) -> Dictionary:

@@ -193,8 +193,7 @@ static func _refresh() -> void:
 			for t in pack.get("teams", []):
 				if t.division == d and squads.has(t.id):
 					var team := C26Squads.to_team(squads[t.id])
-					var name := String(t.name)
-					team.name = name if name.length() <= 19 else nice_name(String(squads[t.id].name)).substr(0, 19)
+					team.name = team_name(t, squads[t.id])
 					team.index_name = team.name
 					list.append(team)
 			list.sort_custom(func(a, b): return a.name < b.name)
@@ -210,6 +209,12 @@ static func _refresh() -> void:
 					list.append(C26Squads.to_team(sq))
 				_cache[String(l.file)] = list
 				_files.append([String(l.file), String(l.title)])
+
+
+## A pack club's name in its division's list (the key of its edits: file_for(division):name).
+static func team_name(t: Dictionary, squad: Dictionary) -> String:
+	var name := String(t.name)
+	return name if name.length() <= 19 else nice_name(String(squad.name)).substr(0, 19)
 
 
 static func _copy(t: TeamFile.Team) -> TeamFile.Team:

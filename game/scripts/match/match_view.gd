@@ -111,6 +111,11 @@ var _marks_keepers := {}  # keeper actor id -> his mode last update (a dive's la
 var _marks_slide := 0     # updates into the human side's slide
 var _touchline = preload("res://scripts/match/v2_touchline.gd").new()
 var _touchline_on := false
+var _referee = preload("res://scripts/match/v2_referee.gd").new()   # v2: the referee on the pitch
+var _referee_on := false
+var _weather = preload("res://scripts/match/v2_weather.gd").new()   # v2: rain, snow, stand shadow
+var _rain_sound: Node = null                                            # v2: its hiss (rain_sound.gd)
+const REFEREE_KIT := Color8(0x14, 0x14, 0x14)   # v2's pick: black shirt and shorts
 const POLICE_UNIFORM := Color8(0x1a, 0x1e, 0x2e)   # v2's pick: a dark navy tunic and trousers
 var _kit_details = preload("res://scripts/match/v2_kit_details.gd").new()
 var _kit_images := {}     # sheet name -> Image (kit details' torso search)
@@ -186,6 +191,10 @@ func _ready() -> void:
 		if arg.begins_with("--motion-log="): motion_log_path = arg.get_slice("=", 1)
 	for key in ["s1a", "s1b", "s2a", "s2b", "ball", "shadow"]:
 		tex[key] = OriginalAssets.texture("res://assets/original/%s.png" % key)
+	if OriginalAssets.surface() == "snow" and tex["ball"] and not bool(Settings.get_value("match", "original_look")):
+		tex["ball"] = ImageTexture.create_from_image(V2Surfaces.orange_ball(tex["ball"].get_image()))  # owner, 6 Dec
+	if V2Surfaces.is_v2(OriginalAssets.surface()) and tex["shadow"]:
+		tex["shadow"] = ImageTexture.create_from_image(V2Surfaces.shadow(tex["shadow"].get_image(), OriginalAssets.surface()))
 	tex["keeper"] = OriginalAssets.texture("res://assets/original/keeper/keeper.png")
 	tex["keeperwb"] = OriginalAssets.texture("res://assets/original/keeper/keeperwb.png")
 	var args := OS.get_cmdline_user_args()  # screenshots: --gloves, --varied-looks
@@ -215,6 +224,11 @@ func _ready() -> void:
 	if _marks_on:
 		var muddy: Texture2D = OriginalAssets.texture("res://assets/original/pitches/vmuddy1.png")
 		_marks.find_brown(muddy.get_image() if muddy else null, Rect2i(Vector2i(524, 100), Vector2i(312, 140)))
+		if OriginalAssets.surface() == "snow":
+			# Owner, 6 Dec: on snow a slide or a dive scrapes the snow away to the grass underneath:
+			# the normal pitch's commonest grass green, more solid than mud.
+			var normal: Texture2D = OriginalAssets.texture("res://assets/original/pitches/vnorm1.png")
+			_marks.find_grass(normal.get_image() if normal else null, Rect2i(Vector2i(524, 300), Vector2i(312, 140)))
 		_marks_new_overlay()
 	_touchline_on = Settings.get_value("match", "touchline_people") and smoke_frames == 0 or "--touchline" in OS.get_cmdline_user_args()
 	if _touchline_on:
@@ -225,6 +239,21 @@ func _ready() -> void:
 			tex["policea"] = ImageTexture.create_from_image(police)
 		else:
 			_touchline_on = false
+	_referee_on = Settings.get_value("match", "referee_on_pitch") and smoke_frames == 0 or "--referee-on-pitch" in OS.get_cmdline_user_args()
+	if _referee_on:
+		var kit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), REFEREE_KIT, REFEREE_KIT)
+		if kit:
+			tex["refereea"] = ImageTexture.create_from_image(kit)
+			_referee.reset()
+		else:
+			_referee_on = false
+	var args_w := OS.get_cmdline_user_args()
+	_weather.setup(OriginalAssets.surface(), (Settings.get_value("match", "weather") or "--weather" in args_w) and not original_look,
+		(Settings.get_value("match", "stadium_shadow") or "--shadow" in args_w) and not original_look and (smoke_frames == 0 or "--shadow" in args_w))
+	if _weather.sky == _weather.Weather.RAIN and smoke_frames == 0:
+		_rain_sound = preload("res://scripts/audio/rain_sound.gd").new()
+		add_child(_rain_sound)
+		_rain_sound.start()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -261,7 +290,7 @@ func _ready() -> void:
 	crowd_sound = preload("res://scripts/audio/crowd_atmosphere.gd").new()
 	# The home supporters: the fixture's home side (a league or career match may have the
 	# human side away).
-	crowd_sound.home_side = 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
+	crowd_sound.home_side = 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) or (OriginalAssets.cup_swapped and not OriginalAssets.cup_match.is_empty()) else 0
 	add_child(crowd_sound)
 	# Toss: from the match screen, else random; --toss=0/1 fixes the winner, and scripted runs default to the
 	# computer winning (so the human side kicks off) to keep tests repeatable.
@@ -300,10 +329,21 @@ func _ready() -> void:
 		flow.squads[side] = t.players.duplicate() if t else []
 		flow.on_pitch[side] = t.lineup().duplicate() if t else []
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
+	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
 	# Options SINGLE MATCH: normal, extra time, or extra time then penalties (MatchFlow.extra).
 	# Single matches only: a league or career match is always normal. Tests: --extra=1 or 2.
 	flow.extra = ["normal", "extra_time", "penalties"].find(str(Settings.get_value("match", "single_match"))) if OriginalAssets.league_fixture < 0 else 0
 	flow.extra = maxi(flow.extra, 0)
+	if not OriginalAssets.cup_match.is_empty():  # the Cup: the tie's rule (Cup.match_rule), home side first
+		var cup := Cup.load_from()
+		if cup:
+			var rule := cup.match_rule(OriginalAssets.cup_match)
+			var sw := OriginalAssets.cup_swapped
+			flow.extra = int(rule.extra)
+			flow.carried = [int(rule.carried[1]), int(rule.carried[0])] if sw else [int(rule.carried[0]), int(rule.carried[1])]
+			if bool(rule.away_goals):
+				flow.away_side = 0 if sw else 1
+				flow.carried_away = [int(rule.carried_away[1]), int(rule.carried_away[0])] if sw else [int(rule.carried_away[0]), int(rule.carried_away[1])]
 	if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the tie's rule (C26Career.match_extra)
 		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
 		flow.extra = int(setup.extra)
@@ -314,6 +354,8 @@ func _ready() -> void:
 	# unless --goal-replay.
 	flow.auto_replay = Settings.get_value("match", "replays") != "off" and (smoke_frames == 0 or "--goal-replay" in OS.get_cmdline_user_args())
 	flow.walk_out = (smoke_frames == 0 or "--shot-on-walkout" in OS.get_cmdline_user_args()) and saved.is_empty() and Settings.get_value("match", "walk_out")
+	if OriginalAssets.home_computer or "--cvc" in OS.get_cmdline_user_args():
+		flow.names = ["COMPUTER 1", "COMPUTER 2"]  # v2 words for a computer v computer match
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -338,6 +380,11 @@ func _ready() -> void:
 	# In play, half time and full time open the original's match screen (scripted runs don't).
 	flow.hold_for_screen = smoke_frames == 0 and not viewing
 	flow.scripted = smoke_frames > 0 and not "--human-set-pieces" in OS.get_cmdline_user_args()
+	# Computer v computer (Single Match home C, or --cvc): the home side and its set pieces by
+	# the computer; the stick and fire do nothing in play.
+	if OriginalAssets.home_computer or "--cvc" in OS.get_cmdline_user_args():
+		model.set_home_computer(true)
+		flow.scripted = true
 	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and not viewing and Settings.get_value("match", "team_sheet"):
 		_open_team_sheet()
 
@@ -348,7 +395,7 @@ func _open_team_sheet() -> void:
 	_sheet_layer = CanvasLayer.new()
 	_sheet_layer.layer = 10
 	add_child(_sheet_layer)
-	var sheet := TeamSheetScreen.new()
+	var sheet: TeamSheetScreen = load("res://scripts/ui/modern/modern_team_sheet.gd").new() if AmigaScreen.modern() else TeamSheetScreen.new()
 	sheet.backdrop = _overlay_backdrop()
 	_sheet_layer.add_child(sheet)
 	sheet.done.connect(func():
@@ -365,13 +412,17 @@ func _open_break_screen() -> void:
 	_break_layer = CanvasLayer.new()
 	_break_layer.layer = 10
 	add_child(_break_layer)
-	var screen := MatchScreen.new()
+	var screen: MatchScreen = (load("res://scripts/ui/modern/modern_match_screen.gd").new() if AmigaScreen.modern() else MatchScreen.new())
 	screen.backdrop = _overlay_backdrop()
 	screen.state = MatchScreen.State.BREAK
 	screen.score = flow.score.duplicate()
 	screen.break_text = flow.message if flow.message != "" else "HALF TIME"
 	var full := flow.state == MatchFlow.State.FULL_TIME
 	screen.full_time = full
+	if full:
+		var best := flow.man_of_the_match()
+		if not best.is_empty():
+			screen.motm = "MAN OF THE MATCH: %s (%.1f)" % [String(best.name), float(best.rating)]
 	_break_layer.add_child(screen)
 	screen.resume.connect(func():
 		if full:
@@ -388,6 +439,10 @@ func _open_break_screen() -> void:
 			return
 		OriginalAssets.league_fixture = -1
 		OriginalAssets.career_match = false
+		if not OriginalAssets.cup_match.is_empty():  # left early: the cup match stays to play
+			OriginalAssets.cup_match = []
+			_leave("cup_table")
+			return
 		if not OriginalAssets.c26_match.is_empty():  # left early: the career match stays to play
 			OriginalAssets.c26_match = {}
 			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
@@ -417,6 +472,23 @@ func _overlay_backdrop() -> Color:
 
 ## Full time: a league or career match's score goes where it belongs; the screen to go back to.
 func _record_result() -> String:
+	if not OriginalAssets.cup_match.is_empty():
+		var at: Array = OriginalAssets.cup_match
+		OriginalAssets.cup_match = []
+		var cup := Cup.load_from()
+		if cup:
+			var pens := [0, 0]
+			for g in flow.goals:
+				if bool(g.get("shootout", false)):
+					pens[int(g.side)] += 1
+			var goals := [int(flow.score[0]) - pens[0], int(flow.score[1]) - pens[1]]
+			var sw := OriginalAssets.cup_swapped
+			var p := []
+			if pens[0] + pens[1] > 0:
+				p = [pens[1], pens[0]] if sw else pens
+			cup.record(at, goals[1] if sw else goals[0], goals[0] if sw else goals[1], flow.half >= 3, p)
+			cup.save()
+		return "cup_table"
 	if not OriginalAssets.c26_match.is_empty():
 		var m: Dictionary = OriginalAssets.c26_match
 		OriginalAssets.c26_match = {}
@@ -432,6 +504,12 @@ func _record_result() -> String:
 			if not bool(g.get("shootout", false)) and int(g.scorer) >= 0 and int(g.scorer_side) == int(g.side):
 				scorers.append([int(g.side), flow._player_name(int(g.side), int(g.scorer))])
 		m.scorers = scorers
+		# Every goal with its minute (own goals too, under the side they count for) and the man
+		# of the match (MatchFlow.player_ratings), for the results.
+		m.goals = flow.goals.filter(func(g): return not bool(g.get("shootout", false)) and String(g.get("name", "")) != "").map(
+			func(g): return [int(g.side), String(g.name), flow.goal_minute(g), 0, int(g.scorer_side) != int(g.side)])
+		var best := flow.man_of_the_match()
+		m.motm = [int(best.side), String(best.name)] if not best.is_empty() else []
 		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
 		# Back to the remembered single-match teams (the career's teams aren't in a team file).
@@ -474,6 +552,8 @@ func _leave(screen_name: String) -> void:
 
 func _physics_process(_delta: float) -> void:
 	crowd_sound.pause(replaying or _sheet_layer != null)
+	if _rain_sound:
+		_rain_sound.pause(replaying or _sheet_layer != null)
 	if replaying or _sheet_layer != null:
 		return
 	if _break_layer == null and flow.screen_due():
@@ -636,6 +716,11 @@ func _physics_process(_delta: float) -> void:
 		_update_marks()
 	if _touchline_on:
 		_touchline.tick(flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME, MatchFlow.State.WALK_OUT])
+	if _referee_on:
+		var off: bool = flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME, MatchFlow.State.WALK_OUT]
+		if _referee.hidden and not off:
+			_referee.reset()  # back on for the kick-off
+		_referee.tick(model.ball, off)
 	_snapshot()
 	history.append({"list": curr, "camera": curr_camera, "frame": model.frame})
 	if history.size() > REPLAY_TICKS:
@@ -1012,6 +1097,18 @@ func _setup_ground() -> void:
 		"small": _ground.by_club(2)
 		_:
 			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
+	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
+	var home_team := OriginalAssets.side_team(0)
+	var level: int = 0 if _ground.kind == _ground.Kind.STADIUM and _ground.attendance >= 1.0 else (1 if _ground.kind == _ground.Kind.STADIUM else 2)
+	var colour := Color8(0x8a, 0x90, 0x9a)
+	var kit := OriginalAssets.side_kit(0)
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	if not kit.is_empty() and pal.size() == Kits.COLOURS:
+		colour = pal[kit.main & 15].colour
+	_ground.choose(home_team.name if home_team else "ground", level, colour)
+	for a in OS.get_cmdline_user_args():  # screenshots: --roof=sheet/colour/glass/white, --tiers=1-3
+		if a.begins_with("--roof="): _ground.roof_style = a.get_slice("=", 1)
+		if a.begins_with("--tiers="): _ground.tiers = int(a.get_slice("=", 1))
 
 
 ## The pitch picture with the mud (dithered browns, lines kept) and bumps (darker grass specks).
@@ -1095,7 +1192,8 @@ func _load_pitch() -> void:
 		grass.convert(Image.FORMAT_RGBA8)
 		_goals.erase(grass, _pitch_offset())
 		tex["pitch"] = ImageTexture.create_from_image(grass)
-	pitch = PitchMap.decode(OriginalBinary.file(pitch_name + ".pit"))
+	# The bounce and roll: a v2 surface plays on its base pitch's (V2Surfaces).
+	pitch = PitchMap.decode(OriginalBinary.file(("h" if horizontal else "v") + V2Surfaces.base(OriginalAssets.surface()) + "1.pit"))
 	for a in OS.get_cmdline_user_args():  # --dump-pitch=<png>: the whole pitch picture as drawn
 		if a.begins_with("--dump-pitch=") and tex["pitch"]:
 			var whole: Image = tex["pitch"].get_image()
@@ -1339,6 +1437,8 @@ func _snapshot() -> void:
 			var police: bool = person.kind == "police"
 			list["tl%d" % i] = {"raw": _touchline.cell(person), "side": "police" if police else ("s2" if person.team == 1 else "s1"),
 				"anchor": Vector2(8, 21), "at": person.at, "touchline": true, "helmet": police}
+	if _referee_on and not _referee.hidden:
+		list["referee"] = {"raw": _referee.cell(), "side": "referee", "anchor": Vector2(8, 21), "at": _referee.at, "touchline": true}
 	var height: int = model.ball_motion.height_fixed
 	if (height >> 16) > 1:
 		list["shadow"] = {"tex": "shadow", "src": Rect2(0, 0, 16, 16), "layer": -1,
@@ -1805,7 +1905,14 @@ func _draw() -> void:
 			draw_rect(Rect2(feet + Vector2(-5, 3), Vector2(11, 1)), Color(0.05, 0.05, 0.05))
 			if Settings.get_value("match", "player_marker") and not replaying:
 				_draw_player_marker(feet)
+	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd).
+	for poly in _weather.shadow_polygons():
+		var pts := PackedVector2Array()
+		for q in poly[0]:
+			pts.append(_world(q))
+		draw_colored_polygon(pts, Color(0.02, 0.04, 0.10, float(poly[1])))
 	draw_set_transform(Vector2.ZERO)
+	_weather.draw_sky(self, get_viewport_rect().size, float(Engine.get_physics_frames()) + t)
 	_draw_hud()
 
 

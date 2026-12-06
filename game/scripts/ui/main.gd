@@ -9,6 +9,7 @@ const OptionsScreen := preload("res://scripts/ui/options_screen.gd")
 const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 const LeagueMenu := preload("res://scripts/ui/amiga/league_menu.gd")
 const DesignLeague := preload("res://scripts/ui/amiga/design_league.gd")
+const DesignCup := preload("res://scripts/ui/amiga/design_cup.gd")
 const LeagueTable := preload("res://scripts/ui/amiga/league_table.gd")
 const CareerHub := preload("res://scripts/ui/amiga/career_hub.gd")
 const C26List := preload("res://scripts/ui/amiga/c26_list.gd")
@@ -16,6 +17,7 @@ const ModernList := preload("res://scripts/ui/modern/modern_list.gd")
 const ModernMainMenu := preload("res://scripts/ui/modern/modern_main_menu.gd")
 const ModernTeamPicker := preload("res://scripts/ui/modern/modern_team_picker.gd")
 const ModernSingleMatch := preload("res://scripts/ui/modern/modern_single_match.gd")
+const ModernMatchScreen := preload("res://scripts/ui/modern/modern_match_screen.gd")
 const ModernDesignLeague := preload("res://scripts/ui/modern/modern_design_league.gd")
 const ModernMenu := preload("res://scripts/ui/modern/modern_menu.gd")
 const ModernOptions := preload("res://scripts/ui/modern/modern_options.gd")
@@ -23,6 +25,7 @@ const ModernOptions := preload("res://scripts/ui/modern/modern_options.gd")
 var _options_return := "extras"
 ## DESIGN LEAGUE's choices while OPTIONS is open from it.
 static var _design := {}
+static var _cup_design := {}
 const AmigaMainMenu := preload("res://scripts/ui/amiga/main_menu.gd")
 const AmigaSingleMatch := preload("res://scripts/ui/amiga/single_match.gd")
 const AmigaTeamsPicker := preload("res://scripts/ui/amiga/teams_picker.gd")
@@ -96,8 +99,8 @@ func _show(screen_name: String) -> void:
 			_options_return = "extras"
 			options.back.connect(func(): _show(back_from))
 			_screen = options
-		"original_options", "league_options":
-			var back_to := "league_design" if screen_name == "league_options" else "title"
+		"original_options", "league_options", "cup_options":
+			var back_to: String = {"league_options": "league_design", "cup_options": "cup_design"}.get(screen_name, "title")
 			var this := screen_name
 			if _modern():
 				var modern := ModernOptions.new()
@@ -116,6 +119,12 @@ func _show(screen_name: String) -> void:
 			_screen = _league_design()
 		"league_table":
 			_screen = _league_table()
+		"cup":
+			_screen = _cup_menu()
+		"cup_design":
+			_screen = _cup_design_screen()
+		"cup_table":
+			_screen = _cup_table()
 		"career":
 			_screen = _career_hub()
 		"career_menu":
@@ -186,6 +195,7 @@ func _main_menu_choice(id: String) -> void:
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
+		"cup": _show("cup")
 		"career": _show("career_menu")
 		"extras": _show("extras")
 
@@ -440,6 +450,7 @@ func _single_match() -> Control:
 		for side in 2:
 			OriginalAssets.side_speed[side] = int(table[screen.speeds[side]]) if table.size() == 5 else 250
 		OriginalAssets.select_teams(screen.teams[0], screen.teams[1])
+		OriginalAssets.home_computer = screen.controllers[0] == "C"
 		_replace(_match_screen()))
 	return screen
 
@@ -509,6 +520,7 @@ func _league_design() -> Control:
 		_design = settings
 		var picker := _team_picker()
 		picker.want = int(settings.teams)
+		picker.grow_to = League.MAX_TEAMS
 		if _modern():
 			picker.title = "Choose %d teams" % int(settings.teams)
 			picker.setup("", String(settings.name).capitalize())
@@ -528,6 +540,182 @@ func _league_design() -> Control:
 			_show("league_table"))
 		_replace(picker))
 	return design
+
+
+# ---- the Cup (cup.gd; the original's Cup Competition, v2's rules) ----
+
+## CUP: the original-style competition menu (the League's, titled CUP COMPETITION) or the modern
+## one.
+func _cup_menu() -> Control:
+	var current := Cup.load_from()
+	var saved := Cup.load_from(Cup.SAVED)
+	if not _modern():
+		var menu := LeagueMenu.new()
+		menu.title = "CUP COMPETITION"
+		menu.chosen.connect(_cup_choice)
+		return menu
+	var m := ModernMenu.new()
+	m.title = "Cup"
+	m.subtitle = "Your own knockout cup"
+	var describe := func(c: Cup) -> String:
+		var w := c.winner()
+		return "%s: %d teams, %s" % [String(c.name).capitalize(), c.teams.size(),
+			("won by %s" % c.team_name(w).capitalize()) if w >= 0 else String(c.rounds[-1].name).capitalize() if not c.rounds.is_empty() else "not started"]
+	var has_current := current != null and not current.teams.is_empty()
+	m.items = [
+		{"id": "continue", "text": "Continue", "detail": describe.call(current) if has_current else "No cup in progress", "primary": has_current, "enabled": has_current},
+		{"id": "new", "text": "New competition", "detail": "Name it, choose the rounds and rules, then the teams", "primary": not has_current},
+		{"id": "restart", "text": "Restart", "detail": "The same teams, drawn again" if has_current else "No cup in progress", "enabled": has_current},
+		{"id": "load", "text": "Load", "detail": ("Saved with SAVE: " + describe.call(saved)) if saved else "Nothing saved yet (SAVE on the cup screen)", "enabled": saved != null},
+		{"id": "exit", "text": "Back"},
+	]
+	m.chosen.connect(_cup_choice)
+	return m
+
+
+func _cup_choice(id: String) -> void:
+	var current := Cup.load_from()
+	match id:
+		"new":
+			_cup_design = {}
+			_show("cup_design")
+		"restart":
+			if current:
+				current.restart()
+				current.save()
+				_show("cup_table")
+		"load":
+			var saved := Cup.load_from(Cup.SAVED)
+			if saved:
+				saved.save()
+				_show("cup_table")
+		"continue":
+			_show("cup_table" if current else "cup_design")
+		_:
+			_show("title")
+
+
+func _cup_design_screen() -> Control:
+	var design: Control
+	if _modern():
+		design = ModernDesignLeague.new()
+		design.cup = true
+		design.settings = ModernDesignLeague.cup_settings()
+	else:
+		design = DesignCup.new()
+	if not _cup_design.is_empty():
+		design.settings = _cup_design
+	design.cancelled.connect(func(): _show("cup"))
+	design.options.connect(func():
+		_cup_design = design.settings
+		_show("cup_options"))
+	design.play.connect(func(settings: Dictionary):
+		_cup_design = settings
+		var n := Cup.teams_for(int(settings.rounds))
+		var picker := _team_picker()
+		picker.want = n
+		if _modern():
+			picker.title = "Choose %d teams" % n
+			picker.setup("", String(settings.name).capitalize())
+		else:
+			picker.setup("", settings.name)
+		picker.cancelled.connect(func(): _show("cup_design"))
+		picker.picked_many.connect(func(teams: Array):
+			var c := Cup.new()
+			c.name = settings.name
+			c.rounds_count = int(settings.rounds)
+			c.stages = settings.stages.duplicate(true)
+			c.computer_level = int(settings.computer_level)
+			c.human_level = int(settings.human_level)
+			c.teams = teams
+			c.start()
+			c.save()
+			_show("cup_table"))
+		_replace(picker))
+	return design
+
+
+var _cup_round := -1   # the round shown (-1: the latest)
+var _cup_note := ""
+
+## The cup: a round's ties and results, the next match; PLAY (a human team's match, else a
+## quick result), SKIP (quick results to the next human match or the round's end), SAVE, EXIT,
+## and OTHER ROUND to look back.
+func _cup_table() -> Control:
+	var c := Cup.load_from()
+	var list = _c26_list()
+	if c == null or c.teams.is_empty():
+		list.title = "CUP"
+		list.rows = [{"text": "NO CUP IN PROGRESS: CHOOSE NEW COMPETITION"}]
+		list.buttons = [["exit", "EXIT"]]
+		list.chosen.connect(func(_id): _show("cup"))
+		return list
+	var shown := c.rounds.size() - 1 if _cup_round < 0 else clampi(_cup_round, 0, c.rounds.size() - 1)
+	list.title = "%s: %s" % [String(c.name), String(c.rounds[shown].name)]
+	list.rows = c.round_rows(shown)
+	var at := c.next_match()
+	var w := c.winner()
+	var next_text := ""
+	if w >= 0:
+		next_text = "CUP COMPLETED: %s WIN THE CUP" % c.team_name(w)
+	elif not at.is_empty():
+		var m := c.match_at(at)
+		next_text = "NEXT: %s V %s (%s)" % [c.team_name(m.home), c.team_name(m.away),
+			{"match": "ONE MATCH", "leg1": "1ST LEG", "leg2": "2ND LEG"}.get(String(m.kind), "REPLAY")]
+	list.footer = [next_text, _cup_note if _cup_note != "" else (("LAST: " + c.last_result) if c.last_result != "" else "")]
+	_cup_note = ""
+	if not at.is_empty():
+		list.top_buttons = [["play", "PLAY" if c.human_in(at) else "PLAY (QUICK)"], ["skip", "SKIP"]]
+	list.buttons = ([["round", "OTHER ROUND"]] if c.rounds.size() > 1 else []) + [["save", "SAVE"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		match id:
+			"play":
+				if c.human_in(at):
+					_play_cup_match(c, at)
+					return
+				var r := c.quick(at, RandomNumberGenerator.new())
+				c.record(at, int(r.hg), int(r.ag), bool(r.et), r.pens)
+				c.save()
+				_cup_round = -1
+			"skip":
+				# Quick results up to the next human team's match (or the cup's end).
+				var guard := 0
+				while guard < 300:
+					guard += 1
+					var a := c.next_match()
+					if a.is_empty() or (c.human_in(a) and guard > 1):
+						break
+					var r := c.quick(a, RandomNumberGenerator.new())
+					c.record(a, int(r.hg), int(r.ag), bool(r.et), r.pens)
+				c.save()
+				_cup_round = -1
+			"round":
+				_cup_round = (shown + 1) % c.rounds.size()
+			"save":
+				_cup_note = "SAVED: LOAD ON THE CUP MENU BRINGS IT BACK" if c.save(Cup.SAVED) else "NOT SAVED: THE FILE COULDN'T BE WRITTEN"
+			_:
+				_cup_round = -1
+				_show("cup")
+				return
+		_show("cup_table"))
+	return list
+
+
+## A cup match with a human team: that team is side 0; the rule (extra time, penalties, away
+## goals) goes to the match (match_view.gd), and the result comes back to Cup.record.
+func _play_cup_match(c: Cup, at: Array) -> void:
+	var m := c.match_at(at)
+	var swapped := not bool(c.teams[m.home].human)
+	var human: Dictionary = c.teams[m.away] if swapped else c.teams[m.home]
+	var other: Dictionary = c.teams[m.home] if swapped else c.teams[m.away]
+	OriginalAssets.cup_match = at
+	OriginalAssets.cup_swapped = swapped
+	var table := MatchFlow.speeds()
+	if table.size() == 5:
+		OriginalAssets.side_speed[0] = int(table[clampi(c.human_level, 0, 4)])
+		OriginalAssets.side_speed[1] = int(table[clampi(c.human_level if bool(other.human) else c.computer_level, 0, 4)])
+	OriginalAssets.select_teams(human.spec, other.spec)
+	_replace(_match_screen())
 
 
 func _league_table() -> Control:
@@ -677,34 +865,93 @@ func _career_new() -> Control:
 
 
 func _career_hub() -> Control:
+	if _modern():
+		return _career_hub_modern()
 	var hub := CareerHub.new()
 	hub.career = Career.load_from()
-	hub.chosen.connect(func(id: String):
-		var c: Career = hub.career
-		if c == null:
-			_show("title")
-			return
-		var rng := RandomNumberGenerator.new()
-		if id == "play":
-			var i := c.advance(rng)
-			c.save()
-			if i >= 0:
-				_play_career_match(c, i)
-			else:
-				hub.queue_redraw()
-		elif id == "skip":
-			c.skip(rng)
-			c.save()
-			hub.queue_redraw()
-		elif id == "next":
-			c.next_season()
-			c.save()
-			hub.queue_redraw()
-		elif id == "table":
-			_career_division = c.division()
-			_show("career_table")
+	hub.chosen.connect(func(id: String): _career_choice(hub.career, id, hub.queue_redraw))
+	return hub
+
+
+## PLAY / SKIP / NEXT SEASON / TABLE / EXIT on the career hub (both styles); refresh redraws it.
+func _career_choice(c: Career, id: String, refresh: Callable) -> void:
+	if c == null:
+		_show("title")
+		return
+	var rng := RandomNumberGenerator.new()
+	if id == "play":
+		var i := c.advance(rng)
+		c.save()
+		if i >= 0:
+			_play_career_match(c, i)
 		else:
-			_show("title"))
+			refresh.call()
+	elif id == "skip":
+		c.skip(rng)
+		c.save()
+		refresh.call()
+	elif id == "next":
+		c.next_season()
+		c.save()
+		refresh.call()
+	elif id == "table":
+		_career_division = c.division()
+		_show("career_table")
+	else:
+		_show("title")
+
+
+## The Goal! career hub in the modern style (a ModernList page, like the 2026/27 career's):
+## the same facts as the original-style hub (amiga/career_hub.gd) and the same buttons.
+func _career_hub_modern() -> Control:
+	var hub = ModernList.new()
+	var c := Career.load_from()
+	if c == null:
+		hub.title = "CAREER"
+		hub.rows = [{"text": "NO CAREER SAVED"}]
+		hub.buttons = [["exit", "EXIT"]]
+		hub.chosen.connect(func(_id): _show("title"))
+		return hub
+	var l := c.league()
+	hub.title = c.club_name()
+	var row: Dictionary = {}
+	for r in l.table():
+		if l.teams[r.team].spec == c.club:
+			row = r
+	hub.rows.append({"text": "%s  %s" % [c.season_text(), l.name], "heading": true})
+	hub.rows.append({"text": "POSITION %s   PLAYED %d   POINTS %d" % [Career.ordinal(c.position()), row.get("p", 0), row.get("pts", 0)], "mine": true})
+	if c.over():
+		var st := c.standings()
+		hub.rows.append({"text": "%s FINAL" % c.season_text(), "heading": true})
+		for d in c.divisions.size():
+			hub.rows.append({"text": "%s CHAMPIONS: %s" % [c.division_names[d], c.name_of(st.champions[d])]})
+		if not st.up.is_empty():
+			hub.rows.append({"text": "PROMOTED: " + ", ".join(st.up.map(func(s): return c.name_of(s)))})
+			hub.rows.append({"text": "RELEGATED: " + ", ".join(st.down.map(func(s): return c.name_of(s)))})
+		hub.rows.append({"text": "%s FINISHED %s IN %s" % [c.club_name(), Career.ordinal(c.position()), c.division_names[c.division()]], "mine": true})
+		var outcome := c.outcome(st)
+		if outcome != "":
+			hub.rows.append({"text": outcome, "mine": true})
+		hub.top_buttons = [["next", "NEXT SEASON"]]
+	else:
+		hub.rows.append({"text": "NEXT MATCHES", "heading": true})
+		for f in c.upcoming(CareerHub.ROWS):
+			hub.rows.append({"text": "%s  %s" % ["H" if f.home else "A", f.opponent]})
+		for i in range(l.fixtures.size() - 1, -1, -1):
+			var f: Dictionary = l.fixtures[i]
+			if f.played and l.human_in(i):
+				hub.rows.append({"text": "LAST RESULT", "heading": true})
+				hub.rows.append({"text": "%s %d %s %d" % [l.team_name(f.home), f.home_goals, l.team_name(f.away), f.away_goals]})
+				break
+		hub.top_buttons = [["play", "PLAY"], ["skip", "SKIP"]]
+	if not c.history.is_empty():
+		var h: Dictionary = c.history[-1]
+		var text := "LAST SEASON: %s IN %s" % [Career.ordinal(h.position), c.division_names[h.division]]
+		if h.outcome != "":
+			text += ", " + h.outcome
+		hub.rows.append({"text": text})
+	hub.buttons = [["table", "TABLE"], ["exit", "EXIT"]]
+	hub.chosen.connect(func(id: String): _career_choice(c, id, func(): _show("career")))
 	return hub
 
 
@@ -762,13 +1009,13 @@ func _match_screen() -> Control:
 	OriginalAssets.match_referee = int(Settings.get_value("match", "referee"))  # Options: -1 RANDOM
 	OriginalAssets.match_wind = Vector2i.ZERO
 	if Settings.get_value("match", "pitch") == "random":
-		OriginalAssets.pitch_surface = AmigaMatchScreen.SURFACES[randi() % AmigaMatchScreen.SURFACES.size()]
+		OriginalAssets.pitch_surface = AmigaMatchScreen.SURFACES[randi() % 4]  # RANDOM: the original's four
 	if Settings.get_value("match", "wind"):
 		OriginalAssets.match_wind = AmigaMatchScreen.roll_wind()  # $150dc: rolled at match setup
 	var args := OS.get_cmdline_user_args()
 	if "--match-screen=wind" in args or "--match-screen=half" in args:  # screenshots
 		OriginalAssets.match_wind = Vector2i(-4 * 0x3d70 - 100, 2 * 0x3d70 + 100)  # shows 2▼ 4◄
-	var screen := AmigaMatchScreen.new()
+	var screen := (ModernMatchScreen.new() if _modern() else AmigaMatchScreen.new()) as AmigaMatchScreen
 	screen.toss_winner = randi() % 2
 	if "--match-screen=fire" in args:
 		screen.state = screen.State.FIRE
@@ -863,6 +1110,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_clubview(c)
 		"c26_scorers":
 			return _c26_scorers(c)
+		"c26_deals":
+			return _c26_deals(c)
 		"c26_history":
 			var h = _c26_list()
 			h.title = "HISTORY"
@@ -1053,10 +1302,18 @@ func _c26_hub(c: C26Career) -> Control:
 			hub.rows.append({"text": "NEXT MATCHES", "heading": true})
 			for f in next.slice(0 if m.is_empty() else 1):
 				hub.rows.append({"text": "DAY %d  %s  %s  (%s)" % [f.day, "H" if f.home else "A", f.opponent, f.comp]})
+	var deals := c.transfers.filter(func(t): return t.season == s.label and int(t.day) >= int(s.day) - 3)
+	if not deals.is_empty():
+		hub.rows.append({"text": "LATEST DEALS", "heading": true})
+		for t in deals.slice(maxi(deals.size() - 3, 0)):
+			hub.rows.append({"text": C26View.deal_line(c, t), "mine": t.from == c.club or t.to == c.club})
 	var last := C26View.club_last(c)
 	if not last.is_empty():
 		hub.rows.append({"text": "LAST RESULT", "heading": true})
 		hub.rows.append({"text": C26View.score_line(c, last) + "  (%s)" % last.comp})
+		var d := C26View.details_line(last)
+		if d != "":
+			hub.rows.append({"text": d, "small": true})
 	if finished:
 		hub.top_buttons = [["next", "NEXT SEASON"]]
 	elif m.is_empty():
@@ -1346,7 +1603,7 @@ func _c26_transfers(c: C26Career) -> Control:
 		_c26_note if _c26_note != "" else "CHOOSE A PLAYER TO SEE HIM AND MAKE A BID"]
 	list.top_buttons = [["position", "POSITION: " + ("ALL" if _c26_pos < 0 else _C26_POS[_c26_pos])],
 		["division", "DIVISION: " + ("ALL" if _c26_div < 0 else str(_c26_div + 1))], ["search", _c26_search_label()]]
-	list.buttons = [["clubs", "CLUBS"], ["squad", "YOUR SQUAD"], ["exit", "EXIT"]]
+	list.buttons = [["clubs", "CLUBS"], ["squad", "YOUR SQUAD"], ["deals", "DEALS"], ["exit", "EXIT"]]
 	_c26_searching(list, "c26_transfers")
 	list.row_chosen.connect(func(r: int):
 		if r < sale.size() and r < 400:
@@ -1367,6 +1624,10 @@ func _c26_transfers(c: C26Career) -> Control:
 			"squad":
 				_c26_sel = -1
 				_show("c26_squad")
+				return
+			"deals":
+				_c26_typing = false
+				_show("c26_deals")
 				return
 			_:
 				_show("c26")
@@ -1534,6 +1795,23 @@ func _c26_clubview(c: C26Career) -> Control:
 
 
 ## Top scorers in each league and cup this season (OTHER COMPETITION).
+## This season's transfers, the latest first (C26Market: the player's and the computer clubs').
+func _c26_deals(c: C26Career) -> Control:
+	var list = _c26_list()
+	list.title = "DEALS %s" % c.season.s.label
+	var deals := c.transfers.filter(func(t): return t.season == c.season.s.label)
+	deals.reverse()
+	for t in deals:
+		list.rows.append({"text": "DAY %d  %s" % [int(t.day), C26View.deal_line(c, t)], "mine": t.from == c.club or t.to == c.club})
+	if deals.is_empty():
+		list.rows.append({"text": "NO DEALS YET THIS SEASON"})
+	list.footer = [C26Market.window_text(int(c.season.s.day))]
+	list.buttons = [["back", "TRANSFERS"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		_show("c26_transfers" if id == "back" else "c26"))
+	return list
+
+
 func _c26_scorers(c: C26Career) -> Control:
 	var list = _c26_list()
 	var comps := []

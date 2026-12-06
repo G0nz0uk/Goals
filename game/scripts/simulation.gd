@@ -122,6 +122,10 @@ func reset() -> void:
 	player_actors.clear()
 	shooting_skills = sample.shooting_skills
 	shooting = Shooting.new()
+	if v2_seed != 0:  # v2: computer v computer matches differ (the human's input varies the rest)
+		v2_resets += 1
+		var h := hash([v2_seed, v2_resets])
+		shooting.random_words = Vector3i(h & 0xffff, (h >> 16) & 0xffff, ((h >> 8) & 0xffff) | 1)
 	aftertouch = Aftertouch.new()
 	fire_ticks = 0
 	previous_input_direction = -1
@@ -152,6 +156,8 @@ func reset() -> void:
 		pursuit_states.append({"desired_direction": actor.direction, "quadrant": -1, "timer": 0})
 	movement = players[controlled_index]
 	movement.fixed_position = Vector2i(456 << 16,696 << 16)
+	if home_computer:
+		_link_home_computer()
 	ball_motion = BallMotion.new()
 	player = Vector2(456, 696)
 	ball = Vector2(456, 706)
@@ -194,6 +200,9 @@ func opposition_keeper_holds() -> bool:
 	return not practice_mode and opposing_keeper.holds_ball()
 
 func tick(direction: Vector2, fire: bool) -> void:
+	if home_cpu != null:
+		_tick_home_computer()
+		return
 	var input_direction := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x,-direction.y)/(TAU/8.0)),8)
 	if fire:
 		fire_ticks += 1
@@ -364,6 +373,192 @@ func tick(direction: Vector2, fire: bool) -> void:
 	if not fire:
 		fire_ticks = 0
 	previous_input_direction = input_direction
+
+# ---- v2: the home side played by the computer (docs/CAREER_2026_PLAN.md A) ----
+## Computer v computer (career plan A): the home side's ten outfield players run the same
+## original computer team code as the opponents (OutfieldTeam: the decision dispatch, pursuit,
+## formation, owner and shot routines), on side 1 (attacking the top goal: goal_y 0, preference
+## -24, as v1's two-team roster engine has them). The OutfieldTeam's actors are the side's own
+## player_actors, so everything else (the view, MatchFlow's set pieces, which run the computer's
+## routines for both sides when MatchFlow.scripted is set) sees the same players. The human
+## path (tick's input handling) is left exactly as it was.
+## v2 simplifications, not the original's two-team scheduler: the home side's update runs
+## where the human's would (before the ball moves), the opponents' after; the home side makes no
+## slide tackles (v2_ai_slide is the opponents'), so it gives away no fouls.
+var home_computer := false
+var v2_seed := 0
+var v2_resets := 0
+var home_cpu: OutfieldTeam = null
+var home_events: Array = []
+
+
+func set_home_computer(on: bool) -> void:
+	home_computer = on
+	if on:
+		_link_home_computer()
+	else:
+		home_cpu = null
+
+
+func _link_home_computer() -> void:
+	home_cpu = OutfieldTeam.new(formation.roles, sample)
+	home_cpu.side = 1
+	home_cpu.actors = player_actors
+	home_cpu.difficulty = computer_difficulty
+	home_cpu.nearest = controlled_index + 1
+	home_events = []
+	has_ball = false
+	trapped = false
+
+
+## The opponents' records for the home side (slot 0 their keeper), as OutfieldTeam reads them.
+func _away_records(xy: Vector2i) -> Array:
+	var keeper_xy := Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16)
+	var rows := opponents.records(xy, keeper_xy)
+	for i in rows.size():
+		rows[i].stat188 = int(opponents.sample.contact_skills[i])
+		rows[i].requested_speed = opponents.actors[i - 1].requested_speed if i > 0 else 0
+	return rows
+
+
+func _tick_home_computer() -> void:
+	has_ball = false
+	trapped = false
+	passing_target = -1
+	home_cpu.difficulty = computer_difficulty
+	var xy := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+	var other := _away_records(xy)
+	var nearest_distance := 4000000
+	for i in range(1, other.size()):
+		nearest_distance = mini(nearest_distance, int(other[i].distance_squared))
+	var away_owner := opponents.owner if opponents.owner > 0 else -1
+	var home_keeper_xy := Vector2i(v2_keeper.movement.fixed_position.x >> 16, v2_keeper.movement.fixed_position.y >> 16)
+	home_cpu.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": v2_keeper.holds_ball(),
+		"keeper_position": home_keeper_xy, "enemy_keeper_x": opposing_keeper.movement.fixed_position.x >> 16,
+		"opponents": other, "opponent_owner": away_owner >= 0 or opposition_keeper_holds(), "opponent_index": away_owner,
+		"opponent_nearest_distance": nearest_distance, "last_touch_side": last_touch_side})
+	home_events = home_cpu.events.duplicate(true)
+	_automatic_aftertouch(home_events, home_cpu)
+	for collision in home_cpu.collisions:
+		var index := int(collision.index) - 1
+		if index < 0 or index >= opponents.actors.size():
+			continue
+		var result: Dictionary = collision.state
+		var a: OriginalOutfieldActor = opponents.actors[index]
+		a.movement.speed_fixed = int(result.speed_fixed)
+		a.requested_speed = int(result.requested_speed)
+		a.desired_direction = a.movement.direction
+		if result.interruption != "none": a.interrupt(str(result.interruption))
+		if not bool(result.owner) and opponents.owner == index + 1:
+			opponents.owner = -1
+			a.owner = -1
+	for event in home_events:
+		if event.kind in ["contact", "acquired", "kick", "pass", "header"]:
+			last_touch_side = 1
+		if event.kind in ["kick", "pass", "header"]:
+			last_kick_frame = frame
+	# The view follows the home side's man nearest the ball (as the human's controlled player).
+	controlled_index = clampi((home_cpu.owner if home_cpu.owner > 0 else home_cpu.nearest) - 1, 0, players.size() - 1)
+	movement = players[controlled_index]
+	player = movement.position_pixels()
+	facing = movement.facing_vector()
+	pose = movement.pose
+	aftertouch.tick(ball_motion, automatic_aftertouch_direction if automatic_aftertouch else -1)
+	var v2_previous_position := ball_motion.position_fixed
+	var v2_previous_velocity := ball_motion.velocity_fixed
+	ball_motion.tick()
+	if v2_pitch != null: v2_pitch.after_tick(ball_motion)
+	var v2_in_goal_frame := v2_goal_frame and _v2_goal_frame(v2_previous_position, v2_previous_velocity)
+	if not v2_in_goal_frame:
+		if ball.x < FIELD.position.x + 3 or ball.x > FIELD.end.x - 3:
+			ball_velocity.x *= -0.65
+		if ball.y < FIELD.position.y + 3 or ball.y > FIELD.end.y - 3:
+			ball_velocity.y *= -0.65
+		var bounded_ball := ball.clamp(FIELD.position + Vector2(3, 3), FIELD.end - Vector2(3, 3))
+		if bounded_ball != ball:
+			ball = bounded_ball
+	if opponents_enabled and not practice_mode: _update_opponents_v_computer()
+	var home_owner := home_cpu.owner if home_cpu.owner > 0 else -1
+	keeper_events = []
+	if not practice_mode:
+		keeper_events = opposing_keeper.step(ball_motion, {"elapsed": frame - last_kick_frame, "aftertouch_remaining": aftertouch.remaining,
+			"last_touch_side": last_touch_side, "opponent_owner": home_owner >= 0, "keeper_clock_bias": keeper_bias}, shooting)
+	if "contact" in keeper_events or "clearance" in keeper_events:
+		last_touch_side = 0
+		_home_loses_ball()
+	if "clearance" in keeper_events:
+		last_kick_frame = frame
+		pass_kind = "keeper_clearance"
+	if v2_home_keeper and not practice_mode:
+		var home_keeper_events: Array = v2_keeper.step(ball_motion, {"elapsed": frame - last_kick_frame, "aftertouch_remaining": aftertouch.remaining,
+			"last_touch_side": last_touch_side, "opponent_owner": opponents.owner >= 0, "keeper_clock_bias": keeper_bias}, shooting)
+		if "contact" in home_keeper_events or "clearance" in home_keeper_events or "caught" in home_keeper_events:
+			last_touch_side = 1
+		if "clearance" in home_keeper_events:
+			last_kick_frame = frame
+	frame += 1
+	was_fire = false
+	fire_ticks = 0
+	previous_input_direction = -1
+
+
+## A team's kick, pass or header this update ends the last shot's automatic aftertouch, and a
+## shot with automatic aftertouch starts its own (in the human path the human's kick_ball ends
+## it; with no human, nothing else would, and every later kick would curl).
+func _automatic_aftertouch(events: Array, team: OutfieldTeam) -> void:
+	for event in events:
+		if event.kind in ["kick", "pass", "header"]:
+			automatic_aftertouch = false
+			automatic_aftertouch_direction = -1
+	for event in events:
+		if event.kind == "automatic_aftertouch":
+			automatic_aftertouch = true
+			automatic_aftertouch_direction = team.actors[int(event.player) - 1].automatic_direction
+
+
+func _home_loses_ball() -> void:
+	if home_cpu.owner > 0:
+		home_cpu.actors[home_cpu.owner - 1].owner = -1
+	home_cpu.owner = -1
+
+
+## update_opponents with the home side's computer players as their opponents.
+func _update_opponents_v_computer() -> void:
+	var xy := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+	var other := home_cpu.records(xy, Vector2i(v2_keeper.movement.fixed_position.x >> 16, v2_keeper.movement.fixed_position.y >> 16))
+	var nearest_distance := 4000000
+	for i in other.size():
+		other[i].stat188 = int(sample.contact_skills[i])
+		if i > 0:
+			other[i].requested_speed = player_actors[i - 1].requested_speed
+			nearest_distance = mini(nearest_distance, int(other[i].distance_squared))
+	var own_owner := home_cpu.owner if home_cpu.owner > 0 else -1
+	v2_ai_slide.before(self)
+	opponents.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": opposing_keeper.holds_ball(),
+		"keeper_position": Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16),
+		"enemy_keeper_x": v2_keeper.movement.fixed_position.x >> 16, "opponents": other, "opponent_owner": own_owner >= 0 or v2_keeper.holds_ball(),
+		"opponent_index": own_owner, "opponent_nearest_distance": nearest_distance, "last_touch_side": last_touch_side})
+	opponent_events = opponents.events.duplicate(true)
+	_automatic_aftertouch(opponent_events, opponents)
+	v2_ai_slide.after(self)
+	for collision in opponents.collisions:
+		var index := int(collision.index) - 1
+		if index < 0:
+			continue
+		var result: Dictionary = collision.state
+		players[index].speed_fixed = int(result.speed_fixed)
+		player_actors[index].requested_speed = int(result.requested_speed)
+		player_actors[index].desired_direction = players[index].direction
+		if result.interruption != "none": player_actors[index].interrupt(str(result.interruption))
+		if not bool(result.owner) and home_cpu.owner == index + 1:
+			_home_loses_ball()
+	for event in opponent_events:
+		if event.kind in ["contact", "acquired", "kick", "pass", "header"]:
+			last_touch_side = 0
+		if event.kind in ["acquired", "header"]:
+			_home_loses_ball()
+		if event.kind in ["kick", "pass", "header"]: last_kick_frame = frame
+
 
 func cancel_held_input() -> void:
 	# Losing focus/disconnecting must not be mistaken for a deliberate shot.

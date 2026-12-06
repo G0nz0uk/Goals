@@ -2508,17 +2508,143 @@ teams just won't sell ... top goal scorer ... players can get injured like in SW
 - Test: tests/market_probe.gd (24 checks) in run_tests; menu test 115 checks. All passing.
 - Search on the Steam Deck: open the on-screen keyboard (Steam + X) after choosing SEARCH.
 
-## Next (for 6 December)
+## 5 December 2026 (late night): League up to 20 teams, whole leagues, the Cup
 
-- andre to try: Single Match and the League with the new team picker (search, countries,
-  divisions), the new OPTIONS, League and Career menus, Replays.
-- 2026/27 quick results with the original's formula (OriginalQuickResult) instead of v2's: it
-  changes every quick result in the career, so to try as an option first.
-- Computer clubs buying and selling among themselves; wages, loans, contracts if wanted.
-- Step A of the career plan: computer v computer played out.
-- Still in the original's 4:3 layout with the modern skin: the match screen (toss, referee),
-  half time, the squad and team sheet screens, the Goal! career hub, Edit Teams.
-- Owner to try on the Steam Deck: v1.0.0 (docs/GITHUB.md, "Making the v1.0.0 release").
-- Owner to judge: the 10-yard walls; club strengths (correct data/club_reference.json as wanted).
-- The 2026/27 career could take the team editor's and CSV edits (today it keeps its own squads).
+Owner: "the league needs to be up to 20 teams and choose what teams or be able to choose the
+country and which league ... a cup option like the league too ... how many rounds".
 
+- League: 2-20 teams (was 16). Team picker (both styles): ADD THIS LEAGUE (modern button; original
+  style: click the list's name in the blue bar, or A / pad X or Y) marks the division shown,
+  strongest first. For the League the number of teams grows to fit (up to 20); CLEAR goes back to
+  the number chosen. Teams can still be picked one by one, from any country.
+- Cup (main menu CUP, both styles). The original had one: text.eng MainMenu "Cup", DesignCup and
+  LeagueCup words (rounds, legs 1 / 2 / 2 AG, extra time, penalties No / Yes / If Replay,
+  pre-semi / semi / final, replays up to the 5th). Its code and screens aren't traced: the rules
+  (scripts/data/cup.gd) and the original-style Design Cup grid (amiga/design_cup.gd) are v2's
+  reading of those words (unverified). 1-6 rounds (2-64 teams), each round drawn at random; level
+  ties go to extra time / penalties as set, else a replay at the other ground; the 5th replay
+  always ends on penalties. Played matches get the rule (MatchFlow.extra, carried, and new away
+  goals: away_side / carried_away). PLAY, SKIP (to the next human match), SAVE, OTHER ROUND.
+- RANDOM in the team picker (owner: "the computer to randomly pick the teams ... in your chosen
+  country/league"): fills the places left at random from the division shown, then the rest of its
+  country (original style: click TEAMS TO SELECT, or R / the pad's Back). Design Cup's rows now
+  shrink to fit small windows (the note at the bottom ran into the buttons at 720 high), and the
+  picker's count line sits above its buttons.
+- Original-style main menu: CUP in the free top-left corner (v2 placement; the recorded menu has
+  no Cup button). Not yet looked at on screen.
+- Tests: tests/cup_probe.gd (every rounds x legs x penalties x extra time to a winner, away goals,
+  replays, saving, the match's away goals); menu test 139 checks (20-team league, the Cup in both
+  styles). Not tested: a real played cup match end to end (the plumbing is shared with the
+  League's and the career's).
+
+## 6 December 2026: the to-do list worked through
+
+Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
+
+- 2026/27 career, Options "Career results" (teams/career_results): V2 (as before) or ORIGINAL,
+  the original's computer-match formula (OriginalQuickResult, traced 2 Dec) for every match the
+  player doesn't play, from each club's match squad (injured players replaced; clubs with no
+  squad play their stand-in team). No home advantage, as the original. Extra time in a quick
+  result is the formula over a third of the match length (v2's choice); shoot-outs stay v2's.
+  C26Season.result() is now the one place quick results are made (the day's matches, QUICK
+  RESULT and simulate_season all use it; simulate_season's level ties now get extra-time goals
+  as the others did). Measured: about 2.2-2.3 goals a game in a Premier League season. Default
+  V2 until andre has tried it.
+- Computer clubs trade among themselves (Options "Computer transfers", teams/computer_transfers,
+  on by default; C26Market.computer_deals). v2 rules, all guesses to tune: on each window day a
+  club shops with chance 15%; it looks for a better player (by 3 or more on PlayerRating) in the
+  position of its weakest first-eleven player, whose club will sell to it (stance()'s rules),
+  costing at most 70% of its budget, best gain for the money; he takes the weak player's place.
+  A squad over 26 lets its weakest outfield substitute go to the club with fewest players that
+  can pay. Seeded by season, day and career, so a saved career plays the same. The player's
+  club is never involved (computer bids for your players would need offers on screen). About
+  170 deals a season, both windows. Shown on the hub (LATEST DEALS) and on a new DEALS page
+  (TRANSFERS > DEALS).
+- The team editor's and CSV edits now start a new 2026/27 career (Options "Edited squads in
+  career", teams/career_edits, on): C26Squads.with_edits finds each club's edits under its list
+  name (C26Teams.team_name) and applies them to its squad; its strength follows the change in
+  skills as after a transfer, so the reference strengths still place it. A career already
+  started keeps its squads. Looks set in the editor are kept (squad "look").
+- Computer v computer (career plan A): GoalSimulation.set_home_computer runs the home side's ten
+  outfield players with the original's computer team code (OutfieldTeam, side 1: goal_y 0,
+  preference -24, as v1's two-team roster engine has them), the OutfieldTeam's actors being the
+  side's own player_actors; MatchFlow.scripted gives every home set piece to the computer. The
+  human path is untouched: tools/check_v1_equivalence.ps1 still passes byte-for-byte.
+  v2 simplifications: the home side updates where the human would (before the ball), the
+  opponents after; the home side makes no slide tackles, so gives no fouls; a kick now ends the
+  last shot's automatic aftertouch in this mode. GoalSimulation.v2_seed varies the generator at
+  each kick-off (otherwise every kick-off replays the same move).
+  - Single Match: the home J/C box now switches (C: a computer v computer match to watch, "COMPUTER
+    1 / COMPUTER 2" in the messages, v2's words). The away side stays C.
+  - MatchRunner.play(): a whole match with no screen, deterministic from teams, seed and options;
+    about 1.5 s for the shortest length.
+  - Not yet verified against the original: results come out high (about 5-10 goals a match;
+    attackers often run through and chip the keeper). The original's own computer v computer
+    play isn't recorded, so I can't tell whether that's the original's or a v2 mistake. Not
+    used for career results yet: andre to watch some and judge first.
+  - Test: tests/cvc_probe.gd (full time with no input, both sides play and shoot, the same
+    teams give the same match, every goal has a scorer).
+- tools/sync_rewrites.py: the computer v computer edits are registered. Found on the way: three
+  earlier v2 edits were in the synced scripts only (the Options levels and each keeper's own
+  skills in simulation.gd; keeper tips in original_keeper_actor.gd) and would have been lost at
+  the next v1 sync. Registered too; a sync into a scratch copy now reproduces every script.
+- Modern style: the match screen (toss, referee list, pitch, wind, press fire, half and full
+  time) is now laid out for a wide window (modern/modern_match_screen.gd, the original screen's
+  logic underneath; keys and pad move a highlight instead of the ball pointer). The team sheet
+  before kick-off (modern/modern_team_sheet.gd) and the Goal! career hub (a ModernList page) too.
+  Edit Teams already fills the window. Still 4:3: the squad screen (PICK/VIEW TEAMS).
+- Tests: market probe 39 checks (original results, computer deals, edits in a career), menu test
+  150 (J/C, the modern match screen's keys), computer v computer 8. All passing.
+
+## 6 December 2026 (later): scorers and MOTM, corner run-up, packs, presentation
+
+- Results show who scored and when, as "Kane(24, 67) Saka(45+2) - Watkins(12)   MOTM Saka",
+  under each played fixture (both careers' fixtures and cup ties, the hub's LAST RESULT). Played
+  matches keep their real scorers and minutes; made-up results get them from the scorer chart's
+  draw. Added time (45+n, 90+n, and in extra time 105+n, 120+n) is v2's: about 3% of made-up
+  goals at 45+1..4 and 7% at 90+1..7 (unverified, v2 figures). Played matches never show
+  added time, because the original's clock stops at every stoppage (verified: its clock).
+- Man of the match: in a played match, from a rating out of 10 per player (MatchFlow
+  player_ratings(): 6 + touches + goals, win/loss, keeper's clean sheet; all v2's weights),
+  shown at full time and on the results. In made-up results, a weighted pick (overall rating,
+  winners twice as likely, goals, clean sheets; v2's).
+- Corners: the taker walks back, waits and runs up before the kick, using the original corner
+  actor ($1ca78, synced from v1). Option Match "Corner run-up", on. Players still take their
+  places without walking. tests/corner_probe.gd.
+- Graphics packs (GraphicsPack): Options > Graphics pack picks a folder of PNGs in
+  user://packs/graphics; "Make a template" writes the disk's player sheets, keepers, pitches and
+  ball as a starting point, with a README on the key colours (kits are still recoloured from
+  pack player sheets). A file of the wrong size is ignored. Packs are the player's own files,
+  never in the repository. tests/pack_probe.gd.
+- The squad screen (PICK, VIEW TEAMS, STATS) in the modern wide layout
+  (modern/modern_squad_screen.gd).
+- Presentation (all v2's, all options under Match, all on, presentation only, replays unaffected):
+  - Referee on the pitch (v2_referee.gd): runs the diagonal, about 90 px from the ball, in black.
+  - New surfaces: SNOW (the muddy pitch's physics: friction_shift 1 against 2, so the ball slows
+    about twice as fast once rolling; verified from the .pit headers), DRY (Wembley's physics),
+    ARTIFICIAL (the normal pitch's). Pictures are the disk's pitches recoloured at load time.
+    On snow the ball is orange (owner) with a grey-blue shadow, and slide tackles and keeper
+    dives scrape the snow away to grass green (owner, 6 Dec).
+  - Weather (v2_weather.gd): rain on the wet pitch with a rain sound (audio/rain_sound.gd, made
+    here, not a sample), falling snow on snow; on the dry surfaces the main stand's shadow over
+    one side of the pitch.
+  - Grounds (owner, 6 Dec: different roofs, more levels and more fans): each club's ground has
+    its own roof (grey sheeting, sheeting in the club's colour, glass, white membrane) and
+    number of levels (a big club 2 or 3, a middling club 1 or 2, a small club 1), fixed by its
+    name. Each upper level has a front wall in the club's colour; more levels mean a shallower
+    roof, so more stand and more fans show. Crowds still fill by club size as before. Choices
+    and colours v2's. Screenshot switches --roof= and --tiers=.
+- Tests: full suite passing (1004 decoder checks, menu flow 153, market 45, computer v
+  computer 11, corners 7, packs 7, cup).
+
+## Next (for 7 December)
+
+- andre to try: a snow match (orange ball, grass showing through slides), the grounds of a few
+  clubs, the corner run-up, the scorers and MOTM on the fixtures pages.
+- Added time in played matches, if wanted: the original's clock stops at stoppages, so it would
+  be a v2 option that adds the stoppage time back as 45+n/90+n.
+- Restarts on v1's roster engine still wait for v1's match integration (v1 not changed from here).
+- Players walking to their places at corners (the original routine still to be traced in v1).
+- If computer v computer looks right: results played out in the career, as an option.
+- Computer clubs bidding for the player's own players; wages, loans, contracts if wanted.
+- Owner to judge: the 10-yard walls; club strengths; the rating and MOTM weights.

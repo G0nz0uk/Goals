@@ -268,21 +268,23 @@ func pending(club: String) -> Dictionary:
 
 ## A match's result: goals, and for a deciding cup or play-off match, extra time and the
 ## shoot-out ([home, away] or []).
+## on_result may give back the match's goals and man of the match ({goals, motm}): kept with it.
 func record(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> void:
-	if on_result.is_valid():
-		on_result.call(m, hg, ag)
+	var extra = on_result.call(m, hg, ag) if on_result.is_valid() else null
 	var ref: Array = m.ref
 	if m.kind == "league":
 		var x: Dictionary = s.divisions[ref[0]].rounds[ref[1]].matches[ref[2]]
 		x.played = true
 		x.hg = hg
 		x.ag = ag
+		_keep_details(x, extra)
 		return
 	var t: Dictionary = (s.cups[ref[0]].rounds[ref[1]].ties[ref[2]] if m.kind == "cup" else s.playoffs[ref[0]].stages[ref[1]].ties[ref[2]])
 	var leg: Dictionary = t.legs[ref[3]]
 	leg.played = true
 	leg.hg = hg
 	leg.ag = ag
+	_keep_details(leg, extra)
 	if t.legs.all(func(l): return l.played):
 		var fa := 0
 		var fb := 0
@@ -299,6 +301,17 @@ func record(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> void:
 			t.winner = last.home if home_won else last.away
 		else:
 			t.winner = t.a  # level with no shoot-out given: shouldn't happen
+
+
+## v2 (owner, 6 Dec): each result keeps its scorers with their minutes and the man of the match:
+## "goals" [[side, name, minute, added, own goal]] (side 0 = home, the side the goal counts for),
+## "motm" [side, name].
+static func _keep_details(x: Dictionary, extra) -> void:
+	if extra is Dictionary:
+		if not extra.get("goals", []).is_empty():
+			x.goals = extra.goals
+		if not extra.get("motm", []).is_empty():
+			x.motm = extra.motm
 
 
 ## A quick result for a match (strengths: id -> float).
@@ -368,29 +381,61 @@ func _level_before(m: Dictionary, hg: int, ag: int) -> bool:
 
 ## Plays the day: quick results for every match but the player's (club; "" for none), then moves
 ## to the next day. Returns false while the player's match is still to be played.
-func advance(club: String, strength: Dictionary, rng: RandomNumberGenerator) -> bool:
+## figures: id -> the club's figures for OriginalQuickResult (Settings teams/career_results
+## "original"; C26Career.figures_for); a match with both sides' figures gets the original's
+## result, any other v2's.
+func advance(club: String, strength: Dictionary, rng: RandomNumberGenerator, figures := {}) -> bool:
 	prepare(rng)
 	for m in matches_on(int(s.day)):
 		if club != "" and (m.home == club or m.away == club):
 			return false
-		var h := float(strength.get(m.home, 50.0))
-		var a := float(strength.get(m.away, 50.0))
-		var r := quick(h, a, rng, "", bool(m.neutral))
-		var et := false
-		var pens := []
-		if m.settle != "" and _level_before(m, int(r.hg), int(r.ag)):
-			# Level on aggregate after this match: extra time (a third of a match) if the rule has
-			# it, then a shoot-out if still level.
-			if m.settle.contains("extra_time"):
-				et = true
+		var r := result(m, strength, rng, figures)
+		record(m, int(r.hg), int(r.ag), r.et, r.pens)
+	s.day = int(s.day) + 1
+	return true
+
+
+## A quick result for match m with its settle rule: {hg, ag, et, pens}. Level on aggregate after
+## the match: extra time (a third of a match) if the rule has it, then a shoot-out if still level.
+## With both sides' figures the goals come from the original's formula (OriginalQuickResult; the
+## match length is the Options one, extra time a third of it, v2's choice); else from v2's
+## strengths. Shoot-outs are v2's either way.
+func result(m: Dictionary, strength: Dictionary, rng: RandomNumberGenerator, figures := {}) -> Dictionary:
+	var h := float(strength.get(m.home, 50.0))
+	var a := float(strength.get(m.away, 50.0))
+	var fh: Dictionary = figures.get(m.home, {})
+	var fa: Dictionary = figures.get(m.away, {})
+	var original := not fh.is_empty() and not fa.is_empty()
+	var half := original_half()
+	var r: Dictionary
+	if original:
+		var g := OriginalQuickResult.play(fh, fa, half, OriginalQuickResult.generator(rng))
+		r = {"hg": g.x, "ag": g.y}
+	else:
+		r = quick(h, a, rng, "", bool(m.neutral))
+	r.et = false
+	r.pens = []
+	if m.settle != "" and _level_before(m, int(r.hg), int(r.ag)):
+		if String(m.settle).contains("extra_time"):
+			r.et = true
+			m.ft = [int(r.hg), int(r.ag)]  # the goals in 90 minutes, for the goals' minutes
+			if original:
+				var g := OriginalQuickResult.play(fh, fa, half / 3, OriginalQuickResult.generator(rng))
+				r.hg += g.x
+				r.ag += g.y
+			else:
 				var mean := means(h, a, bool(m.neutral))
 				r.hg += _goals(mean.x / 3.0, rng)
 				r.ag += _goals(mean.y / 3.0, rng)
-			if _level_before(m, int(r.hg), int(r.ag)):
-				pens = shootout(rng)
-		record(m, int(r.hg), int(r.ag), et, pens)
-	s.day = int(s.day) + 1
-	return true
+		if _level_before(m, int(r.hg), int(r.ag)):
+			r.pens = shootout(rng)
+	return r
+
+
+## The half's length in updates for the original's quick result (Options match length).
+static func original_half() -> int:
+	var d := MatchFlow.durations()
+	return int(d[clampi(OriginalAssets.match_length(), 0, 4)]) if d.size() == 5 else 15000
 
 
 func finished() -> bool:

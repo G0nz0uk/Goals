@@ -12,7 +12,8 @@ var _columns: Array = []  # per side: {files: OptionButton, list: ItemList, team
 var _summary: Label
 var _pitch: OptionButton
 var _length: OptionButton
-const PITCHES := [["norm", "Normal"], ["wet", "Wet"], ["muddy", "Muddy"], ["wembl", "Wembley"]]
+const PITCHES := [["norm", "Normal"], ["wet", "Wet"], ["muddy", "Muddy"], ["wembl", "Wembley"],
+	["snow", "Snow (v2)"], ["dry", "Dry (v2)"], ["plastic", "Artificial (v2)"]]
 
 
 func _ready() -> void:

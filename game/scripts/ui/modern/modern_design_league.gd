@@ -16,6 +16,55 @@ const LIMITS := {"teams": [2, League.MAX_TEAMS], "plays": [1, 4], "win_points": 
 
 var settings := {"name": "THE GOAL! LEAGUE", "teams": 4, "plays": 2, "win_points": 3, "computer_level": 0, "human_level": 2}
 
+## v2: DESIGN CUP (cup = true; the original's words, text.eng DesignCup): rounds, then the legs,
+## extra time and penalties of the stage shown (pre-semi, semi, final), and the levels. Settings:
+## {name, rounds, stage (shown), stages: Cup.stages, computer_level, human_level}.
+var cup := false
+const CUP_ROWS := [["rounds", "Rounds"], ["stage", "Rules for"], ["legs", "Legs"], ["extra_time", "Extra time"],
+	["penalties", "Penalties"], ["computer_level", "Computer teams' level"], ["human_level", "Human teams' level"]]
+const STAGES := ["early", "semi", "final"]
+const STAGE_NAMES := ["Rounds before the semis", "Semi-finals", "Final"]
+
+
+static func cup_settings() -> Dictionary:
+	return {"name": "THE GOAL! CUP", "rounds": 3, "stage": 0, "stages": Cup.new().stages.duplicate(true), "computer_level": 0, "human_level": 2}
+
+
+func _rows() -> Array:
+	return CUP_ROWS if cup else ROWS
+
+
+func _get_v(key: String) -> int:
+	if cup and key in ["legs", "extra_time", "penalties"]:
+		return int(settings.stages[STAGES[int(settings.stage)]][key])
+	return int(settings[key])
+
+
+func _set_v(key: String, v: int) -> void:
+	if cup and key in ["legs", "extra_time", "penalties"]:
+		var st: Dictionary = settings.stages[STAGES[int(settings.stage)]]
+		st[key] = (v == 1) if key == "extra_time" else v
+	else:
+		settings[key] = v
+
+
+func _limit(key: String) -> Array:
+	if not cup:
+		return LIMITS[key]
+	return {"rounds": [1, Cup.MAX_ROUNDS], "stage": [0, 2], "legs": [0, 2], "extra_time": [0, 1], "penalties": [0, 2],
+		"computer_level": [0, 4], "human_level": [0, 4]}[key]
+
+
+func _text(key: String, v: int) -> String:
+	match key:
+		"computer_level", "human_level": return LEVELS[v]
+		"rounds": return "%d  (%d teams)" % [v, Cup.teams_for(v)]
+		"stage": return STAGE_NAMES[v]
+		"legs": return ["One match", "Two (aggregate)", "Two (away goals)"][v]
+		"extra_time": return ["No", "Yes"][v]
+		"penalties": return ["No (replay)", "Yes", "Only in a replay"][v]
+	return str(v)
+
 var _u := 1.0
 var _areas: Array = []
 var _hover := ""
@@ -38,16 +87,22 @@ func _draw() -> void:
 	ModernStyle.page(self, size)
 	_areas = []
 	var m := 40 * u
-	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), "Design League", 36 * u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "Your own league of 2026/27 teams" if not Teams.disk_teams() else "Your own league", 18 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), "Design Cup" if cup else "Design League", 36 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), ("A knockout cup: choose the rounds and how ties are settled" if cup
+		else ("Your own league of 2026/27 teams" if not Teams.disk_teams() else "Your own league")), 18 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
 	var w := minf(size.x - 2 * m, 820 * u)
 	var x := (size.x - w) / 2.0
-	var card := Rect2(x, 130 * u, w, (24 + 80 + 24 + 5 * 60 - 6 + 24) * u)   # name, gap, five rows
+	var rows := _rows()
+	# Rows as tall as fit between the title and the note above the buttons (the Deck's 800 high,
+	# 720 windows: the Cup's seven rows).
+	var room := (size.y - 92 * u - 44 * u) - 120 * u - 152 * u + 6 * u
+	var rh := clampf(room / rows.size() - 6 * u, 30 * u, 54 * u)
+	var card := Rect2(x, 120 * u, w, (24 + 80 + 24 + 24) * u + rows.size() * (rh + 6 * u) - 6 * u)   # name, gap, rows
 	ModernStyle.box(self, card, ModernStyle.CARD, 16 * u, ModernStyle.CARD_EDGE, 1.0)
 	var inner := card.grow(-24 * u)
 	# The name.
-	ModernStyle.text(self, Rect2(inner.position.x, inner.position.y, inner.size.x, 24 * u), "LEAGUE NAME", 15 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(inner.position.x, inner.position.y, inner.size.x, 24 * u), "CUP NAME" if cup else "LEAGUE NAME", 15 * u, ModernStyle.DIM, 0)
 	var nr := Rect2(inner.position.x, inner.position.y + 28 * u, inner.size.x, 52 * u)
 	ModernStyle.field(self, nr, String(settings.name).capitalize() if not _typing else String(settings.name), "Type a name", u, _typing or (_focus == 0 and has_focus()))
 	if not _typing:
@@ -55,20 +110,22 @@ func _draw() -> void:
 	_areas.append(["name", nr])
 	# The settings.
 	var y := nr.end.y + 24 * u
-	var rh := 54 * u   # rows 60 apart
-	for i in ROWS.size():
-		var key: String = ROWS[i][0]
-		var v := int(settings[key])
-		var value: String = LEVELS[v] if key.ends_with("level") else str(v)
+	for i in rows.size():
+		var key: String = rows[i][0]
+		var value := _text(key, _get_v(key))
 		var r := Rect2(inner.position.x, y + i * (rh + 6 * u), inner.size.x, rh)
 		var id := "row%d" % i
-		var arrows := ModernStyle.stepper(self, r, ROWS[i][1], value, u, _focus == i + 1 and has_focus() and not _typing, _hover.trim_prefix(id + ":"))
+		var arrows := ModernStyle.stepper(self, r, rows[i][1], value, u, _focus == i + 1 and has_focus() and not _typing, _hover.trim_prefix(id + ":"))
 		_areas.append([id + ":left", arrows[0]])
 		_areas.append([id + ":right", arrows[1]])
 		_areas.append([id, r])
-	var per := League.matches_per_team(settings.teams, settings.plays)
-	ModernStyle.text(self, Rect2(inner.position.x, card.end.y + 8 * u, inner.size.x, 30 * u),
-		"Each team plays %d matches, %d in all" % [per, per * int(settings.teams) / 2], 17 * u, ModernStyle.DIM, 1)
+	var note := ""
+	if cup:
+		note = "%d teams: %s" % [Cup.teams_for(int(settings.rounds)), ", ".join(range(int(settings.rounds)).map(func(r): return Cup.round_name(r, int(settings.rounds)).capitalize()))]
+	else:
+		var per := League.matches_per_team(settings.teams, settings.plays)
+		note = "Each team plays %d matches, %d in all" % [per, per * int(settings.teams) / 2]
+	ModernStyle.text(self, Rect2(inner.position.x, card.end.y + 8 * u, inner.size.x, 30 * u), note, 17 * u, ModernStyle.DIM, 1)
 	# Buttons.
 	var bw := 220 * u
 	var bh := 54 * u
@@ -78,7 +135,7 @@ func _draw() -> void:
 	var names := [["back", "BACK", false], ["options", "OPTIONS", false], ["play", "CHOOSE TEAMS", true]]
 	for i in 3:
 		var r := Rect2(bx + i * (bw + 24 * u), by, bw, bh)
-		ModernStyle.button(self, r, names[i][1], u, _hover == names[i][0] or (_focus == 6 and _button == i and has_focus()), names[i][2])
+		ModernStyle.button(self, r, names[i][1], u, _hover == names[i][0] or (_focus == _rows().size() + 1 and _button == i and has_focus()), names[i][2])
 		_areas.append([names[i][0], r])
 
 
@@ -90,8 +147,9 @@ func _hit(p: Vector2) -> String:
 
 
 func _step(i: int, d: int) -> void:
-	var key: String = ROWS[i][0]
-	settings[key] = clampi(int(settings[key]) + d, LIMITS[key][0], LIMITS[key][1])
+	var key: String = _rows()[i][0]
+	var lim := _limit(key)
+	_set_v(key, clampi(_get_v(key) + d, lim[0], lim[1]))
 
 
 func _press(id: String) -> void:
@@ -137,10 +195,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept"):
 		if _focus == 0:
 			_press("name")
-		elif _focus == 6:
+		elif _focus == _rows().size() + 1:
 			_press(["back", "options", "play"][_button])
 		else:
-			_focus = 6
+			_focus = _rows().size() + 1
 			_button = 2
 		queue_redraw()
 		accept_event()
@@ -148,15 +206,15 @@ func _gui_input(event: InputEvent) -> void:
 		cancelled.emit()
 		accept_event()
 	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
-		_focus = clampi(_focus + (1 if event.is_action_pressed("ui_down") else -1), 0, 6)
+		_focus = clampi(_focus + (1 if event.is_action_pressed("ui_down") else -1), 0, _rows().size() + 1)
 		_hover = ""
 		queue_redraw()
 		accept_event()
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		var d := 1 if event.is_action_pressed("ui_right") else -1
-		if _focus >= 1 and _focus <= 5:
+		if _focus >= 1 and _focus <= _rows().size():
 			_step(_focus - 1, d)
-		elif _focus == 6:
+		elif _focus == _rows().size() + 1:
 			_button = clampi(_button + d, 0, 2)
 		_hover = ""
 		queue_redraw()

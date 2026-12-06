@@ -50,6 +50,12 @@ func _ready() -> void:
 	var team_lists := _section(root, "Teams")
 	_check(team_lists, "Disk teams (the original's 1992 teams in Single Match, the League and Edit Teams, beside the 2026/27 teams)", "teams", "disk_teams")
 	_check(team_lists, "Club strengths from the reference (v2: data/club_reference.json, predicted 2026/27 tables and player values; off: the squads' skills alone. New 2026/27 careers, ratings and values)", "teams", "club_strengths")
+	var results := ["v2", "original"]
+	_choice(team_lists, "2026/27 career results for matches you don't play (v2: club strengths with a home advantage; original: the original's computer-match formula from every player's skills, no home advantage)", PackedStringArray(["v2", "Original"]),
+		maxi(0, results.find(str(Settings.get_value("teams", "career_results")))),
+		func(i): Settings.set_value("teams", "career_results", results[i]))
+	_check(team_lists, "Edited squads in the career (new 2026/27 careers start with your team editor and CSV changes to the 2026/27 teams; careers already started keep theirs)", "teams", "career_edits")
+	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
 
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
@@ -115,7 +121,11 @@ func _ready() -> void:
 		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
 	_check(looks, "Police walking round the pitch", "match", "touchline_people")
+	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
+	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
+	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
 	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
+	_graphics_pack(looks)
 	var grounds := ["by_club", "no_track", "original"]
 	_choice(rules, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
 		maxi(0, grounds.find(str(Settings.get_value("match", "ground")))),
@@ -128,6 +138,7 @@ func _ready() -> void:
 	_choice(rules, "Free-kick walls (original: about 14 yards from the ball; v2: 10 yards)", PackedStringArray(["Original", "10 yards (v2)"]),
 		maxi(0, walls.find(str(Settings.get_value("match", "wall_distance")))),
 		func(i): Settings.set_value("match", "wall_distance", walls[i]))
+	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
 	_check(rules, "Keepers sometimes tip hard, wide shots round the post for a corner (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
@@ -243,6 +254,36 @@ func _row(parent: Node, name_text: String, note: String) -> HBoxContainer:
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(n)
 	return row
+
+
+## Graphics pack (GraphicsPack): None or a folder in user://packs/graphics; MAKE A TEMPLATE writes
+## the disk's images into a new folder to draw over, and OPEN FOLDER shows it.
+func _graphics_pack(parent: Node) -> void:
+	var packs := [""] + GraphicsPack.names()
+	var labels := PackedStringArray(packs.map(func(n): return "None (the disk's)" if n == "" else String(n)))
+	_choice(parent, "Graphics pack (replacement players, keepers, ball or pitches: PNG files in your packs folder, see its README)", labels,
+		maxi(0, packs.find(str(Settings.get_value("display", "graphics_pack")))),
+		func(i): Settings.set_value("display", "graphics_pack", packs[i]); OriginalAssets.clear_images())
+	var row := _row(parent, "Make a graphics pack", "Writes your disks' players, keepers, ball and pitches into a new pack folder to draw over (they stay on this computer)")
+	var buttons := HBoxContainer.new()
+	buttons.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	buttons.size_flags_vertical = SIZE_SHRINK_BEGIN
+	row.add_child(buttons)
+	var make := Button.new()
+	make.text = "Make a template"
+	make.size_flags_horizontal = SIZE_EXPAND_FILL
+	make.pressed.connect(func():
+		var n := GraphicsPack.make_template()
+		make.text = ("Made: " + n) if n != "" else "No disks imported"
+		if n != "":
+			OS.shell_open(ProjectSettings.globalize_path(GraphicsPack.root.path_join(n))))
+	buttons.add_child(make)
+	var open := Button.new()
+	open.text = "Open folder"
+	open.pressed.connect(func():
+		DirAccess.make_dir_recursive_absolute(GraphicsPack.root)
+		OS.shell_open(ProjectSettings.globalize_path(GraphicsPack.root)))
+	buttons.add_child(open)
 
 
 func _check(parent: Node, text: String, section: String, key: String) -> void:

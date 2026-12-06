@@ -9,7 +9,9 @@ static var PATH := "user://settings.cfg"
 const JOYSTICK := "user://joystick.cfg"
 
 const DEFAULTS := {
-	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern"},
+	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
+		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.
+		"graphics_pack": ""},
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
@@ -44,6 +46,15 @@ const DEFAULTS := {
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
 		# post for a corner (OriginalKeeperActor.tip_chance). Off: the original's saves.
 		"keeper_tips": false,
+		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
+		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
+		"corner_runup": true,
+		# v2: a referee on the pitch keeping up with play (presentation only, v2_referee.gd).
+		"referee_on_pitch": true,
+		# v2 weather and light (v2_weather.gd): rain on a wet pitch, snow on a snow pitch; the
+		# main stand's shadow over the pitch on a dry day.
+		"weather": true,
+		"stadium_shadow": true,
 		# v2 kit shading (owner, 1 Dec, after the Mega Drive version): shirts and shorts shaded.
 		"kit_shading": true,
 		# Grounds: "by_club" (v2: no running track; smaller clubs, smaller emptier grounds),
@@ -56,7 +67,16 @@ const DEFAULTS := {
 	# the team editor list the 2026/27 teams only; disk_teams brings the disk's 1992 teams back.
 	# club_strengths (owner, 5 Dec: "you can just ask AI for answers and use to build"): the
 	# reference tables' strengths (ClubStrength) for the 2026/27 career, ratings and values.
-	"teams": {"disk_teams": false, "club_strengths": true},
+	# career_results (owner, 6 Dec, an option to try first): the 2026/27 career's quick results by
+	# "v2" (strengths, Poisson goals) or "original" (OriginalQuickResult, the original's formula
+	# from every player's skills).
+	"teams": {"disk_teams": false, "club_strengths": true, "career_results": "v2",
+		# computer_transfers (owner's list, 5 Dec): computer clubs trade among themselves in the
+		# 2026/27 career's windows (C26Market.computer_deals).
+		"computer_transfers": true,
+		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
+		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
+		"career_edits": true},
 	"sound": {"volume": 0.8},
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
 	"keys": {"up": [], "down": [], "left": [], "right": [], "fire": []},

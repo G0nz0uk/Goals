@@ -1,0 +1,126 @@
+extends SceneTree
+## The Cup (cup.gd): draws, legs, away goals, extra time, penalties, replays, saving. Prints
+## "CUP PROBE: n checks, m failures".
+
+var checks := 0
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _teams(n: int) -> Array:
+	var out := []
+	for f in Teams.match_files():
+		for t in Teams.original(f[0]):
+			if out.size() < n:
+				out.append({"spec": "%s:%s" % [f[0], t.name], "name": t.name, "human": false})
+	return out
+
+
+func _run(c: Cup, rng: RandomNumberGenerator) -> int:
+	var n := 0
+	while n < 2000:
+		var at := c.next_match()
+		if at.is_empty():
+			break
+		var r := c.quick(at, rng)
+		c.record(at, int(r.hg), int(r.ag), bool(r.et), r.pens)
+		n += 1
+	return n
+
+
+func _init() -> void:
+	Cup.CURRENT = "user://cup_test.json"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	# Every number of rounds and every rule finishes with one winner.
+	for rounds in range(1, Cup.MAX_ROUNDS + 1):
+		for legs in 3:
+			for pens in 3:
+				for et in [false, true]:
+					var c := Cup.new()
+					c.rounds_count = rounds
+					for k in c.stages:
+						c.stages[k] = {"legs": legs, "extra_time": et, "penalties": pens}
+					c.teams = _teams(Cup.teams_for(rounds))
+					c.start(1000 + rounds * 31 + legs * 7 + pens)
+					var played := _run(c, rng)
+					var ok := c.completed() and c.rounds.size() == rounds and c.winner() >= 0
+					check(ok, "%d rounds, legs %d, pens %d, et %s: a winner after %d matches" % [rounds, legs, pens, et, played])
+	# Names of the rounds.
+	check(Cup.round_name(0, 5) == "1ST ROUND" and Cup.round_name(1, 5) == "2ND ROUND" and Cup.round_name(2, 5) == "QUARTER-FINALS", "round names (5 rounds)")
+	check(Cup.round_name(0, 1) == "FINAL" and Cup.round_name(0, 2) == "SEMI-FINALS", "round names (1 and 2 rounds)")
+
+	# Hand-made ties.
+	var c := Cup.new()
+	c.rounds_count = 1
+	c.teams = _teams(2)
+	c.stages.final = {"legs": 2, "extra_time": true, "penalties": 1}
+	c.start(7)
+	var at := c.next_match()
+	var m := c.match_at(at)
+	c.record(at, 2, 1)   # first leg
+	check(c.rounds[0].ties[0].how == "1ST LEG" and c.next_match().size() == 3, "a first leg, then the second")
+	var at2 := c.next_match()
+	var rule := c.match_rule(at2)
+	check(rule.away_goals and int(rule.extra) == 2 and rule.carried == [1, 2], "second leg: carried goals, extra time then penalties, away goals (%s)" % [rule])
+	c.record(at2, 1, 0)  # 1-2 then 1-0: 2-2 on aggregate, the second leg's home side scored 1 away
+	check(int(c.rounds[0].ties[0].winner) == int(m.away) and c.rounds[0].ties[0].how == "WIN ON AWAY GOALS", "away goals decide (%s)" % c.rounds[0].ties[0].how)
+
+	var d := Cup.new()
+	d.rounds_count = 1
+	d.teams = _teams(2)
+	d.stages.final = {"legs": 0, "extra_time": false, "penalties": 0}
+	d.start(9)
+	var a := d.next_match()
+	check(int(d.match_rule(a).extra) == 0, "no extra time, no penalties: a normal match")
+	d.record(a, 1, 1)
+	check(d.rounds[0].ties[0].how == "REPLAY NEEDED" and String(d.match_at(d.next_match()).kind) == "replay1", "a draw needs a replay")
+	for k in 4:
+		d.record(d.next_match(), 0, 0)
+	var fifth := d.next_match()
+	check(String(d.match_at(fifth).kind) == "replay5" and int(d.match_rule(fifth).extra) == 3, "the fifth replay goes to penalties")
+	d.record(fifth, 2, 2, false, [4, 3])
+	check(d.completed() and d.rounds[0].ties[0].how == "WIN ON PENALTIES", "won on penalties after five replays")
+
+	var e := Cup.new()
+	e.rounds_count = 1
+	e.teams = _teams(2)
+	e.stages.final = {"legs": 0, "extra_time": true, "penalties": 2}
+	e.start(11)
+	check(int(e.match_rule(e.next_match()).extra) == 1, "penalties only in a replay: the first match has extra time only")
+	e.record(e.next_match(), 1, 1, true)
+	check(int(e.match_rule(e.next_match()).extra) == 2, "the replay has extra time then penalties")
+
+	# The match's away goals (MatchFlow._level): 2-2 on aggregate, side 0 scored 1 away, side 1 none.
+	var mf := MatchFlow.new()
+	mf.carried = [1, 2]
+	mf.score = [1, 0]
+	mf.away_side = 1
+	mf.carried_away = [1, 0]
+	check(not mf._level(), "level on aggregate but not on away goals: no extra time")
+	mf.score = [1, 1]
+	mf.carried = [1, 2]
+	mf.score = [2, 1]   # 3-3, away goals 1-1
+	check(mf._level(), "level on aggregate and away goals: extra time")
+	mf.away_side = -1
+	mf.score = [1, 0]
+	check(mf._level(), "without away goals 2-2 is level")
+
+	# Saved and loaded.
+	var f := Cup.new()
+	f.rounds_count = 3
+	f.teams = _teams(8)
+	f.start(3)
+	_run(f, rng)
+	f.save()
+	var g := Cup.load_from()
+	check(g != null and JSON.stringify(g.to_dict()) == JSON.stringify(f.to_dict()), "a cup loads back the same")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Cup.CURRENT))
+	print("CUP PROBE: %d checks, %d failures" % [checks, failures])
+	quit()

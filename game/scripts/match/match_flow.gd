@@ -58,6 +58,7 @@ enum State { PLAY, GOAL, OUT, HALF_TIME, FULL_TIME, KICK_OFF, CORNER, GOAL_KICK,
 const CornerKick = preload("res://scripts/original_corner_kick.gd")
 const ModalAim = preload("res://scripts/original_modal_aim.gd")
 const SetPieceAim = preload("res://scripts/original_set_piece_aim.gd")
+const CornerActor = preload("res://scripts/original_corner_actor.gd")
 ## v2 corner timing (updates). The original waits 50 after the whistle, 50 more while the
 ## players walk to their cells, 5 on the spot; its taker then walks back, waits 37 and runs up.
 ## v2 places the players at once, so it waits these instead (approximate, not measured).
@@ -120,6 +121,10 @@ var extra := 0
 ## v2 only (2026/27 career): goals each side carries in from a tie's earlier leg, so extra time
 ## and penalties come when the aggregate is level. [0, 0] everywhere else (the original).
 var carried := [0, 0]
+## v2 only (the Cup's two legs with away goals): the side playing away in this match (-1: away
+## goals don't count) and the away goals each side carries from the first leg.
+var away_side := -1
+var carried_away := [0, 0]
 ## Tiring (the original's $17e1e-$17e8a, OriginalFatigue): a cursor goes round the 22 players,
 ## one step per update over a cycle of the half's updates / 120 ($15108: -$2f0e / $78), so each
 ## player has 120 steps a half whatever the match length. A player still at 150 or more loses
@@ -134,7 +139,12 @@ var _fatigue_model: GoalSimulation
 
 
 func _level() -> bool:
-	return score[0] + int(carried[0]) == score[1] + int(carried[1])
+	if score[0] + int(carried[0]) != score[1] + int(carried[1]):
+		return false
+	if away_side < 0:
+		return true
+	# Away goals (the Cup's "2 AG" legs): each side's away goals, this match's away side's now.
+	return int(carried_away[0]) + (score[0] if away_side == 0 else 0) == int(carried_away[1]) + (score[1] if away_side == 1 else 0)
 ## Seconds of football each period shows on the clock, and where it starts.
 const PERIOD_SECONDS := [2700, 2700, 900, 900]
 const PERIOD_START := [0, 2700, 5400, 6300]
@@ -215,6 +225,10 @@ var input_fire := false
 ## Scripted runs (tests): the computer takes the human side's corners too.
 var scripted := false
 var _corner := {}
+## Settings match/corner_runup (owner, 6 Dec): the taker walks back behind the flag, waits and
+## runs up to the ball (the original's taker, $1ca78, v1's port OriginalCornerActor). Off: v2's
+## earlier corner, the taker standing at the ball.
+var corner_runup := true
 var _aim: RefCounted
 var _set_piece := {}               # goal kick / throw-in in progress
 ## Discipline and injuries through the match ($18af4/$18bae state; see _foul). Per side
@@ -813,7 +827,7 @@ func after_tick(model: GoalSimulation) -> void:
 		_foul(model)
 		return
 	_track_toucher(model)
-	if model.has_ball:
+	if model.has_ball or (model.home_cpu != null and model.home_cpu.owner > 0):
 		possession[0] += 1
 	elif model.opponents_enabled and model.opponents.owner >= 0:
 		possession[1] += 1
@@ -828,7 +842,8 @@ func after_tick(model: GoalSimulation) -> void:
 		var scorer_side := int(last_toucher[0])
 		var scorer := int(last_toucher[1]) if scorer_side >= 0 else -1
 		goals.append({"side": side, "half": half, "shootout": in_shootout(), "elapsed": period_length() - int(clock.elapsed_counter),
-			"scorer": scorer, "scorer_side": scorer_side if scorer >= 0 else side})
+			"scorer": scorer, "scorer_side": scorer_side if scorer >= 0 else side,
+			"name": _player_name(scorer_side, scorer) if scorer >= 0 else ""})
 		sounds.append([2, 0])
 		sounds.append([3, 1])
 		state = State.GOAL
@@ -1138,8 +1153,13 @@ func camera_focus() -> Variant:
 func _track_toucher(model: GoalSimulation) -> void:
 	if model.has_ball or model.trapped:
 		last_toucher = [0, model.controlled_index + 1]
+	elif model.home_cpu != null and model.home_cpu.owner > 0:
+		last_toucher = [0, model.home_cpu.owner]  # computer v computer: the home side's owner
 	elif model.opponents.owner > 0:
 		last_toucher = [1, model.opponents.owner]
+	for e in model.home_events:
+		if e.kind in ["contact", "acquired", "kick", "pass", "header"] and int(e.get("player", 0)) > 0:
+			last_toucher = [0, int(e.player)]
 	for e in model.opponent_events:
 		if e.kind in ["contact", "acquired", "kick", "pass", "header"] and int(e.get("player", 0)) > 0:
 			last_toucher = [1, int(e.player)]
@@ -1149,6 +1169,61 @@ func _track_toucher(model: GoalSimulation) -> void:
 		last_toucher = [0, 0]
 	if (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched:
 		last_toucher = [0, model.players.find(model.v2_slide.movement) + 1]
+	if last_toucher != _last_counted and int(last_toucher[0]) >= 0 and int(last_toucher[1]) >= 0:
+		_last_counted = last_toucher.duplicate()
+		var key := "%d|%s" % [int(last_toucher[0]), _player_name(int(last_toucher[0]), int(last_toucher[1]))]
+		touch_counts[key] = int(touch_counts.get(key, 0)) + 1
+
+
+# ---- v2: player ratings and the man of the match (owner, 6 Dec) ----
+# Not in the original, which rates no one. v2's own measure, from what the match flow sees:
+# 6.0, +0.05 for each time the player came on the ball (up to 40), +1.0 a goal, -0.5 an own
+# goal, +0.5 on the winning side or -0.3 on the losing side, and for the keeper +1.0 for a clean
+# sheet or -0.25 for each goal let in; 3.0 to 10.0, one decimal place.
+var touch_counts := {}      # "side|NAME" -> times on the ball
+var _last_counted := [-1, -1]
+
+## [{side, name, rating, goals}] for everyone who played, best first.
+func player_ratings() -> Array:
+	var goals90 := [0, 0]
+	for g in goals:
+		if not bool(g.get("shootout", false)):
+			goals90[int(g.side)] += 1
+	var seen := {}
+	for side in 2:
+		for n in player_names[side]:
+			seen["%d|%s" % [side, n]] = true
+	for key in touch_counts:
+		seen[key] = true
+	var out := []
+	for key in seen:
+		var side := int(String(key).get_slice("|", 0))
+		var name := String(key).substr(String(key).find("|") + 1)
+		var scored := 0
+		var own := 0
+		for g in goals:
+			if bool(g.get("shootout", false)) or String(g.get("name", "")) != name or int(g.get("scorer_side", -1)) != side:
+				continue
+			if int(g.side) == side:
+				scored += 1
+			else:
+				own += 1
+		var rating := 6.0 + minf(float(touch_counts.get(key, 0)), 40.0) * 0.05 + scored - own * 0.5
+		var diff: int = goals90[side] - goals90[1 - side]
+		rating += 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
+		var names: Array = player_names[side]
+		if not names.is_empty() and String(names[0]) == name:
+			var against: int = goals90[1 - side]
+			rating += 1.0 if against == 0 else -0.25 * against
+		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored})
+	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
+	return out
+
+
+## The man of the match, {side, name, rating}, or {} before anyone has played.
+func man_of_the_match() -> Dictionary:
+	var r := player_ratings()
+	return r[0] if not r.is_empty() else {}
 
 
 ## Each side's scorers as the match report lists them: "NAME(goals)", two to a line, in the
@@ -1337,8 +1412,11 @@ func _clear_boundary(model: GoalSimulation) -> void:
 ## taker kicks: the human aims with the original's modal routine ($1e3a8-$1e604: left/right
 ## aim, up/down power, up/down with fire held loft, a short press kicks), the computer with
 ## its automatic plan ($1cc22); the kick is the original impulse ($1e3c0) with 25 updates of
-## aftertouch for the human. v2 places the players instead of walking them there and leaves out
-## the taker's walk back and run-up (not yet joined to the live engine).
+## aftertouch for the human. v2 places the players instead of walking them there. With
+## corner_runup the taker then does as the original's ($1ca78-$1cbdc, OriginalCornerActor): he
+## walks back to a point behind the flag (x -24/936, y -24/1416), waits 37 updates and runs at
+## the ball until he is within 9 pixels; then the human aims (the modal routine) or the
+## computer kicks at once with its plan. v2 keeps its own kick bookkeeping (_corner_kick).
 func _start_corner(model: GoalSimulation) -> void:
 	state = State.CORNER
 	message = ""
@@ -1381,6 +1459,13 @@ func _start_corner(model: GoalSimulation) -> void:
 		model.movement = taker
 	_corner = {"team": team, "spot": spot, "taker": taker, "index": idx, "timer": CORNER_SETUP,
 		"human": team == 0 and not scripted, "held": 20000}
+	if corner_runup:
+		var actor := CornerActor.new()
+		actor.controlled = true       # stop at the kick: v2 aims or plans it (_corner_tick)
+		actor.exit_position = Vector2i(exit_x, 0 if top else 1392)
+		actor.desired_direction = taker.direction
+		_corner.runup = actor
+		_pins = _pins.filter(func(p): return p[0] != taker)
 	if _corner.human:
 		_aim = ModalAim.new()
 		_aim.begin(CornerKick.human_parameters(spot))
@@ -1391,6 +1476,17 @@ func _corner_tick(model: GoalSimulation) -> void:
 	for pin in _pins:
 		pin[0].fixed_position = pin[1]
 		pin[0].speed_fixed = 0
+	if _corner.has("runup"):
+		var actor = _corner.runup
+		if actor.mode != "modal":
+			var taker: OriginalLocomotion = _corner.taker
+			var d := Vector2i(taker.fixed_position.x >> 16, taker.fixed_position.y >> 16) - Vector2i(_corner.spot)
+			actor.tick_action(model.ball_motion, taker, model.aftertouch, model.shooting, d.length_squared(), false)
+			actor.animate(taker)
+			if actor.mode != "modal":
+				return
+			taker.speed_fixed = 0
+			_corner.timer = 0  # the run-up took the original's wait: aim or kick now
 	if _corner.timer > 0:
 		_corner.timer -= 1
 		if _corner.timer == 0 and not _corner.human:

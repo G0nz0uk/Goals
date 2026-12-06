@@ -69,6 +69,8 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	c.rng.seed = seed if seed != 0 else hash(club_id + str(Time.get_unix_time_from_system()))
 	if squads.is_empty():
 		squads = C26Squads.load_squads(c.pack_id)
+	# v2 (owner's list, 5 Dec; Settings teams/career_edits): the team editor's and CSV edits.
+	var edited := C26Squads.with_edits(pack, squads) if bool(Settings.get_value("teams", "career_edits")) else {}
 	for t in pack.teams:
 		c.clubs[t.id] = {"name": t.name, "placeholder": false, "squad": squads.has(t.id)}
 		c.strength[t.id] = _strength_for(t.id, int(t.tier))
@@ -99,6 +101,12 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	for id in squads:
 		if c.strength.has(id):
 			c.strength_base[id] = [C26Squads.strength(squads[id]), float(c.strength[id])]
+	# Edited clubs start with their edited squads, the strength following the skills' change as
+	# a transfer's does (so the reference strengths still place them).
+	for id in edited:
+		c.squads[id] = edited[id]
+		if c.strength.has(id):
+			C26Market._restrength(c, id)
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := top.slice(0, int(c.rules.european_places.count))
@@ -131,7 +139,46 @@ func pending() -> Dictionary:
 
 ## Plays out the day (all but the player's match). False while the player's match waits.
 func advance() -> bool:
-	return season.advance(club, match_strength(), rng)
+	_market_day()
+	return season.advance(club, match_strength(), rng, figures_for(season.matches_on(int(season.s.day))))
+
+
+## The computer clubs' transfers, once on each window day (C26Market.computer_deals).
+var market_done := ""
+func _market_day() -> void:
+	var key := "%s:%d" % [season.s.label, int(season.s.day)]
+	if market_done == key:
+		return
+	market_done = key
+	C26Market.computer_deals(self)
+
+
+## Whether quick results use the original's formula (Settings teams/career_results).
+static func original_results() -> bool:
+	return str(Settings.get_value("teams", "career_results")) == "original"
+
+
+## For the original's quick result: each club in matches, its figures (OriginalAssets.sample_from
+## at OriginalQuickResult.SPEED) from today's squad (injured players replaced; clubs with no
+## squad play their stand-in, C26Squads.team_for). Empty when the option is off. Kept while a
+## squad is unchanged.
+var _figures := {}
+func figures_for(matches: Array) -> Dictionary:
+	if not original_results():
+		return {}
+	var out := {}
+	for m in matches:
+		for id in [m.home, m.away]:
+			if out.has(id):
+				continue
+			var sq := C26Market.match_squad(self, id)
+			var key := str(hash(sq)) if not sq.is_empty() else "stand-in"
+			if not _figures.has(id) or _figures[id][0] != key:
+				var t := C26Squads.to_team(sq) if not sq.is_empty() else C26Squads.team_for(id, name_of(id), {})
+				var f := OriginalAssets.sample_from(t, OriginalQuickResult.SPEED) if t.lineup().size() == 11 else {}
+				_figures[id] = [key, f]
+			out[id] = _figures[id][1]
+	return out
 
 
 ## The player's result (from the match): goals, extra time, shoot-out [home, away] or [].
@@ -181,9 +228,11 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 	if pens.size() == 2:
 		p = [int(pens[1]), int(pens[0])] if swapped else [int(pens[0]), int(pens[1])]
 	# Scorers and injuries come with the club as side 0: home first, as the results.
-	for key in ["scorers", "injuries"]:
+	for key in ["scorers", "injuries", "goals"]:
 		if m.has(key) and swapped:
 			m[key] = m[key].map(func(e): var f: Array = e.duplicate(); f[0] = 1 - int(f[0]); return f)
+	if m.has("motm") and swapped and not m.motm.is_empty():
+		m.motm = [1 - int(m.motm[0]), String(m.motm[1])]
 	c.record_player(m, hg, ag, et, p)
 	c.advance()
 	c.save(slot)
@@ -191,19 +240,8 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 
 ## The player's match today with a quick result (the hub's QUICK), then the rest of the day.
 func quick_player(m: Dictionary) -> void:
-	var strength := match_strength()
-	var r := C26Season.quick(float(strength.get(m.home, 50.0)), float(strength.get(m.away, 50.0)), rng, "", bool(m.neutral))
-	var pens := []
-	var et := false
-	if m.settle != "" and season._level_before(m, int(r.hg), int(r.ag)):
-		if String(m.settle).contains("extra_time"):
-			et = true
-			var mean := C26Season.means(float(strength.get(m.home, 50.0)), float(strength.get(m.away, 50.0)), bool(m.neutral))
-			r.hg += C26Season._goals(mean.x / 3.0, rng)
-			r.ag += C26Season._goals(mean.y / 3.0, rng)
-		if season._level_before(m, int(r.hg), int(r.ag)):
-			pens = C26Season.shootout(rng)
-	record_player(m, int(r.hg), int(r.ag), et, pens)
+	var r := season.result(m, match_strength(), rng, figures_for([m]))
+	record_player(m, int(r.hg), int(r.ag), r.et, r.pens)
 	advance()
 
 
@@ -235,14 +273,8 @@ func simulate_season() -> void:
 		guard += 1
 		var m := pending()
 		if not m.is_empty():
-			var strength := match_strength()
-			var r := C26Season.quick(float(strength.get(m.home, 50.0)), float(strength.get(m.away, 50.0)), rng, "", bool(m.neutral))
-			var pens := []
-			var et := false
-			if m.settle != "" and season._level_before(m, int(r.hg), int(r.ag)):
-				et = m.settle.contains("extra_time")
-				pens = C26Season.shootout(rng)
-			season.record(m, int(r.hg), int(r.ag), et, pens)
+			var r := season.result(m, match_strength(), rng, figures_for([m]))
+			season.record(m, int(r.hg), int(r.ag), r.et, r.pens)
 		advance()
 
 
@@ -335,10 +367,12 @@ func next_season() -> Dictionary:
 const INJURY_CHANCE := 0.07
 const INJURY_MATCHES := [1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 8]
 
-func _on_result(m: Dictionary, hg: int, ag: int) -> void:
+func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([str(rng.seed), String(season.s.label), String(m.kind), m.ref, hg, ag])
 	var comp := competition_of(m)
+	var events := []          # [side, name, minute, added, own goal]
+	var elevens := [[], []]
 	for side in 2:
 		var id: String = m.home if side == 0 else m.away
 		# The matches the injured have now missed.
@@ -348,6 +382,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> void:
 			if int(out[name]) <= 0:
 				out.erase(name)
 		var xi := _eleven(id)
+		elevens[side] = xi
 		if xi.is_empty():
 			continue
 		var goals := hg if side == 0 else ag
@@ -357,8 +392,13 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> void:
 				if int(e[0]) == side:
 					names.append(String(e[1]))
 		else:
+			var ft: Array = m.get("ft", [hg, ag])
 			for g in goals:
-				names.append(_pick_scorer(xi, r))
+				var n := _pick_scorer(xi, r)
+				names.append(n)
+				if n != "":
+					var t: Vector2i = goal_time(r, g >= int(ft[side]))
+					events.append([side, n, t.x, t.y, false])
 		if comp != "":
 			var table: Dictionary = season.s.get_or_add("scorers", {}).get_or_add(comp, {})
 			for n in names:
@@ -376,6 +416,60 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> void:
 			injuries.erase(id)
 		else:
 			injuries[id] = out
+	if m.has("goals"):
+		events = m.goals.duplicate(true)
+	events.sort_custom(func(a, b): return int(a[2]) < int(b[2]) or (int(a[2]) == int(b[2]) and int(a[3]) < int(b[3])))
+	var motm: Array = m.get("motm", [])
+	if motm.is_empty():
+		motm = pick_motm(elevens, events, hg, ag, r)
+	return {"goals": events, "motm": motm}
+
+
+## v2: when a made-up goal was scored, (minute, added time): in 90 minutes 1-90, with 3 goals
+## in 100 in first-half added time (45+1 to 45+4) and 7 in 100 in second-half added time (90+1 to
+## 90+7); in extra time 91-120, with 105+1 to 105+2 and 120+1 to 120+3 now and then. v2's
+## figures, loosely after how often goals come in added time in today's game.
+static func goal_time(r: RandomNumberGenerator, extra_time: bool) -> Vector2i:
+	var u := r.randf()
+	if extra_time:
+		if u < 0.05:
+			return Vector2i(105, r.randi_range(1, 2))
+		if u < 0.13:
+			return Vector2i(120, r.randi_range(1, 3))
+		return Vector2i(r.randi_range(91, 120), 0)
+	if u < 0.03:
+		return Vector2i(45, r.randi_range(1, 4))
+	if u < 0.10:
+		return Vector2i(90, r.randi_range(1, 7))
+	return Vector2i(r.randi_range(1, 90), 0)
+
+
+## v2: the man of the match for a made-up result, [side, name] (side 0 = home): weighted towards
+## the winners (all of a draw's players count), the scorers (goals count 3 each) and the better
+## players (overall rating); a keeper who kept a clean sheet counts double.
+static func pick_motm(elevens: Array, events: Array, hg: int, ag: int, r: RandomNumberGenerator) -> Array:
+	var pool := []
+	var total := 0.0
+	for side in 2:
+		var won := (hg > ag) if side == 0 else (ag > hg)
+		var lost := (hg < ag) if side == 0 else (ag < hg)
+		for p in elevens[side]:
+			var w := pow(float(PlayerRating.overall(p.skills, int(p.position))) / 70.0, 3) * (2.0 if won else (0.3 if lost else 1.0))
+			for e in events:
+				if int(e[0]) == side and String(e[1]) == String(p.name) and not bool(e[4]):
+					w += 3.0
+			if int(p.position) == 0 and (ag if side == 0 else hg) == 0:
+				w *= 2.0
+			pool.append([side, String(p.name), w])
+			total += w
+	if pool.is_empty() or total <= 0.0:
+		return []
+	var x := r.randf() * total
+	for e in pool:
+		x -= float(e[2])
+		if x <= 0.0:
+			return [int(e[0]), String(e[1])]
+	return [int(pool[-1][0]), String(pool[-1][1])]
 
 
 ## The competition a match counts for in the scorers' tables: its division's name or its cup's
@@ -465,7 +559,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "squads": squads, "transfers": transfers,
-		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries}
+		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "market_done": market_done}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -481,6 +575,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.season.on_result = c._on_result
 	c.budgets = d.get("budgets", {})
 	c.injuries = d.get("injuries", {})
+	c.market_done = String(d.get("market_done", ""))
 	c.rng.seed = String(d.get("rng_seed", "0")).to_int()
 	c.rng.state = String(d.get("rng_state", "0")).to_int()
 	c._pack = d.get("pack", {})

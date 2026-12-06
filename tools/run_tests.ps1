@@ -67,6 +67,24 @@ $market = & $Godot --headless --path $game --quit-after 900000 --script res://te
 if ($market -match 'SCRIPT ERROR' -or $market -notmatch 'MARKET: \d+ checks, 0 failures') { Write-Output "FAIL 2026/27 market:`n$market"; $code = 1 }
 else { Write-Output 'market: search, budgets, bids, prizes, scorers, injuries OK' }
 
+# Computer v computer (tests/cvc_probe.gd; career plan A): whole matches with no input, the home
+# side by the original computer team code; both sides play, the same teams give the same match.
+$cvc = & $Godot --headless --path $game --quit-after 9000000 --script res://tests/cvc_probe.gd 2>&1 | Out-String
+if ($cvc -match 'SCRIPT ERROR' -or $cvc -notmatch 'CVC: \d+ checks, 0 failures') { Write-Output "FAIL computer v computer:`n$cvc"; $code = 1 } else { Write-Output 'computer v computer: full time, both sides play, repeatable' }
+# Corners with the original taker's walk back and run-up (tests/corner_probe.gd; option
+# match/corner_runup): back behind the flag, 37 updates' wait, run-up, kick; off as before.
+$corner = & $Godot --headless --path $game --quit-after 900000 --script res://tests/corner_probe.gd 2>&1 | Out-String
+if ($corner -match 'SCRIPT ERROR' -or $corner -notmatch 'CORNER: \d+ checks, 0 failures') { Write-Output "FAIL corners:`n$corner"; $code = 1 } else { Write-Output 'corners: taker walks back, waits, runs up and kicks' }
+# Graphics packs (tests/pack_probe.gd): a template from the disks gives back the disk's images;
+# a pack's changed file is used, a wrong-sized one ignored.
+$pack = & $Godot --headless --path $game --quit-after 900000 --script res://tests/pack_probe.gd 2>&1 | Out-String
+if ($pack -match 'SCRIPT ERROR' -or $pack -notmatch 'PACK: \d+ checks, 0 failures') { Write-Output "FAIL graphics packs:`n$pack"; $code = 1 } else { Write-Output 'graphics packs: template, replacement, wrong size ignored' }
+# The Cup (tests/cup_probe.gd): every number of rounds and rule to a winner, legs, away goals,
+# replays, penalties, saving.
+$cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String
+if ($cupp -match 'SCRIPT ERROR' -or $cupp -notmatch 'CUP PROBE: \d+ checks, 0 failures') { Write-Output "FAIL cup:`n$cupp"; $code = 1 }
+else { Write-Output 'cup: rounds, legs, away goals, replays, penalties, saving OK' }
+
 # Saved replay round trip (in a test folder, so the player's replays are untouched).
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String
 $file = ([regex]::Match($save, 'replay saved: (\S+)')).Groups[1].Value

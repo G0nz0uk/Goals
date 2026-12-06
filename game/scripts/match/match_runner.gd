@@ -1,0 +1,77 @@
+class_name MatchRunner
+extends RefCounted
+## A whole match with no screen and no input (docs/CAREER_2026_PLAN.md A.4): both sides played
+## by the original's computer team code (GoalSimulation.set_home_computer; MatchFlow.scripted
+## for the set pieces), the teams OriginalAssets.select_teams chose. Deterministic: the same
+## teams, seed and options give the same match. About 15,000 updates for the shortest length.
+##
+## Returns {score, finished, updates, possession [home, away] (updates on the ball), touches,
+## kicks [home, away], restarts, home_up (updates the home side had the ball in the top third),
+## scorers [[side, slot], ...], extra (MatchFlow's), shootout [home, away] or []}.
+
+const LIMIT := 400000   # updates: a stuck match gives up (finished false)
+
+
+static func play(seed := 0, length := -1, extra := 0, carried := [0, 0]) -> Dictionary:
+	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	m.v2_seed = seed
+	m.v2_goal_frame = true
+	m.v2_home_keeper = true
+	m.v2_ai_slide.enabled = true
+	m.v2_dribble = true
+	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
+	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)
+	f.scripted = true
+	f.extra = extra
+	f.carried = carried
+	for side in 2:
+		var t := OriginalAssets.side_team(side)
+		f.player_names[side] = t.lineup().map(func(p): return p.name.to_upper()) if t else []
+		f.squads[side] = t.players.duplicate() if t else []
+		f.on_pitch[side] = t.lineup().duplicate() if t else []
+	f.start(m, seed & 1)
+	m.set_home_computer(true)
+	var out := {"possession": [0, 0], "touches": [0, 0], "kicks": [0, 0], "home_up": 0}
+	var n := 0
+	while f.state != MatchFlow.State.FULL_TIME and n < LIMIT:
+		f.input_direction = -1
+		f.input_fire = false
+		if f.before_tick(m):
+			m.tick(Vector2.ZERO, false)
+			f.after_tick(m)
+			for e in m.home_events:
+				_count(out, 0, e)
+			for e in m.opponent_events:
+				_count(out, 1, e)
+			if m.home_cpu.owner > 0:
+				out.possession[0] += 1
+				if m.ball.y < 464:
+					out.home_up += 1
+			elif m.opponents.owner > 0:
+				out.possession[1] += 1
+		else:
+			f.after_tick(m)
+		n += 1
+	out.score = f.score.duplicate()
+	out.finished = f.state == MatchFlow.State.FULL_TIME
+	out.updates = n
+	out.restarts = f.restarts.size()
+	out.scorers = f.goals.filter(func(g): return not bool(g.shootout)).map(func(g): return [int(g.scorer_side), int(g.scorer)])
+	out.goals = f.goals.filter(func(g): return not bool(g.shootout)).map(func(g): return [int(g.side), String(g.get("name", "")), f.goal_minute(g)])
+	out.ratings = f.player_ratings()
+	out.motm = f.man_of_the_match()
+	out.shootout = []
+	if not f._shootout.is_empty() or f.goals.any(func(g): return bool(g.shootout)):
+		var s := [0, 0]
+		for g in f.goals:
+			if bool(g.shootout):
+				s[int(g.side)] += 1
+		out.shootout = s
+	return out
+
+
+static func _count(out: Dictionary, side: int, e: Dictionary) -> void:
+	if e.kind in ["contact", "acquired", "kick", "pass", "header"]:
+		out.touches[side] += 1
+	if e.kind in ["kick", "pass"]:
+		out.kicks[side] += 1
