@@ -19,6 +19,9 @@ A Godot port of Goal! (Amiga, 1993) with v2's own additions. It needs your own G
 - League and Cup: every result shows its scorers with their minutes, the yellow and red cards
   and the man of the match, for computer v computer matches too. A new STATS page lists all
   results, the top scorers, yellow cards, red cards and man of the match awards.
+- Modern menus move: screens fade in, buttons and rows arrive one after another, the highlight
+  glides, a light drifts over the pitch and a ball rolls by now and then (Options > Menu
+  animation turns it off).
 - 2026/27 transfer market: FILTERS to find a player quickly: minimum rating, maximum price
   (or "within my budget"), only players their club will sell, first eleven or reserves, and
   sorting by price, rating, value for money or name. The list says how many players it found.

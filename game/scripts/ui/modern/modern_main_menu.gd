@@ -18,6 +18,9 @@ var _labels := {}
 var _faces: Array = []
 var _focus := 0
 var _hover := -1
+var _born := 0.0            # v2 animation (ModernStyle.enter, glide): when the menu opened
+var _glow := Rect2()
+var _ball: Texture2D
 
 
 func _ready() -> void:
@@ -31,6 +34,16 @@ func _ready() -> void:
 			if w.to_lower() == t.to_lower():
 				t = w
 		_labels[it[0]] = t.to_upper()
+	_born = ModernStyle.clock()
+	var img := Ilbm.decode(OriginalBinary.file("adiball.iff"))
+	if img.ok():
+		var image := img.to_image(true, 999)
+		var key := image.get_pixel(0, 0)
+		for y in image.get_height():
+			for x in image.get_width():
+				if image.get_pixel(x, y).is_equal_approx(key):
+					image.set_pixel(x, y, Color(0, 0, 0, 0))
+		_ball = ImageTexture.create_from_image(image)
 	grab_focus.call_deferred()
 
 
@@ -42,7 +55,10 @@ func _draw() -> void:
 	if logo:
 		var h := 150 * u
 		var w := h * logo.get_width() / float(logo.get_height())
-		draw_texture_rect(logo, Rect2((size.x - w) / 2.0, top, w, h), false)
+		# v2 animation: the logo drops in, then floats gently.
+		var drop := (1.0 - ModernStyle.enter(0, _born - 0.1)) * -40 * u
+		var float_y := sin(ModernStyle.clock() * 1.6) * 3 * u if ModernStyle.animated() else 0.0
+		draw_texture_rect(logo, Rect2((size.x - w) / 2.0, top + drop + float_y, w, h), false, Color(1, 1, 1, ModernStyle.enter(0, _born - 0.1)))
 		top += h + 30 * u
 	# Two columns: play (left), the rest (right).
 	var bw := 340 * u
@@ -56,9 +72,32 @@ func _draw() -> void:
 		var x := cx - bw - 12 * u if g == 0 else cx + 12 * u
 		_faces.append([it[0], Rect2(x, top + counts[g] * (bh + gap), bw, bh)])
 		counts[g] += 1
+	var lit_i := _hover if _hover >= 0 else _focus
 	for i in _faces.size():
-		var lit := i == _hover or (_hover < 0 and i == _focus)
+		var lit := i == lit_i
+		# v2 animation: the buttons slide in one after another, from their own side.
+		var p := ModernStyle.enter(i + 2, _born)
+		var side := -1.0 if ITEMS[i][2] == 0 else 1.0
+		draw_set_transform(Vector2(side * (1.0 - p) * 60 * u, 0))
 		ModernStyle.button(self, _faces[i][1], _labels.get(_faces[i][0], ""), u, lit, lit)
+		draw_set_transform(Vector2.ZERO)
+	# The highlight glides to the chosen button.
+	if lit_i >= 0 and lit_i < _faces.size() and ModernStyle.animated():
+		_glow = ModernStyle.glide(_glow, _faces[lit_i][1])
+		ModernStyle.box(self, _glow.grow(4 * u), Color(0, 0, 0, 0), 11 * u, Color(ModernStyle.ACCENT, 0.55), 2 * u)
+	# Now and then a ball rolls along the bottom of the page.
+	if _ball and ModernStyle.animated():
+		var period := 16.0
+		var t := fmod(ModernStyle.clock() - _born + 3.0, period)
+		if t < 5.0:
+			var d := 34 * u
+			var x := -d + (size.x + 2 * d) * (t / 5.0)
+			var bounce := absf(sin(t * 3.2)) * 18 * u * maxf(0.0, 1.0 - t / 4.0)
+			var y := size.y - 70 * u - bounce
+			draw_set_transform(Vector2(x, y), x / (d / 2.0), Vector2.ONE * (d / _ball.get_width()))
+			draw_texture(_ball, -_ball.get_size() / 2.0)
+			draw_set_transform(Vector2.ZERO)
+			draw_circle(Vector2(x, size.y - 70 * u + d / 2.0), d * 0.35 * (1.0 - bounce / (40 * u)), Color(0, 0, 0, 0.25))
 	ModernStyle.text(self, Rect2(0, size.y - 40 * u, size.x - 24 * u, 24 * u), "GOAL! V2  ·  F10 EXTRAS", 14 * u, ModernStyle.DIM, 2)
 
 

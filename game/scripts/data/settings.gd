@@ -10,6 +10,8 @@ const JOYSTICK := "user://joystick.cfg"
 
 const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
+		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
+		"menu_animation": true,
 		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.
 		"graphics_pack": ""},
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,

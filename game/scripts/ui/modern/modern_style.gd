@@ -48,6 +48,55 @@ static func page(ci: CanvasItem, size: Vector2) -> void:
 	var u := unit(size)
 	ci.draw_rect(Rect2(size.x / 2 - u, 0, 2 * u, size.y), LINE)
 	ci.draw_arc(size / 2, size.y * 0.22, 0, TAU, 96, LINE, 2 * u, true)
+	if animated():
+		# A soft band of light drifting across the pitch, like floodlights on wet grass (v2).
+		var period := 11.0
+		var f := fmod(clock(), period) / period
+		var band := size.x * 0.22
+		var x := -band * 2.0 + f * (size.x + band * 4.0)
+		var slant := size.y * 0.35
+		for k in 3:
+			var bw := band * (1.0 - k * 0.3)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(x - bw / 2 + slant, 0), Vector2(x + bw / 2 + slant, 0),
+				Vector2(x + bw / 2, size.y), Vector2(x - bw / 2, size.y)]), Color(1, 1, 1, 0.012))
+		# The centre circle breathes a little.
+		ci.draw_arc(size / 2, size.y * 0.22 + sin(clock() * 0.9) * 6 * u, 0, TAU, 96, Color(LINE, LINE.a * 0.6), 1.5 * u, true)
+
+
+## v2 menu animation (ModernAnimator): on unless Options > Menu animation is off.
+static func animated() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root.get_node_or_null("GameData") == null:
+		return false   # tests and tools: still pictures
+	for a in OS.get_cmdline_user_args():
+		if a == "--still":   # screenshots without movement
+			return false
+	return bool(Settings.get_value("display", "menu_animation"))
+
+
+static func clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## How far item i has come into place, 0..1 (eased), when its screen opened at `born`: items
+## arrive one after another (STAGGER apart), each taking ITEM_TIME. 1 when not animated.
+## calm: the screen on show is the same one redrawn after a choice (main.gd): no entrance again.
+static var calm := false
+const STAGGER := 0.035
+const ITEM_TIME := 0.3
+static func enter(i: int, born: float) -> float:
+	if not animated() or calm:
+		return 1.0
+	var t := clampf((clock() - born - i * STAGGER) / ITEM_TIME, 0.0, 1.0)
+	return 1.0 - pow(1.0 - t, 3)
+
+
+## A rectangle moved part of the way to `to` (the focus highlight gliding between choices).
+static func glide(from: Rect2, to: Rect2) -> Rect2:
+	if not animated() or from.size == Vector2.ZERO:
+		return to
+	var k := 0.35
+	return Rect2(from.position.lerp(to.position, k), from.size.lerp(to.size, k))
 
 
 static var _boxes := {}

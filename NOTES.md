@@ -2767,6 +2767,23 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - tests/intl_probe.gd (10 checks) in the suite; tests/intl_shot_setup.gd makes a part-played
   World Cup in a test file for screenshots (--intl-file=). Full suite passing.
 
+## 6 December 2026 (late night): menu animation
+
+- Owner: "the menus could do with some animation". Modern style only (the original-style
+  screens stay as the Amiga's); Options > Menu animation (on by default) turns it off.
+- ModernAnimator (added by main.gd to each modern screen): the screen fades and rises in
+  (0.24 s); redrawn about 30 times a second while open. Not replayed when the same screen is
+  only refreshed after a choice (ModernStyle.calm).
+- ModernStyle.page: a soft band of light drifts across the pitch (11 s) and the centre circle
+  breathes. ModernStyle.enter (items arriving one after another) and glide (the highlight
+  moving smoothly to the chosen item).
+- Main menu: the logo drops in and floats; the buttons slide in from their own side; the
+  highlight glides; every 16 s the original's ball (adiball.iff, from the disk) rolls and bounces
+  along the bottom. Choice menus (League, Cup, Career ...): cards rise in turn, the chosen card's
+  arrow nudges. Lists: rows ripple in, the button highlight glides.
+- --shot-wait=N (frames before a screenshot), --still (no movement). Presentation only; full
+  suite passing.
+
 ## Next (for 7 December)
 
 - andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time

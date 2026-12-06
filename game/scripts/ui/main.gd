@@ -73,13 +73,18 @@ func _ready() -> void:
 					Input.parse_input_event(ev)
 					for i in 60:
 						await get_tree().process_frame
-			for i in 20:
+			var frames := 20
+			for p in OS.get_cmdline_user_args():
+				if p.begins_with("--shot-wait="):  # screenshots: frames to wait (animation part-way or settled)
+					frames = int(p.substr(12))
+			for i in frames:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(a.substr(7))
 			get_tree().quit()
 
 
 func _show(screen_name: String) -> void:
+	ModernStyle.calm = screen_name == _current
 	if _screen:
 		_screen.queue_free()
 	if not GameData.ready_to_play():
@@ -188,8 +193,15 @@ func _show(screen_name: String) -> void:
 	var v2_page := screen_name in ["teams", "options", "browser", "import"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
 	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
 	add_child(_screen)
+	_animate(_screen)
 	_current = screen_name
 	_focus_later(_screen)
+
+
+## The modern style's screens come in with a little movement (ModernAnimator; v2).
+func _animate(screen: Node) -> void:
+	if _modern() and screen is Control and ModernStyle.animated():
+		screen.add_child(ModernAnimator.new())
 
 
 ## Leaving for a match or the v1 lab: back to the normal scale.
@@ -1374,7 +1386,9 @@ func _replace(screen: Control) -> void:
 	if _screen:
 		_screen.queue_free()
 	_screen = screen
+	ModernStyle.calm = false
 	add_child(_screen)
+	_animate(_screen)
 
 
 # ---- the 2026/27 career (scripts/career26, docs/CAREER_2026_PLAN.md E) ----

@@ -35,6 +35,8 @@ var _u := 1.0
 var _card := Rect2()
 var _row_h := 30.0
 var _want_row := -1
+var _born := 0.0            # v2 animation (ModernStyle.enter, glide)
+var _glow := Rect2()
 
 
 func _ready() -> void:
@@ -42,6 +44,7 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	resized.connect(queue_redraw)
+	_born = ModernStyle.clock()
 	grab_focus.call_deferred()
 	if selectable:
 		_focus_row = _next_choosable(-1, 1)
@@ -104,6 +107,8 @@ func _draw() -> void:
 		var k := i + scroll
 		var row: Dictionary = rows[k]
 		var r := Rect2(inner.position.x - 6 * _u, _rows_top() + i * _row_h, inner.size.x + 12 * _u, _row_h - 3 * _u)
+		# v2 animation: the rows ripple in from the left as the page opens.
+		draw_set_transform(Vector2((1.0 - ModernStyle.enter(i, _born)) * -28 * _u, 0))
 		var heading: bool = row.get("heading", false)
 		if heading:
 			ModernStyle.box(self, r, ModernStyle.HEADING, 6 * _u)
@@ -125,6 +130,7 @@ func _draw() -> void:
 		else:
 			ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), _nice(String(row.text), heading), (17 if heading else 18) * _u,
 				ModernStyle.TEXT if not heading else Color(1, 1, 1, 0.92), 0)
+	draw_set_transform(Vector2.ZERO)
 	# Scroll bar.
 	if rows.size() > n:
 		var track := Rect2(_card.end.x - 16 * _u, _card.position.y + 12 * _u, 5 * _u, _card.size.y - 24 * _u)
@@ -134,9 +140,19 @@ func _draw() -> void:
 		ModernStyle.box(self, Rect2(track.position.x, y, track.size.x, h), Color(1, 1, 1, 0.35), 3 * _u)
 	for i in footer.size():
 		ModernStyle.text(self, Rect2(_card.position.x, _card.end.y + 10 * _u + i * 24 * _u, _card.size.x, 22 * _u), _nice(String(footer[i]), false), 16 * _u, ModernStyle.DIM, 1)
+	var glow_to := Rect2()
 	for i in _faces.size():
 		var f: Array = _faces[i]
-		ModernStyle.button(self, f[1], _nice(String(f[2]), true), _u, i == _hover_button or (has_focus() and i == _focus_button and _focus_row < 0), f[3])
+		var lit := i == _hover_button or (has_focus() and i == _focus_button and _focus_row < 0)
+		draw_set_transform(Vector2(0, (1.0 - ModernStyle.enter(i + 4, _born)) * 24 * _u))
+		ModernStyle.button(self, f[1], _nice(String(f[2]), true), _u, lit, f[3])
+		draw_set_transform(Vector2.ZERO)
+		if lit:
+			glow_to = f[1]
+	# The highlight glides between the buttons.
+	if glow_to.size != Vector2.ZERO and ModernStyle.animated():
+		_glow = ModernStyle.glide(_glow, glow_to)
+		ModernStyle.box(self, _glow.grow(4 * _u), Color(0, 0, 0, 0), 11 * _u, Color(ModernStyle.ACCENT, 0.5), 2 * _u)
 
 
 ## Words as the modern style shows them: headings and buttons in capitals, other rows in

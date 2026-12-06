@@ -16,6 +16,8 @@ var _u := 1.0
 var _faces: Array = []     # [[i, Rect2]]
 var _focus := 0
 var _hover := -1
+var _born := 0.0            # v2 animation (ModernStyle.enter, glide)
+var _glow := Rect2()
 
 
 func _ready() -> void:
@@ -23,6 +25,7 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	resized.connect(queue_redraw)
+	_born = ModernStyle.clock()
 	_focus = 0
 	while _focus < items.size() - 1 and not _enabled(_focus):
 		_focus += 1
@@ -48,10 +51,13 @@ func _draw() -> void:
 	var total := items.size() * (h + gap) - gap
 	var y := maxf(130 * u, (size.y - total) / 2.0 + 20 * u)
 	_faces = []
+	var glow_to := Rect2()
 	for i in items.size():
 		var it: Dictionary = items[i]
 		var r := Rect2((size.x - w) / 2.0, y + i * (h + gap), w, h)
 		_faces.append([i, r])
+		# v2 animation: the cards rise into place one after another.
+		draw_set_transform(Vector2(0, (1.0 - ModernStyle.enter(i, _born)) * 36 * u))
 		var on := _enabled(i)
 		var lit := on and (i == _hover or (_hover < 0 and i == _focus and has_focus()))
 		var primary: bool = it.get("primary", false) and on
@@ -70,7 +76,15 @@ func _draw() -> void:
 			ModernStyle.text(self, Rect2(text_r.position.x, r.position.y + 46 * u * k, text_r.size.x, 26 * u * k), detail, 16 * u * maxf(k, 0.9),
 				Color(ModernStyle.DARK_TEXT, 0.75) if primary else Color(ModernStyle.DIM, 1.0 if on else 0.6), 0)
 		if on:
-			ModernStyle._triangle(self, Vector2(r.end.x - 36 * u, r.get_center().y), 8 * u, 1, ink if lit or primary else Color(ink, 0.5))
+			var nudge := sin(ModernStyle.clock() * 5.0) * 3 * u if lit and ModernStyle.animated() else 0.0
+			ModernStyle._triangle(self, Vector2(r.end.x - 36 * u + nudge, r.get_center().y), 8 * u, 1, ink if lit or primary else Color(ink, 0.5))
+		draw_set_transform(Vector2.ZERO)
+		if lit:
+			glow_to = r
+	# The highlight glides to the chosen card.
+	if glow_to.size != Vector2.ZERO and ModernStyle.animated():
+		_glow = ModernStyle.glide(_glow, glow_to)
+		ModernStyle.box(self, _glow.grow(4 * u), Color(0, 0, 0, 0), 17 * u, Color(ModernStyle.ACCENT, 0.45), 2 * u)
 
 
 func _hit(p: Vector2) -> int:

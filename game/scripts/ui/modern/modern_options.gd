@@ -15,6 +15,7 @@ signal restyle   # the menu style was changed: main.gd shows the screen again in
 const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 ## v2 rows: [key, label, choice words, values].
 const V2_ROWS := [["menu_style", "Menu style", ["MODERN", "ORIGINAL"], ["modern", "original"]],
+	["menu_animation", "Menu animation", ["OFF", "ON"], [false, true]],
 	["disk_teams", "Disk teams", ["OFF", "ON"], [false, true]],
 	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]],
 	["career_results", "Career results", ["V2", "ORIGINAL"], ["v2", "original"]],
@@ -56,6 +57,7 @@ func _w(i: int, fallback := "") -> String:
 func _value(row: Dictionary) -> Variant:
 	match row.key:
 		"menu_style": return str(Settings.get_value("display", "menu_style"))
+		"menu_animation": return bool(Settings.get_value("display", "menu_animation"))
 		"disk_teams": return bool(Settings.get_value("teams", "disk_teams"))
 		"club_strengths": return bool(Settings.get_value("teams", "club_strengths"))
 		"career_results": return str(Settings.get_value("teams", "career_results"))
@@ -69,6 +71,8 @@ func _apply(row: Dictionary, v: Variant) -> void:
 		"menu_style":
 			Settings.set_value("display", "menu_style", v)
 			restyle.emit()
+		"menu_animation":
+			Settings.set_value("display", "menu_animation", v)
 		"disk_teams":
 			Settings.set_value("teams", "disk_teams", v)
 		"club_strengths":
