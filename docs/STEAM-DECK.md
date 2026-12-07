@@ -1,4 +1,4 @@
-# Playing Goal! v2 on the Steam Deck
+# Playing Goals! on the Steam Deck
 
 The Deck runs the Linux build. It needs your own Goal! files (WHDLoad .lha/.zip, ADF disk
 images or an .hdf), the same as on a PC.

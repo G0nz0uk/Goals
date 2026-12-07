@@ -1,6 +1,14 @@
-# Goal! v2: working rules
+# Goals! (working name Goal! v2): working rules
 
 - Owner: andre. Plain British English in docs and progress reports.
+- The port is called Goals!. "Goal!" means the original Amiga game (1993) only: "your Goal!
+  disks", "a port of Goal!". Public wording (README, release notes, menus) says it is a
+  fan-made, unofficial port written by Claude; andre takes no credit for it as its author.
+  It was made for andre's own use, but others are welcome to use it.
+- It is for Windows, Linux and the Steam Deck only: no exports for the Amiga game (such as
+  .tms files).
+- Keep the internal project name "Goal! v2" (game/project.godot config/name): the save folder
+  (app_userdata/Goal! v2) is named after it, and changing it loses players' data.
 - No original game data in this repo or in exports. Assets are decoded at runtime from the
   player's disks via `GameData`. Never copy files from `C:\goal!-port\game\assets\original`,
   `extracted/` or `source/` into this project.

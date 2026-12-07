@@ -1,7 +1,9 @@
 # Goals! 1.2.1
 
-A Godot port of Goal! (Amiga, 1993) with v2's own additions, now called Goals!. It needs your
-own Goal! disks (WHDLoad .lha/.zip, ADF images or an .hdf): nothing from the original game is
+A fan-made port of Goal! (Amiga, 1993) for Windows, Linux and the Steam Deck, written by
+Claude (Anthropic's AI) using Claude Code, with additions of its own. Unofficial: not made or
+endorsed by the original game's authors or publishers. Made for one person's own use, but
+anyone with their own Goal! disks is welcome to use it. It needs your own Goal! disks (WHDLoad .lha/.zip, ADF images or an .hdf): nothing from the original game is
 in these files.
 
 ## Downloads

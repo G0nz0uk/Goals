@@ -1,6 +1,6 @@
 # Git and GitHub guide
 
-The commands we use for Goal! v2, what they do, and when to use them. Claude adds to this as we
+The commands we use for Goals! (working name Goal! v2), what they do, and when to use them. Claude adds to this as we
 use new ones. Claude never pushes: it gives andre the commands, and andre runs them.
 
 - Repository: https://github.com/G0nz0uk/Goal-Port (remote name `origin`)
@@ -283,6 +283,26 @@ Releases, Goals! 1.2.1) and download `Goal-v2.x86_64`. If an older version is al
 file in place of the old one with the same name, make it executable again, and Steam starts the
 new one. Otherwise follow docs/STEAM-DECK.md.
 
+
+## Renaming the repository
+
+GitHub names can only have letters, numbers, `-`, `_` and `.`, so "Goals!" can't be one;
+"Goals" is the nearest. In a terminal in `C:\ports\goal-v2-port`:
+
+```
+gh repo rename Goals --repo G0nz0uk/Goal-Port
+git remote set-url origin https://github.com/G0nz0uk/Goals.git
+git remote -v
+```
+
+- `gh repo rename Goals --repo ...` renames the repository on GitHub. Its releases, tags and
+  history stay; the old address sends people to the new one.
+- `git remote set-url origin ...` points this folder's `origin` at the new address, so
+  `git push` goes straight there. (`gh repo rename` may already have done this; running it
+  again does no harm.)
+- `git remote -v` shows the address `origin` now uses: it should end in `Goals.git`.
+
+The display name in the game and the builds (Goals!) doesn't depend on the repository's name.
 
 ## Who can see the repository
 

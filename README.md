@@ -1,7 +1,11 @@
-# Goal! v2
+# Goals!
 
-An enhanced Godot 4.7 port of Goal! (Amiga, 1993). It builds on the faithful v1
-recreation in `C:\goal!-port`.
+A fan-made Godot 4.7 port of Goal! (Amiga, 1993), for Windows, Linux and the Steam Deck. It
+was written by Claude, Anthropic's AI, using Claude Code. It is unofficial: not made, endorsed
+or supported by the original game's authors or publishers. It was made for andre's own use,
+but anyone with their own copy of Goal! is welcome to use it. It builds on the faithful v1
+recreation in `C:\goal!-port` (the project's folders and builds still carry the working name
+"Goal v2").
 
 **No original game data is included.** When it first runs, the port asks for the
 player's own copy: ADF disk images, a WHDLoad install (folder, `.lha` or `.zip`), or an

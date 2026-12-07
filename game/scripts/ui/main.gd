@@ -283,7 +283,7 @@ func _title() -> Control:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	box.add_child(logo)
 	var sub := Label.new()
-	sub.text = "v2 — enhanced port (research build)"
+	sub.text = "A fan-made port of Goal! (Amiga, 1993), written by Claude"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	for item in [["Play match", func(): _show("teams")],
