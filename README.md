@@ -47,18 +47,37 @@ that it doesn't know the program: More info > Run anyway.
 
 **Steam Deck:**
 1. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
-2. In the browser, download `Goal-v2.x86_64` from the Releases page. Make a folder such as
-   `~/Games/Goal-v2/` and move it there. Copy your Goal! files to the Deck too (USB stick, SD
-   card or download), for example into Downloads.
-3. Right-click the file > Properties > Permissions > tick "Is executable".
-4. In Steam (still in Desktop Mode): Games > Add a Non-Steam Game > Browse > choose
-   `Goal-v2.x86_64`.
-5. Back in Game Mode, start it from your library. It runs full screen.
+2. Make a folder called `goals` in your home folder. In the browser, download
+   `Goal-v2.x86_64` from the Releases page and move it into `goals`. Copy your Goal! file
+   there too (USB stick, SD card or download), so the folder looks like this:
+
+   ```
+   (deck@steamdeck goals)$ ls
+   Goal_v1.01_1817.lha  Goal-v2.x86_64
+   ```
+
+3. Make the game executable. In a terminal (Konsole, from the application menu):
+
+   ```
+   cd ~/goals
+   chmod +x Goal-v2.x86_64
+   ```
+
+   `cd ~/goals` goes into the folder; `chmod +x` lets the file run as a program. (Or in the
+   file manager: right-click the file > Properties > Permissions > tick "Is executable".)
+4. Try it once from the terminal: `./Goal-v2.x86_64`. On the first screen press **Find my
+   Goal! files**; it finds the file in `goals`, checks the disks and goes to the menu. Then
+   close the game. (If anything goes wrong, the terminal shows the errors.)
+5. Add it to Steam (still in Desktop Mode): Games > Add a Non-Steam Game to My Library >
+   Browse > your home folder > `goals` > `Goal-v2.x86_64` (choose "All files" if it isn't
+   listed) > Add Selected Programs. You can rename it "Goals!" in its Properties.
+6. Back in Game Mode ("Return to Gaming Mode" on the desktop), start it from your library. It
+   runs full screen, and the import is kept, so it goes straight to the menu.
 
 More on the Deck, and a checklist for testing new versions: [docs/STEAM-DECK.md](docs/STEAM-DECK.md).
 
-**A new version:** download the new file and put it in place of the old one (on Linux and the
-Deck, make it executable again). Your saves and settings are kept. The game doesn't update
+**A new version:** download the new file and put it in place of the old one (on the Deck, in
+`goals`), then make it executable again (`chmod +x Goal-v2.x86_64`). Your saves and settings are kept. The game doesn't update
 itself yet.
 
 ## First run
