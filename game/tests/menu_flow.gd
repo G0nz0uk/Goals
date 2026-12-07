@@ -545,7 +545,7 @@ func _options() -> void:
 		"MODERN on the original OPTIONS brings the modern menus back")
 	Settings.set_value("display", "menu_style", "modern")
 	var extras := await _show("extras")
-	_check(extras.get("items") != null and extras.items.size() == 8, "the modern extras page")
+	_check(extras.get("items") != null and extras.items.size() == 9, "the modern extras page (with LAN friendly)")
 	extras.chosen.emit("replays")
 	await _frames(2)
 	_check(main._current == "replays", "extras: Replays opens")

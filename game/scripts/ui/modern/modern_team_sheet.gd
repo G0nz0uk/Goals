@@ -34,7 +34,7 @@ func _card(r: Rect2, side: int, u: float) -> void:
 	var tx := r.position.x + 20 * u + kit_size + 14 * u
 	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 20 * u, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 20 * u, 22 * u),
-		("HOME" if side == 0 else "AWAY") + "  ·  " + _tactics[side], 15 * u, ModernStyle.DIM, 0)
+		("HOME" if side == 0 else "AWAY") + "  ·  " + _tactics[side] + ("  ·  OVERALL %d" % PlayerRating.team_overall(t) if t else ""), 15 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(r.position.x + 20 * u, r.position.y + 86 * u, r.size.x - 40 * u, 1 * u), ModernStyle.CARD_EDGE)
 	if t == null:
 		return
@@ -46,5 +46,6 @@ func _card(r: Rect2, side: int, u: float) -> void:
 		if i % 2 == 0:
 			ModernStyle.box(self, row, ModernStyle.ROW, 6 * u)
 		ModernStyle.text(self, Rect2(row.position.x + 8 * u, y, 36 * u, row.size.y), str(xi[i].shirt), 19 * u, ModernStyle.ACCENT, 2)
-		ModernStyle.text(self, Rect2(row.position.x + 58 * u, y, row.size.x - 120 * u, row.size.y), xi[i].name.to_upper(), 19 * u, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(row.position.x + 58 * u, y, row.size.x - 160 * u, row.size.y), xi[i].name.to_upper(), 19 * u, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(row.end.x - 92 * u, y, 40 * u, row.size.y), str(PlayerRating.of(xi[i])), 17 * u, ModernStyle.ACCENT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(row.end.x - 44 * u, y, 36 * u, row.size.y), POSITIONS[clampi(xi[i].position, 0, 3)], 16 * u, ModernStyle.DIM, 1)

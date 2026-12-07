@@ -178,6 +178,10 @@ func _show(screen_name: String) -> void:
 			_screen = _match_screen()
 		"extras":
 			_screen = _title()
+		"lan":   # v2 LAN friendly (Lan)
+			var lan: Control = load("res://scripts/ui/lan_screen.gd").new()
+			lan.closed.connect(func(): _show("extras"))
+			_screen = lan
 		"import_data":
 			_screen = _import_data()
 		_:
@@ -189,7 +193,7 @@ func _show(screen_name: String) -> void:
 			screen_name = "title"
 	# v2's own pages share V2Theme: menus in the original font; data screens (team editor,
 	# asset browser, import) in the same colours with the clearer system font.
-	if screen_name in ["teams", "edit_teams", "options"] or (screen_name in ["extras", "replays"] and not _modern()):
+	if screen_name in ["teams", "edit_teams", "options", "lan"] or (screen_name in ["extras", "replays"] and not _modern()):
 		_screen.theme = GoalFont.menu_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	elif screen_name in ["browser", "import"] or screen_name.begins_with("edit:"):
@@ -197,7 +201,7 @@ func _show(screen_name: String) -> void:
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Menu size (Options > Display) applies to v2's pages only; the original's screens fill
 	# the window at their own scale.
-	var v2_page := screen_name in ["teams", "edit_teams", "options", "browser", "import"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
+	var v2_page := screen_name in ["teams", "edit_teams", "options", "browser", "import", "lan"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
 	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
 	add_child(_screen)
 	_animate(_screen)
@@ -239,6 +243,7 @@ func _title() -> Control:
 		m.items = [
 			{"id": "teams", "text": "Play match", "detail": "Two teams side by side with their kits, the pitch and the length", "primary": true},
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
+			{"id": "lan", "text": "LAN friendly", "detail": "Play someone on another computer on the same network"},
 			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
 			{"id": "import_data", "text": "Import data", "detail": "The 2026/27 pack, the squads, your player file, and the teams as a CSV"},
 			{"id": "browser", "text": "Asset browser", "detail": "Look through the pictures, sounds and data on your Goal! disks"},
@@ -283,6 +288,7 @@ func _title() -> Control:
 	box.add_child(sub)
 	for item in [["Play match", func(): _show("teams")],
 			["Replays", func(): _show("replays")],
+			["LAN friendly", func(): _show("lan")],
 			["Options", func(): _show("options")],
 			["Import data", func(): _data_return = "extras"; _show("import_data")],
 			["Asset browser", func(): _show("browser")],

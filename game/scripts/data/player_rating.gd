@@ -46,6 +46,19 @@ static func overall(skills, position: int, _price := -1, _name := "") -> int:
 	return clampi(roundi(exact(skills, position)), 1, 99)
 
 
+## v2 (andre, 7 Dec): a team's overall, the average of its starting eleven's (shirts 1-11).
+static func team_overall(t: TeamFile.Team) -> int:
+	if t == null:
+		return 0
+	var xi := t.lineup()
+	if xi.is_empty():
+		return 0
+	var total := 0
+	for p in xi:
+		total += of(p)
+	return roundi(float(total) / xi.size())
+
+
 static func of(p: TeamFile.Player) -> int:
 	if p.overall > 0:
 		return clampi(p.overall, 1, 99)

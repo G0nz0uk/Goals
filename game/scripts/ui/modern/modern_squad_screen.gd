@@ -205,6 +205,7 @@ func _draw_pick_modern() -> void:
 	for col in 2:
 		var x := area.position.x + 12 * u + col * (cw + 16 * u)
 		ModernStyle.text(self, Rect2(x + 12 * u, area.position.y + 10 * u, cw - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
+		ModernStyle.text(self, Rect2(x + cw - 220 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Ovr", 15 * u, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(x + cw - 150 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(x + cw - 80 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Shirt", 15 * u, ModernStyle.DIM, 1)
 	for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
@@ -221,7 +222,8 @@ func _draw_pick_modern() -> void:
 		elif i % 2 == 0:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
 		var px := r.size.y * 0.6
-		ModernStyle.text(self, Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 180 * u, r.size.y), p.name.to_upper(), px, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p.name.to_upper(), px, ModernStyle.TEXT, 0)
+		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(p.shirt) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
 	var c: Rect2 = _rects.chosen

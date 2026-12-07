@@ -105,7 +105,7 @@ func _ready() -> void:
 		maxi(0, bars.find(snappedf(float(Settings.get_value("match", "bar_alpha")), 0.01))),
 		func(i): Settings.set_value("match", "bar_alpha", bars[i]))
 	var radar_sizes := [1.0, 1.5, 2.0, 2.5]
-	_choice(screen, "Radar size (in a match: R, pad Start or right-stick click)", PackedStringArray(["1x (original)", "1.5x", "2x", "2.5x"]),
+	_choice(screen, "Radar size (in a match: R or right-stick click)", PackedStringArray(["1x (original)", "1.5x", "2x", "2.5x"]),
 		maxi(0, radar_sizes.find(float(Settings.get_value("match", "radar_size")))),
 		func(i): Settings.set_value("match", "radar_size", radar_sizes[i]))
 	var alphas := [1.0, 0.8, 0.6, 0.4]

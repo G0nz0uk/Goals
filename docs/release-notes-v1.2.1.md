@@ -1,4 +1,4 @@
-# Goals! 1.2.0
+# Goals! 1.2.1
 
 A Godot port of Goal! (Amiga, 1993) with v2's own additions, now called Goals!. It needs your
 own Goal! disks (WHDLoad .lha/.zip, ADF images or an .hdf): nothing from the original game is
@@ -25,13 +25,23 @@ in these files.
 - **Fouls:** both computer sides slide tackle and foul each other, with injuries.
 - **Tiring:** players tire by their fitness and get some of it back at half time. Marks show
   an injured player (red cross) and a tired one (bar).
-- **Substitutions:** d-pad left at any stoppage (throw-in, corner, free kick, goal kick,
-  kick-off), or during a replay to bring one on afterwards. L3 or U as before.
+- **Substitutions:** Start (or L3) at any stoppage (throw-in, corner, free kick, goal kick,
+  kick-off) opens the panel; in play or during a replay it books one for the next stoppage. B or
+  Start closes the panel. The radar size is now on R3.
 - **Two players on one computer:** set the away side to PLAYER 2 in Single Match. Player 2 runs,
-  passes, shoots and slide tackles; the away keeper and set pieces are still the computer's.
+  passes, shoots and slide tackles, takes the away side's kick-offs, corners, throw-ins, direct
+  free kicks and penalties, and saves player 1's penalties.
+- **LAN friendly** (Extras): two computers on the same network, such as a PC and the Steam
+  Deck. The host plays the home side with its Single Match teams and its screen shows its
+  address; the other computer types it and plays the away side. Both need this version.
 - **League, cup and career matches:** the referee, pitch and wind are set by the competition.
   Options turns choosing them back on.
-- **Flags:** every player's country, with a flag, in Pick/View Teams and on his statistics page.
+- **Flags:** every player's country, with a flag, in Pick/View Teams, the team editor and on
+  his statistics page.
+- **Overall ratings** on Pick Players and on the team sheet before kick-off, with each team's
+  overall (its starting eleven's average).
+- **Team editor:** fits the window again (shorter headings), and Export CSV saves the team for a
+  spreadsheet. The Amiga .tms export is gone.
 - **The look of matches:** keeper shadows, keepers tipping shots round the post at a sensible
   speed, corner flags, dugouts, shouting fans, varied referees, celebrations towards the fans,
   a shaded net, added time, players walking to their places at corners.
@@ -40,7 +50,9 @@ in these files.
 
 ## Known limits
 
-- Player 2 doesn't yet take the away keeper or set pieces; no LAN play yet.
+- LAN: no substitutions yet; the away player sees the pitch from the home end; tested on one
+  computer only so far. Windows may ask to let Goals! through the firewall.
+- Player 2's goal kicks and indirect free kicks are still taken by the computer.
 - The match balance figures are v2's own, picked from computer v computer test matches.
 
 These builds include the 2026/27 data packs for the owner's own testing: keep the release

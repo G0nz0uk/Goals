@@ -3114,6 +3114,37 @@ Not done from the list, needing andre:
   Options > "Keepers sometimes tip hard, wide shots round the post for a corner". A third of
   hard, wide diving catches become a tip for a corner.
 
+## 7 December (evening, after 1.2.0): LAN friendly, player 2's set pieces, editor, ratings
+
+1.2.0 was committed (10a9950) but not released; all this is in 1.2.1, the release for the
+Steam Deck (docs/release-notes-v1.2.1.md). Also in 1.2.1:
+- **LAN friendly** (Extras > LAN friendly; Lan, scripts/net/lan.gd; lan_screen.gd). Two
+  computers on one network. The host plays the home side (player 1) with its Single Match
+  teams; the other computer plays the away side (player 2). Lockstep: both run the same match
+  and swap each update's stick and fire 4 updates ahead (Lan.DELAY); an update runs when both
+  have arrived. The host sends the set-up first: both teams as .tms data, its match settings
+  (not the view ones, Lan.LOCAL_KEYS; the joiner's own come back after the match), pitch, wind,
+  referee, toss, speeds, length. Half time: the second half starts when both have pressed
+  CONTINUE. Every 50 updates each sends a fingerprint; "OUT OF STEP WITH THE OTHER COMPUTER" if
+  they differ. ENet, UDP port 24680. Both need the same version.
+  - Tested with two copies on this computer (--screen=lan --lan-auto=host /
+    --lan-auto=join:127.0.0.1 --smoke=N): 9773 updates, 196 fingerprints, all the same.
+  - Not yet: substitutions over LAN (the panel says so), the away player seeing the match from
+    his end, a real network (firewalls may ask to let Goals! through), the Amiga-style screens.
+- **Player 2's set pieces:** MatchFlow.player2/input2_*: player 2 takes the away side's
+  kick-offs, corners, throw-ins, direct free kicks and penalties, and faces player 1's
+  penalties in goal. Goal kicks and indirect free kicks stay the computer's (player 1's are
+  automatic too). Keepers: player 1 doesn't steer his own keeper either, so nothing to add.
+- **Team editor** (andre): each player's flag beside his name (country as the tooltip); shorter
+  headings (Stam, Resil, Aggr ...; the full name while changing a value) so it fits the window
+  again; Export CSV (this team, TeamCsv.export_team) beside Export .tms (the original game's
+  file, for the Amiga game).
+- **Overall ratings** (andre): on Pick Players (Ovr column) and on the team sheet before
+  kick-off, with each team's overall (PlayerRating.team_overall: the starting eleven's average).
+- **Substitutions moved to Start** (see below).
+- **Team editor's Export .tms removed** (andre: no Amiga files needed, this is a PC, Linux and
+  Steam Deck port). Export CSV stays; the game still reads .tms files from the disks.
+
 ## 7 December (later): match tuning, own goals, cards, competitions, subs on the d-pad
 
 andre's answers and notes after the computer v computer report:
@@ -3147,10 +3178,11 @@ andre's answers and notes after the computer v computer report:
   option "Choose the referee, pitch and wind in league, cup and career matches" is off
   (default). Shown, not changeable; the Options referee, pitch and wind settings and the career
   pitches still apply. Quitting the match screen now clears cup_match and intl_match.
-- **Substitutions on the d-pad** (andre): d-pad left (player 1's pad) opens the substitution
-  panel at any stoppage (throw-in, corner, free kick, goal kick, kick-off), and books one during
-  a replay ("SUBSTITUTION AFTER THE REPLAY"; it opens when play is back). L3 and U still work.
-  At those stoppages the d-pad's left no longer aims; the stick does.
+- **Substitutions on the pad** (andre): first d-pad left at stoppages (in 1.2.0). andre found
+  it took over passing left at the kick-off and opened the panel ("could not get off it"), so
+  after 1.2.0 it is Start (or L3, or U): at a stoppage the panel opens; in play or during a
+  replay one is booked ("SUBSTITUTION AFTER THE REPLAY"). B, Start or U closes the panel. The
+  radar size moved from Start to R3 only.
 - Tests: own-goal credit, the fewer-cards draw and the keeper's reach (run_tests, 1010 checks).
 
 ## 7 December (night): computer v computer testing, flags, fouls, player 2 slides
@@ -3182,9 +3214,8 @@ andre's answers and notes after the computer v computer report:
   computer's slide code (contact, fouls). CVC probe: a check.
 
 Next:
-- Flags in the team editor and the Amiga-style screens (left out: the original's look).
-- Player 2: the away keeper and set pieces.
-- LAN friendly.
+- andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
+- Flags on the Amiga-style screens (left out: the original's look).
 
 ## 7 December (late): two players, winter wind, keeper shadows, andre's match notes
 

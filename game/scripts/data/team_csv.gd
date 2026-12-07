@@ -48,6 +48,20 @@ static func export_all(files: Array, path := PATH) -> Dictionary:
 	return {"ok": true, "path": ProjectSettings.globalize_path(path), "teams": teams, "players": players}
 
 
+## One team (the team editor's Export CSV, andre 7 Dec), in export_all's columns, for a
+## spreadsheet. {ok, path, players, error}.
+static func export_team(list: String, file: String, key: String, t: TeamFile.Team, path: String) -> Dictionary:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "error": "can't write %s" % ProjectSettings.globalize_path(path)}
+	f.store_csv_line(PackedStringArray(HEADER))
+	for k in t.players.size():
+		f.store_csv_line(PackedStringArray(_row(list, file, key, t, k)))
+	f.close()
+	return {"ok": true, "path": ProjectSettings.globalize_path(path), "players": t.players.size()}
+
+
 static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: int) -> Array:
 	var p := t.players[k]
 	var row := [list, file, key, t.name, t.manager, TeamFile.TACTICS[clampi(t.default_tactic, 0, TeamFile.TACTICS.size() - 1)]]

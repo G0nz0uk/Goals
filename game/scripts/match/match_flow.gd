@@ -269,6 +269,26 @@ var possession := [0, 0]         # ticks of play with each side on the ball (mat
 ## update; used where the flow itself takes input (the corner aim).
 var input_direction := -1
 var input_fire := false
+## v2 two players (7 Dec): the away side is player 2's (player2), with player 2's stick and fire.
+## Player 2 takes the away side's kick-offs, corners, throw-ins, direct free kicks and penalties,
+## and faces player 1's penalties in goal; goal kicks and indirect free kicks stay the computer's.
+var player2 := false
+var input2_direction := -1
+var input2_fire := false
+
+
+## Whether a person takes this side's set pieces.
+func human_side(team: int) -> bool:
+	return not scripted and (team == 0 or (team == 1 and player2))
+
+
+func _dir_of(team: int) -> int:
+	return input2_direction if team == 1 else input_direction
+
+
+func _fire_of(team: int) -> bool:
+	return input2_fire if team == 1 else input_fire
+
 ## Scripted runs (tests): the computer takes the human side's corners too.
 var scripted := false
 var _corner := {}
@@ -1531,7 +1551,7 @@ func _kick_off(model: GoalSimulation) -> void:
 	model.last_touch_side = 1 if kicking_team == 0 else 0
 	_ko_actor = OriginalKickoffActor.new()
 	_ko_actor.side = 1 if kicking_team == 0 else 0   # table side: 1 attacks up the screen (home)
-	_ko_actor.controlled = kicking_team == 0 and not scripted
+	_ko_actor.controlled = human_side(kicking_team)
 	_ko_actor.desired_direction = _kicker.direction if _kicker else 0
 	_ko_index = (model.players.find(_kicker) if kicking_team == 0 else model.opponents.actors.map(func(a): return a.movement).find(_kicker))
 	_ko_held = 20000
@@ -1550,15 +1570,17 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 	if _ko_actor == null or _kicker == null:
 		state = State.PLAY
 		return
-	if input_fire:
+	var k_fire := _fire_of(kicking_team)
+	var k_dir := _dir_of(kicking_team)
+	if k_fire:
 		_ko_held = 0 if not _ko_was_fire else mini(_ko_held + 1, 20000)
-	_ko_was_fire = input_fire
+	_ko_was_fire = k_fire
 	var to_ball := Vector2i(model.ball_motion.position_fixed.x >> 16, model.ball_motion.position_fixed.y >> 16) - Vector2i(_kicker.fixed_position.x >> 16, _kicker.fixed_position.y >> 16)
-	var aim := input_direction
-	var fire := input_fire
+	var aim := k_dir
+	var fire := k_fire
 	if kickoff_aim_held:
-		if input_direction >= 0:
-			_ko_aim = input_direction
+		if k_dir >= 0:
+			_ko_aim = k_dir
 		aim = _ko_aim
 		_ko_aiming = _ko_aiming + 1 if _ko_actor.mode == "aim" else 0
 		fire = fire and _ko_aiming > 0
@@ -1708,7 +1730,7 @@ func _start_corner(model: GoalSimulation) -> void:
 		model.controlled_index = idx
 		model.movement = taker
 	_corner = {"team": team, "spot": spot, "taker": taker, "index": idx, "timer": CORNER_SETUP,
-		"human": team == 0 and not scripted, "held": 20000}
+		"human": human_side(team), "held": 20000}
 	if corner_runup:
 		var actor := CornerActor.new()
 		actor.controlled = true       # stop at the kick: v2 aims or plans it (_corner_tick)
@@ -1769,10 +1791,11 @@ func _corner_tick(model: GoalSimulation) -> void:
 			return
 	if _corner.human:
 		# Fire duration for the modal accept: a short press and release takes the kick.
-		if input_fire:
+		var c_fire := _fire_of(int(_corner.team))
+		if c_fire:
 			_corner.held = 1 if int(_corner.held) >= 20000 or not _corner.get("was_fire", false) else int(_corner.held) + 1
-		_aim.step(input_direction, input_fire, int(_corner.held))
-		_corner.was_fire = input_fire
+		_aim.step(_dir_of(int(_corner.team)), c_fire, int(_corner.held))
+		_corner.was_fire = c_fire
 		if _aim.complete:
 			_corner_kick(model, _aim.selection())
 	else:
@@ -1971,7 +1994,7 @@ func _start_throw_in(model: GoalSimulation) -> void:
 	thrower.phase = 0
 	var actor := Thrower.new()
 	actor.exit_position = exit
-	actor.controlled = team == 0 and not scripted
+	actor.controlled = human_side(team)
 	actor.desired_direction = thrower.direction
 	if team == 0:
 		model.controlled_index = thrower_index
@@ -1992,10 +2015,11 @@ func _throw_in_tick(model: GoalSimulation) -> void:
 		if _set_piece.aim == null:
 			_set_piece.aim = ModalAim.new()
 			_set_piece.aim.begin(actor.modal_parameters)
-		if input_fire:
+		var t_fire := _fire_of(team)
+		if t_fire:
 			_set_piece.held = 1 if int(_set_piece.held) >= 20000 or not _set_piece.was_fire else int(_set_piece.held) + 1
-		_set_piece.was_fire = input_fire
-		_set_piece.aim.step(input_direction, input_fire, int(_set_piece.held))
+		_set_piece.was_fire = t_fire
+		_set_piece.aim.step(_dir_of(team), t_fire, int(_set_piece.held))
 		if not _set_piece.aim.complete:
 			return
 		var selection: Vector3i = _set_piece.aim.selection()
@@ -2115,7 +2139,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	var side := _pitch_side(team)
 	var goal_y := _goal_y(team)
 	var direct := SetPieces.direct_free_kick(foul, goal_y)
-	var human := team == 0 and not scripted
+	var human := human_side(team) and (direct or team == 0)   # player 2's indirect free kicks: the computer's pass
 	if not direct and human:
 		_do_restart(model)
 		return
@@ -2237,10 +2261,11 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		if sp.aim == null:
 			sp.aim = ModalAim.new()
 			sp.aim.begin(DirectShot.aim_parameters(_pitch_side(team)))
-		if input_fire:
+		var f_fire := _fire_of(team)
+		if f_fire:
 			sp.held = 1 if int(sp.held) >= 20000 or not sp.was_fire else int(sp.held) + 1
-		sp.was_fire = input_fire
-		sp.aim.step(input_direction, input_fire, int(sp.held))
+		sp.was_fire = f_fire
+		sp.aim.step(_dir_of(team), f_fire, int(sp.held))
 		if not sp.aim.complete:
 			return
 		var selection: Vector3i = sp.aim.selection()
@@ -2381,7 +2406,7 @@ func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 		model.movement = taker
 	var actor := PenaltyActor.new()
 	actor.side = side
-	actor.controlled = team == 0 and not scripted
+	actor.controlled = human_side(team)
 	actor.prepare(taker)
 	actor.mode = "ready"   # placed: the $1d7fa walk to the mark is done
 	_set_piece = {"kind": "penalty", "team": team, "index": idx, "movement": taker, "actor": actor,
@@ -2404,9 +2429,10 @@ func _penalty_tick(model: GoalSimulation) -> void:
 			actor.begin_take()
 			message = ""
 		return
-	sp.held = int(sp.held) + 1 if input_fire else (int(sp.held) if actor.mode == "release" else 0)
+	var p_fire := _fire_of(team)
+	sp.held = int(sp.held) + 1 if p_fire else (int(sp.held) if actor.mode == "release" else 0)
 	var d := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16) - Vector2i(model.ball_motion.position_fixed.x >> 16, model.ball_motion.position_fixed.y >> 16)
-	actor.tick_action(model.ball_motion, m, model.aftertouch, model.shooting, input_fire, int(sp.held), input_direction, d.length_squared())
+	actor.tick_action(model.ball_motion, m, model.aftertouch, model.shooting, p_fire, int(sp.held), _dir_of(team), d.length_squared())
 	actor.animate(m)
 	if actor.struck:
 		if team == 0:
@@ -2420,8 +2446,12 @@ func _penalty_tick(model: GoalSimulation) -> void:
 		_end_set_piece(model, team)
 		if team == 1 and not scripted:
 			# The human faces the kick: the original hands his keeper the $19202 choice.
-			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.v2_keeper}
+			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.v2_keeper, "team": 0}
 			model.v2_keeper.mode = PENALTY_WAIT
+		elif team == 0 and human_side(1):
+			# Player 2 faces player 1's penalty in the away goal.
+			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.opposing_keeper, "team": 1}
+			model.opposing_keeper.mode = PENALTY_WAIT
 	elif int(sp.ticks) > SET_PIECE_LIMIT:
 		_set_piece = {}
 		_do_restart(model)
@@ -2440,7 +2470,8 @@ func _penalty_keeper_tick(model: GoalSimulation) -> void:
 			keeper.mode = "normal_entry"
 		_penalty_keeper = {}
 		return
-	choice.step(keeper.side, true, input_direction, input_fire, 0, 0)
+	var k_team := int(_penalty_keeper.get("team", 0))
+	choice.step(keeper.side, true, _dir_of(k_team), _fire_of(k_team), 0, 0)
 	if choice.mode != "selected":
 		return
 	# As OriginalKeeperActor._start_save sets up a save.

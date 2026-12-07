@@ -1,7 +1,7 @@
 extends Control
 ## Edits one team: names, kits, default tactic and the squad. Saves only the changes to
-## user://packs/edits.json (see Teams); "Export .tms" writes the whole file in the original
-## format for use with the Amiga game.
+## user://packs/edits.json (see Teams); "Export CSV" writes the team for a spreadsheet. (An
+## "Export .tms" for the Amiga game was taken out, 7 Dec: andre, this is a PC/Linux/Deck port.)
 
 signal closed
 
@@ -123,7 +123,7 @@ func _ready() -> void:
 	_set_view(_view)
 	_button(buttons, "Save", _save)
 	_button(buttons, "Revert to original", _revert)
-	_button(buttons, "Export .tms", _export)
+	_button(buttons, "Export CSV", _export_csv)
 	_button(buttons, "Close", func(): closed.emit())
 	_changed()
 	_grid_start.call_deferred()
@@ -140,7 +140,7 @@ var _adjusting := false
 func _grid_start() -> void:
 	var first := _grid.get_root().get_first_child() if _grid.get_root() else null
 	if first:
-		_grid.set_selected(first, 1)
+		_grid.set_selected(first, maxi(_tc(1), 0))   # the Pos column (the flag beside the name is read-only)
 	_grid.grab_focus()
 
 
@@ -188,7 +188,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _adjust_text(tc: int) -> String:
-	return "Changing %s: left/right 1, up/down 10; A or B when done." % _grid.get_column_title(tc).to_upper()
+	var title: String = _full_titles[_cols[tc]] if tc >= 0 and tc < _cols.size() else _grid.get_column_title(tc)
+	return "Changing %s: left/right 1, up/down 10; A or B when done." % title.to_upper()
 
 
 func _adjust_end() -> void:
@@ -225,6 +226,10 @@ const LOOK_COLUMNS := [
 ]
 const LOOK_FIRST := 4 + 8
 const FIGURES := LOOK_FIRST + 4
+const SHORT_TITLES := {"Stamina": "Stam", "Resilience": "Resil", "Aggression": "Aggr", "Passing": "Pass",
+	"Shooting": "Shoot", "Tackling": "Tackle", "Keeping": "Keep", "Overall": "Ovr"}
+var _full_titles: Array = []
+const COUNTRY := FIGURES + 3   # v2 (andre, 7 Dec: flags in the team editor): the flag, read-only (the country's name as its tooltip)
 
 
 ## Shows the SKILLS or LOOKS columns.
@@ -235,15 +240,18 @@ func _set_view(view: String) -> void:
 		titles.append(s.label)
 	for c in LOOK_COLUMNS:
 		titles.append(c[1])
-	titles += ["Overall", "Value", "Wage a week"]   # v2 (PlayerRating, C26Market), for reading
+	titles += ["Overall", "Value", "Wage/wk", ""]   # v2 (PlayerRating, C26Market; Nations' flag), for reading
 	if view == "skills":
-		_cols = range(0, LOOK_FIRST) + [FIGURES, FIGURES + 1, FIGURES + 2]
+		_cols = [0, COUNTRY] + range(1, LOOK_FIRST) + [FIGURES, FIGURES + 1, FIGURES + 2]
 	else:
-		_cols = [0, 1, 2] + range(LOOK_FIRST, FIGURES) + [FIGURES]
+		_cols = [0, COUNTRY, 1, 2] + range(LOOK_FIRST, FIGURES) + [FIGURES]
 	_grid.columns = _cols.size()
+	_full_titles = titles
 	for c in _cols.size():
 		var logical: int = _cols[c]
-		_grid.set_column_title(c, titles[logical])
+		# Short headings so the table fits the window with the flags (andre, 7 Dec: couldn't see the
+		# columns on the right); the full name shows while changing a value (_adjust_text).
+		_grid.set_column_title(c, SHORT_TITLES.get(titles[logical], titles[logical]))
 		_grid.set_column_expand(c, c == 0)
 		_grid.set_column_clip_content(c, false)
 		var width := 64
@@ -255,6 +263,8 @@ func _set_view(view: String) -> void:
 			width = 130
 		elif logical == FIGURES + 1:
 			width = 84   # the value: "£106.7M" (7 Dec: cut short at 64)
+		elif logical == COUNTRY:
+			width = 34
 		_grid.set_column_custom_minimum_width(c, width)
 	if _view_button:
 		_view_button.text = "Show looks" if view == "skills" else "Show skills"
@@ -305,6 +315,18 @@ func _figures(it: TreeItem, p: TeamFile.Player) -> void:
 		if c >= 0:
 			it.set_text(c, texts[k])
 			it.set_editable(c, k == 1)
+	var cc := _tc(COUNTRY)
+	var nation := Nations.name_of(p)
+	if cc >= 0 and nation != "":
+		it.set_cell_mode(cc, TreeItem.CELL_MODE_CUSTOM)
+		it.set_selectable(cc, false)
+		it.set_tooltip_text(cc, Nations.nice(nation))
+		it.set_custom_draw_callback(cc, _draw_country.bind(nation))
+
+
+func _draw_country(_item: TreeItem, rect: Rect2, nation: String) -> void:
+	var h := minf(rect.size.y - 8.0, 16.0)
+	Nations.draw_flag(_grid, Rect2(rect.get_center().x - h * 0.75, rect.get_center().y - h / 2.0, h * 1.5, h), nation)
 
 
 ## Selecting a player's value says where it comes from (C26Market.value_why).
@@ -390,7 +412,7 @@ func _changed() -> void:
 	var warnings := Teams.validate(_team)
 	var changes := Teams.diff(_orig, _team)
 	_status.text = ("%d changed field groups. " % changes.size() if not changes.is_empty() else "Unchanged from the original. ") \
-		+ (" ".join(warnings) if not warnings.is_empty() else "Squad is valid for the original game.")
+		+ (" ".join(warnings) if not warnings.is_empty() else "Squad is valid.")
 
 
 func _save() -> void:
@@ -411,14 +433,12 @@ func _revert() -> void:
 	_changed()
 
 
-## Whole team file in the original format, edits included, for the Amiga game.
-func _export() -> void:
-	var teams := Teams.load_file(file_name)
-	teams[_index] = _team
-	var out := Teams.DIR.path_join("export")
-	DirAccess.make_dir_recursive_absolute(out)
-	var path := out.path_join(file_name)
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_buffer(TeamFile.encode(teams))
-	f.close()
-	_status.text = "Exported %s (original format). " % ProjectSettings.globalize_path(path) + _status.text
+## This team as a CSV (TeamCsv.export_team), for a spreadsheet.
+func _export_csv() -> void:
+	var list := file_name
+	for entry in Teams.match_files():
+		if String(entry[0]) == file_name:
+			list = String(entry[1])
+	var path := Teams.DIR.path_join("export").path_join("%s.csv" % _team.name.to_lower().replace(" ", "_").replace("/", "_").replace(".", ""))
+	var r := TeamCsv.export_team(list, file_name, original_name, _team, path)
+	_status.text = ("Exported %s (CSV, for a spreadsheet; to edit teams in a spreadsheet and read them back, use Import data's teams CSV). " % r.path) if r.ok else String(r.error) + ". "

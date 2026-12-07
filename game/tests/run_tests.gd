@@ -309,6 +309,25 @@ func _init() -> void:
 		ko_sf.after_tick(ko_sm)
 		ko_slid = ko_slid or ko_sm.v2_slide.active()
 	_check(ko_pressed >= 0 and ko_sf.state == MatchFlow.State.PLAY and not ko_slid, "the kick-off's press takes the kick-off and no slide follows")
+	# Player 2's set pieces (two players, 7 Dec): his side's kick-off waits for his fire.
+	var p2_res := []
+	for p2_press in [false, true]:
+		var p2m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		p2m.v2_home_keeper = true
+		var p2f := MatchFlow.new(OriginalAssets.match_length())
+		p2f.player2 = true
+		p2f.start(p2m, 0)
+		var p2_at := -1
+		for t in 400:
+			p2f.input2_fire = p2_press and p2f.state == MatchFlow.State.KICK_OFF and t > 120 and t < 124
+			if p2f.before_tick(p2m):
+				p2m.tick(Vector2.ZERO, false)
+			p2f.after_tick(p2m)
+			if p2_at < 0 and p2f.state == MatchFlow.State.PLAY:
+				p2_at = t
+		p2_res.append([p2f.kicking_team, p2f.human_side(1), p2_at])
+	_check(p2_res[0][0] == 1 and p2_res[0][1] and p2_res[0][2] < 0 and p2_res[1][2] > 120,
+		"player 2 takes his side's kick-off: no fire, still waiting %s; fire, kicked off %s" % [p2_res[0], p2_res[1]])
 	# Own goals (owner, 7 Dec): a goal off a defender soon after the attacker's touch is the attacker's.
 	var og := MatchFlow.new(0)
 	og.touch_trail = [[1, 7, 100, 180, "kick"], [0, 4, 181, 185, "contact"]]

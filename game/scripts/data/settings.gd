@@ -102,6 +102,7 @@ const DEFAULTS := {
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},
 	"sound": {"volume": 0.8},
+	"net": {"lan_address": ""},   # v2 LAN friendly: the last host address typed
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
 	"keys": {"up": [], "down": [], "left": [], "right": [], "fire": []},
 }

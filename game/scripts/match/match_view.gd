@@ -168,6 +168,9 @@ func _v2_sounds(advanced: bool) -> void:
 
 ## Tests: --log-sounds prints how often each sound was started when the match view closes.
 func _exit_tree() -> void:
+	if Lan.active():   # LAN friendly over (full time, Escape or the other player gone)
+		Lan.close()
+		Lan.restore_settings()
 	if "--log-sounds" in OS.get_cmdline_user_args():
 		var keys := SoundBank.played.keys()
 		keys.sort()
@@ -409,6 +412,9 @@ func _ready() -> void:
 		flow.names = ["COMPUTER 1", "COMPUTER 2"]  # v2 words for a computer v computer match
 	if controls2 != null:
 		flow.names = ["COMPUTER" if OriginalAssets.home_computer else "PLAYER 1", "PLAYER 2"]   # two players (7 Dec)
+	if Lan.active():
+		flow.names = ["PLAYER 1", "PLAYER 2"]   # LAN friendly: the host is player 1, the other computer player 2
+		flow.player2 = true
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -481,7 +487,12 @@ func _open_break_screen() -> void:
 		if full:
 			_leave(_record_result())
 		else:
-			flow.resume_after_screen()
+			if Lan.active():
+				_lan_ready = true   # the second half starts when both have pressed CONTINUE (_lan_step)
+				_toast = "WAITING FOR THE OTHER PLAYER"
+				_toast_time = 3.0
+			else:
+				flow.resume_after_screen()
 			_break_layer.queue_free()
 			_break_layer = null
 			_colours_cache = []
@@ -632,7 +643,7 @@ func _physics_process(_delta: float) -> void:
 		_rain_sound.pause(replaying or _sheet_layer != null)
 	if replaying or _sheet_layer != null:
 		return
-	if _break_layer == null and flow.screen_due():
+	if _break_layer == null and flow.screen_due() and not _lan_ready:
 		_open_break_screen()
 	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args()
 	if (flow.half % 2 == 0) != _ends_swapped and flow.swap_ends:
@@ -643,7 +654,17 @@ func _physics_process(_delta: float) -> void:
 		return
 	var direction := Vector2.ZERO
 	var fire := false
-	if smoke_frames > 0:
+	if smoke_frames > 0 and Lan.active():
+		# LAN tests: each side's own made-up stick, changing every half second, and taps of fire.
+		var r := hash([model.frame / 25, Lan.role])
+		var k := posmod(r, 9)
+		direction = Vector2.ZERO if k == 8 else Vector2(roundf(sin(k * PI / 4.0)), roundf(-cos(k * PI / 4.0)))
+		fire = posmod(r >> 4, 7) == 0 and model.frame % 25 < 3
+		if flow.state == MatchFlow.State.KICK_OFF and flow.kicking_team == 0 and Lan.role == "host":
+			var ko_to := model.ball - model.movement.position_pixels()
+			direction = Vector2(signf(roundf(ko_to.x / 4.0)), signf(roundf(ko_to.y / 4.0)))
+			fire = Engine.get_physics_frames() % 40 < 3
+	elif smoke_frames > 0:
 		direction = Vector2.RIGHT if model.frame < 80 else Vector2.DOWN
 		fire = model.frame < 30
 		if flow.state == MatchFlow.State.KICK_OFF and flow.kicking_team == 0:
@@ -757,7 +778,25 @@ func _physics_process(_delta: float) -> void:
 		var a := float(_chip_dir if _chip_step == 2 else (_chip_dir + 4) & 7) * PI / 4.0
 		direction = Vector2(roundf(sin(a)), roundf(-cos(a)))
 		fire = false
-	model.player2 = _player2_input()
+	if Lan.active():
+		var lan := _lan_step(direction, fire)
+		if lan.is_empty():
+			return   # waiting for the other computer's input
+		var p1: Array = lan.p1
+		var p2: Array = lan.p2
+		direction = Vector2.ZERO if int(p1[0]) < 0 else Vector2(roundf(sin(int(p1[0]) * PI / 4.0)), roundf(-cos(int(p1[0]) * PI / 4.0)))
+		fire = bool(p1[1])
+		model.player2 = {"dir": int(p2[0]), "fire": bool(p2[1])} if flow.controls_active() else {}
+		flow.player2 = true
+		flow.input2_direction = int(p2[0])
+		flow.input2_fire = bool(p2[1])
+	else:
+		model.player2 = _player2_input()
+		# Player 2's set pieces (MatchFlow.human_side): the stick and fire whatever the state.
+		flow.player2 = controls2 != null
+		var p2_raw := _player2_stick()
+		flow.input2_direction = int(p2_raw.get("dir", -1))
+		flow.input2_fire = bool(p2_raw.get("fire", false))
 	flow.input_direction = -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
 	flow.input_fire = fire
 	var advance := flow.before_tick(model)
@@ -833,6 +872,8 @@ func _physics_process(_delta: float) -> void:
 			rows.append("%d,%d" % [q.x, q.y])
 		print("opp t=%d state=%d ball=%s %s" % [model.frame, flow.state, model.ball.round(), " ".join(rows)])
 	if smoke_frames > 0 and (model.frame >= smoke_frames or flow.finished):
+		if Lan.active():   # tests: both computers print the same line if they stayed in step
+			print("LAN END %s update %d frame %d score %s ball %s out_of_step %s checks %d" % [Lan.role, _lan_n, model.frame, flow.score, model.ball_motion.position_fixed, lan_out_of_step, lan_checked])
 		if motion_log_path != "":
 			var f := FileAccess.open(motion_log_path, FileAccess.WRITE)
 			f.store_string(JSON.stringify(motion_log))
@@ -1352,14 +1393,15 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_LEFT_SHOULDER: key = KEY_3 if replaying else KEY_NONE  # zoom: see _pad_zoom()
 			JOY_BUTTON_RIGHT_SHOULDER: key = KEY_1 if replaying else KEY_NONE
 			JOY_BUTTON_BACK: key = KEY_ESCAPE
-			JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_START: key = KEY_R  # radar size (Start: owner found R3 hard to find)
-			JOY_BUTTON_B: key = KEY_L  # v2 test: chip
-			JOY_BUTTON_LEFT_STICK: key = KEY_U  # v2: substitution
-			JOY_BUTTON_DPAD_LEFT:
-				# v2 (owner, 7 Dec): d-pad left opens the substitution panel when the ball is out of
-				# play (throw-in, corner, free kick, goal kick, kick-off) and books one during a
-				# replay. Only player 1's pad; in play the d-pad still runs.
-				if event.device == controls.device and not _sub_open and (replaying or (flow and flow.state in SUB_STATES)):
+			JOY_BUTTON_RIGHT_STICK: key = KEY_R  # radar size
+			# B: v2 test chip; with the substitution panel open, it closes the panel.
+			JOY_BUTTON_B: key = KEY_U if _sub_open else KEY_L
+			# Substitutions (owner, 7 Dec): Start or L3. At a stoppage (throw-in, corner, free kick,
+			# goal kick, kick-off) the panel opens; in play or during a replay one is booked for the
+			# next stoppage. Pressed again, it closes or calls it off. (D-pad left was tried and
+			# dropped: it took over passing left at the kick-off.) Start was the radar size, now R3.
+			JOY_BUTTON_LEFT_STICK, JOY_BUTTON_START:
+				if event.device == controls.device:
 					key = KEY_U
 		if key != KEY_NONE:
 			var k := InputEventKey.new()
@@ -1685,10 +1727,91 @@ func _view_pose(raw: int) -> Array:
 	return [raw, anchor]
 
 
+# ---- v2 LAN friendly (Lan): lockstep ----
+var _lan_n := 0                 # the update both computers are on
+var _lan_sent := Lan.DELAY - 1  # the last update this computer has sent its input for
+var _lan_local := {}            # update -> [direction, fire, ready] sent
+var _lan_ready := false         # CONTINUE pressed at half time
+var _lan_wait := 0
+var _lan_mine := {}             # update -> this computer's fingerprint
+var _lan_gone := 0
+
+
+## This update's inputs once both computers' are in: {p1, p2} as [direction, fire, ready]; {}
+## while waiting. Also the half-time CONTINUE of both, and the fingerprints.
+func _lan_step(direction: Vector2, fire: bool) -> Dictionary:
+	Lan.poll()
+	if Lan.left:
+		_lan_gone += 1
+		flow.message = "THE OTHER PLAYER HAS LEFT"
+		if smoke_frames > 0:
+			get_tree().quit()   # tests
+		elif _lan_gone > 150:
+			_leave("title")
+		return {}
+	var d := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
+	while _lan_sent < _lan_n + Lan.DELAY:
+		_lan_sent += 1
+		_lan_local[_lan_sent] = [d, fire, _lan_ready]
+		Lan.send(["i", _lan_sent, d, fire, _lan_ready])
+	if "--lan-debug" in OS.get_cmdline_user_args() and Engine.get_physics_frames() % 100 == 0:
+		print("LANDBG %s n=%d sent=%d have=%s keys=%d state=%d frame=%d linked=%s status=%d ko=%s ctl=%s kick=%d" % [Lan.role, _lan_n, _lan_sent, Lan.inputs.has(_lan_n), Lan.inputs.size(), flow.state, model.frame, Lan.linked, Lan.peer.get_connection_status(), flow._ko_actor.mode if flow._ko_actor else "-", flow._ko_actor.controlled if flow._ko_actor else false, flow.kicking_team])
+	var none := [-1, false, false]
+	var theirs: Array = none
+	if _lan_n >= Lan.DELAY:
+		if not Lan.inputs.has(_lan_n):
+			_lan_wait += 1
+			if _lan_wait > 100:
+				_toast = "WAITING FOR THE OTHER PLAYER"
+				_toast_time = 0.5
+			return {}
+		theirs = Lan.inputs[_lan_n]
+	_lan_wait = 0
+	var mine: Array = _lan_local.get(_lan_n, none)
+	_lan_local.erase(_lan_n)
+	Lan.inputs.erase(_lan_n)
+	if _lan_n % Lan.CHECK_EVERY == 0:
+		var h := hash([model.ball_motion.position_fixed, model.ball_motion.height_fixed, model.ball_motion.velocity_fixed, flow.score, flow.state, model.frame,
+			model.players.map(func(m): return m.fixed_position), model.opponents.actors.map(func(a): return a.movement.fixed_position)])
+		_lan_mine[_lan_n] = h
+		Lan.send(["h", _lan_n, h])
+	for k in Lan.checks.keys():
+		if _lan_mine.has(k):
+			lan_checked += 1
+			if int(Lan.checks[k]) != int(_lan_mine[k]):
+				lan_out_of_step = true
+				push_warning("LAN: out of step at update %d" % k)
+			_lan_mine.erase(k)
+			Lan.checks.erase(k)
+	if lan_out_of_step:
+		_toast = "OUT OF STEP WITH THE OTHER COMPUTER"
+		_toast_time = 0.5
+	# Half time: the second half starts on the update where both had pressed CONTINUE.
+	if bool(mine[2]) and bool(theirs[2]) and flow.screen_due():
+		flow.resume_after_screen()
+		_lan_ready = false
+		if _break_layer != null:
+			_break_layer.queue_free()
+			_break_layer = null
+	_lan_n += 1
+	var host := Lan.role == "host"
+	return {"p1": mine if host else theirs, "p2": theirs if host else mine}
+
+
+var lan_out_of_step := false
+var lan_checked := 0
+
+
 ## Player 2's stick (as player 1's, turned with the change of ends) and fire, for the away side
 ## (GoalSimulation.player2); {} with one player, or while the controls are the match's own.
 func _player2_input() -> Dictionary:
-	if controls2 == null or not flow.controls_active():
+	if not flow.controls_active():
+		return {}
+	return _player2_stick()
+
+
+func _player2_stick() -> Dictionary:
+	if controls2 == null:
 		return {}
 	var s: Dictionary = controls2.sample()
 	var d: Vector2 = s.direction
@@ -2262,6 +2385,10 @@ func _toggle_sub_panel() -> void:
 	if not flow.substitutions:
 		return
 	var why := ""
+	if Lan.active():
+		_toast = "NO SUBSTITUTIONS IN LAN GAMES YET"
+		_toast_time = 1.5
+		return
 	if flow.subs_left(0) == 0:
 		why = "NO SUBSTITUTES LEFT"
 	elif flow.bench(0).is_empty():
@@ -2326,7 +2453,7 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 			note = "  (HURT)"
 		lines.append("%s%2d %s %s%s" % ["> " if i == _sub_cursor else "  ", int(p.shirt), TeamFile.POSITIONS[clampi(int(p.position), 0, 3)], String(p.name).to_upper(), note])
 	lines.append("")
-	lines.append("STICK: CHOOSE   FIRE: PICK   U: CANCEL")
+	lines.append("STICK: CHOOSE   FIRE: PICK   START, B OR U: CANCEL")
 	var line_h := 10.0 * k
 	var box := Rect2(Vector2(size.x / 2.0 - 120.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(240.0 * k, lines.size() * line_h + 12.0 * k))
 	draw_rect(box, Color(0, 0, 0, 0.75))
