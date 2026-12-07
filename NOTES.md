@@ -3216,6 +3216,12 @@ andre's answers and notes after the computer v computer report:
 Next:
 - andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
+- **Deck import in Game Mode** (andre, 7 Dec): Find my Goal! files with Goal_v1.01_1817.lha in
+  ~/goals failed when started from Steam in Game Mode, but worked in Desktop Mode (same file,
+  sha1 9d12813e...; the same search finds it on Windows). Cause unknown: get the Game Mode
+  run's log from ~/.local/share/godot/app_userdata/Goal! v2/logs/. Over SSH the game needs
+  DISPLAY=:0 (Desktop Mode).
+- Godot's logo at start-up turned off (boot_splash/show_image=false, black; andre, 7 Dec).
 - **Updates (andre, 7 Dec: to add and think about).** The game can't update itself; Steam
   doesn't update non-Steam games. Two ways, andre agreed to the first:
   1. Update notice: at start-up ask GitHub's API for the newest release

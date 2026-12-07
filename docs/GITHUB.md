@@ -278,6 +278,17 @@ The same four steps as before:
 - `gh release create ...` makes the release page and uploads both builds. `--prerelease` marks
   it as a test version.
 
+To replace a release's builds with newly made ones (a small fix, same version number):
+
+```
+gh release upload v1.2.1 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber
+```
+
+- `gh release upload v1.2.1 ...` adds the files to the existing release; `--clobber` replaces
+  files with the same names instead of refusing. Commit and push the change too, so the code
+  on GitHub matches. (The tag stays on the older commit; for a bigger change, make a new
+  version instead.)
+
 When a test version has worked on the Deck, make it a normal release:
 
 ```
