@@ -33,6 +33,8 @@ var score := [0, 0]
 ## key -> [home, away]; a missing key shows "-" (not counted by v2).
 var stats := {}
 var scorers := ["", ""]
+## v2 (andre, 7 Dec): the crowd (Stadiums.attendance), shown in the title box; 0 shows nothing.
+var attendance := 0
 var _words := PackedStringArray()
 var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
@@ -68,6 +70,8 @@ func _word(i: int, fallback: String) -> String:
 func draw_screen() -> void:
 	panel(Rect2(30, 31, 273, 190), GREY)
 	_raised(TITLE, GREY)
+	if attendance > 0:
+		label(TITLE, "ATTENDANCE %s" % _thousands(attendance), GoalFont.Style.SMALL_SILVER)
 	for side in 2:
 		if _kits[side]:
 			draw_texture(_kits[side], KIT_AT[side])
@@ -90,9 +94,22 @@ func draw_screen() -> void:
 		if r != 0 and r != 7:
 			fill_rect(Rect2(80, y - 1, 174, 1), DARK)
 		label(Rect2(80, y, 174, 8), _word(ROWS[r][0], key.to_upper()), GoalFont.Style.SMALL_SILVER)
-	button(CONTINUE_B, false, FIELD.lightened(0.15) if _hover else FIELD)
+	# The modern style: CONTINUE, the only choice, is highlighted (no ball; fire or A goes on).
+	var lit := _hover or modern()
+	button(CONTINUE_B, false, FIELD.lightened(0.15) if lit else FIELD)
+	if modern() and lit:
+		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
 	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
 	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
+
+
+static func _thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
 
 
 func _inset(r: Rect2, fill_colour: Color) -> void:
@@ -128,3 +145,8 @@ func _gui_input(event: InputEvent) -> void:
 ## The pointer rolls to CONTINUE when keys or pad are used (AmigaScreen).
 func focus_rect() -> Rect2:
 	return CONTINUE_B
+
+
+## The modern style: no ball; CONTINUE is highlighted instead.
+func pad_pointer() -> bool:
+	return not modern()

@@ -46,6 +46,15 @@ const NEEDED := ["first_name", "last_name", "common_name", "club", "position", "
 	"attacking_short_passing", "skill_long_passing", "attacking_finishing",
 	"defending_standing_tackle", "defending_sliding_tackle",
 	"goalkeeping_diving", "goalkeeping_handling", "goalkeeping_positioning", "goalkeeping_reflexes"]
+## Other names a file may give the same columns (andre, 7 Dec: a list with plain column names):
+## each NEEDED column -> the names also accepted for it.
+const COLUMN_NAMES := {"overall_rating": ["ability_rating", "overall"],
+	"movement_sprint_speed": ["sprint_speed"], "power_stamina": ["stamina"], "power_strength": ["strength"],
+	"mentality_aggression": ["aggression"], "attacking_short_passing": ["short_passing"],
+	"skill_long_passing": ["long_passing"], "attacking_finishing": ["finishing"],
+	"defending_standing_tackle": ["standing_tackle"], "defending_sliding_tackle": ["sliding_tackle"],
+	"goalkeeping_diving": ["keeper_diving", "gk_diving"], "goalkeeping_handling": ["keeper_handling", "gk_handling"],
+	"goalkeeping_positioning": ["keeper_positioning", "gk_positioning"], "goalkeeping_reflexes": ["keeper_reflexes", "gk_reflexes"]}
 ## The file's club names that differ from the 2026/27 lists'.
 const ALIASES := {"Spurs": "Tottenham", "Man Utd": "Manchester United", "Newcastle Utd": "Newcastle",
 	"Nott'm Forest": "Nottingham Forest", "SSC Napoli": "Napoli", "Lombardia FC": "Inter",
@@ -95,7 +104,13 @@ static func import(csv_path: String) -> Dictionary:
 	var header := f.get_csv_line()
 	var col := {}
 	for i in header.size():
-		col[header[i].strip_edges().trim_prefix("﻿")] = i
+		col[header[i].strip_edges().trim_prefix("﻿").to_lower()] = i
+	for c in COLUMN_NAMES:
+		if not col.has(c):
+			for other in COLUMN_NAMES[c]:
+				if col.has(other):
+					col[c] = col[other]
+					break
 	var missing := NEEDED.filter(func(c): return not col.has(c))
 	if not missing.is_empty():
 		return {"ok": false, "players": 0, "error": "Columns missing: " + ", ".join(missing)}
@@ -130,9 +145,9 @@ static func import(csv_path: String) -> Dictionary:
 	return {"ok": true, "players": rows.size(), "error": ""}
 
 
-## The year in a birthdate, "27-05-2002" or "2002-05-27" (0: none found).
+## The year in a birthdate, "27-05-2002", "27/05/2002" or "2002-05-27" (0: none found).
 static func birth_year(date: String) -> int:
-	for part in date.strip_edges().split("-"):
+	for part in date.strip_edges().replace("/", "-").split("-"):
 		if part.length() == 4 and part.is_valid_int():
 			return int(part)
 	return 0

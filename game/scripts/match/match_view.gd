@@ -524,6 +524,8 @@ func _open_break_screen() -> void:
 		report.score = flow.score.duplicate()
 		report.stats = flow.report_stats()
 		report.scorers = [flow.scorers_text(0), flow.scorers_text(1)]
+		var home_side: int = crowd_sound.home_side if crowd_sound else 0
+		report.attendance = Stadiums.attendance(OriginalAssets.side_team(home_side), OriginalAssets.side_team(1 - home_side))
 		screen.visible = false  # the report replaces it (it showed round the report's edges)
 		_break_layer.add_child(report)
 		report.done.connect(func():
@@ -814,7 +816,7 @@ func _physics_process(_delta: float) -> void:
 		sound.play(int(request[0]), int(request[1]))
 	_v2_sounds(advance)
 	# The human side (0) always attacks the top goal in the simulation.
-	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0)
+	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0, flow.saves)
 	if flow.replay_due:
 		flow.replay_due = false
 		_replay_after_snapshot = true
@@ -2286,7 +2288,7 @@ func _draw() -> void:
 ## v2 (owner, 7 Dec): over a player's head, a small white square with a red cross while he plays
 ## on injured, and a bar of what energy he has left once he is tired (below MARK_TIRED of his
 ## top speed: green to red as it runs down). World pixels; feet: the sprite's anchor point.
-const MARK_TIRED := 0.8   # 7 Dec: 0.88 marked too many by half time
+const MARK_TIRED := 0.85   # 7 Dec: 0.88 marked too many by half time; 0.8 hardly any (andre: none in a friendly)
 var _condition_on := true
 
 func _draw_condition(who: Vector2i, feet: Vector2) -> void:

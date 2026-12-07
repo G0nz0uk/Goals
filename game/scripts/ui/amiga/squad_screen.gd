@@ -447,6 +447,9 @@ func _default_button() -> String:
 	return {View.SQUAD: "ok", View.PICK: "pk_ok", View.STATS: "done"}[view]
 
 
+var _last_row := ""   # the squad row left for PICK PLAYERS (right on the list)
+
+
 ## Pad/keys: step through the screen's areas in order.
 func _move(action: String) -> void:
 	var ids := []
@@ -462,6 +465,16 @@ func _move(action: String) -> void:
 	elif view == View.SQUAD and _hover.begins_with("tactic") and action in ["ui_left", "ui_right"]:
 		_press("tactic_l" if action == "ui_left" else "tactic_r")
 		return
+	# andre (7 Dec): right from the squad list jumps to PICK PLAYERS (it took a scroll past every
+	# row); left from PICK PLAYERS goes back to the row you were on, from OK to PICK PLAYERS.
+	elif view == View.SQUAD and (_hover == "" or _hover.begins_with("sq")) and action == "ui_right" and "pick" in ids:
+		if _hover.begins_with("sq"):
+			_last_row = _hover
+		_hover = "pick"
+	elif view == View.SQUAD and _hover == "pick" and action == "ui_left":
+		_hover = _last_row if _last_row in ids else (ids[0] if String(ids[0]).begins_with("sq") else _hover)
+	elif view == View.SQUAD and _hover == "ok" and action == "ui_left" and "pick" in ids:
+		_hover = "pick"
 	else:
 		i = i + 1 if action in ["ui_down", "ui_right"] else (i - 1 if i >= 0 else ids.size() - 1)
 		_hover = ids[posmod(i, ids.size())]

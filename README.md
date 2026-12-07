@@ -87,6 +87,18 @@ Desktop, Documents, your home folder and SD cards), choose a file or folder your
 the files onto the window. The disks are checked and copied into the game's own data folder,
 so you only do this once.
 
+## Your own player ratings (optional)
+
+If you have your own list of players' ratings as a CSV, the game can use it: Extras > **Import
+data** > your player file. It stays on your computer; nothing from it is shared or put in the
+game. Each row needs a player's first name, last name, common name, club, position, overall
+rating, and these 0-99 attributes: sprint speed, stamina, strength, aggression, short passing,
+long passing, finishing, standing tackle, sliding tackle, and the keepers' diving, handling,
+positioning and reflexes. Column names such as `sprint_speed`, `stamina` and `overall_rating`
+(or `ability_rating`) are understood; a `birthdate` column (27/05/2002) is used for ages. Players
+are matched to the squads by name and club; anyone not in your list keeps the game's own
+ratings. To use it on a second machine (such as the Deck), import it there too.
+
 ## Controls
 
 A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.

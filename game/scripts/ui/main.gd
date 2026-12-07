@@ -1418,6 +1418,7 @@ func _match_screen() -> Control:
 		screen.ready.connect(func():
 			var report: Control = load("res://scripts/ui/amiga/match_report.gd").new()
 			report.score = [5, 2]
+			report.attendance = Stadiums.attendance(OriginalAssets.side_team(0), OriginalAssets.side_team(1))
 			report.stats = {"corners": [0, 1], "throw_ins": [0, 2], "goal_kicks": [1, 6], "percentage": [54, 46]}
 			screen.add_child(report), CONNECT_DEFERRED)
 	if "--match-screen=half" in args:

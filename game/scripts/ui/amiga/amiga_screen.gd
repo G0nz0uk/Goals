@@ -118,7 +118,15 @@ func _click(pressed: bool) -> void:
 	_gui_input(click)
 
 
+## Override: false where the modern style chooses with a highlight instead of the ball (andre,
+## 7 Dec: the match report showed the v1 ball in the modern style).
+func pad_pointer() -> bool:
+	return true
+
+
 func _process(delta: float) -> void:
+	if not pad_pointer():
+		return
 	var stick := Vector2(_axis("ui_left", "ui_right"), _axis("ui_up", "ui_down"))
 	if stick == Vector2.ZERO or get("_typing") == true:
 		_pointer_speed = 0
@@ -151,7 +159,7 @@ func _move_pointer(p: Vector2) -> void:
 
 
 func _draw_pointer() -> void:
-	if _pointer_atlas == null or (modern() and _pointer_by_mouse):
+	if _pointer_atlas == null or (modern() and (_pointer_by_mouse or not pad_pointer())):
 		return  # the modern style uses the normal cursor; the ball shows for keys and pad
 	var frame := ((_roll.x & 6) << 1) | ((_roll.y & 6) >> 1)
 	draw_texture_rect_region(_pointer_atlas, Rect2(_pointer.floor() + POINTER_OFFSET, Vector2(16, 16)), Rect2(frame * 16, 0, 16, 16))

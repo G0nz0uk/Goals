@@ -10,8 +10,11 @@ extends Node
 ##    attacks, loudest after a goal;
 ##  - now and then in play a chant (chant4, chant7, chant10), sometimes with the drums (bongo);
 ##  - reactions: a goal for the home side brings the horn and a chant after the original's roar;
-##    a near miss (the ball goes out by a goal after a chance) applause; applause at each
-##    kick-off and at half and full time.
+##    a near miss (the ball goes out by a goal after a chance) applause; a cheer and applause at
+##    each kick-off, a cheer and applause for a keeper's save (andre, 7 Dec: kick-offs and saves
+##    were silent; the original has no gasp sample, so the cheering swells instead); applause at
+##    half and full time.
+##  - chants now and then (rarer since 7 Dec: andre found odd cheers in play).
 ## Presentation only: the simulation never sees it. Option: the original Options screen's
 ## CROWD FX (match/crowd). Rates: 8287 Hz is the rate the original's own effects give chant10
 ## and cheersv2 (period 428); the bed's other rates are v2 choices.
@@ -43,6 +46,7 @@ var _beats := 0                           # drum hits left in the beat under a c
 var _beat_in := 0
 var _last_state := -1
 var _last_score := [0, 0]
+var _last_saves := 0
 var _rng := RandomNumberGenerator.new()
 var _on := true
 ## For the drawn crowd (v2_crowd.gd), worked out whether the sound is on or not: the swell (0-1),
@@ -101,7 +105,7 @@ func _stream(sample: String, rate: float, loop := false) -> AudioStreamWAV:
 
 
 func _next_chant() -> int:
-	return int(_rng.randf_range(16.0, 34.0) * TICKS)
+	return int(_rng.randf_range(35.0, 70.0) * TICKS)
 
 
 func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float) -> void:
@@ -116,7 +120,7 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
-func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> void:
+func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0]) -> void:
 	var target := 0.3
 	var in_play := state == MatchFlow.State.PLAY
 	if in_play:
@@ -139,7 +143,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 		if i == 1:
 			gain *= 0.7                       # the applause under the cheering
 		_bed[i].volume_db = linear_to_db(gain)
-		_bed[i].pitch_scale = 1.0 + 0.06 * _level
+		_bed[i].pitch_scale = 1.0 + 0.02 * _level
 	# Goals: the original's roar plays (MatchFlow's sound requests); a home goal brings the horn
 	# now and a chant when the roar has died down.
 	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
@@ -150,6 +154,12 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 			_one_shot(_shout, "horn5", 11745.0, 0.6)
 			_after_goal = int(3.0 * TICKS)
 		_peak = 0.0
+	# A save: the cheering swells, with applause.
+	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
+		_last_saves = int(saves[0]) + int(saves[1])
+		_level = maxf(_level, 0.8)
+		_one_shot(_clap, "nearclap", 7400.0, 0.6)
+		_cheer(0.5)
 	if _after_goal > 0:
 		_after_goal -= 1
 		if _after_goal == 0:
@@ -158,7 +168,11 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 	# out by a goal after a chance) gets applause too.
 	if state != _last_state:
 		match state:
-			MatchFlow.State.KICK_OFF, MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME:
+			MatchFlow.State.KICK_OFF:
+				_level = maxf(_level, 0.65)
+				_one_shot(_clap, "nearclap", RATE, 0.75)
+				_cheer(0.55)
+			MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME:
 				_one_shot(_clap, "nearclap", RATE, 0.5)
 			MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK:
 				if _peak > 0.6:
@@ -183,13 +197,19 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool) -> vo
 	chant = move_toward(chant, 1.0 if _singing > 0 else 0.0, 0.05)
 
 
+## A cheer: the cheering sample once, on top of the bed (unless a chant or the horn is on).
+func _cheer(volume: float) -> void:
+	if _shout and not _shout.playing:
+		_one_shot(_shout, "cheersv2", RATE * _rng.randf_range(0.97, 1.05), volume)
+
+
 func _chant() -> void:
 	_chant_in = _next_chant()
 	if _shout and _shout.playing:
 		return
 	_singing = int(5.0 * TICKS)
 	_one_shot(_shout, CHANTS[_rng.randi() % CHANTS.size()], RATE * _rng.randf_range(0.95, 1.05), 0.45)
-	if _rng.randf() < 0.5:
+	if _rng.randf() < 0.25:
 		_beats = 12
 		_beat_in = 0
 

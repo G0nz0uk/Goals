@@ -3216,6 +3216,53 @@ andre's answers and notes after the computer v computer report:
 Next:
 - andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
+- **Where we stopped (7 Dec, late; andre stopped for now).** To pick up:
+  1. Nothing since "No Godot logo at start-up" (e8cda17, pushed, and the 1.2.1 release's builds
+     replaced) is committed: the list below. The build in build/ has it all. Commit, andre
+     pushes, `gh release upload v1.2.1 ... --clobber`, then pscp the Linux build to the Deck
+     (the repository is private, so curl can't download it; see docs/GITHUB.md).
+  2. andre to listen to the new crowd sounds (kick-off and save cheers, fewer chants).
+  3. andre to try a fresh import in Game Mode (move gamedata aside; steps in the chat of 7 Dec)
+     and send the log if Find my Goal! files fails there again.
+  4. **Ratings without the player file are far too high for lower leagues** (andre, playing
+     Derby County on the Deck: two players over 80 and worth over GBP 100 million). Cause: the
+     Deck has no player file (user://packs/players.json, from andre's spreadsheet; on the PC
+     only), so the 2026/27 squads' ratings come from the bundled skills (v2 estimates by
+     position, then scaled to club strength) through PlayerRating.overall. Measured on the PC:
+     Derby's best with the file: Morris 74 (GBP 23.8m), Clarke 73, Meister 73; without it:
+     Agyemang 87 (GBP 131.6m), Meister 85 (GBP 114.4m), Brewster 81, Fuseini 81.
+     andre's guide: top leagues' players mostly 70s and 80s, the world's best 90+, lower
+     leagues lower; 80+ only for top players.
+     To do: (a) quick: copy players.json to the Deck (same path under
+     ~/.local/share/godot/app_userdata/Goal! v2/packs/); (b) the real fix: calibrate the
+     no-file ratings by league level and club strength (check exact() and the bundled skills'
+     scale: Derby's forwards have pace/finishing 160-177 of 200), and values from those, so
+     the game is right for anyone without a spreadsheet. Needs a test over every league:
+     average and top overall per division.
+     andre asked to build his players.csv (Downloads) into the game: it is the EA Sports FC
+     player database (EA ids, playstyles, FC attributes; 19,789 rows), so it stays a local
+     import only, never in the repository or a release. Then (andre: "don't bake it in, allow
+     users to import it if they have it"): PlayerFile.import also accepts plain column names
+     (COLUMN_NAMES: sprint_speed, ability_rating, keeper_diving ...) and dd/mm/yyyy dates;
+     README "Your own player ratings". Imported andre's myplayers_generic_attributes.csv on
+     the PC (17,849 players; the old file kept as packs/players-before-7dec.json): Derby's best
+     74, 73, 73, 72. The calibration must not copy figures
+     from it either: v2's own scaling by league level and club strength.
+- **After andre's Deck test (7 Dec, evening; not committed yet):**
+  - Match report in the modern style: no v1 ball; CONTINUE highlighted (AmigaScreen.pad_pointer).
+  - Pick/View Teams: right on the squad list jumps to PICK PLAYERS, left goes back.
+  - Crowd (crowd_atmosphere.gd): a cheer and applause at each kick-off and for each save (the
+    original has no gasp sample, so the cheering swells); chants rarer (35-70 s), drums under a
+    quarter of them, the bed's pitch swell smaller (andre found odd cheers in play).
+  - Tired marks from 0.85 of top speed (0.8 showed none in andre's friendly; full-time energy
+    0.7-0.95 with stronger tiring, depending on the teams' stamina).
+  - Attendance on the match report (Stadiums, scripts/data/stadiums.gd): grounds from andre's
+    lists (England by club; Spain, Germany, France, Italy, Portugal, Netherlands, Sweden,
+    Mexico, Brazil, Argentina matched to clubs by v2), else estimated from the home side's
+    overall; 80-100% full. All v2 figures, unverified.
+  - The keeper's injury: injuries only come from fouls (the $18bae check on the fouled
+    player), so he was fouled, probably by a slide; the "IS HURT" message shows at the
+    restart.
 - **Deck import in Game Mode** (andre, 7 Dec): Find my Goal! files with Goal_v1.01_1817.lha in
   ~/goals failed when started from Steam in Game Mode, but worked in Desktop Mode (same file,
   sha1 9d12813e...; the same search finds it on Windows). Cause unknown: get the Game Mode

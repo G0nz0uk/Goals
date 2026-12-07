@@ -258,6 +258,28 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.2 release
+
+Claude has committed the work. In a terminal in `C:\ports\goal-v2-port`:
+
+```
+git push
+git tag -a v1.2.2 -m "Goals! 1.2.2"
+git push origin v1.2.2
+gh release create v1.2.2 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.2" --notes-file docs/release-notes-v1.2.2.md --prerelease
+```
+
+The same four steps as for 1.2.1 (below). Then on the Deck, copy the new build over with
+`pscp` (the repository is private, so the Deck can't download it without logging in):
+
+```
+pscp C:\ports\goal-v2-port\build\Goal-v2.x86_64 deck@steamdeck:goals/
+```
+
+`pscp` comes with PuTTY: it copies the file over SSH into `goals` in the Deck's home folder
+(use the Deck's IP address if `steamdeck` isn't found). Then, in PuTTY,
+`chmod +x ~/goals/Goal-v2.x86_64`.
+
 ### Making the v1.2.1 release (to test on the Steam Deck)
 
 Claude has committed the work. In a terminal in `C:\ports\goal-v2-port`:
