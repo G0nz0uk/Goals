@@ -7,47 +7,96 @@ but anyone with their own copy of Goal! is welcome to use it. It builds on the f
 recreation in `C:\goal!-port` (the project's folders and builds still carry the working name
 "Goal v2").
 
-**No original game data is included.** When it first runs, the port asks for the
-player's own copy: ADF disk images, a WHDLoad install (folder, `.lha` or `.zip`), or an
-`.hdf` hard-disk image. The disks inside are verified by SHA-1 and cached in Godot's
-`user://gamedata`. Everything else (graphics, pitches, sounds, data) is decoded from
-those disks at runtime.
+**No original game data is included.** You need your own copy of Goal! for the Amiga:
+ADF disk images, a WHDLoad install (folder, `.lha` or `.zip`) or an `.hdf` hard-disk image.
+Supported release: v1.1 (SPS 1817), Disk.1 + Disk.2. Graphics, pitches, sounds and data are
+read from your disks when the game runs.
 
-Supported release: v1.1 (SPS 1817), Disk.1 + Disk.2. See `game/scripts/import/known_releases.gd`.
+## Install
 
-## Run
+Download the newest build from the **Releases** page (on the right of this page):
+`Goal-v2.exe` for Windows, `Goal-v2.x86_64` for Linux and the Steam Deck. Nothing else is
+needed.
 
-**Windows build:** run `tools/export.ps1`, then double-click `build\Goal-v2.exe`. No Godot needed.
-On first run it asks for your Goal! files.
+**Windows:** put `Goal-v2.exe` in a folder of its own and double-click it. Windows may warn
+that it doesn't know the program: More info > Run anyway.
 
-**From the editor:**
-Open `game/project.godot` in Godot 4.7 and press F5. On a first run, choose your Goal! files
-or drag them onto the window. The browser then lists every file on both disks and has two
-play buttons:
+**Linux:** make the file executable (`chmod +x Goal-v2.x86_64`, or Properties > Permissions >
+"Is executable") and run it.
 
-- **Play match (v2 widescreen, smooth)**: v1's simulation drawn at your display's frame rate,
-  interpolated between the original 50 Hz updates, with a wider view. F2 toggles
-  interpolation, F3 the original look (whole pixels at 50 Hz), -/= zoom, Enter action replay
-  of the last 10 seconds (1/2/3 = full, half, quarter speed; S saves it; Enter or Esc to return),
-  H horizontal/vertical view, Esc back. Matches have the original clock and match lengths,
-  goals and score, half/full time and sound effects. Options (title menu) covers display,
-  match defaults, volume, extra keys and the gamepad fire button. Replays (title menu) plays
-  saved ones.
-- **v1 research lab**: v1's own scene at the original 320x256 layout.
+**Steam Deck:**
+1. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+2. In the browser, download `Goal-v2.x86_64` from the Releases page. Make a folder such as
+   `~/Games/Goal-v2/` and move it there. Copy your Goal! files to the Deck too (USB stick, SD
+   card or download), for example into Downloads.
+3. Right-click the file > Properties > Permissions > tick "Is executable".
+4. In Steam (still in Desktop Mode): Games > Add a Non-Steam Game > Browse > choose
+   `Goal-v2.x86_64`.
+5. Back in Game Mode, start it from your library. It runs full screen.
+
+More on the Deck, and a checklist for testing new versions: [docs/STEAM-DECK.md](docs/STEAM-DECK.md).
+
+**A new version:** download the new file and put it in place of the old one (on Linux and the
+Deck, make it executable again). Your saves and settings are kept. The game doesn't update
+itself yet.
+
+## First run
+
+The game asks for your Goal! files. Press **Find my Goal! files** (it looks in Downloads,
+Desktop, Documents, your home folder and SD cards), choose a file or folder yourself, or drag
+the files onto the window. The disks are checked and copied into the game's own data folder,
+so you only do this once.
+
+## Controls
+
+A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
+
+**In a match**
+
+| | Pad | Keyboard |
+|---|---|---|
+| Run / steer | left stick or d-pad | arrow keys or W A S D |
+| Fire: shoot, pass, tackle (hold to trap) | A | Space or K |
+| Chip | B | L |
+| Substitution (at a stoppage; in play it's booked for the next one) | Start or L3 | U |
+| Action replay (again to leave it) | Y | Enter |
+| Save the replay (while replaying) | X | S |
+| Replay speed | L1 / R1 | 1, 2, 3 (full, half, quarter) |
+| Zoom out / in | L1 / R1 | - / = |
+| Radar size | R3 | R |
+| Pitch across or up the screen | | H |
+| Leave the match | View | Esc |
+
+**Two players on one computer** (set the away side to PLAYER 2 in Single Match): with two
+pads, each has their own. On one keyboard, player 1 has W A S D and Space or K, player 2 the
+arrow keys and Numpad 0 or /.
+
+**In the menus:** stick or d-pad to move, A to choose, B to go back. Start (or F10) opens the
+Extras page: Options, LAN friendly, the asset browser and more. Options > Set pad fire button
+changes the fire button.
+
+**LAN friendly** (Extras): two computers on the same network, such as a PC and the Deck, one
+each. The host plays the home side with its Single Match teams, and its screen shows its
+address; on the other computer type that address and press Join. Both need the same version.
+
+## For developers
+
+Open `game/project.godot` in Godot 4.7 and press F5, or build with
+`powershell -File tools/export.ps1` (it writes `build/Goal-v2.exe` and `build/Goal-v2.x86_64`).
+The imported disks are verified by SHA-1 and cached in Godot's `user://gamedata`.
 
 Choose teams with command-line arguments, e.g.
-`-- "--home=english.tms:Newcastle United" "--away=english.tms:Chelsea"` (default Aberdeen v
-Arsenal). Players are drawn in the teams' real kits.
+`-- "--home=english.tms:Newcastle United" "--away=english.tms:Chelsea"`. F2 toggles
+interpolation and F3 the original look (whole pixels at 50 Hz) in a match.
 
-## Editing teams
+### Editing teams
 
-Team select > **Edit team…** changes names, kits, the default tactic and the squad (positions,
+Teams > **Edit team** changes names, kits, the default tactic and the squad (positions,
 shirts, formation roles, the 8 skills). Saving writes only your changes to
 `user://packs/edits.json` (in Godot's user data folder). The file contains no original data, so
-you can share it. **Export .tms** writes the whole team file in the original format, for use with
-the Amiga game.
+you can share it. **Export CSV** saves the team for a spreadsheet.
 
-## Bringing in v1 updates
+### Bringing in v1 updates
 
 v1 (`C:\goal!-port`) remains the place for reverse engineering. To take its latest simulation code:
 
@@ -60,7 +109,7 @@ The sync tool replaces v1's bundled assets with runtime decoding (`OriginalAsset
 table v1 copied from the original executable with a runtime read from the player's master.dex
 (`OriginalBinary`). Nothing from the game is stored in v2.
 
-## Tests
+### Tests
 
 ```powershell
 powershell -File tools/run_tests.ps1                      # uses C:\goal!-port\source
@@ -71,7 +120,7 @@ The tests import every container in the source folder. They decode all ILBM file
 pitches, then compare the pitches and sprites pixel-for-pixel with the v1 Python decoders'
 output (when `C:\goal!-port` exists).
 
-## Layout
+### Layout
 
 | Path | Purpose |
 |---|---|

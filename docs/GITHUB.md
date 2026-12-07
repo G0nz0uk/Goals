@@ -278,6 +278,15 @@ The same four steps as before:
 - `gh release create ...` makes the release page and uploads both builds. `--prerelease` marks
   it as a test version.
 
+When a test version has worked on the Deck, make it a normal release:
+
+```
+gh release edit v1.2.1 --prerelease=false --latest
+```
+
+- `gh release edit v1.2.1` changes the existing release; `--prerelease=false` takes off the
+  test label and `--latest` marks it as the newest proper release.
+
 On the Deck, in Desktop Mode, open the release page in the browser (github.com, your repository,
 Releases, Goals! 1.2.1) and download `Goal-v2.x86_64`. If an older version is already in Steam, put the new
 file in place of the old one with the same name, make it executable again, and Steam starts the

@@ -3216,6 +3216,16 @@ andre's answers and notes after the computer v computer report:
 Next:
 - andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
+- **Updates (andre, 7 Dec: to add and think about).** The game can't update itself; Steam
+  doesn't update non-Steam games. Two ways, andre agreed to the first:
+  1. Update notice: at start-up ask GitHub's API for the newest release
+     (api.github.com/repos/<owner>/<repo>/releases, pre-releases included while testing) and,
+     if newer than config/version, say "Goals! x.y.z is out" on the main menu. An Options
+     switch (off = no internet connection at all). Only works while the repository is public.
+  2. Self-update (later, maybe): download the new build and replace this one after asking.
+     Windows can't overwrite a running .exe (needs a helper step); a broken download must not
+     leave a build that won't start (download beside it, check it, then swap).
+  If the repository is renamed (Goal-Port -> Goals), use the new name; GitHub redirects the old.
 
 ## 7 December (late): two players, winter wind, keeper shadows, andre's match notes
 
