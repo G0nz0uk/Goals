@@ -23,6 +23,10 @@ and says so if it doesn't recognise one. Any of these forms works:
 | A hard-disk image with Goal! installed | `.hdf` |
 | A `.zip` with the disk images inside | `.zip` |
 
+For example, the WHDLoad installs `Goal_v1.01_1817.lha` (StingRay) and `Goal_v0.96_1817.zip`
+(Mr. Larmer) both work: "1817" is the SPS number. A cracked v1.0 disk ("[cr SR]") is a
+different version and isn't supported.
+
 **Where to put them:** anywhere you like. The easiest place is your **Downloads** folder (or
 Desktop or Documents), because **Find my Goal! files** looks there, in your home folder and on
 SD cards and USB sticks, a few folders deep. If they're somewhere else, choose the file or
