@@ -99,6 +99,36 @@ positioning and reflexes. Column names such as `sprint_speed`, `stamina` and `ov
 are matched to the squads by name and club; anyone not in your list keeps the game's own
 ratings. To use it on a second machine (such as the Deck), import it there too.
 
+## Checking and editing players
+
+**Values:** the team editor (Teams > Edit team) shows every player's value and weekly wage, with
+his skills and overall; a player's statistics page in Pick/View Teams and the 2026/27 career's
+Transfers show them too.
+
+**Editing in a spreadsheet**, in Extras > **Import data**:
+
+1. **Player file** (optional): import your own ratings first (above).
+2. **Export teams to CSV**: writes `teams.csv` with every club and player, the game's own
+   figures included:
+   - `pace, stamina, resilience, aggression, passing, shooting, tackling, keeping`: the eight
+     skills the matches use (Goal!'s scale, 0-200). Editable.
+   - `value`: editable (`15m`, `500k` or a plain figure); leave it empty and the game works it
+     out.
+   - name, position, shirt, kits, manager: editable.
+   - `overall` and `weekly_wage`: for reading only; the game works them out again from the
+     skills and the value.
+3. **Open the folder**, edit `teams.csv` in Excel or LibreOffice and save it as CSV. Leave the
+   `list`, `team` and `player` columns as they are: they say which player each row is.
+4. **Import the CSV**: your changes are kept as edits on top of the squads (and your player
+   file, if any), so they survive importing a player file again. In the team editor, **Revert
+   to original** undoes a team's edits.
+
+Changing a player's skills changes his overall: it always follows the skills. Your player file
+(0-99 attributes) and `teams.csv` (the eight Goal! skills made from them) are separate: change
+your file and import it again for new source data, or edit `teams.csv` for single players.
+New 2026/27 careers start from the edited squads when Options > Edited squads in the career is
+on; a career already started keeps its own squads.
+
 ## Controls
 
 A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
