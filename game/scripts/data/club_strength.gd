@@ -336,17 +336,19 @@ static func adjust(title: String, teams: Array) -> void:
 	var want := targets(title, teams, file_used)
 	for i in want:
 		_scale(teams[i], float(want[i]), range(8))
-	_stars(teams)
+	var named := _stars(teams)
 	_fastest(title, teams, file_used, want)
+	_cap(teams, named, want)
 
 
 ## player_ratings (owner, 6 Dec: his lists of the world's best players, their market values, Harry
 ## Kane's Ballon d'Or): each named player at his club gets the rating given, his skills that the
 ## rating weighs scaled to it (PlayerRating). Names and clubs as the 2026/27 lists write them.
-static func _stars(teams: Array) -> void:
+static func _stars(teams: Array) -> Dictionary:
+	var rated := {}
 	var table: Array = refs().get("player_ratings", {}).get("players", [])
 	if table.is_empty():
-		return
+		return rated
 	var by_name := {}
 	for e in table:
 		by_name[String(e.name)] = e
@@ -356,6 +358,75 @@ static func _stars(teams: Array) -> void:
 			if e == null or (String(e.get("club", "")) != "" and String(e.club).to_lower() != t.name.to_lower()):
 				continue
 			rate(p, float(e.rating))
+			rated[p] = true
+	return rated
+
+
+## v2 (andre, 7 Dec, for 1.2.3: Derby County had two players over 80 worth over GBP 100m; "80+ are
+## top players, not lower league ... top leagues 70s/80s, the best in the world 90+"): no player
+## stands more than a margin above his club's eleven, the margin growing with the club's level:
+## CAP_BASE + CAP_SLOPE x (eleven's overall - 60), from CAP_MIN to CAP_MAX. A club of 70 (the
+## Championship's middle) gets 8, so 78 at most; 62 (League Two) 5, 67; 78 (a Premier League
+## side) 12, 90; 83 (the best) 14.5, 97. Players over it have their weighted skills scaled down
+## to it (rate). The player file's own ratings, and the players named in player_ratings, stand.
+## Then each club's eleven is put back on its target. v2 figures, unverified: chosen so the
+## lists without a player file look like the lists with andre's (7 Dec: a lower-league club's
+## best about 8-10 above its eleven).
+const CAP_BASE := 3.0
+const CAP_SLOPE := 0.5
+const CAP_MIN := 5.0
+const CAP_MAX := 16.0
+
+
+## And no player above his division's ceiling: the list's average eleven plus DIV_MARGIN, which
+## grows from DIV_MIN (a list averaging 72 or less) by 1 a point to DIV_MAX: the Championship
+## (about 70) 80 at most, League One 74, League Two 70; the top leagues (77-78) 92-93, so the
+## world's best keep their 90+. v2 figures, unverified.
+const DIV_MIN := 10.0
+const DIV_MAX := 16.0
+
+
+static func cap_for(eleven: float, division := 99.0) -> float:
+	var club := eleven + clampf(CAP_BASE + CAP_SLOPE * (eleven - 60.0), CAP_MIN, CAP_MAX)
+	return minf(club, division + clampf(DIV_MIN + (division - 72.0), DIV_MIN, DIV_MAX))
+
+
+## A rating eased below the ceiling: unchanged up to SOFT under it, then each point above that
+## counts for less, so a squad keeps its order and spread instead of piling up at the ceiling
+## (first version, 7 Dec: four Derby players at exactly 80).
+const SOFT := 8.0
+
+
+static func ease_down(rating: float, ceiling: float) -> float:
+	var start := ceiling - SOFT
+	if rating <= start:
+		return rating
+	return start + SOFT * (1.0 - exp(-(rating - start) / SOFT))
+
+
+static func _cap(teams: Array, named: Dictionary, want: Dictionary) -> void:
+	var division := 0.0
+	for t in teams:
+		division += PlayerRating.team_overall(t)
+	division /= maxf(teams.size(), 1)
+	for i in teams.size():
+		var t: TeamFile.Team = teams[i]
+		# Putting the eleven back on its target lifts the capped players again: a few rounds,
+		# then a last cap that stands (the eleven then a touch under its target).
+		for round in 4:
+			var top := cap_for(float(PlayerRating.team_overall(t)), division)
+			var changed := false
+			for p in t.players:
+				if p.overall > 0 or named.has(p) or p.skills.size() < 8:
+					continue
+				var now := PlayerRating.exact(p.skills, p.position)
+				var eased := ease_down(now, top)
+				if now > eased + 0.5:
+					rate(p, eased)
+					changed = true
+			if not changed or round == 3 or not want.has(i):
+				break
+			_scale(t, float(want[i]), range(8))
 
 
 ## Scales a player's weighted skills so PlayerRating gives him `rating` (as near as 0-200 allows).

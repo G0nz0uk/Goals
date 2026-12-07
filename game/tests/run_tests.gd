@@ -352,6 +352,14 @@ func _init() -> void:
 	# Match tuning (owner, 7 Dec): the keeper's save reach, 12 pixels in the original.
 	_check(not OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false) and OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false, GoalSimulation.KEEPER_REACH),
 		"a ball 14 pixels away: out of the original keeper's reach, in reach with the v2 tuning")
+	# 1.2.3 (andre: Derby County had players over 80): no lower-league player reaches 80; the top
+	# leagues keep 90+; under the ceiling nothing changes and the order stays.
+	var champ := ClubStrength.cap_for(73.0, 69.6)
+	var top_league := ClubStrength.cap_for(85.0, 77.7)
+	_check(ClubStrength.ease_down(87.0, champ) < 80.0 and ClubStrength.ease_down(85.0, champ) < ClubStrength.ease_down(87.0, champ)
+		and ClubStrength.ease_down(70.0, champ) == 70.0 and ClubStrength.ease_down(95.0, top_league) > 90.0,
+		"ratings eased under a division's ceiling: Championship 87 -> %.1f, 85 -> %.1f; a top club's 95 -> %.1f" % [
+			ClubStrength.ease_down(87.0, champ), ClubStrength.ease_down(85.0, champ), ClubStrength.ease_down(95.0, top_league)])
 	# v2 option added_time: stoppages show as added time; the half ends as before.
 	var af := MatchFlow.new(0)
 	var atm: GoalSimulation = load("res://scripts/simulation.gd").new(true)

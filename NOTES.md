@@ -3216,6 +3216,20 @@ andre's answers and notes after the computer v computer report:
 Next:
 - andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
+- **1.2.2 and 1.2.3 committed (7 Dec, late).** 1.2.2: the list below (report, attendance,
+  crowd, tired marks, player file columns). 1.2.3: ratings without a player file
+  (ClubStrength._cap): each player eased (ease_down, from SOFT under the ceiling) under the
+  lower of his club's ceiling (its eleven + 3 + 0.5 a point over 60, 5 to 16) and his
+  division's (its average eleven + 10, more for leagues over 72, up to 16); the player file's
+  ratings and player_ratings' named stars stand; run with the club scaling (Club strengths
+  option). Measured without the file: best player Premier League 92, Championship 79, League
+  One 74, League Two 69, LaLiga 92, LaLiga 2 79, Bundesliga 94, 2. Bundesliga 77, Serie A 85,
+  Eredivisie 80, Scottish Premiership 75; nobody 80+ outside the top leagues (before: 30 in
+  the Championship, one 91). Derby's best 79 and 79 (were 87, 85). With the file: as before.
+  andre: lower leagues mostly not better than the league above, a few exceptions; a relegated
+  club better than most of its new league (its club ceiling is higher). Values follow the
+  ratings (Derby's 79: GBP 55.7m; the value curve doesn't know the league: maybe later).
+  Release steps for both: docs/GITHUB.md. Items 1 and 4 below are done by these.
 - **Where we stopped (7 Dec, late; andre stopped for now).** To pick up:
   1. Nothing since "No Godot logo at start-up" (e8cda17, pushed, and the 1.2.1 release's builds
      replaced) is committed: the list below. The build in build/ has it all. Commit, andre
