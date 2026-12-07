@@ -16,9 +16,11 @@ const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 ## v2 rows: [key, label, choice words, values].
 const V2_ROWS := [["menu_style", "Menu style", ["MODERN", "ORIGINAL"], ["modern", "original"]],
 	["menu_animation", "Menu animation", ["OFF", "ON"], [false, true]],
+	["currency", "Money", ["£", "€", "$"], ["gbp", "eur", "usd"]],
 	["disk_teams", "Disk teams", ["OFF", "ON"], [false, true]],
 	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]],
 	["career_results", "Career results", ["V2", "ORIGINAL"], ["v2", "original"]],
+	["quick_results", "League/Cup results", ["ORIGINAL", "V2"], ["original", "v2"]],
 	["computer_transfers", "Computer transfers", ["OFF", "ON"], [false, true]],
 	["career_edits", "Edited squads in career", ["OFF", "ON"], [false, true]]]
 
@@ -58,9 +60,11 @@ func _value(row: Dictionary) -> Variant:
 	match row.key:
 		"menu_style": return str(Settings.get_value("display", "menu_style"))
 		"menu_animation": return bool(Settings.get_value("display", "menu_animation"))
+		"currency": return str(Settings.get_value("display", "currency"))
 		"disk_teams": return bool(Settings.get_value("teams", "disk_teams"))
 		"club_strengths": return bool(Settings.get_value("teams", "club_strengths"))
 		"career_results": return str(Settings.get_value("teams", "career_results"))
+		"quick_results": return str(Settings.get_value("teams", "quick_results"))
 		"computer_transfers": return bool(Settings.get_value("teams", "computer_transfers"))
 		"career_edits": return bool(Settings.get_value("teams", "career_edits"))
 	return AmigaOptions.value(row.key)
@@ -73,6 +77,8 @@ func _apply(row: Dictionary, v: Variant) -> void:
 			restyle.emit()
 		"menu_animation":
 			Settings.set_value("display", "menu_animation", v)
+		"currency":
+			Settings.set_value("display", "currency", v)
 		"disk_teams":
 			Settings.set_value("teams", "disk_teams", v)
 		"club_strengths":
@@ -80,6 +86,8 @@ func _apply(row: Dictionary, v: Variant) -> void:
 			ClubStrength.reload()
 		"career_results":
 			Settings.set_value("teams", "career_results", v)
+		"quick_results":
+			Settings.set_value("teams", "quick_results", v)
 		"computer_transfers":
 			Settings.set_value("teams", "computer_transfers", v)
 		"career_edits":

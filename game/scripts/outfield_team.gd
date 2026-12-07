@@ -14,12 +14,20 @@ var actors: Array = [] # Role 1..10; external records retain goalkeeper slot zer
 var owner := -1
 var nearest := 1
 var side := 0
+var pass_error := 0   # v2 (GoalSimulation.v2_tuning): degrees a pass can go astray either way
 var difficulty := 25 # Captured chip-wet A5-$2db6.
 var sample: Dictionary
 var roles: Array
 var events: Array = []
 var deferred: Array = []
 var collisions: Array = []
+## v2 (owner, 7 Dec: two players on one computer): player 2's controls, {"dir": 0-7 or -1, "fire":
+## held}; empty: the computer plays this side (the original). Player 2 plays the man on the ball,
+## else the one nearest it (the computer's own pick), as player 1's side switches; the others and
+## the keeper stay the computer's. Set pieces stay the computer's.
+var human: Dictionary = {}
+var controlled := -1
+var _fire_was := false
 
 func _init(formation_roles: Array, statistics: Dictionary) -> void:
 	roles = formation_roles
@@ -80,6 +88,12 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 	var next_nearest := nearest
 	var best := 4000000
 	var moved := 0
+	var fire_edge := false
+	controlled = -1
+	if not human.is_empty():
+		controlled = owner if owner > 0 else nearest
+		fire_edge = bool(human.get("fire",false)) and not _fire_was
+		_fire_was = bool(human.get("fire",false))
 	for index in range(1,11):
 		var actor: OriginalOutfieldActor = actors[index-1]
 		if actor.cooldown > 0: actor.cooldown -= 1
@@ -93,9 +107,11 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 		var env := {"side":side,"self_index":index,"clock":int(context.clock),"difficulty":difficulty,
 			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":int(sample.shooting_skills[index]),
 			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
-			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO}
+			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":pass_error}
 		actor.owner = owner
 		actor.events.clear()
+		var p2 := index == controlled
+		actor.human = {"dir":int(human.get("dir",-1)),"fire_edge":fire_edge} if p2 else {}
 		var skip_action := false
 		if actor.mode == "normal" and actor.interruption.mode == "normal" and not actor.header.active:
 			var selected := Decision.dispatch(own,index,ball_xy,ball.height_fixed>>16,owner,bool(context.opponent_owner),nearest,int(context.clock)%25,int(metrics.direction),int(metrics.speed_word),0)
@@ -148,6 +164,19 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 						actor.pursuit_timer = int(motion.timer)
 				"header": actor.begin_header()
 				"aerial_kick": deferred.append({"kind":route,"player":index})
+			# Player 2's man off the ball runs where the stick says (he still takes the ball when
+			# it comes to him, heads and volleys as the computer's would).
+			if p2 and route in ["formation","pursuit","secondary_pursuit","primary_pursuit"]:
+				var d := int(human.get("dir",-1))
+				if d >= 0:
+					actor.desired_direction = d
+					actor.requested_speed = actor.movement.maximum_speed
+				else:
+					actor.requested_speed = 0
+			# Player 2's fire off the ball: a slide tackle (as player 1's tap, v2_slide), run by
+			# the computer's slides (v2_ai_slide: contact, fouls) as its own "aerial_kick" is.
+			if p2 and fire_edge and owner != index and route != "aerial_kick" and (ball.height_fixed>>16) < 12:
+				deferred.append({"kind":"aerial_kick","player":index})
 		if not skip_action: actor.tick_action(ball,random,touch,env)
 		owner = actor.owner
 		for event in actor.events:

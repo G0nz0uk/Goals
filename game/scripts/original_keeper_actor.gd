@@ -11,6 +11,9 @@ const Motion = preload("res://scripts/original_ball_motion.gd")
 var movement := KeeperMovement.new()
 var animation := KeeperAnimation.new()
 var side := 0
+## v2 (owner, 7 Dec: too many goals): the squared reach of a save, 144 (12 pixels) in the
+## original ($19416); GoalSimulation.keeper_reach sets it for both keepers.
+var save_reach := 144
 var skill := 90 # Captured Aberdeen keeper +$18c; maximum +$17c=245.
 var mode := "normal"
 var save_kind := "low"
@@ -145,20 +148,25 @@ func _tip_shot(ball: OriginalBallMotion) -> bool:
 	return v.length() >= TIP_SPEED and absi((ball.position_fixed.x >> 16) - TIP_CENTRE) >= TIP_WIDE
 
 
-## The tip: on towards the goal line at half speed (at least 1.5 px per update), and across fast
-## enough to cross it past the post on the ball's side, a little lift as the original's
-## deflections have. Not caught; cooldown 15 as the original's deflection, so the diving keeper
-## doesn't take it again.
+## The tip: straight at a point on the goal line just past the post on the ball's side, at
+## TIP_SLOW of the shot's speed (TIP_MIN to TIP_MAX px per update), with a little lift as the
+## original's deflections have. Not caught; cooldown 15 as the original's deflection, so the
+## diving keeper doesn't take it again. (7 Dec, owner: "when the keeper tipped the ball out it was
+## 100 miles per hour": it was sent across to the post in the updates left before the line, very
+## fast when the keeper was near it.) v2's figures.
+const TIP_SLOW := 0.45
+const TIP_MIN := 1.5
+const TIP_MAX := 3.5
+
 func _tip(ball: OriginalBallMotion) -> Dictionary:
 	var p := Vector2(ball.position_fixed) / 65536.0
 	var v := Vector2(ball.velocity_fixed) / 65536.0
 	var line := 0.0 if side == 0 else 1391.0
-	var vy := signf(line - p.y) * maxf(absf(v.y) * 0.5, 1.5)
-	var updates := maxf(absf(line - p.y) / absf(vy), 1.0)
 	var out := 1 if p.x >= TIP_CENTRE else 0
-	var vx := (float(TIP_PAST[out]) - p.x) / updates
-	vx = maxf(vx, 1.0) if out == 1 else minf(vx, -1.0)
-	return {"caught": false, "velocity": Vector2i(int(vx * 65536.0), int(vy * 65536.0)),
+	var aim := Vector2(float(TIP_PAST[out]), line)
+	var speed := clampf(v.length() * TIP_SLOW, TIP_MIN, TIP_MAX)
+	var vel := (aim - p).normalized() * speed if aim.distance_to(p) > 0.5 else Vector2(0, signf(line - p.y) * speed)
+	return {"caught": false, "velocity": Vector2i(int(vel.x * 65536.0), int(vel.y * 65536.0)),
 		"vertical_velocity": ball.vertical_velocity_fixed + 30000, "cooldown": 15, "save_count": 1}
 
 
@@ -229,7 +237,7 @@ func _save_step(ball: OriginalBallMotion, context: Dictionary, random, distance:
 	_drift()
 	var phase := movement.phase if save_kind == "low" else animation.phase
 	var window_kind := "low" if save_kind == "low_diving" else save_kind
-	if not save_caught and Kernel.save_window(window_kind,phase,ball.height_fixed >> 16,distance,cooldown,bool(context.get("flag_4ce",false)),bool(context.get("flag_4a0",false))):
+	if not save_caught and Kernel.save_window(window_kind,phase,ball.height_fixed >> 16,distance,cooldown,bool(context.get("flag_4ce",false)),bool(context.get("flag_4a0",false)),save_reach):
 		save_caught = _try_catch(ball,random)
 		if save_caught:
 			movement.speed_fixed &= 65535

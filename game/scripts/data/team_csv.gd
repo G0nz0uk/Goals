@@ -7,7 +7,8 @@ class_name TeamCsv
 ## to and must stay as exported; `player` is the player's place in the squad (0 first).
 ## Importing applies the differences as edits (Teams' edits.json, as the team editor saves them):
 ## the team files themselves are never changed, and "Revert to original" in the editor undoes
-## them. The columns after `ponytail` (overall, value, weekly_wage) are for reading and are ignored on import.
+## them. After `ponytail`, overall and weekly_wage are for reading and are ignored on import; a
+## value other than the worked-out one is kept as set by hand (7 Dec), an empty one is worked out.
 ## Look columns: empty is "picked by the game"; skin 1-5, hair black/dark brown/brown/blond/ginger,
 ## eyes dark/brown/blue/green, ponytail yes/no.
 ## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
@@ -178,6 +179,7 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		errs.append("line %d: player '%s' should be 0-%d (the squad's order)" % [line, idx, t.players.size() - 1])
 		return errs
 	var p := t.players[int(idx)]
+	var was := [p.position, p.skills.duplicate()]
 	if field.call("player_name") != "":
 		p.name = String(field.call("player_name")).to_upper().left(15)
 	var pos := String(field.call("position")).to_upper()
@@ -192,6 +194,8 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 	for k in 8:
 		if k < p.skills.size():
 			p.skills[k] = num.call(skill_cols[k], 0, TeamFile.SKILL_MAX, p.skills[k])
+	if p.position != was[0] or p.skills != was[1]:
+		p.overall = 0   # the player file's overall no longer fits him (PlayerRating)
 	_look(p, "skin", has, String(field.call("skin")), ["1", "2", "3", "4", "5"], errs, line)
 	_look(p, "hair", has, String(field.call("hair")).to_lower(), HAIR_WORDS, errs, line)
 	_look(p, "eyes", has, String(field.call("eyes")).to_lower(), EYE_WORDS, errs, line)
@@ -204,6 +208,16 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		p.look.erase("tail")
 	else:
 		errs.append("line %d: ponytail '%s' should be yes, no or empty" % [line, tail])
+	# The value (owner, 7 Dec): a figure other than the worked-out one is set by hand; the same
+	# figure or an empty cell goes back to working it out.
+	if has.call("value"):
+		var typed := C26Market.parse_money(String(field.call("value")))
+		if typed < 0:
+			errs.append("line %d: value '%s' should be an amount (15000000, 15m, 500k)" % [line, field.call("value")])
+		else:
+			p.value_set = 0
+			var worked := PlayerRating.value_of(p)
+			p.value_set = typed if typed > 0 and typed != worked else 0
 	return errs
 
 

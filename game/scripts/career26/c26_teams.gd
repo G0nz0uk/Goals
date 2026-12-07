@@ -54,6 +54,8 @@ static var _cache := {}        # file -> Array[TeamFile.Team]
 static var _files: Array = []
 static var _stamp := ""
 static var _skills := {}       # England squad id -> each player's skills after ClubStrength.adjust
+static var _borns := {}        # the same -> each player's year of birth from the player file (0: none)
+static var _overalls := {}     # the same -> each player's overall from the player file (0: none)
 
 
 static func is_file(file_name: String) -> bool:
@@ -85,6 +87,19 @@ static func adjusted_skills() -> Dictionary:
 	return _skills
 
 
+## The England squads' players' overalls from the player file (TeamFile.Player.overall): squad
+## id -> each player's, in squad order (0: the file hasn't got him).
+static func adjusted_overalls() -> Dictionary:
+	_refresh()
+	return _overalls
+
+
+## The same for the years of birth (TeamFile.Player.born).
+static func adjusted_borns() -> Dictionary:
+	_refresh()
+	return _borns
+
+
 ## Drops the cache (after an import).
 static func reload() -> void:
 	_stamp = ""
@@ -96,7 +111,7 @@ static func reload() -> void:
 static func import_world(path: String, palette: Array) -> Dictionary:
 	var texts := {}
 	var wanted := {}
-	for c in EUROPE + NATIONS.keys():
+	for c in EUROPE + NATIONS.keys() + ["ENGLAND"]:   # England: only for Nations' index of names
 		wanted["teams/%s.json" % c] = c
 	if path.to_lower().ends_with(".zip"):
 		var z := ZIPReader.new()
@@ -150,6 +165,7 @@ static func import_world(path: String, palette: Array) -> Dictionary:
 		return {"ok": false, "errors": ["can't write %s" % WORLD]}
 	f.store_string(JSON.stringify(lists))
 	f.close()
+	Nations.build(texts, NATIONS.keys())
 	reload()
 	return {"ok": true, "errors": [], "teams": count, "lists": lists.size()}
 
@@ -204,6 +220,8 @@ static func _refresh() -> void:
 	_files = []
 	_cache = {}
 	_skills = {}
+	_overalls = {}
+	_borns = {}
 	if pack_id != "":
 		var pack := C26Pack.load_pack(pack_id)
 		var squads := C26Squads.load_raw(pack_id)
@@ -223,6 +241,8 @@ static func _refresh() -> void:
 				ClubStrength.adjust(title, list)
 				for team in list:
 					_skills[club_id[team]] = team.players.map(func(p): return p.skills)
+					_overalls[club_id[team]] = team.players.map(func(p): return p.overall)
+					_borns[club_id[team]] = team.players.map(func(p): return p.born)
 				_cache[file_for(d)] = list
 				_files.append([file_for(d), title])
 	if FileAccess.file_exists(WORLD):
@@ -260,5 +280,9 @@ static func _copy(t: TeamFile.Team) -> TeamFile.Team:
 		q.pad = p.pad
 		q.look = p.look.duplicate()
 		q.price = p.price
+		q.overall = p.overall
+		q.born = p.born
+		q.value_set = p.value_set
+		q.nation = p.nation
 		c.players.append(q)
 	return c

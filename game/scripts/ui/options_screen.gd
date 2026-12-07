@@ -46,6 +46,10 @@ func _ready() -> void:
 	_choice(display, "Menu style (modern: v2's high-resolution menus; original: the Amiga screens as the original drew them)", PackedStringArray(["Modern", "Original"]),
 		maxi(0, styles.find(str(Settings.get_value("display", "menu_style")))),
 		func(i): Settings.set_value("display", "menu_style", styles[i]))
+	var currencies := ["gbp", "eur", "usd"]
+	_choice(display, "Money (values, wages, budgets and fees; kept in pounds and converted at fixed rates: €1.17, $1.27 to the pound)", PackedStringArray(["Pounds (£)", "Euros (€)", "Dollars ($)"]),
+		maxi(0, currencies.find(str(Settings.get_value("display", "currency")))),
+		func(i): Settings.set_value("display", "currency", currencies[i]))
 
 	var team_lists := _section(root, "Teams")
 	_check(team_lists, "Disk teams (the original's 1992 teams in Single Match, the League and Edit Teams, beside the 2026/27 teams)", "teams", "disk_teams")
@@ -55,8 +59,13 @@ func _ready() -> void:
 	_choice(team_lists, "2026/27 career results for matches you don't play (v2: club strengths with a home advantage; original: the original's computer-match formula from every player's skills, no home advantage)", PackedStringArray(["v2", "Original"]),
 		maxi(0, results.find(str(Settings.get_value("teams", "career_results")))),
 		func(i): Settings.set_value("teams", "career_results", results[i]))
+	var quick := ["original", "v2"]
+	_choice(team_lists, "League, Cup and International results for matches nobody plays (original: the original's computer-match formula, no home advantage, frequent upsets; v2: the same team ratings with a home advantage, a wider gap between strong and weak teams and fewer freak scores)", PackedStringArray(["Original", "v2"]),
+		maxi(0, quick.find(str(Settings.get_value("teams", "quick_results")))),
+		func(i): Settings.set_value("teams", "quick_results", quick[i]))
 	_check(team_lists, "Edited squads in the career (new 2026/27 careers start with your team editor and CSV changes to the 2026/27 teams; careers already started keep theirs)", "teams", "career_edits")
 	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
+	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
 
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
@@ -121,7 +130,8 @@ func _ready() -> void:
 	_choice(looks, "Crowd size against the players", PackedStringArray(["Smaller", "As now", "Bigger", "Biggest"]),
 		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
-	_check(looks, "Police walking round the pitch", "match", "touchline_people")
+	_check(looks, "Police and stewards by the crowd", "match", "touchline_people")
+	_check(looks, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
 	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
 	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
@@ -135,13 +145,36 @@ func _ready() -> void:
 	_choice(rules, "Substitutions (v2: up to 3 from a bench of 5; U or left-stick click at a stoppage; injured players are replaced)", PackedStringArray(["On", "Off"]),
 		maxi(0, subs_choices.find(str(Settings.get_value("match", "substitutions")))),
 		func(i): Settings.set_value("match", "substitutions", subs_choices[i]))
+	var tiring := ["stronger", "original"]
+	_choice(rules, "Tiring (original: players barely tire; v2: low-stamina players slow down a lot by the end)", PackedStringArray(["Stronger (v2)", "Original"]),
+		maxi(0, tiring.find(str(Settings.get_value("match", "tiring")))),
+		func(i): Settings.set_value("match", "tiring", tiring[i]))
 	var walls := ["original", "ten_yards"]
 	_choice(rules, "Free-kick walls (original: about 14 yards from the ball; v2: 10 yards)", PackedStringArray(["Original", "10 yards (v2)"]),
 		maxi(0, walls.find(str(Settings.get_value("match", "wall_distance")))),
 		func(i): Settings.set_value("match", "wall_distance", walls[i]))
+	var celebrations := ["fans", "original"]
+	_choice(rules, "Goal celebrations (v2: the scorer and a few team-mates run to their own fans; original: the scorer celebrates where he is)", PackedStringArray(["To the fans (v2)", "Original"]),
+		maxi(0, celebrations.find(str(Settings.get_value("match", "celebration")))),
+		func(i): Settings.set_value("match", "celebration", celebrations[i]))
+	_check(rules, "Career pitches and wind by season (wet, muddy and windy in winter, snow in colder countries, dry in summer)", "match", "career_pitches")
+	var tunings := ["v2", "original"]
+	_choice(rules, "Match balance (v2: keepers reach further for saves and passes can go astray, for fewer goals and more throw-ins; original: as the original plays)", PackedStringArray(["v2", "Original"]),
+		maxi(0, tunings.find(str(Settings.get_value("match", "tuning")))),
+		func(i): Settings.set_value("match", "tuning", tunings[i]))
+	var card_modes := ["fewer", "original"]
+	_choice(rules, "Cards (original: about 1 foul in 5 is a yellow card and 1 in 4 a red; fewer: 1 in 8 a yellow and 1 in 35 a red)", PackedStringArray(["Fewer (v2)", "Original"]),
+		maxi(0, card_modes.find(str(Settings.get_value("match", "cards")))),
+		func(i): Settings.set_value("match", "cards", card_modes[i]))
+	_check(rules, "Choose the referee, pitch and wind in league, cup and career matches (off: the competition sets them)", "match", "choose_in_competitions")
+	_check(rules, "Marks over players: a red cross when injured, a bar when tired", "match", "condition_marks")
+	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
+	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
 	_check(rules, "Keepers sometimes tip hard, wide shots round the post for a corner (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
+	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long as the original's)", "match", "added_time")
+	_check(rules, "Short kick-off passes to the team-mate beside you (the original taps it square, loose, and keeps you on the taker)", "match", "kickoff_pass")
 	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 

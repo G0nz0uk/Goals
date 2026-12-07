@@ -12,17 +12,22 @@ extends RefCounted
 const LIMIT := 400000   # updates: a stuck match gives up (finished false)
 
 
-static func play(seed := 0, length := -1, extra := 0, carried := [0, 0]) -> Dictionary:
+## player2 (v2, tests): called with the update number, gives the away side's {dir, fire} (GoalSimulation.player2).
+static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable()) -> Dictionary:
 	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	m.v2_seed = seed
 	m.v2_goal_frame = true
 	m.v2_home_keeper = true
 	m.v2_ai_slide.enabled = true
 	m.v2_dribble = true
+	m.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)
 	f.scripted = true
 	f.extra = extra
+	f.fatigue_rate = tiring
+	f.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
+	f.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	f.carried = carried
 	for side in 2:
 		var t := OriginalAssets.side_team(side)
@@ -36,6 +41,7 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0]) -> Dict
 	while f.state != MatchFlow.State.FULL_TIME and n < LIMIT:
 		f.input_direction = -1
 		f.input_fire = false
+		m.player2 = player2.call(n) if player2.is_valid() and f.controls_active() else {}
 		if f.before_tick(m):
 			m.tick(Vector2.ZERO, false)
 			f.after_tick(m)
@@ -58,8 +64,12 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0]) -> Dict
 	out.restarts = f.restarts.size()
 	out.scorers = f.goals.filter(func(g): return not bool(g.shootout)).map(func(g): return [int(g.scorer_side), int(g.scorer)])
 	out.goals = f.goals.filter(func(g): return not bool(g.shootout)).map(func(g): return [int(g.side), String(g.get("name", "")), f.goal_minute(g)])
+	out.own_goals = f.goals.filter(func(g): return not bool(g.shootout) and int(g.scorer_side) != int(g.side)).map(func(g): return [int(g.side), int(g.frame), g.trail])
 	out.ratings = f.player_ratings()
 	out.motm = f.man_of_the_match()
+	out.report = f.report_stats()
+	out.slides = [m.v2_home_slide.started, m.v2_ai_slide.started]
+	out.energy = [range(11).map(func(i): return snappedf(f.condition(0, i).energy, 0.01)), range(11).map(func(i): return snappedf(f.condition(1, i).energy, 0.01))]
 	out.shootout = []
 	if not f._shootout.is_empty() or f.goals.any(func(g): return bool(g.shootout)):
 		var s := [0, 0]

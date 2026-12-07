@@ -22,7 +22,7 @@ func _ready() -> void:
 	center.add_child(box)
 
 	var title := Label.new()
-	title.text = "Goal! v2"
+	title.text = GameData.TITLE
 	title.add_theme_font_size_override("font_size", 40)
 	box.add_child(title)
 	var intro := Label.new()

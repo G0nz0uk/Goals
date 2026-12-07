@@ -1,0 +1,199 @@
+class_name C26World
+extends RefCounted
+## v2 (owner, 6 Dec: "other countries' leagues"): 2026/27 careers in the rest of Europe, built
+## from the OpenSWOS World 2026-27 squads already imported with the England squads
+## (C26Teams.import_world, user://packs/world2627.json; nothing new to import). England keeps
+## its own pack (C26Pack) and rules (career26_rules.json).
+##
+## For a country this makes what C26Career.start needs, as a pack of its own ("w_spain" ...):
+##  - divisions: the file's leagues in order ("Spain 1", "Spain 2"; a country with one league,
+##    "Denmark"), at most MAX_DIVISIONS (Italy: two, as its lower lists are regional groups);
+##  - up and down: EXCHANGE clubs between neighbouring divisions (the real automatic places where
+##    known; play-offs aren't played, so they're left out); none relegated from the lowest;
+##  - teams: each club with an id of its own ("w_spain_real_madrid");
+##  - rules (kept in the pack, so a career keeps them): points 3-1-0; the default tie-breaks
+##    (points, goal difference, goals scored, head to head); one national cup (id "CUP", every
+##    club in the first round, byes for the strongest to make the numbers up, single matches,
+##    extra time and penalties); a super cup (id "CS", from the second season: champions v cup
+##    winners); the top EUROPE_PLACES of the first division "in Europe"; league days 2 x (clubs
+##    - 1) of the biggest division; cup rounds spread over the season.
+## Squads (squads()): the world file's, with the skills as the team lists have them (andre's
+## player file, ClubStrength's reference strengths). All v2 choices, marked "assumed" unless
+## noted; andre can change the career's copy of the rules.
+
+const PREFIX := "w_"
+const MAX_DIVISIONS := {"Italy": 2}
+const DEFAULT_MAX_DIVISIONS := 4
+## Clubs moving between divisions 1-2, 2-3 ... (reported: the automatic places, 2025/26).
+const EXCHANGE := {"Spain": [3], "Italy": [3], "France": [2], "Germany": [2, 2], "Netherlands": [1],
+	"Portugal": [2], "Scotland": [1, 1, 1], "Turkey": [3]}
+const DEFAULT_EXCHANGE := 2
+const CUP_NAMES := {"Spain": "COPA DEL REY", "France": "COUPE DE FRANCE", "Germany": "DFB-POKAL",
+	"Italy": "COPPA ITALIA", "Netherlands": "KNVB BEKER", "Portugal": "TACA DE PORTUGAL",
+	"Scotland": "SCOTTISH CUP", "Turkey": "TURKISH CUP", "Belgium": "BELGIAN CUP"}
+const EUROPE_PLACES := 4
+const SEASON := "2026/27"
+
+
+## The countries in the world file with their divisions, in the file's order:
+## [{name, divisions: [{name, files: [list file names]}]}]. National teams left out.
+static func countries() -> Array:
+	var lists := _lists()
+	var out := []
+	var by_name := {}
+	for l in lists:
+		var title := String(l.title).get_slice(" (", 0)          # "Spain 1 (1/2)" -> "Spain 1"
+		if title in C26Teams.NATIONS.values():
+			continue
+		var country := title
+		var last := title.get_slice(" ", title.get_slice_count(" ") - 1)
+		if last.is_valid_int():
+			country = title.substr(0, title.length() - last.length() - 1)
+		if not by_name.has(country):
+			by_name[country] = {"name": country, "divisions": []}
+			out.append(by_name[country])
+		var divs: Array = by_name[country].divisions
+		if divs.is_empty() or divs[-1].name != title:
+			divs.append({"name": title, "files": []})
+		divs[-1].files.append(String(l.file))
+	for c in out:
+		c.divisions = c.divisions.slice(0, int(MAX_DIVISIONS.get(c.name, DEFAULT_MAX_DIVISIONS)))
+	return out
+
+
+static func pack_id_for(country: String) -> String:
+	return PREFIX + _slug(country)
+
+
+## A country's pack (C26Pack's shape, with "rules"); {} if the world file hasn't got it.
+static func pack_for(country: String) -> Dictionary:
+	var info := {}
+	for c in countries():
+		if c.name == country:
+			info = c
+	if info.is_empty():
+		return {}
+	var id := pack_id_for(country)
+	var lists := _lists()
+	var teams := []
+	var divisions := []
+	var seen := {}
+	var exchange: Array = EXCHANGE.get(country, [])
+	var biggest := 0
+	for di in info.divisions.size():
+		var d: Dictionary = info.divisions[di]
+		var count := 0
+		for l in lists:
+			if not String(l.file) in d.files:
+				continue
+			for sq in l.squads:
+				var tid := id + "_" + _slug(String(sq.name))
+				while seen.has(tid):
+					tid += "_2"
+				seen[tid] = true
+				teams.append({"id": tid, "name": String(sq.name), "division": d.name, "tier": di + 1})
+				count += 1
+		biggest = maxi(biggest, count)
+		var up_n := 0 if di == 0 else _moves(exchange, di - 1)
+		var down_n := 0 if di == info.divisions.size() - 1 else _moves(exchange, di)
+		divisions.append({"name": d.name, "tier": di + 1, "clubs": count, "matches": 2 * (count - 1),
+			"points": [3, 1, 0], "up": range(1, up_n + 1), "playoff": [], "playoff_winners": 0,
+			"down": range(count - down_n + 1, count + 1), "notes": "v2 from the OpenSWOS world file"})
+	var cup := _cup_rounds(teams.size())
+	var days := 2 * (biggest - 1) + (2 if biggest % 2 == 1 else 0)
+	var cal := {}
+	for i in cup.size():
+		cal[cup[i].round_name] = 2 + int(round(float(i) * (days - 4) / maxf(cup.size() - 1, 1)))
+	var rules := {
+		"about": "v2: a %s career from the OpenSWOS world file (C26World); assumed rules, editable in the career" % country,
+		"tie_breaks": {"default": {"order": ["points", "goal_difference", "goals_scored", "head_to_head_points", "head_to_head_goal_difference"], "status": "assumed"}},
+		"playoffs": {},
+		"feeder": {"divisions": [], "placeholders": 0, "placeholder_tier": 6, "status": "none"},
+		"cups": {
+			"CUP": {"name": String(CUP_NAMES.get(country, country.to_upper() + " CUP")), "status": "assumed: every club from the first round, single matches",
+				"entry": {String(cup[0].round_name): range(1, info.divisions.size() + 1)},
+				"settle": {"default": "extra_time_penalties"}},
+			"CS": {"name": "SUPER CUP", "status": "assumed: champions v cup winners (runners-up if the same)", "settle": {"default": "penalties"}},
+		},
+		"shield_cup": "CUP",
+		"european_places": {"count": EUROPE_PLACES, "status": "assumed"},
+		"calendar": {"status": "assumed", "league_matchdays": days, "cup_rounds": {"CUP": cal, "CS": {"Final": 0}}},
+	}
+	return {"ok": true, "errors": [], "id": id, "season": SEASON, "country": country, "teams": teams,
+		"divisions": divisions, "cup_rules": [], "cup_rounds": cup, "rules": rules, "readme": ""}
+
+
+## Round rows (C26Pack's Cup_Rounds shape) for a cup of n clubs: Round 1 ... Quarter-final,
+## Semi-final, Final.
+static func _cup_rounds(n: int) -> Array:
+	var count := maxi(1, ceili(log(maxf(n, 2)) / log(2.0)))
+	var names := []
+	for i in count:
+		var left := count - i
+		names.append("Final" if left == 1 else "Semi-final" if left == 2 else "Quarter-final" if left == 3 else "Round %d" % (i + 1))
+	var out := []
+	for i in names.size():
+		out.append({"cup_id": "CUP", "round_order": str(i + 1), "round_name": names[i], "legs": "1"})
+	return out
+
+
+static func _moves(exchange: Array, i: int) -> int:
+	return int(exchange[i]) if i < exchange.size() else DEFAULT_EXCHANGE
+
+
+## A world pack's squads: club id -> squad (C26Squads' shape), the skills, overalls and years of
+## birth as the team lists have them.
+static func squads(pack_id: String) -> Dictionary:
+	var country := ""
+	for c in countries():
+		if pack_id_for(c.name) == pack_id:
+			country = c.name
+	var pack := pack_for(country) if country != "" else {}
+	if pack.is_empty():
+		return {}
+	var out := {}
+	var ids: Array = pack.teams.map(func(t): return t.id)
+	var k := 0
+	var files := []
+	for c in countries():
+		if c.name == country:
+			for d in c.divisions:
+				files.append_array(d.files)
+	for l in _lists():
+		if not String(l.file) in files:
+			continue
+		var adjusted := C26Teams.teams(String(l.file))
+		for j in l.squads.size():
+			var sq: Dictionary = (l.squads[j] as Dictionary).duplicate(true)
+			if j < adjusted.size():
+				var team: TeamFile.Team = adjusted[j]
+				for i in mini(sq.players.size(), team.players.size()):
+					var q: TeamFile.Player = team.players[i]
+					sq.players[i].skills = Array(q.skills)
+					if q.overall > 0:
+						sq.players[i].overall = q.overall
+					if q.born > 0:
+						sq.players[i].born = q.born
+			if k < ids.size():
+				out[ids[k]] = sq
+			k += 1
+	return out
+
+
+static var _cached: Array = []
+static var _cached_stamp := -1
+
+static func _lists() -> Array:
+	var stamp := FileAccess.get_modified_time(C26Teams.WORLD) if FileAccess.file_exists(C26Teams.WORLD) else 0
+	if stamp != _cached_stamp:
+		_cached_stamp = stamp
+		var d = JSON.parse_string(FileAccess.get_file_as_string(C26Teams.WORLD)) if stamp != 0 else null
+		_cached = d if d is Array else []
+	return _cached
+
+
+static func _slug(s: String) -> String:
+	var out := ""
+	for ch in s.to_lower():
+		out += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "_"
+	return out

@@ -24,6 +24,34 @@ const SKINS := [Color8(0xee, 0xaa, 0x88), Color8(0xdd, 0x99, 0x66), Color8(0xbb,
 	Color8(0x88, 0x55, 0x33), Color8(0x66, 0x44, 0x22)]
 const HAIRS := [Color8(0, 0, 0), Color8(0x44, 0x22, 0x11), Color8(0x77, 0x44, 0x22),
 	Color8(0xdd, 0xbb, 0x55), Color8(0xbb, 0x55, 0x22)]
+## Hair a referee can have besides HAIRS (owner, 7 Dec: "referees with different hair and skin,
+## and some bald ones"): BALD draws the hair a little darker than his skin, so the head keeps
+## its shape; GREY. Referees only: players and the team editor keep to HAIRS.
+const BALD := 5
+const GREY := 6
+const GREY_HAIR := Color8(0x99, 0x99, 0x99)
+
+
+## The colour a look's hair is drawn in (HAIRS, or BALD / GREY).
+static func hair_colour(look: Vector4i) -> Color:
+	if look.y == BALD:
+		return SKINS[clampi(look.x, 0, SKINS.size() - 1)].darkened(0.12)
+	if look.y == GREY:
+		return GREY_HAIR
+	return HAIRS[clampi(look.y, 0, HAIRS.size() - 1)]
+
+
+## The referee's look from a seed (his number in the original's list, or the fixture): skin as a
+## player's; about one in four bald and one in six grey, else a player's hair. v2's mix.
+static func referee_look(seed: String) -> Vector4i:
+	var look := look_for("referee:" + seed)
+	var h := ("referee hair:" + seed).hash() & 0x7fffffff
+	match _pick(h & 0xffff, [3, 2, 7]):
+		0: look.y = BALD
+		1: look.y = GREY if look.x < 3 else BALD
+	return look
+
+
 ## v2 picks: black (the original), brown, blue, green.
 const EYES := [Color8(0, 0, 0), Color8(0x66, 0x33, 0x11), Color8(0x33, 0x66, 0xcc), Color8(0x44, 0x88, 0x44)]
 const GLOVE := Color8(0xee, 0xee, 0xee)

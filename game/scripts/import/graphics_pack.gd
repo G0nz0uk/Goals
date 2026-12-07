@@ -120,7 +120,7 @@ static func make_template(name := "my_pack") -> String:
 				pit.to_image().save_png(dir.path_join("pitches/%s%s1.png" % [view, s]))
 	var readme := FileAccess.open(dir.path_join("README.txt"), FileAccess.WRITE)
 	if readme:
-		readme.store_string("Goal! v2 graphics pack template, made from your own game disks.\n\n"
+		readme.store_string("Goals! graphics pack template, made from your own game disks.\n\n"
 			+ "Draw over any of these PNG files and keep them the same size. Delete the ones you\n"
 			+ "don't change: the game uses the disk's image for anything missing.\n\n"
 			+ "players/: kit style 1-6, a = running, b = actions. Paint the kit's first colour as\n"

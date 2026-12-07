@@ -107,6 +107,7 @@ func _ready() -> void:
 	_grid.column_titles_visible = true
 	_grid.hide_root = true
 	_grid.item_edited.connect(_cell_edited)
+	_grid.cell_selected.connect(_value_why)
 	root.add_child(_grid)
 	_set_view("skills")
 
@@ -124,6 +125,74 @@ func _ready() -> void:
 	_button(buttons, "Revert to original", _revert)
 	_button(buttons, "Export .tms", _export)
 	_button(buttons, "Close", func(): closed.emit())
+	_changed()
+	_grid_start.call_deferred()
+
+
+# ---- pad and keyboard (owner, 7 Dec: "hard to use the joypad ... is it built for mouse only?") ----
+# The grid has the focus at first, its first player's position selected. Up/down: players;
+# left/right: columns. A (Enter) on a number starts adjusting it: left/right 1 less or more,
+# up/down 10, A or B to finish; A on the name opens it for typing. B (Escape) otherwise closes
+# the editor. The other controls (name, kits, buttons) are reached with the stick as usual.
+var _adjusting := false
+
+
+func _grid_start() -> void:
+	var first := _grid.get_root().get_first_child() if _grid.get_root() else null
+	if first:
+		_grid.set_selected(first, 1)
+	_grid.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if _adjusting:
+		var it := _grid.get_selected()
+		var tc := _grid.get_selected_column()
+		if it == null or event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+			_adjust_end()
+			get_viewport().set_input_as_handled()
+			return
+		var step := 0
+		if event.is_action_pressed("ui_right", true):
+			step = 1
+		elif event.is_action_pressed("ui_left", true):
+			step = -1
+		elif event.is_action_pressed("ui_up", true):
+			step = 10
+		elif event.is_action_pressed("ui_down", true):
+			step = -10
+		if step != 0:
+			it.set_range(tc, clampf(it.get_range(tc) + step, it.get_range_config(tc).min, it.get_range_config(tc).max))
+			_apply_cell(it, tc)
+			_status.text = _adjust_text(tc)
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton or event is InputEventKey:
+			get_viewport().set_input_as_handled()   # nothing else while adjusting
+		return
+	if _grid.has_focus() and event.is_action_pressed("ui_accept"):
+		var it := _grid.get_selected()
+		var tc := _grid.get_selected_column()
+		if it != null and tc >= 0 and it.is_editable(tc):
+			if it.get_cell_mode(tc) == TreeItem.CELL_MODE_RANGE:
+				_adjusting = true
+				_status.text = _adjust_text(tc)
+			else:
+				_grid.edit_selected(true)
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel") and not (get_viewport().gui_get_focus_owner() is LineEdit):
+		get_viewport().set_input_as_handled()
+		closed.emit()
+
+
+func _adjust_text(tc: int) -> String:
+	return "Changing %s: left/right 1, up/down 10; A or B when done." % _grid.get_column_title(tc).to_upper()
+
+
+func _adjust_end() -> void:
+	_adjusting = false
 	_changed()
 
 
@@ -184,6 +253,8 @@ func _set_view(view: String) -> void:
 			width = 52
 		elif logical >= LOOK_FIRST and logical < FIGURES:
 			width = 130
+		elif logical == FIGURES + 1:
+			width = 84   # the value: "£106.7M" (7 Dec: cut short at 64)
 		_grid.set_column_custom_minimum_width(c, width)
 	if _view_button:
 		_view_button.text = "Show looks" if view == "skills" else "Show skills"
@@ -223,14 +294,26 @@ func _fill_grid() -> void:
 		_figures(it, p)
 
 
-## The read-only Overall, Value and Wage columns.
+## The Overall, Value and Wage columns: read-only but the value, which can be typed (owner, 7 Dec:
+## "I need see why and edit"): "15m", "500k", "£15.5M"; empty works it out again. A value set by
+## hand has a * after it.
 func _figures(it: TreeItem, p: TeamFile.Player) -> void:
-	var texts := [str(PlayerRating.of(p)), C26Market.money(PlayerRating.value_of(p)), C26Market.wage_text(PlayerRating.value_of(p), true).trim_suffix("/WK")]
+	var texts := [str(PlayerRating.of(p)), C26Market.money(PlayerRating.value_of(p)) + ("*" if p.value_set > 0 else ""),
+		C26Market.wage_text(PlayerRating.value_of(p), true).trim_suffix("/WK")]
 	for k in 3:
 		var c := _tc(FIGURES + k)
 		if c >= 0:
 			it.set_text(c, texts[k])
-			it.set_editable(c, false)
+			it.set_editable(c, k == 1)
+
+
+## Selecting a player's value says where it comes from (C26Market.value_why).
+func _value_why() -> void:
+	var it := _grid.get_selected()
+	var tc := _grid.get_selected_column()
+	if it == null or tc < 0 or tc >= _cols.size() or _cols[tc] != FIGURES + 1 or _team == null:
+		return
+	_status.text = PlayerRating.value_why_of(_team.players[int(it.get_metadata(0))])
 
 
 func _range(it: TreeItem, logical: int, value: int, lo: int, hi: int, options := "") -> void:
@@ -246,15 +329,30 @@ func _range(it: TreeItem, logical: int, value: int, lo: int, hi: int, options :=
 
 
 func _cell_edited() -> void:
-	var it := _grid.get_edited()
-	var tc := _grid.get_edited_column()
+	_apply_cell(_grid.get_edited(), _grid.get_edited_column())
+
+
+## One cell's value into the player (mouse edits and the pad's adjusting).
+func _apply_cell(it: TreeItem, tc: int) -> void:
 	var col: int = _cols[tc]
 	var p := _team.players[int(it.get_metadata(0))]
 	match col:
 		0: p.name = it.get_text(tc).left(15)
-		1: p.position = int(it.get_range(tc))
+		1:
+			p.position = int(it.get_range(tc))
+			p.overall = 0   # the player file's overall no longer fits him (PlayerRating)
 		2: p.shirt = int(it.get_range(tc))
 		3: p.role = int(it.get_range(tc))
+		_ when col == FIGURES + 1:
+			var typed := C26Market.parse_money(it.get_text(tc).trim_suffix("*"))
+			if typed >= 0:
+				p.value_set = 0
+				var worked := PlayerRating.value_of(p)
+				p.value_set = typed if typed > 0 and typed != worked else 0
+			_figures(it, p)
+			_changed()
+			_value_why()
+			return
 		_ when col >= FIGURES:
 			pass
 		_ when col >= LOOK_FIRST:
@@ -264,7 +362,9 @@ func _cell_edited() -> void:
 				p.look.erase(key)
 			else:
 				p.look[key] = (v == 2) if key == "tail" else v - 1
-		_: p.skills[col - 4] = int(it.get_range(tc))
+		_:
+			p.skills[col - 4] = int(it.get_range(tc))
+			p.overall = 0
 	_figures(it, p)
 	_changed()
 

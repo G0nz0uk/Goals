@@ -80,6 +80,9 @@ var referee := 0
 var surface := 0
 var fill := 0.0
 var picking := false             # SELECT REFEREE is open
+## v2 (owner, 7 Dec): in a league, cup, tournament or career match the competition sets the
+## referee, pitch and wind; they are shown but can't be changed (Options: match/choose_in_competitions).
+var locked := false
 var wind := Vector2i.ZERO        # A5-$60fe/-$60fa, 16.16 fixed; x + right, y + down; zero = NONE
 var score := [0, 0]
 var break_text := "HALF TIME"    # BREAK: the middle slot
@@ -176,7 +179,8 @@ func draw_screen() -> void:
 	_raised(REFEREE_F, _lit(GREY, "referee"))
 	label(REFEREE_F, _referee_name())
 	_raised(PITCH_ARROWS, _lit(GREY, "pitch"))
-	_up_down(PITCH_ARROWS)
+	if not locked:
+		_up_down(PITCH_ARROWS)
 	_raised(PITCH_F, _lit(GREY, "pitch"))
 	label(PITCH_F, _surface_name())
 	_raised(WIND_F, _lit(GREY, "wind"))
@@ -374,6 +378,8 @@ func _areas() -> Array:
 		for i in _break_count():
 			out.append([BREAK_B[i], BREAK_IDS[i]])
 		return out
+	if locked:
+		return [[SIDE_B[0], "side0"], [PICK_B, "pick"], [SIDE_B[1], "side1"], [CONTINUE_B, "continue"]]
 	return [[SIDE_B[0], "side0"], [PICK_B, "pick"], [SIDE_B[1], "side1"], [REFEREE_F, "referee"], [PITCH_ARROWS, "pitch"], [PITCH_F, "pitch"],
 		[WIND_F, "wind"], [CONTINUE_B, "continue"]]
 
@@ -438,10 +444,10 @@ func _move(action: String) -> void:
 	if picking:
 		_move_referees(action)
 		return
-	if action in ["ui_left", "ui_right"] and _hover in ["pitch", "wind"]:
+	if action in ["ui_left", "ui_right"] and _hover in ["pitch", "wind"] and not locked:
 		_press(_hover, -1 if action == "ui_left" else 1)
 		return
-	var order := ["side0", "pick", "side1", "referee", "pitch", "wind", "continue"]
+	var order := ["side0", "pick", "side1", "continue"] if locked else ["side0", "pick", "side1", "referee", "pitch", "wind", "continue"]
 	var i := order.find(_hover)
 	i = i + 1 if action in ["ui_down", "ui_right"] else (i - 1 if i >= 0 else order.size() - 1)
 	_hover = order[posmod(i, order.size())]
@@ -494,6 +500,8 @@ func _press(id: String, step: int) -> void:
 				if not full_time:
 					quit.emit()
 		return
+	if locked and id in ["referee", "wind", "pitch"]:
+		return  # set by the competition
 	match id:
 		"continue":
 			state = State.FIRE

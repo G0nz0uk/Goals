@@ -31,6 +31,9 @@ var _last_state := -1
 var _state_ticks := 0
 var _break_layer: CanvasLayer     # half-time / full-time match screen and report
 var controls := PlayerInput.new()
+## v2: player 2's controls (two players on one computer, OriginalAssets.away_human): the second
+## pad, or the arrows with Numpad 0 or / ; player 1 then has the first pad, or WASD with Space or K.
+var controls2: PlayerInput = null
 var camera_motion := CameraMotion.new()
 
 var tex := {}
@@ -113,10 +116,22 @@ var _touchline = preload("res://scripts/match/v2_touchline.gd").new()
 var _touchline_on := false
 var _referee = preload("res://scripts/match/v2_referee.gd").new()   # v2: the referee on the pitch
 var _referee_on := false
+var _referee_look := Vector4i(-1, -1, -1, -1)   # set on first use (Looks.referee_look)
 var _weather = preload("res://scripts/match/v2_weather.gd").new()   # v2: rain, snow, stand shadow
 var _rain_sound: Node = null                                            # v2: its hiss (rain_sound.gd)
 const REFEREE_KIT := Color8(0x14, 0x14, 0x14)   # v2's pick: black shirt and shorts
+## v2 (owner, 6 Dec: a team in all black "clashed with the referee"): the referee's shirt is black
+## unless a side wears something close to it, then the Premier League's other referee colours:
+## yellow, sky blue, lime, orange, pink (owner's picture). Shorts stay black.
+const REFEREE_SHIRTS := [Color8(0x14, 0x14, 0x14), Color8(0xf2, 0xe2, 0x2e), Color8(0x3c, 0xc8, 0xe8),
+	Color8(0xb4, 0xf0, 0x28), Color8(0xf2, 0x78, 0x1e), Color8(0xd8, 0x5a, 0xc8)]
+const REFEREE_CLASH := 0.45   # RGB distance under which two colours clash (v2's figure)
 const POLICE_UNIFORM := Color8(0x1a, 0x1e, 0x2e)   # v2's pick: a dark navy tunic and trousers
+const STEWARD_TOP := Color8(0xff, 0x88, 0x11)      # v2's pick: a steward's hi-vis orange
+const SUIT := Color8(0x22, 0x24, 0x2c)             # v2's pick: the managers' and coaches' suits
+var _dugouts = preload("res://scripts/match/v2_dugouts.gd").new()
+var _dugouts_on := false
+var _dugout_kits: Array = []
 var _kit_details = preload("res://scripts/match/v2_kit_details.gd").new()
 var _kit_images := {}     # sheet name -> Image (kit details' torso search)
 var _kit_info := []       # per team: [main, second, sponsor] (v2_kit_details.gd)
@@ -172,6 +187,13 @@ func _ready() -> void:
 		OriginalAssets.select_teams(saved.home, saved.away)
 		OriginalAssets.pitch_surface = saved.pitch
 	controls.load_settings()
+	if OriginalAssets.away_human or "--two-players" in OS.get_cmdline_user_args():
+		controls.fixed_pad = 0
+		controls.key_set = "p1"
+		controls2 = PlayerInput.new()
+		controls2.load_settings()
+		controls2.fixed_pad = 1
+		controls2.key_set = "p2"
 	zoom = float(Settings.get_value("match", "zoom"))
 	original_look = bool(Settings.get_value("match", "original_look"))
 	interpolate = bool(Settings.get_value("match", "interpolation"))
@@ -233,15 +255,30 @@ func _ready() -> void:
 	_touchline_on = Settings.get_value("match", "touchline_people") and smoke_frames == 0 or "--touchline" in OS.get_cmdline_user_args()
 	if _touchline_on:
 		var big: bool = _ground != null and _ground.attendance >= 1.0
-		_touchline.setup(big, hash(flow.names_fallback(0) + flow.names_fallback(1)) if flow else 1)
+		_touchline.setup(big, hash(flow.names_fallback(0) + flow.names_fallback(1)) if flow else 1, _ground != null and _ground.kind != 0)
 		var police := Kits.player_sheet(OriginalBinary.file("s1a.iff"), POLICE_UNIFORM, POLICE_UNIFORM)
-		if police:
+		var steward := Kits.player_sheet(OriginalBinary.file("s1a.iff"), STEWARD_TOP, POLICE_UNIFORM)
+		if police and steward:
 			tex["policea"] = ImageTexture.create_from_image(police)
+			tex["stewarda"] = ImageTexture.create_from_image(steward)
 		else:
 			_touchline_on = false
+	# v2 dugouts (v2_dugouts.gd; 7 Dec): the managers and coaches in a dark suit.
+	_dugouts_on = (Settings.get_value("match", "dugouts") and smoke_frames == 0 or "--dugouts" in OS.get_cmdline_user_args()) and not original_look
+	if _dugouts_on:
+		var suit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), SUIT, SUIT)
+		if suit:
+			tex["managera"] = ImageTexture.create_from_image(suit)
+			var pal := Kits.palette(OriginalBinary.file("master.dex"))
+			_dugout_kits = []
+			for side in 2:
+				var kit := OriginalAssets.side_kit(side)
+				_dugout_kits.append([] if kit.is_empty() or pal.size() != Kits.COLOURS else [pal[kit.main & 15].colour, pal[kit.second & 15].colour])
+		else:
+			_dugouts_on = false
 	_referee_on = Settings.get_value("match", "referee_on_pitch") and smoke_frames == 0 or "--referee-on-pitch" in OS.get_cmdline_user_args()
 	if _referee_on:
-		var kit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), REFEREE_KIT, REFEREE_KIT)
+		var kit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), referee_shirt(), REFEREE_KIT)
 		if kit:
 			tex["refereea"] = ImageTexture.create_from_image(kit)
 			_referee.reset()
@@ -308,6 +345,7 @@ func _ready() -> void:
 	model.v2_slide.enabled = true
 	model.v2_ai_slide.enabled = true  # computer slides (v2_ai_slide.gd)
 	model.v2_dribble = true  # the original owner dribble ($1ac52/$1af68)
+	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	for arg in OS.get_cmdline_user_args():  # test: --test-referee=threshold,m1,m2,m3
@@ -315,6 +353,8 @@ func _ready() -> void:
 			flow.referee = Array(arg.get_slice("=", 1).split(",")).map(func(v): return int(v))
 	flow.ball_stops_at_stand = Settings.get_value("match", "ball_stops_at_stand") and _ground != null
 	flow.kickoff_aim_held = Settings.get_value("match", "kickoff_aim_held")
+	flow.kickoff_pass = Settings.get_value("match", "kickoff_pass") and not original_look
+	flow.added_time = Settings.get_value("match", "added_time") and not original_look
 	# The Options screen's COMPUTER LEVEL and KEEPER LEVEL, as the original turns them into play.
 	model.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	# v2 keeper tips: a third of the qualifying diving catches (v2's choice); --keeper-tips=N (%) for tests.
@@ -330,6 +370,11 @@ func _ready() -> void:
 		flow.on_pitch[side] = t.lineup().duplicate() if t else []
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
+	flow.corner_walk = bool(Settings.get_value("match", "corner_walk"))
+	flow.fatigue_rate = MatchFlow.TIRING_STRONGER if str(Settings.get_value("match", "tiring")) == "stronger" else 1
+	flow.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
+	flow.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
+	_condition_on = bool(Settings.get_value("match", "condition_marks"))
 	# Options SINGLE MATCH: normal, extra time, or extra time then penalties (MatchFlow.extra).
 	# Single matches only: a league or career match is always normal. Tests: --extra=1 or 2.
 	flow.extra = ["normal", "extra_time", "penalties"].find(str(Settings.get_value("match", "single_match"))) if OriginalAssets.league_fixture < 0 else 0
@@ -355,10 +400,15 @@ func _ready() -> void:
 		if arg.begins_with("--extra="): flow.extra = int(arg.get_slice("=", 1))
 	# The original Options screen's Replays row: auto / auto save / off. Smoke tests skip it
 	# unless --goal-replay.
+	# v2 (7 Dec): after a goal the scorer and a few team-mates run to their own fans (option).
+	flow.celebrate_to_fans = str(Settings.get_value("match", "celebration")) == "fans" and not original_look
+	flow.fan_spot = _fan_spot
 	flow.auto_replay = Settings.get_value("match", "replays") != "off" and (smoke_frames == 0 or "--goal-replay" in OS.get_cmdline_user_args())
-	flow.walk_out = (smoke_frames == 0 or "--shot-on-walkout" in OS.get_cmdline_user_args()) and saved.is_empty() and Settings.get_value("match", "walk_out")
+	flow.walk_out = (smoke_frames == 0 or "--shot-on-walkout" in OS.get_cmdline_user_args() or "--walk-out" in OS.get_cmdline_user_args()) and saved.is_empty() and Settings.get_value("match", "walk_out")
 	if OriginalAssets.home_computer or "--cvc" in OS.get_cmdline_user_args():
 		flow.names = ["COMPUTER 1", "COMPUTER 2"]  # v2 words for a computer v computer match
+	if controls2 != null:
+		flow.names = ["COMPUTER" if OriginalAssets.home_computer else "PLAYER 1", "PLAYER 2"]   # two players (7 Dec)
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -535,6 +585,7 @@ func _record_result() -> String:
 		var best := flow.man_of_the_match()
 		m.motm = [int(best.side), String(best.name)] if not best.is_empty() else []
 		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
+		m.cards = flow.card_log.map(func(e): return [int(e.side), String(e.name), int(e.minute), bool(e.red)])   # suspensions
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
 		# Back to the remembered single-match teams (the career's teams aren't in a team file).
 		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
@@ -611,6 +662,8 @@ func _physics_process(_delta: float) -> void:
 			direction = -direction  # the field is drawn half a turn round (change of ends)
 	if "--open-subs" in OS.get_cmdline_user_args() and flow.state == MatchFlow.State.KICK_OFF and not _sub_tested:
 		_sub_tested = true  # screenshots: the substitution panel at the kick-off
+		_toggle_sub_panel()
+	if _sub_wanted and not _sub_open and flow.state in SUB_STATES and not replaying:
 		_toggle_sub_panel()
 	if _sub_open:
 		# The match waits. The stick as pressed (not turned with the ends).
@@ -704,6 +757,7 @@ func _physics_process(_delta: float) -> void:
 		var a := float(_chip_dir if _chip_step == 2 else (_chip_dir + 4) & 7) * PI / 4.0
 		direction = Vector2(roundf(sin(a)), roundf(-cos(a)))
 		fire = false
+	model.player2 = _player2_input()
 	flow.input_direction = -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
 	flow.input_fire = fire
 	var advance := flow.before_tick(model)
@@ -742,10 +796,16 @@ func _physics_process(_delta: float) -> void:
 	if _touchline_on:
 		_touchline.tick(flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME, MatchFlow.State.WALK_OUT])
 	if _referee_on:
-		var off: bool = flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME, MatchFlow.State.WALK_OUT]
-		if _referee.hidden and not off:
-			_referee.reset()  # back on for the kick-off
-		_referee.tick(model.ball, off)
+		# He walks out at the head of the teams and runs to his place with them (7 Dec: hidden
+		# for the whole walk-out before, and so missing at the kick-off and after goals).
+		var line: Dictionary = flow.referee_walk(model)
+		if not line.is_empty():
+			_referee.lead(line.at, int(line.facing), bool(line.moving))
+		else:
+			var off: bool = flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME]
+			if _referee.hidden and not off:
+				_referee.reset()  # back on for the kick-off
+			_referee.tick(model.ball, off)
 	_snapshot()
 	history.append({"list": curr, "camera": curr_camera, "frame": model.frame})
 	if history.size() > REPLAY_TICKS:
@@ -760,11 +820,12 @@ func _physics_process(_delta: float) -> void:
 		print("match: %s after %d clock updates, half %d, score %d-%d" % [flow.message,
 			flow.duration - int(flow.clock.elapsed_counter), flow.half, flow.score[0], flow.score[1]])
 	_last_message = flow.message
-	if "--log-keeper" in OS.get_cmdline_user_args():
-		var ok: OriginalKeeperActor = model.opposing_keeper
-		print("keeper t=%d state=%d ball=%s h=%d keeper=%s mode=%s holds=%s events=%s" % [model.frame, flow.state,
+	if "--log-keeper" in OS.get_cmdline_user_args() or "--log-home-keeper" in OS.get_cmdline_user_args():
+		var ok: OriginalKeeperActor = model.v2_keeper if "--log-home-keeper" in OS.get_cmdline_user_args() else model.opposing_keeper
+		print("keeper t=%d state=%d ball=%s h=%d keeper=%s mode=%s holds=%s dir=%d want=%d speed=%d pose=%d events=%s" % [model.frame, flow.state,
 			(Vector2(model.ball_motion.position_fixed) / 65536.0).round(), model.ball_motion.height_fixed >> 16,
-			ok.movement.position_pixels().round(), ok.mode, ok.holds_ball(), model.v2_events])
+			ok.movement.position_pixels().round(), ok.mode, ok.holds_ball(), ok.movement.direction, ok.desired_direction,
+			ok.movement.speed_fixed >> 16, ok.pose, model.v2_events])
 	if "--log-opponents" in OS.get_cmdline_user_args() and model.frame % 10 == 0:
 		var rows := []
 		for a in model.opponents.actors:
@@ -951,6 +1012,8 @@ var _crowd_bands: Array = []           # per stand band {viewport, material, tex
 var _crowd_built := false
 var _look_at := Vector2.INF
 var _goals = null                      # v2 goals (v2_goal.gd); null with the original look
+var _flags = null                      # v2 corner flags (v2_flags.gd); the same
+var _flag_wind := Vector2.ZERO
 var _attendance := 1.0                 # share of seats taken (the v2 ground's, by club)
 const V2Crowd := preload("res://scripts/match/v2_crowd.gd")
 
@@ -1012,7 +1075,7 @@ func _build_crowd() -> Array:
 	var seats := Color8(0xcc, 0x55, 0x11)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() == Kits.COLOURS:
-		var home := 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
+		var home := _home_side()
 		for side in 2:
 			var kit := OriginalAssets.side_kit(home if side == 0 else 1 - home)
 			if not kit.is_empty():
@@ -1211,11 +1274,14 @@ func _load_pitch() -> void:
 	if model.v2_pitch != null and model.v2_pitch.condition != 0:
 		tex["pitch"] = ImageTexture.create_from_image(_worn_pitch(tex["pitch"].get_image()))
 	_goals = null
+	_flags = null
 	if not original_look and tex["pitch"]:
 		_goals = preload("res://scripts/match/v2_goal.gd").new(horizontal)
+		_flags = preload("res://scripts/match/v2_flags.gd").new()   # corner flags (7 Dec)
 		var grass: Image = tex["pitch"].get_image()
 		grass.convert(Image.FORMAT_RGBA8)
 		_goals.erase(grass, _pitch_offset())
+		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
 	# The bounce and roll: a v2 surface plays on its base pitch's (V2Surfaces).
 	pitch = PitchMap.decode(OriginalBinary.file(("h" if horizontal else "v") + V2Surfaces.base(OriginalAssets.surface()) + "1.pit"))
@@ -1289,6 +1355,12 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_START: key = KEY_R  # radar size (Start: owner found R3 hard to find)
 			JOY_BUTTON_B: key = KEY_L  # v2 test: chip
 			JOY_BUTTON_LEFT_STICK: key = KEY_U  # v2: substitution
+			JOY_BUTTON_DPAD_LEFT:
+				# v2 (owner, 7 Dec): d-pad left opens the substitution panel when the ball is out of
+				# play (throw-in, corner, free kick, goal kick, kick-off) and books one during a
+				# replay. Only player 1's pad; in play the d-pad still runs.
+				if event.device == controls.device and not _sub_open and (replaying or (flow and flow.state in SUB_STATES)):
+					key = KEY_U
 		if key != KEY_NONE:
 			var k := InputEventKey.new()
 			k.keycode = key
@@ -1419,7 +1491,7 @@ func _snapshot() -> void:
 		if actor == model.opposing_keeper.movement or actor == model.v2_keeper.movement:
 			var keeper: OriginalKeeperActor = model.opposing_keeper if actor == model.opposing_keeper.movement else model.v2_keeper
 			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location,
-				"kside": 1 if keeper == model.opposing_keeper else 0}
+				"kside": 1 if keeper == model.opposing_keeper else 0, "who": Vector2i(1 if keeper == model.opposing_keeper else 0, 0)}
 			continue
 		var enemy := enemy_movements.find(actor) >= 0
 		var anchor := Vector2(8, 21)
@@ -1428,6 +1500,8 @@ func _snapshot() -> void:
 			anchor = Vector2(action_actor.interruption.anchor)
 		elif enemy and model.v2_ai_slide.active(enemy_movements.find(actor)):
 			anchor = model.v2_ai_slide.anchor(enemy_movements.find(actor))
+		elif not enemy and model.v2_home_slide.active(model.players.find(actor)):
+			anchor = model.v2_home_slide.anchor(model.players.find(actor))   # computer v computer
 		elif action_actor.header.active:
 			anchor = Vector2(action_actor.header.anchor)
 		elif not enemy and model.v2_slide.active() and actor == model.v2_slide.movement:
@@ -1435,7 +1509,8 @@ func _snapshot() -> void:
 		elif flow and flow.set_piece_anchor(actor) != null:
 			anchor = flow.set_piece_anchor(actor)
 		list[id] = {"raw": actor.pose, "side": "s2" if enemy else "s1", "anchor": anchor, "at": location,
-			"marker": actor == model.movement}
+			"marker": actor == model.movement,
+			"who": Vector2i(1 if enemy else 0, (enemy_movements.find(actor) if enemy else model.players.find(actor)) + 1)}
 		var kit_xi := _xi(1 if enemy else 0)
 		var kit_slot: int = (enemy_movements.find(actor) if enemy else model.players.find(actor)) + 1
 		if kit_slot < kit_xi.size():
@@ -1460,10 +1535,37 @@ func _snapshot() -> void:
 			if person.get("hidden", false):
 				continue
 			var police: bool = person.kind == "police"
-			list["tl%d" % i] = {"raw": _touchline.cell(person), "side": "police" if police else ("s2" if person.team == 1 else "s1"),
+			list["tl%d" % i] = {"raw": _touchline.cell(person), "side": "police" if police else "steward",
 				"anchor": Vector2(8, 21), "at": person.at, "touchline": true, "helmet": police}
+			if varied_looks:
+				var tl_look := Looks.look_for("touchline:%d:%s" % [i, flow.names_fallback(0) if flow else ""])
+				list["tl%d" % i]["look"] = Vector4i(tl_look.x, tl_look.y, tl_look.z, 0)
+	if _dugouts_on:
+		# The managers and coaches in front of their dugouts, facing the pitch: on the screen to
+		# the right in the upright view, down in the view across (the pose is turned back
+		# first, as _view_pose turns every pose with the view and the change of ends).
+		var facing := 4 if horizontal else 2
+		var raw := posmod(facing - (2 if horizontal else 0) - (4 if _ends_swapped else 0), 8)
+		for side in 2:
+			for who in 2:
+				var spot: Vector2 = _dugouts.staff_spot(side, who)
+				if _ends_swapped:
+					spot = Vector2(FIELD_W - spot.x, FIELD_H - spot.y)   # _world turns it back
+				var key := "staff%d%d" % [side, who]
+				list[key] = {"raw": raw, "side": "manager", "anchor": Vector2(8, 21), "at": spot, "touchline": true}
+				if varied_looks:
+					var sl := Looks.look_for("staff:%d:%d:%s" % [side, who, flow.names_fallback(side) if flow else ""])
+					list[key]["look"] = Vector4i(sl.x, sl.y, sl.z, 0)
 	if _referee_on and not _referee.hidden:
 		list["referee"] = {"raw": _referee.cell(), "side": "referee", "anchor": Vector2(8, 21), "at": _referee.at, "touchline": true}
+		if varied_looks:
+			# His own skin and hair, some bald (Looks.referee_look; 7 Dec): the original's named
+			# referee always looks the same, a random one by the fixture.
+			if _referee_look == Vector4i(-1, -1, -1, -1):
+				_referee_look = Looks.referee_look(str(OriginalAssets.match_referee) if OriginalAssets.match_referee >= 0
+					else "%s v %s" % [flow.names[0], flow.names[1]])
+			var rl := _referee_look
+			list["referee"]["look"] = Vector4i(rl.x, rl.y, rl.z, 1 if Looks.blinking(rl, Engine.get_physics_frames()) else 0)
 	var height: int = model.ball_motion.height_fixed
 	if (height >> 16) > 1:
 		list["shadow"] = {"tex": "shadow", "src": Rect2(0, 0, 16, 16), "layer": -1,
@@ -1475,6 +1577,10 @@ func _snapshot() -> void:
 		list["aim%d" % i] = {"dot": true, "layer": 1, "at": at, "off": CameraMotion.ball_height_offset(int(marks[i].height))}
 	list["ball"] = {"tex": "ball", "src": Rect2(CameraMotion.ball_frame(height) * 16, 0, 16, 16), "layer": 1,
 		"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.ball_height_offset(height), "spin": _roll_ball(height)}
+	var held: Array = _held_ball()
+	if not held.is_empty():
+		list["ball"].at = held[0]
+		list["ball"].off += held[1]
 	curr = list
 	# The camera's fixed-point position keeps its 1/8 easing fraction; the original
 	# displays whole pixels (camera_motion.position_pixels()), which original_look restores.
@@ -1489,14 +1595,73 @@ func _world(p: Vector2) -> Vector2:
 	return Vector2(1391.0 - p.y, p.x) if horizontal else p
 
 
+## The simulation side whose supporters fill the home sections (the crowd's teams[0]): 1 when a
+## League or 2026/27 fixture has the sides swapped.
+func _home_side() -> int:
+	return 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
+
+
+## v2 (7 Dec, MatchFlow.fan_spot): where a side's scorer runs to celebrate with his own fans, in
+## simulation pixels: FAN_IN px inside the touchline in front of them. The away fans have their
+## section of the first stand (_build_crowd's away_end, 70-92% along it); the home fans the rest,
+## so a home scorer goes to the touchline nearer him, level with him but at least FAN_END from
+## either goal line, on the far side when that place is in front of the away section. On the
+## screen: the stands stay put when the ends change, so this is worked out as drawn.
+const FAN_IN := 24.0
+const FAN_END := 160.0
+const AWAY_SECTION := Vector2(0.7, 0.92)
+func _fan_spot(side: int, at: Vector2i) -> Vector2i:
+	var drawn := _world(Vector2(at))
+	var length := 1391.0 if horizontal else 1392.0          # the touchlines' length as drawn
+	var width := 912.0
+	var along := drawn.x if horizontal else drawn.y
+	var across := drawn.y if horizontal else drawn.x
+	var size: Vector2 = tex["pitch"].get_size() if tex.get("pitch") else Vector2(1360, 1616)
+	var offset := _pitch_offset()
+	# The away section along the first stand, in drawn pixels along the touchline.
+	var pic_len := size.x if horizontal else size.y
+	var pic_off := offset.x if horizontal else offset.y
+	var away := Vector2(pic_off + AWAY_SECTION.x * pic_len, pic_off + AWAY_SECTION.y * pic_len)
+	var first_stand := 0.0                                   # the first stand's touchline (drawn across)
+	var spot_along: float
+	var spot_across: float
+	if side != _home_side():
+		spot_along = clampf((away.x + away.y) / 2.0, FAN_END, length - FAN_END)
+		spot_across = first_stand + FAN_IN
+	else:
+		spot_along = clampf(along, FAN_END, length - FAN_END)
+		var near_first := across < width / 2.0
+		if near_first and spot_along > away.x - 40.0 and spot_along < away.y + 40.0:
+			near_first = false
+		spot_across = FAN_IN if near_first else width - FAN_IN
+	var d := Vector2(spot_along, spot_across) if horizontal else Vector2(spot_across, spot_along)
+	return Vector2i(_unworld(d).round())
+
+
+## First-half simulation pixels to drawn pixels, the same place on the screen in every half (the
+## stands, tunnel and dugouts don't move when the ends change).
+func _world_fixed(p: Vector2) -> Vector2:
+	if _ends_swapped:
+		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)   # _world turns it back
+	return _world(p)
+
+
+## _world turned back: drawn pixels to simulation pixels.
+func _unworld(d: Vector2) -> Vector2:
+	var p := Vector2(d.y, 1391.0 - d.x) if horizontal else d
+	if _ends_swapped:
+		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)
+	return p
+
+
 ## Change of ends at half time. The original's teams change ends (session 5 frames 480 and
 ## 3360: red attacks up in the first half and down in the second). v2's simulation always has
 ## the human side attacking the top goal, so for the second half the view turns the field half
 ## a turn instead: positions mirror about the centre spot (456, 696), direction poses turn by
 ## four directions, and the player's controls turn with it. The pitch picture is symmetric
 ## about the centre spot, so it is drawn as it is; the stands stay where they are.
-## Not turned (approximations): keeper dives and carries (they depend on the side, not a
-## direction), and the walk-out comes from the far touchline's side of the picture.
+## Not turned (approximations): keeper dives (they depend on the side, not a direction;
+## half_turned covers the change of ends), and the walk-out comes from the far touchline's side of the picture.
 const FIELD_W := 912.0
 const FIELD_H := 1392.0
 var _ends_swapped := false
@@ -1518,6 +1683,41 @@ func _view_pose(raw: int) -> Array:
 			raw = h[0]
 			anchor = h[1]
 	return [raw, anchor]
+
+
+## Player 2's stick (as player 1's, turned with the change of ends) and fire, for the away side
+## (GoalSimulation.player2); {} with one player, or while the controls are the match's own.
+func _player2_input() -> Dictionary:
+	if controls2 == null or not flow.controls_active():
+		return {}
+	var s: Dictionary = controls2.sample()
+	var d: Vector2 = s.direction
+	if _ends_swapped:
+		d = -d
+	return {"dir": -1 if d == Vector2.ZERO else posmod(roundi(atan2(d.x, -d.y) / (PI / 4.0)), 8), "fire": bool(s.fire)}
+
+
+## A ball in a keeper's hands, in a turned view (owner, 7 Dec: "the goal keeper at the bottom the
+## ball drags behind him"): the original puts it 6-13 px up the screen from his feet, at his chest
+## (OriginalKeeperLocomotion.carry_offsets), a height rather than a place on the pitch. With the
+## pitch turned (the change of ends, the view across) that offset turned too and the ball showed
+## below his feet, trailing. Here it is drawn from his place with the offset for the way he is
+## shown facing (his direction turned as _view_pose turns his pose). [world place, offset] or [].
+func _held_ball() -> Array:
+	var turns := (1 if horizontal else 0) + (2 if _ends_swapped else 0)
+	if turns == 0 or model.practice_mode:
+		return []
+	for k in [model.v2_keeper, model.opposing_keeper]:
+		if k == null or not k.holds_ball():
+			continue
+		var m: OriginalKeeperLocomotion = k.movement
+		var at: Vector2 = m.position_pixels()
+		if k.mode in ["save", "recovery"]:
+			return [at, Vector2(model.ball) - at]   # caught in a dive: as the animation has it
+		var d: int = (m.direction + 2 * turns) & 7
+		var offset: Array = m.carry_offsets.standing[d] if (m.speed_fixed >> 16) == 0 else m.carry_offsets.running[d * 7 + (m.phase >> 8)]
+		return [at, Vector2(float(offset[0]), float(offset[1]))]
+	return []
 
 
 ## Kept for tests: the locomotion part of the horizontal turn (PoseTurn covers all tables).
@@ -1598,7 +1798,7 @@ func _draw_tail(e: Dictionary, p: Vector2) -> void:
 		6, 5: r = Rect2i(box.end.x - 1, box.position.y + 2, 2, 4)
 		_: return
 	var look: Vector4i = e.get("look", Vector4i.ZERO)
-	draw_rect(Rect2(p + Vector2(r.position), Vector2(r.size)), Looks.HAIRS[look.y])
+	draw_rect(Rect2(p + Vector2(r.position), Vector2(r.size)), Looks.hair_colour(look))
 
 
 ## v2 pitch marks (v2_marks.gd): a keeper's dive where he lands, a slide along its path.
@@ -1613,6 +1813,9 @@ func _update_marks() -> void:
 	for i in model.opponents.actors.size():
 		if model.v2_ai_slide.active(i) and Engine.get_physics_frames() % 2 == 0:
 			_marks.add(_ground_point(model.opponents.actors[i].movement.position_pixels()), "slide")
+	for i in model.players.size():
+		if model.v2_home_slide.active(i) and Engine.get_physics_frames() % 2 == 0:
+			_marks.add(_ground_point(model.players[i].position_pixels()), "slide")
 	for keeper in [model.opposing_keeper, model.v2_keeper]:
 		var id: int = keeper.get_instance_id()
 		var was: String = _marks_keepers.get(id, "")
@@ -1730,6 +1933,10 @@ func _hair_box(sheet: String, cell: int) -> Rect2i:
 func _masks(sheet: String, img: Image) -> Array:
 	if not _hair_masks.has(sheet):
 		var plain := OriginalAssets.mask_sheet("res://assets/original/%s.png" % sheet)
+		if sheet in ["refereea", "policea", "stewarda", "managera"]:
+			# His sheet is s1a.iff in his kit, mostly black: the hair is found on the plain sheet
+			# in bright colours instead, as for the players (OriginalAssets.mask_sheet).
+			plain = Kits.player_sheet(OriginalBinary.file("s1a.iff"), Color8(0x20, 0x40, 0xf0), Color8(0xf0, 0x20, 0xf0))
 		if plain == null or plain.get_size() != img.get_size():
 			plain = img
 		var eyes := Looks.eye_mask(plain)
@@ -1749,7 +1956,7 @@ func _look_texture(sheet: String, look: Vector4i) -> String:
 		var masks := _masks(sheet, img)
 		for shut in 2:  # open and shut together, so a first blink doesn't hitch
 			tex["%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, shut]] = ImageTexture.create_from_image(Looks.recolour(img,
-				masks[0], Looks.SKINS[look.x], Looks.HAIRS[look.y], masks[1], Looks.EYES[look.z], shut == 1))
+				masks[0], Looks.SKINS[look.x], Looks.hair_colour(look), masks[1], Looks.EYES[look.z], shut == 1))
 	return key
 
 
@@ -1856,6 +2063,11 @@ func _draw() -> void:
 		_goals.ends_swapped = _ends_swapped
 		_goals.update(_world(at), float(model.ball_motion.height_fixed >> 16), get_process_delta_time())
 		_goals.draw_shadows(self)
+	if _flags != null:
+		_flags.tick(get_process_delta_time())
+		_flags.draw_shadows(self, _world)
+	if _dugouts_on:
+		_dugouts.draw(self, _world_fixed, _dugout_kits)
 	var placed := []
 	for id in curr:
 		var e: Dictionary = curr[id]
@@ -1884,8 +2096,16 @@ func _draw() -> void:
 				item[0] = under - 0.001
 		for piece in parts:
 			placed.append([piece.key, piece])
+	if _flags != null:
+		for piece in _flags.pieces(_world):
+			placed.append([piece.key, piece, "flag"])
+		# The wind as drawn (the view's turn and change of ends), for the way the flags fly.
+		_flag_wind = _world(Vector2(456, 696) + Vector2(flow.wind) / 65536.0) - _world(Vector2(456, 696))
 	placed.sort_custom(func(a, b): return a[0] < b[0])
 	for item in placed:
+		if item.size() == 3:
+			_flags.draw_piece(self, item[1], _flag_wind)
+			continue
 		if item.size() == 2:
 			_goals.draw_piece(self, item[1])
 			continue
@@ -1920,6 +2140,8 @@ func _draw() -> void:
 			_draw_helmet(e, p)
 		if e.has("kit") and not horizontal and not original_look and _draw_scale >= 2.0 and Settings.get_value("match", "kit_details"):
 			_draw_kit(e, p)
+		if _condition_on and e.has("who") and flow and not replaying:
+			_draw_condition(e.who, p - item[3][2])
 		if e.get("marker", false) and motion_log_path != "":
 			motion_log.append([model.frame, p.x - cam.x, p.y - cam.y])
 		if e.get("marker", false):
@@ -1931,14 +2153,39 @@ func _draw() -> void:
 			if Settings.get_value("match", "player_marker") and not replaying:
 				_draw_player_marker(feet)
 	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd).
-	for poly in _weather.shadow_polygons():
-		var pts := PackedVector2Array()
-		for q in poly[0]:
-			pts.append(_world(q))
-		draw_colored_polygon(pts, Color(0.02, 0.04, 0.10, float(poly[1])))
+	for poly in _weather.shadow_polygons(horizontal):
+		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
 	draw_set_transform(Vector2.ZERO)
 	_weather.draw_sky(self, get_viewport_rect().size, float(Engine.get_physics_frames()) + t)
 	_draw_hud()
+
+
+## v2 (owner, 7 Dec): over a player's head, a small white square with a red cross while he plays
+## on injured, and a bar of what energy he has left once he is tired (below MARK_TIRED of his
+## top speed: green to red as it runs down). World pixels; feet: the sprite's anchor point.
+const MARK_TIRED := 0.8   # 7 Dec: 0.88 marked too many by half time
+var _condition_on := true
+
+func _draw_condition(who: Vector2i, feet: Vector2) -> void:
+	var c: Dictionary = flow.condition(who.x, who.y)
+	if "--marks" in OS.get_cmdline_user_args():   # screenshots: some injured, some tired
+		c = {"injured": (who.x * 11 + who.y) % 5 == 2, "energy": [1.0, 0.85, 0.75, 0.65][(who.x * 11 + who.y) % 4]}
+	var top := (feet + Vector2(0, -26)).round()
+	if c.injured:
+		var box := Rect2(top + Vector2(-4, -4), Vector2(9, 9))
+		draw_rect(box.grow(1), Color(0.05, 0.05, 0.05))
+		draw_rect(box, Color.WHITE)
+		draw_rect(Rect2(top + Vector2(-1, -3), Vector2(3, 7)), Color(0.85, 0.08, 0.08))
+		draw_rect(Rect2(top + Vector2(-3, -1), Vector2(7, 3)), Color(0.85, 0.08, 0.08))
+		top.y -= 8
+	var energy := float(c.energy)
+	if energy < MARK_TIRED:
+		# Full at MARK_TIRED, empty at 0.6 of top speed.
+		var f := clampf((energy - 0.6) / (MARK_TIRED - 0.6), 0.0, 1.0)
+		var bar := Rect2(top + Vector2(-4, 3), Vector2(9, 2))   # 7 Dec: smaller (13 x 3 was too big)
+		draw_rect(bar.grow(1), Color(0.05, 0.05, 0.05))
+		draw_rect(Rect2(bar.position, Vector2(maxf(1.0, round(bar.size.x * f)), bar.size.y)),
+			Color(0.9, 0.15, 0.1).lerp(Color(0.95, 0.85, 0.1), f))
 
 
 ## v2 (owner, 26 Nov, after the Mega Drive version): the controlled player's shirt number under
@@ -2005,24 +2252,35 @@ const SUB_STATES := [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.Stat
 	MatchFlow.State.FREE_KICK, MatchFlow.State.KICK_OFF, MatchFlow.State.WALK_OUT, MatchFlow.State.GOAL]
 
 
+var _sub_wanted := false
+
+
 func _toggle_sub_panel() -> void:
 	if _sub_open:
 		_sub_open = false
 		return
-	if replaying or not flow.substitutions:
+	if not flow.substitutions:
 		return
 	var why := ""
 	if flow.subs_left(0) == 0:
 		why = "NO SUBSTITUTES LEFT"
 	elif flow.bench(0).is_empty():
 		why = "NOBODY ON THE BENCH"
+	elif replaying:
+		# Booked during a replay: the panel opens when play is back at the stoppage.
+		_sub_wanted = true
+		why = "SUBSTITUTION AFTER THE REPLAY"
 	elif not flow.state in SUB_STATES:
-		why = "SUBSTITUTE AT A STOPPAGE"
+		# Pressed in play (owner, 7 Dec: "how do I sub again as I couldn't do it"): booked, the
+		# panel opens by itself at the next stoppage; pressed again, called off.
+		_sub_wanted = not _sub_wanted
+		why = "SUBSTITUTION AT THE NEXT STOPPAGE" if _sub_wanted else "SUBSTITUTION CALLED OFF"
 	if why != "":
 		_toast = why
 		_toast_time = 1.5
 		return
 	_sub_open = true
+	_sub_wanted = false
 	_sub_step = 0
 	_sub_cursor = 0
 	_sub_last_fire = true   # the button that opened it (pad) must be let go first
@@ -2202,6 +2460,35 @@ func _draw_radar(at: Vector2, k: float, colours: Array) -> void:
 
 
 ## Kit colours for the HUD: home and away main colours, keepers orange as in the original radar.
+## The referee's shirt: the first of REFEREE_SHIRTS that clashes with neither side's colours,
+## else the one furthest from them.
+func referee_shirt() -> Color:
+	var worn := []
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	if pal.size() == Kits.COLOURS:
+		for side in 2:
+			var kit := OriginalAssets.side_kit(side)
+			if not kit.is_empty():
+				worn.append(pal[kit.main & 15].colour)
+				worn.append(pal[kit.second & 15].colour)
+	return pick_referee_shirt(worn)
+
+
+static func pick_referee_shirt(worn: Array) -> Color:
+	var best: Color = REFEREE_SHIRTS[0]
+	var best_gap := -1.0
+	for c in REFEREE_SHIRTS:
+		var gap := 9.0
+		for w in worn:
+			gap = minf(gap, Vector3(c.r - w.r, c.g - w.g, c.b - w.b).length())
+		if gap >= REFEREE_CLASH:
+			return c
+		if gap > best_gap:
+			best_gap = gap
+			best = c
+	return best
+
+
 ## Worked out once and kept: decoding the palette takes about 20 ms, and drawing every frame
 ## with it halved the frame rate (owner, 26 Nov: "not as smooth"). Cleared after the break
 ## screen, where kits can change.

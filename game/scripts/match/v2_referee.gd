@@ -32,6 +32,16 @@ func reset() -> void:
 	hidden = false
 
 
+## Walking out at the head of the teams (MatchFlow.referee_walk): put where the line has him.
+func lead(spot: Vector2, facing_dir: int, moving: bool) -> void:
+	hidden = false
+	at = spot
+	facing = facing_dir
+	speed = JOG if moving else 0.0
+	if moving:
+		step += 1
+
+
 ## One update: ball where the ball is (pixels), away true while the teams are off the pitch.
 func tick(ball: Vector2, away: bool) -> void:
 	hidden = away

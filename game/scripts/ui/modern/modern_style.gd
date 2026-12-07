@@ -177,7 +177,7 @@ static func logo() -> Texture2D:
 	if _logo == null:
 		var ilbm := Ilbm.decode(_game_data_read("goal.iff"))
 		if ilbm.ok():
-			_logo = ImageTexture.create_from_image(ilbm.to_image(true))
+			_logo = ImageTexture.create_from_image(GoalsLogo.make(ilbm.to_image(true)))   # "GOALS!" (owner, 7 Dec)
 	return _logo
 
 

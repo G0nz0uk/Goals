@@ -213,7 +213,9 @@ func _init() -> void:
 	var header: Script = load("res://scripts/original_header_tables.gd")
 	var turned_header: Array = PoseTurn.turned(int(header.POSES[0 * 8 + 3]))
 	_check(turned_header[0] == int(header.POSES[2 * 8 + 3]) and turned_header[1] == Vector2(header.ANCHORS[(2 * 8 + 3) * 2], header.ANCHORS[(2 * 8 + 3) * 2 + 1])
-		and PoseTurn.turned(560 + 7)[0] == 561 and PoseTurn.turned(568 + 1 * 7 + 4)[0] == 568 + 3 * 7 + 4,
+		and PoseTurn.turned(560 + 7)[0] == 561 and PoseTurn.turned(568 + 1 * 7 + 4)[0] == 568 + 3 * 7 + 4
+		# carrying the ball (7 Dec: drawn facing backwards in the half with the ends changed)
+		and PoseTurn.turned(720 + 4)[0] == 726 and PoseTurn.turned(PoseTurn.turned(728 + 0 * 7 + 2)[0])[0] == 728 + 4 * 7 + 2,
 		"horizontal view turns action and keeper poses with their anchors (%d poses, %d shared)" % [PoseTurn.size(), PoseTurn.conflicts])
 	var mf := MatchFlow.new(0)  # 2*1: 3000 updates a half
 	mf.clock.elapsed_counter = 1500
@@ -237,7 +239,8 @@ func _init() -> void:
 	hf.possession = [54, 46]
 	var rs := hf.report_stats()
 	_check(rs.corners == [0, 1] and rs.throw_ins == [1, 1] and rs.goal_kicks == [0, 1] and rs.percentage == [54, 46]
-		and rs.fouls == [0, 0] and not rs.has("saves"), "match report counts restarts, fouls and possession, leaves uncounted rows out")
+		and rs.fouls == [0, 0] and rs.saves == [0, 0] and rs.shots == [0, 0] and rs.yellow_cards == [0, 0] and rs.injuries == [0, 0],
+		"match report counts restarts, fouls and possession; saves, shots, cards and injuries 0 before any (7 Dec)")
 	# The match wind goes on the ball at kick-off ($9e3c); calm by default.
 	var wm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	var wf := MatchFlow.new(0)
@@ -267,6 +270,84 @@ func _init() -> void:
 		ko_vel.append(Vector2(km.ball_motion.velocity_fixed) / 65536.0)
 	_check(abs(ko_vel[0].x) < 0.1 and ko_vel[0].y < -2.0 and ko_vel[1].x < -1.0,
 		"kick-off: stick let go, the original kicks forward %s; with the aim held, left %s" % [ko_vel[0], ko_vel[1]])
+	# v2 option kickoff_pass: the short kick-off left goes to the team-mate there as a pass; off,
+	# the original's loose tap.
+	var ko_to := []
+	for on in [false, true]:
+		var pm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		var pf := MatchFlow.new(0)
+		pf.kickoff_aim_held = true
+		pf.kickoff_pass = on
+		pf.start(pm, 1)
+		for t in 80:
+			if pf.state != MatchFlow.State.KICK_OFF:
+				break
+			pf.input_direction = 6
+			pf.input_fire = t >= 40
+			if pf.before_tick(pm):
+				pm.tick(Vector2.ZERO, false)
+				pf.after_tick(pm)
+		ko_to.append(pm.passing_target)
+	_check(ko_to[0] < 0 and ko_to[1] >= 0, "kick-off pass: off, a loose tap (target %d); on, passed to team-mate %d" % ko_to)
+	# The kick-off press doesn't slide when let go (owner, 7 Dec: "when i kick off and press fire
+	# the player slid tackles for miles").
+	var ko_sm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	ko_sm.v2_home_keeper = true
+	ko_sm.v2_slide.enabled = true
+	var ko_sf := MatchFlow.new(OriginalAssets.match_length())
+	ko_sf.start(ko_sm, 1)
+	var ko_pressed := -1
+	var ko_slid := false
+	for t in 300:
+		if ko_pressed < 0 and ko_sf.state == MatchFlow.State.KICK_OFF and ko_sf.controls_active() and t > 60:
+			ko_pressed = t
+		var ko_fire := ko_pressed >= 0 and t - ko_pressed < 4
+		ko_sf.input_direction = -1
+		ko_sf.input_fire = ko_fire
+		if ko_sf.before_tick(ko_sm):
+			ko_sm.tick(Vector2.ZERO, ko_fire)
+		ko_sf.after_tick(ko_sm)
+		ko_slid = ko_slid or ko_sm.v2_slide.active()
+	_check(ko_pressed >= 0 and ko_sf.state == MatchFlow.State.PLAY and not ko_slid, "the kick-off's press takes the kick-off and no slide follows")
+	# Own goals (owner, 7 Dec): a goal off a defender soon after the attacker's touch is the attacker's.
+	var og := MatchFlow.new(0)
+	og.touch_trail = [[1, 7, 100, 180, "kick"], [0, 4, 181, 185, "contact"]]
+	var og_quick := og.deflected_from(1, 200)
+	var og_late := og.deflected_from(1, 180 + MatchFlow.DEFLECTION_WINDOW + 1)
+	og.touch_trail = [[1, 7, 100, 180, "kick"], [1, 0, 181, 181, ""], [0, 0, 182, 190, ""]]
+	_check(og_quick == [1, 7] and og_late.is_empty() and og.deflected_from(1, 195).is_empty(),
+		"a goal off a defender within %d updates is the attacker's %s; later, an own goal; the attacker's own keeper last, none" % [MatchFlow.DEFLECTION_WINDOW, og_quick])
+	# Cards (owner, 7 Dec: "lots of yellow cards"): the fewer setting's draws, over many fouls.
+	var cards := {"original": [0, 0], "fewer": [0, 0]}
+	for mode in cards:
+		var cr := OriginalShooting.new()
+		for n in 2000:
+			var dd := {"fouls": 0, "pressure": 0, "points": 0, "direction": 0, "denominator": 100, "multipliers": [1, 6, 7]}
+			if mode == "fewer":
+				dd["card_denominators"] = MatchFlow.FEWER_CARDS.map(func(x): return 100 * x)
+			var res := int(OriginalReferee.discipline(dd, cr).result)
+			if res >= 2:
+				cards[mode][res - 2] += 1
+	_check(cards.original[0] > cards.fewer[0] * 2 and cards.original[1] > cards.fewer[1] * 5 and cards.fewer[0] > 0,
+		"a foul from behind (referee 1, 6, 7): original yellow %d red %d in 2000; fewer yellow %d red %d" % [cards.original[0], cards.original[1], cards.fewer[0], cards.fewer[1]])
+	# Match tuning (owner, 7 Dec): the keeper's save reach, 12 pixels in the original.
+	_check(not OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false) and OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false, GoalSimulation.KEEPER_REACH),
+		"a ball 14 pixels away: out of the original keeper's reach, in reach with the v2 tuning")
+	# v2 option added_time: stoppages show as added time; the half ends as before.
+	var af := MatchFlow.new(0)
+	var atm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	af.added_time = true
+	af.start(atm, 1)
+	af.state = MatchFlow.State.PLAY
+	af.clock.clock_enabled = 1
+	var af_len := af.period_length()
+	af.clock.elapsed_counter = af_len / 2
+	af._stopped = af_len / 10
+	var mid := af.clock_text()
+	af.clock.elapsed_counter = af_len / 20
+	var late := af.clock_text()
+	_check(mid == "27:00" and late.begins_with("45+") and af.added_minutes() > 0,
+		"added time: half-way with a tenth stopped shows %s; near the end %s (+%d)" % [mid, late, af.added_minutes()])
 	# v2 keeper kits: no clash with either side's kit or the other keeper.
 	var kk_ok := true
 	for clubs in [["Arsenal", "Leeds"], ["Aberdeen", "Celtic"], ["Liverpool", "Everton"], ["A", "A"]]:
@@ -274,12 +355,16 @@ func _init() -> void:
 				[[Color8(0x22, 0xcc, 0x22), Color.WHITE], [Color8(0x00, 0x22, 0x88), Color8(0xee, 0xdd, 0x00)]]]:
 			var kc: Array = V2KeeperKits.pick(clubs, kits)
 			kk_ok = kk_ok and not V2KeeperKits._clashes(kc[0], kits[0] + kits[1] + [kc[1]]) and not V2KeeperKits._clashes(kc[1], kits[0] + kits[1])
-	var kk_img := Image.create(2, 1, false, Image.FORMAT_RGBA8)
-	kk_img.set_pixel(0, 0, V2KeeperKits.ORIGINAL_GREEN)
-	kk_img.set_pixel(1, 0, Color.BLACK)
+	# One pose: a shirt pixel with black to its right, a shadow pixel beyond (7 Dec: the shadow
+	# was recoloured with the kit).
+	var kk_img := Image.create(16, 24, false, Image.FORMAT_RGBA8)
+	kk_img.set_pixel(2, 5, V2KeeperKits.ORIGINAL_GREEN)
+	kk_img.set_pixel(6, 5, Color.BLACK)
+	kk_img.set_pixel(10, 5, V2KeeperKits.ORIGINAL_GREEN)
 	var kk_out := V2KeeperKits.recolour(kk_img, Color.RED)
-	_check(kk_ok and kk_out.get_pixel(0, 0).is_equal_approx(Color.RED) and kk_out.get_pixel(1, 0) == Color.BLACK,
-		"keeper kits: no clash with either kit or the other keeper; only the green is recoloured")
+	_check(kk_ok and kk_out.get_pixel(2, 5).is_equal_approx(Color.RED) and kk_out.get_pixel(6, 5) == Color.BLACK
+		and kk_out.get_pixel(10, 5).is_equal_approx(V2KeeperKits.ORIGINAL_GREEN),
+		"keeper kits: no clash with either kit or the other keeper; the kit recoloured, the shadow left dark")
 	# Options SINGLE MATCH extra time: at full time, level, two periods of a third of the half's
 	# length, ends and kick-off changing each; then full time (penalties are the next step).
 	var et_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
@@ -794,6 +879,7 @@ func _init() -> void:
 	sf.player_names[1] = ["X", "G.FERGUSON", "Y"]
 	sf.state = MatchFlow.State.PLAY
 	sf.last_toucher = [1, 1]
+	sf.touch_trail = []   # no home touch just before (else it's a deflection: MatchFlow.deflected_from)
 	sm2.v2_boundary = {"status": 3, "exit_position": Vector2i(456, -1), "hit_timer": 0}
 	sm2.v2_events.append("goal")
 	sf.after_tick(sm2)
@@ -1109,11 +1195,12 @@ func _init() -> void:
 		cf._restart = {"kind": "corner", "team": corner_team, "spot": Vector2(906.0, 6.0 if top else 1386.0)}
 		cf.before_tick(cm2)
 		var on_spot := cm2.ball.round() == Vector2(908, 4 if top else 1388) and cf.state == MatchFlow.State.CORNER
-		var crowd := 0  # players of both sides within 250 px of that goal
-		for m in cm2.players + cm2.opponents.actors.map(func(a): return a.movement):
-			if m.position_pixels().distance_to(Vector2(456, 0 if top else 1392)) < 250: crowd += 1
 		var ticks := 0
-		while cf.state == MatchFlow.State.CORNER and ticks < 200:
+		var crowd := 0  # players of both sides within 250 px of that goal at the kick (they walk there: corner_walk)
+		while cf.state == MatchFlow.State.CORNER and ticks < 600:
+			crowd = 0
+			for m in cm2.players + cm2.opponents.actors.map(func(a): return a.movement):
+				if m.position_pixels().distance_to(Vector2(456, 0 if top else 1392)) < 250: crowd += 1
 			cf.before_tick(cm2)
 			ticks += 1
 		var v := Vector2(cm2.ball_motion.velocity_fixed) / 65536.0
@@ -1644,16 +1731,18 @@ func _test_career26_market(pack: Dictionary) -> void:
 			players.append({"name": "%s P%d" % [id, i], "position": 0 if i == 0 or i == 11 else (1 if i < 5 else (2 if i < 9 else 3)),
 				"shirt": i + 1, "role": i + 1 if i < 11 else 0, "skills": [150, 150, 150, 150, 150, 150, 150, 150], "price": 10 + i})
 		c.squads[id] = {"name": id, "kit": [0, 0, 0, 0, 0, 0], "players": players}
-	c.budget = 10000000
+	c.budget = 1000000000   # enough for any of the made-up players at v2's values (7 Dec)
 	c.season.s.day = 0
 	var sale := C26Market.for_sale(c, 3, 0)
 	var pick: Dictionary = sale.filter(func(e): return e.club == "t1_01")[0]   # the dearest forward
 	var asking: int = pick.asking
-	var r := C26Market.buy(c, "t1_01", int(pick.index))
+	# Pays the listed price (stars' 30% included), as bid() does in the game: the made-up players
+	# all have one value now, so the pick may be one of the club's stars.
+	var r := C26Market.buy(c, "t1_01", int(pick.index), asking)
 	var mine: Array = C26Market.squad(c, "t1_00").players
 	var theirs: Array = C26Market.squad(c, "t1_01").players
 	var eleven := theirs.filter(func(q): return int(q.shirt) >= 1 and int(q.shirt) <= 11).size()
-	_check(r.ok and c.budget == 10000000 - asking and mine.size() == 19 and theirs.size() == 17 and eleven == 11
+	_check(r.ok and c.budget == 1000000000 - asking and mine.size() == 19 and theirs.size() == 17 and eleven == 11
 		and int(mine[-1].shirt) == 19 and c.transfers.size() == 1,
 		"career26 market: bought %s for %s, their eleven still whole" % [r.get("name", "?"), C26Market.money(asking)])
 	C26Market.swap(c, 18, 9)
@@ -1663,5 +1752,5 @@ func _test_career26_market(pack: Dictionary) -> void:
 	c.season.s.day = 10
 	var shut := C26Market.buy(c, "t1_01", 0)
 	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"
-		and C26Market.season_income(1, 1, 20) == 58000000,
+		and C26Market.season_income(1, 1, 20) == 127600000,
 		"career26 market: swap, sell to %s, window shut on day 10, values and prize money" % [s.get("buyer", "?")])

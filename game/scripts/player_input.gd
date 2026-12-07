@@ -11,6 +11,11 @@ var last_keyboard_direction := Vector2.ZERO
 var last_keyboard_fire := false
 var last_raw_direction := Vector2.ZERO
 var last_raw_fire := false
+## v2 (two players on one computer): which pad (0 the first connected, 1 the second) this player
+## always uses, -1 any (the one last touched); and which keys: "both" (arrows and WASD, K or
+## Space), "p1" (WASD, K or Space) or "p2" (arrows, Numpad 0 or /).
+var fixed_pad := -1
+var key_set := "both"
 
 static func digital_direction(axes: Vector2, dpad: Vector2 = Vector2.ZERO) -> Vector2:
 	var raw := dpad if dpad != Vector2.ZERO else axes
@@ -26,6 +31,8 @@ func select_device(id: int) -> void:
 	fire_button = int(settings.get_value(Input.get_joy_guid(id),"fire_button",JOY_BUTTON_A))
 
 func handle_event(event: InputEvent) -> void:
+	if fixed_pad >= 0 and not learning_fire:
+		return   # two players: each keeps his own pad
 	if event is InputEventJoypadButton and event.pressed:
 		if learning_fire:
 			select_device(event.device)
@@ -42,13 +49,23 @@ func handle_event(event: InputEvent) -> void:
 
 func sample() -> Dictionary:
 	var connected := Input.get_connected_joypads()
-	if device not in connected:
+	if fixed_pad >= 0:
+		if connected.size() > fixed_pad:
+			if device != connected[fixed_pad]:
+				select_device(connected[fixed_pad])
+		else:
+			device = -1
+	elif device not in connected:
 		device = -1
 		if not connected.is_empty():
 			select_device(connected[0])
+	var arrows := key_set != "p1"
+	var wasd := key_set != "p2"
+	var key := func(k: Key) -> bool: return Input.is_physical_key_pressed(k)
 	var keys := Vector2(
-		int(Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A)),
-		int(Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W)))
+		int((arrows and key.call(KEY_RIGHT)) or (wasd and key.call(KEY_D))) - int((arrows and key.call(KEY_LEFT)) or (wasd and key.call(KEY_A))),
+		int((arrows and key.call(KEY_DOWN)) or (wasd and key.call(KEY_S))) - int((arrows and key.call(KEY_UP)) or (wasd and key.call(KEY_W))))
+	var key_fire: bool = (wasd and (key.call(KEY_K) or key.call(KEY_SPACE))) or (key_set == "p2" and (key.call(KEY_KP_0) or key.call(KEY_SLASH)))
 	var direction := Vector2.ZERO
 	var fire := false
 	if device >= 0:
@@ -59,9 +76,9 @@ func sample() -> Dictionary:
 		fire = Input.is_joy_button_pressed(device,fire_button)
 	if keys != Vector2.ZERO:
 		direction = keys
-	fire = fire or Input.is_physical_key_pressed(KEY_K) or Input.is_physical_key_pressed(KEY_SPACE)
+	fire = fire or key_fire
 	last_keyboard_direction = keys
-	last_keyboard_fire = Input.is_physical_key_pressed(KEY_K) or Input.is_physical_key_pressed(KEY_SPACE)
+	last_keyboard_fire = key_fire
 	last_raw_direction = direction
 	last_raw_fire = fire
 	if wait_for_release:

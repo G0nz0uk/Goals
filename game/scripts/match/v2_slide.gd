@@ -64,8 +64,12 @@ func update(sim, fire: bool, was_fire: bool, interrupted: bool, joy := -1) -> bo
 	if fire:
 		_controller.held_ticks = 1 if not was_fire else mini(int(_controller.held_ticks) + 1, 20000)
 		_controller.released_ticks = 0
+		if _used_press:
+			_controller.held_ticks = 20000   # the kick-off's press, until it is let go
 	else:
 		_controller.released_ticks = mini(int(_controller.released_ticks) + 1, 20000)
+		if _used_press and int(_controller.released_ticks) > 5:
+			_used_press = false
 	_controller.fire_word = 1 if fire else 0
 	_controller.direction = joy
 	if joy == _last_joy:
@@ -109,6 +113,15 @@ func update(sim, fire: bool, was_fire: bool, interrupted: bool, joy := -1) -> bo
 	_step_action(sim, true)
 	handled = true
 	return true
+
+
+## A press used for something else (the kick-off kick): its release doesn't start a slide, as a
+## press used on the ball doesn't (held_ticks past the tap's limit).
+func consume_press() -> void:
+	_controller.held_ticks = 20000
+	_used_press = true
+
+var _used_press := false
 
 
 func _forget_later() -> void:

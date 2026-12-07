@@ -127,7 +127,10 @@ func _draw_squad_modern() -> void:
 	var x0 := left.position.x + 12 * u
 	var w := left.size.x - 24 * u
 	ModernStyle.text(self, Rect2(x0, hy, 50 * u, 24 * u), "No.", 15 * u, ModernStyle.DIM, 1)
-	ModernStyle.text(self, Rect2(x0 + 64 * u, hy, w - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
+	# Each player's flag before his name when his country is known (Nations; owner, 7 Dec).
+	var flags := _squad.any(func(q): return Nations.name_of(q) != "")
+	var nx := (96 if flags else 64) * u
+	ModernStyle.text(self, Rect2(x0 + nx, hy, w - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
 	ModernStyle.text(self, Rect2(x0 + w - 130 * u, hy, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
 	ModernStyle.text(self, Rect2(x0 + w - 66 * u, hy, 60 * u, 24 * u), "Ovr", 15 * u, ModernStyle.DIM, 1)
 	for i in mini(_squad.size(), SQ_ROWS):
@@ -142,7 +145,10 @@ func _draw_squad_modern() -> void:
 		var colour := ModernStyle.DIM if bench else ModernStyle.TEXT
 		var px := r.size.y * 0.62
 		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(p.shirt), px, ModernStyle.ACCENT, 1)
-		ModernStyle.text(self, Rect2(r.position.x + 64 * u, r.position.y, r.size.x - 200 * u, r.size.y), p.name.to_upper(), px, colour, 0)
+		if flags:
+			var fh := minf(r.size.y * 0.5, 16 * u)
+			Nations.draw_flag(self, Rect2(r.position.x + 60 * u, r.get_center().y - fh / 2.0, fh * 1.5, fh), Nations.name_of(p))
+		ModernStyle.text(self, Rect2(r.position.x + nx, r.position.y, r.size.x - 200 * u - (nx - 64 * u), r.size.y), p.name.to_upper(), px, colour, 0)
 		ModernStyle.text(self, Rect2(r.end.x - 130 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 66 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, colour, 1)
 	# The side: kit, name, formation, tactic, buttons.
@@ -236,8 +242,13 @@ func _draw_stats_modern() -> void:
 	var x := card.position.x + 30 * u
 	var w := card.size.x - 60 * u
 	var y := card.position.y + 20 * u
-	ModernStyle.text(self, Rect2(x, y, w, 34 * u), p.name.to_upper(), 28 * u, ModernStyle.TEXT, 0)
-	var facts := "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(p.shirt) if p.shirt > 0 else "-",
+	var nation := Nations.name_of(p)
+	var name_x := x
+	if nation != "":
+		Nations.draw_flag(self, Rect2(x, y + 7 * u, 30 * u, 20 * u), nation)
+		name_x += 42 * u
+	ModernStyle.text(self, Rect2(name_x, y, w - (name_x - x), 34 * u), p.name.to_upper(), 28 * u, ModernStyle.TEXT, 0)
+	var facts := ("%s   ·   " % Nations.nice(nation) if nation != "" else "") + "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(p.shirt) if p.shirt > 0 else "-",
 		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p)),
 		C26Market.wage_text(PlayerRating.value_of(p))]
 	ModernStyle.text(self, Rect2(x, y + 36 * u, w, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)

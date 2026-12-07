@@ -53,5 +53,25 @@ func _init() -> void:
 		"every player gets a rating from 3 to 10 (%d rated)" % first.ratings.size())
 	check(not first.motm.is_empty() and String(first.motm.name) == String(first.ratings[0].name),
 		"the man of the match is the best rated: %s (%.1f)" % [first.motm.get("name", "?"), float(first.motm.get("rating", 0))])
+	# The match report's saves and shots on goal (owner, 7 Dec: they showed "-"), and cards from the start.
+	var rep: Dictionary = first.report
+	check(rep.has("saves") and rep.has("shots") and rep.saves[0] + rep.saves[1] > 0 and rep.shots[0] >= rep.saves[1] and rep.shots[1] >= rep.saves[0] and rep.has("yellow_cards") and rep.has("injuries"),
+		"the report counts saves %s and shots on goal %s (score %s)" % [rep.get("saves"), rep.get("shots"), first.score])
+	# Tiring (owner, 7 Dec): the original barely tires anyone; v2's stronger setting keeps the
+	# tiredness over kick-offs and goes down to MatchFlow.TIRED_FLOOR of a player's top speed.
+	var low: float = first.energy[0].slice(1).min()
+	var tired := MatchRunner.play(1, 0, 0, [0, 0], MatchFlow.TIRING_STRONGER)
+	var all_energy: Array = tired.energy[0].slice(1) + tired.energy[1].slice(1)
+	check(low > 0.9 and all_energy.min() >= MatchFlow.TIRED_FLOOR - 0.01 and all_energy.min() < 0.85 and all_energy.max() > all_energy.min() + 0.1,
+		"original tiring is slight (lowest %.2f); stronger: %.2f to %.2f of top speed by full time" % [low, all_energy.min(), all_energy.max()])
+	# Two players on one computer (owner, 7 Dec): player 2's stick and fire run the away side's
+	# man on the ball: here a player 2 who runs at goal and taps fire still passes and shoots.
+	var stick := func(n: int) -> Dictionary: return {"dir": 4 if (n / 60) % 4 != 3 else 3, "fire": (n % 45) < 2}
+	var p2 := MatchRunner.play(1, 0, 0, [0, 0], 1, stick)
+	check(p2.finished and p2.touches[1] > 50 and p2.touches != first.touches,
+		"player 2 plays the away side: %s, away touches %d, kicks %d" % [p2.score, p2.touches[1], p2.kicks[1]])
+	# Player 2's fire off the ball slides (7 Dec); the computer's home side slides too.
+	check(int(p2.slides[1]) > int(first.slides[1]) + 3,
+		"player 2's fire off the ball slide tackles: %d slides (the computer alone %d); home side %d" % [p2.slides[1], first.slides[1], first.slides[0]])
 	print("CVC: %d checks, %d failures" % [checks, failures])
 	quit()

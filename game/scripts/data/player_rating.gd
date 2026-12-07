@@ -12,6 +12,11 @@ class_name PlayerRating
 ##   forward:    shooting, passing, then resilience, pace, stamina, aggression.
 ## A keeper tops out at about 86 (keeping 200). v2's own rating: not in the original.
 ## (5 Dec's version mixed in the OpenSWOS price index or a reference value; dropped.)
+##
+## A player andre's player file has (owner, 7 Dec: Jeremy Doku is 84 in the file, 78 here) gets
+## the file's own overall instead (TeamFile.Player.overall, a squad's "overall"): the eight skills
+## miss what Goal! has no skill for (dribbling, agility, ball control), so dribblers came out low.
+## Its value (C26Market.value) follows. The skills, and so the match, are unchanged.
 
 ## Skill order: pace, stamina, resilience, aggression, passing, shooting, tackling, keeping; then
 ## the constant.
@@ -42,17 +47,41 @@ static func overall(skills, position: int, _price := -1, _name := "") -> int:
 
 
 static func of(p: TeamFile.Player) -> int:
+	if p.overall > 0:
+		return clampi(p.overall, 1, 99)
 	return overall(p.skills, p.position, p.price, p.name)
 
 
 static func of_dict(p: Dictionary) -> int:
+	if int(p.get("overall", 0)) > 0:
+		return clampi(int(p.overall), 1, 99)
 	return overall(p.get("skills", []), int(p.get("position", 1)), int(p.get("price", -1)), String(p.get("name", "")))
 
 
 ## The player's value (C26Market.value: the reference's, else from the price index, else from
 ## the skills).
 static func value_of(p: TeamFile.Player) -> int:
-	var d := {"name": p.name, "skills": p.skills}
+	var d := {"name": p.name, "skills": p.skills, "position": p.position}
+	if p.overall > 0:
+		d.overall = p.overall
+	if p.born > 0:
+		d.born = p.born
 	if p.price >= 0:
 		d.price = p.price
+	if p.value_set > 0:
+		d.value_set = p.value_set
 	return C26Market.value(d)
+
+
+## Where a player's value comes from, in words (C26Market.value_why).
+static func value_why_of(p: TeamFile.Player) -> String:
+	var d := {"name": p.name, "skills": p.skills, "position": p.position}
+	if p.overall > 0:
+		d.overall = p.overall
+	if p.born > 0:
+		d.born = p.born
+	if p.price >= 0:
+		d.price = p.price
+	if p.value_set > 0:
+		d.value_set = p.value_set
+	return C26Market.value_why(d)

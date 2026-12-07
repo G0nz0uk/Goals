@@ -67,6 +67,12 @@ $market = & $Godot --headless --path $game --quit-after 900000 --script res://te
 if ($market -match 'SCRIPT ERROR' -or $market -notmatch 'MARKET: \d+ checks, 0 failures') { Write-Output "FAIL 2026/27 market:`n$market"; $code = 1 }
 else { Write-Output 'market: search, budgets, bids, prizes, scorers, injuries OK' }
 
+# Other countries' careers (tests/world_probe.gd; C26World): from the imported world file (skipped
+# without it): Spain, Scotland and Italy's divisions, a season, promotion and relegation, the cups.
+$world = & $Godot --headless --path $game --quit-after 900000 --script res://tests/world_probe.gd 2>&1 | Out-String
+if ($world -match 'SCRIPT ERROR' -or $world -notmatch 'WORLD: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL other countries' careers:`n$world"; $code = 1 }
+else { Write-Output (([regex]::Match($world, 'WORLD: .*')).Value) }
+
 # Computer v computer (tests/cvc_probe.gd; career plan A): whole matches with no input, the home
 # side by the original computer team code; both sides play, the same teams give the same match.
 $cvc = & $Godot --headless --path $game --quit-after 9000000 --script res://tests/cvc_probe.gd 2>&1 | Out-String

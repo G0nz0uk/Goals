@@ -107,10 +107,14 @@ func record(i: int, home_goals: int, away_goals: int, details := {}) -> void:
 ## The original's computer v computer result (OriginalQuickResult, SR $10460, traced 2 Dec):
 ## every player's pace, stamina, passing, shooting and tackling and the keepers' keeping count;
 ## the match length is the Options one. (Before 2 Dec, v2's own guess from the skills' total.)
-func quick_result(i: int, rng: RandomNumberGenerator) -> Vector2i:
+func quick_result(i: int, rng: RandomNumberGenerator, neutral := false) -> Vector2i:
 	var f: Dictionary = fixtures[i]
 	var h := _figures(teams[f.home].spec)
 	var a := _figures(teams[f.away].spec)
+	last_means = Vector2.ZERO
+	if v2_results() and not h.is_empty() and not a.is_empty():
+		last_means = v2_means(OriginalQuickResult.rating(h), OriginalQuickResult.rating(a), neutral)
+		return Vector2i(_goals(last_means.x, rng), _goals(last_means.y, rng))
 	if h.is_empty() or a.is_empty():
 		var sh := _strength(teams[f.home].spec)
 		var sa := _strength(teams[f.away].spec)
@@ -118,6 +122,35 @@ func quick_result(i: int, rng: RandomNumberGenerator) -> Vector2i:
 	var d := MatchFlow.durations()
 	var half: int = int(d[clampi(OriginalAssets.match_length(), 0, 4)]) if d.size() == 5 else 15000
 	return OriginalQuickResult.play(h, a, half, OriginalQuickResult.generator(rng))
+
+
+## v2 results (Settings teams/quick_results "v2"; owner, 6 Dec). The original's (above) has no
+## home advantage and every attack is a coin-flip against the keeper, so upsets and big scores
+## come often. v2's: each side's expected goals from the two teams' ratings (the original's own
+## rating, OriginalQuickResult.rating, from every outfield player's skills), the ratio raised to
+## V2_SPREAD so the stronger side is favoured more, a home advantage (none at a neutral ground:
+## International), and a little for a weak or strong keeper; goals then drawn from those means.
+## All v2 figures (unverified, chosen to look like today's football: about 2.6 goals a game).
+const V2_GOALS := 1.3        # each side's expected goals when the teams are equal, at a neutral ground
+const V2_SPREAD := 1.2       # how much the ratings' ratio counts (1: in proportion)
+const V2_HOME := 1.15        # the home side's goals at its own ground
+const V2_AWAY := 0.9         # the away side's
+const V2_KEEPER := 92        # a keeper's keeping that changes nothing; 1.5% more goals a point below
+
+## The last v2 result's means (Vector2.ZERO after an original one): extra time uses a third.
+var last_means := Vector2.ZERO
+
+
+static func v2_results() -> bool:
+	return str(Settings.get_value("teams", "quick_results")) == "v2"
+
+
+static func v2_means(home: Dictionary, away: Dictionary, neutral: bool) -> Vector2:
+	var ratio := pow(maxf(float(home.rating), 1.0) / maxf(float(away.rating), 1.0), V2_SPREAD)
+	var keep := func(k: int) -> float: return clampf(1.0 + (V2_KEEPER - k) * 0.015, 0.85, 1.2)
+	var hm: float = V2_GOALS * ratio * (1.0 if neutral else V2_HOME) * keep.call(int(away.keeper))
+	var am: float = V2_GOALS / ratio * (1.0 if neutral else V2_AWAY) * keep.call(int(home.keeper))
+	return Vector2(clampf(hm, 0.15, 4.5), clampf(am, 0.15, 4.5))
 
 
 ## A team's figures at the original's computer-match speed, kept for the session.

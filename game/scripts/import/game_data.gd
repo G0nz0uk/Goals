@@ -12,7 +12,14 @@ var manifest := {}
 var _cache := {}
 
 
+## The game's name as players see it (owner, 6 Dec: "let's call the game Goals!"). The project's
+## own name stays "Goal! v2" (project.godot), because Godot names the save folder after it: changing
+## it would leave everyone's saves, settings and imported disks behind.
+const TITLE := "Goals!"
+
+
 func _ready() -> void:
+	get_window().title = TITLE
 	load_cached()
 	# Pad A/B in menus (Settings.add_pad_menu_buttons); again when a pad is plugged in.
 	Settings.add_pad_menu_buttons()

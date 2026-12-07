@@ -20,7 +20,9 @@ static func discipline(initial: Dictionary, random: OriginalShooting) -> Diction
 	state.pressure = Motion.signed_word(int(state.pressure)+FOUL_WEIGHTS[int(state.direction)&7])
 	state.result = 0
 	for index in range(3):
-		var sample := Motion.signed_word(random.next_word()%int(state.denominator))
+		# v2 (owner, 7 Dec: too many cards): optional larger denominators, one per draw (MatchFlow.card_scale).
+		var denominators: Array = state.get("card_denominators", [state.denominator, state.denominator, state.denominator])
+		var sample := Motion.signed_word(random.next_word()%int(denominators[index]))
 		var threshold := Motion.signed_word((int(state.pressure)&65535)*(int(state.multipliers[index])&65535))
 		if sample < threshold:
 			state.points = Motion.signed_word(int(state.points)+3-index)

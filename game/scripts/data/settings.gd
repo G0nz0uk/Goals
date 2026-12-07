@@ -12,6 +12,8 @@ const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
 		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
 		"menu_animation": true,
+		# v2 (owner, 7 Dec): money shown in pounds ("gbp"), euros ("eur") or dollars ("usd").
+		"currency": "gbp",
 		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.
 		"graphics_pack": ""},
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
@@ -39,10 +41,12 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": true, "touchline_people": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": true, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
 		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,
+		"kickoff_pass": true,
+		"added_time": true,     # v2: the clock shown runs through stoppages, the time back as 45+n (display only)   # v2 (owner, 6 Dec): a short kick-off is a pass to the man beside the taker
 		# v2 keeper kits (owner, 29 Nov): "original" (one green) or "varied" (V2KeeperKits).
 		"keeper_kits": "original",
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
@@ -51,6 +55,17 @@ const DEFAULTS := {
 		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,
+		"tiring": "stronger",
+		"career_pitches": true,   # v2 (7 Dec): career pitches by month and country (C26Career.pitch_for)   # v2 (7 Dec): "original" or "stronger" (MatchFlow.fatigue_rate)
+		"condition_marks": true,
+		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players
+		"tuning": "v2",   # v2 (owner, 7 Dec): "v2" (GoalSimulation.v2_tuning: better keepers, passes can go astray) or "original"
+		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
+		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches
+		"corner_walk": true,    # v2 (7 Dec): players walk to their corner places (MatchFlow.corner_walk)
+		# v2 (owner, 7 Dec): after a goal the scorer and a few team-mates run to their own fans
+		# ("fans", MatchFlow.celebrate_to_fans); "original": the original's celebration only.
+		"celebration": "fans",
 		# v2: a referee on the pitch keeping up with play (presentation only, v2_referee.gd).
 		"referee_on_pitch": true,
 		# v2 weather and light (v2_weather.gd): rain on a wet pitch, snow on a snow pitch; the
@@ -74,10 +89,15 @@ const DEFAULTS := {
 	# from every player's skills).
 	# player_file (owner, 6 Dec): players' skills from andre's own player file (PlayerFile), once
 	# imported.
-	"teams": {"disk_teams": false, "club_strengths": true, "player_file": true, "career_results": "v2",
+	# quick_results (owner, 6 Dec: "do it for the v2"): the League's, the Cup's and International
+	# results for matches nobody plays: "original" (OriginalQuickResult, the default) or "v2"
+	# (League.v2_means: a home advantage, a wider gap between strong and weak, Poisson goals).
+	"teams": {"disk_teams": false, "club_strengths": true, "player_file": true, "career_results": "v2", "quick_results": "original",
 		# computer_transfers (owner's list, 5 Dec): computer clubs trade among themselves in the
 		# 2026/27 career's windows (C26Market.computer_deals).
 		"computer_transfers": true,
+		# computer_bids (v2, 7 Dec): computer clubs bid for the player's own players (C26Market.make_offer).
+		"computer_bids": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},

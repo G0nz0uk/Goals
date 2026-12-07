@@ -57,7 +57,7 @@ static func half_high_word(value: int) -> int:
 	# ASR.W on the high word leaves the fractional low word untouched.
 	return Motion.signed_long(((Motion.signed_word(value >> 16) >> 1) << 16) | (value & 65535))
 
-static func save_window(kind: String, phase: int, height: int, distance_squared: int, cooldown: int, flag_4ce: bool, flag_4a0: bool) -> bool:
+static func save_window(kind: String, phase: int, height: int, distance_squared: int, cooldown: int, flag_4ce: bool, flag_4a0: bool, reach_squared := 144) -> bool:
 	# $19416/$19608/$1972a: animation-dependent catch reach. Global flag
 	# meanings remain unresolved; preserve their boolean combination verbatim.
 	if not flag_4ce and flag_4a0: return false
@@ -75,7 +75,7 @@ static func save_window(kind: String, phase: int, height: int, distance_squared:
 	else:
 		assert(kind == "low")
 	var difference := Motion.signed_word(reach - height)
-	return Motion.signed_long(difference * difference + distance_squared) <= 144
+	return Motion.signed_long(difference * difference + distance_squared) <= reach_squared  # 144: the original's; v2 may widen it
 
 static func recover(kind: String, caught: bool, initial: Dictionary) -> Dictionary:
 	# Post-save branches $194e2/$1954c, $1964a/$196b4, $1976a/$197cc.

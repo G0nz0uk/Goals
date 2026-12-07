@@ -136,7 +136,9 @@ static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 		var p := t.players[i]
 		var pe: Dictionary = e.players[key]
 		if pe.has("name"): p.name = str(pe.name).left(15)
-		if pe.has("position"): p.position = clampi(int(pe.position), 0, 3)
+		if pe.has("position"):
+			p.position = clampi(int(pe.position), 0, 3)
+			p.overall = 0   # edited: the player file's overall no longer fits him (PlayerRating)
 		if pe.has("shirt"): p.shirt = clampi(int(pe.shirt), 0, 99)
 		if pe.has("role"): p.role = clampi(int(pe.role), 0, 11)
 		if pe.has("skills") and pe.skills.size() == 8:
@@ -144,8 +146,10 @@ static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 			for v in pe.skills:
 				s.append(clampi(int(v), 0, TeamFile.SKILL_MAX))
 			p.skills = s
+			p.overall = 0
 		if pe.has("look") and pe.look is Dictionary:
 			p.look = Looks.clean(pe.look)
+		if pe.has("value"): p.value_set = maxi(int(pe.value), 0)
 
 
 ## Only the fields of `edited` that differ from `orig`.
@@ -166,6 +170,7 @@ static func diff(orig: TeamFile.Team, edited: TeamFile.Team) -> Dictionary:
 		if b.role != a.role: pe.role = b.role
 		if b.skills != a.skills: pe.skills = Array(b.skills)
 		if b.look != a.look: pe.look = b.look.duplicate()
+		if b.value_set != a.value_set: pe.value = b.value_set
 		if not pe.is_empty():
 			players[str(i)] = pe
 	if not players.is_empty():

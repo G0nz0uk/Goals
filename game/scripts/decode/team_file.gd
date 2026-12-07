@@ -62,6 +62,19 @@ class Player:
 	var look := {}
 	## v2 only: the OpenSWOS price index (0-49) for the 2026/27 squads; -1 when not known.
 	var price := -1
+	## v2 only: the overall rating andre's player file gives him (PlayerFile.apply), shown in
+	## place of the one worked out from the skills (PlayerRating); 0 when the file hasn't got him,
+	## and dropped when his skills or position are edited.
+	var overall := 0
+	## v2 only: the year he was born, from the player file's birthdate (PlayerFile.apply; 0: not
+	## known). His value takes his age into account (C26Market.age_factor).
+	var born := 0
+	## v2 only (owner, 7 Dec: "I need see why and edit"): a value set by hand in the team editor or a
+	## CSV (0: worked out, C26Market.value). Kept in Teams' edits as "value".
+	var value_set := 0
+	## v2 only (owner, 7 Dec: "have the players country flag against each player"): his OpenSWOS
+	## nationality number (Nations.name_of gives the country); -1 when not known.
+	var nation := -1
 
 
 class Team:

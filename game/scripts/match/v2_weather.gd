@@ -17,10 +17,15 @@ const FLAKES := 110
 const SHADE := 0.2          # how dark the shadow is
 const SOFT := 5             # bands in its soft edge
 const SOFT_WIDTH := 3.0     # field pixels a band
-## The shadow's edge across the pitch (field x) at the top and at the bottom of the field: the
-## sun is behind the stand and a little to the south, so it reaches further down the pitch.
-const EDGE_TOP := 120.0
-const EDGE_BOTTOM := 210.0
+## The sun (owner, 6 Dec: "stadium shadows must follow the same direction as the players and goal
+## shadows"): shadows fall up and to the right on the screen, per pixel of height (v2_goal.gd's
+## SUN, from the original's ball shadow). The main stand runs along the left touchline (the
+## bottom one in the view across), so its shadow reaches in from the left with a straight edge
+## (up from the bottom across), and its end casts a slanting edge in the sun's direction. Was
+## (before 6 Dec) a left-hand stand whose shadow reached further down the pitch: the wrong way.
+const SUN := Vector2(0.25, -0.5)
+const REACH := 150.0         # upright view: how far the shadow reaches across (world x)
+const REACH_ACROSS := 220.0  # view across: how far up the screen it reaches (world y)
 const FIELD := Vector2(912, 1392)
 
 var sky := Weather.CLEAR
@@ -37,17 +42,27 @@ func setup(surface: String, weather_on: bool, shadow_on: bool) -> void:
 	shadow = shadow_on and surface in ["norm", "wembl", "dry", "plastic"]
 
 
-## The shadow as polygons in field pixels, darkest first: [[points, alpha], ...]. world maps a
-## field point to where it's drawn (the view across turns the pitch).
-func shadow_polygons() -> Array:
+## The shadow as polygons in world pixels as drawn (the screen's way up, whichever end each
+## team attacks), darkest first: [[points, alpha], ...].
+func shadow_polygons(across := false) -> Array:
 	if not shadow:
 		return []
 	var out := []
 	var far := -400.0  # well into the stand
 	for band in SOFT + 1:
 		var grow := band * SOFT_WIDTH
-		var pts := PackedVector2Array([Vector2(far, -300), Vector2(EDGE_TOP - SOFT * SOFT_WIDTH + grow, -300),
-			Vector2(EDGE_BOTTOM - SOFT * SOFT_WIDTH + grow, FIELD.y + 300), Vector2(far, FIELD.y + 300)])
+		var pts: PackedVector2Array
+		if not across:
+			# The stand at x < 0 from the top to the bottom of the field; its height reaches e across.
+			var e := REACH - SOFT * SOFT_WIDTH + grow
+			var up := e / SUN.x * -SUN.y
+			pts = PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, FIELD.y - up), Vector2(0, FIELD.y), Vector2(far, FIELD.y)])
+		else:
+			# The stand below the field (y > its width) from the left end to the right.
+			var u := REACH_ACROSS - SOFT * SOFT_WIDTH + grow
+			var right := u / -SUN.y * SUN.x
+			pts = PackedVector2Array([Vector2(0, FIELD.x), Vector2(right, FIELD.x - u), Vector2(FIELD.y + 300, FIELD.x - u),
+				Vector2(FIELD.y + 300, FIELD.x - far), Vector2(0, FIELD.x - far)])
 		var alpha := SHADE if band == 0 else SHADE / float(SOFT + 1)
 		out.append([pts, alpha])
 	return out

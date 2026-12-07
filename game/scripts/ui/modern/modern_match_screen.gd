@@ -54,7 +54,7 @@ func _areas() -> Array:
 	elif state == State.BREAK:
 		ids = BREAK_IDS.slice(0, _break_count())
 	else:
-		ids = ["side0", "pick", "side1", "referee", "pitch_left", "pitch", "pitch_right", "wind", "continue"]
+		ids = ["side0", "pick", "side1", "continue"] if locked else ["side0", "pick", "side1", "referee", "pitch_left", "pitch", "pitch_right", "wind", "continue"]
 	var out := []
 	for id in ids:
 		if _rects.has(id):
@@ -64,7 +64,7 @@ func _areas() -> Array:
 
 ## Pitch arrows step the surface back and forward (the original's up/down arrow field).
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and state == State.TOSS and not picking:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and state == State.TOSS and not picking and not locked:
 		_lay_out()
 		if _rects.get("pitch_left", Rect2()).has_point(event.position):
 			_press("pitch", -1)
@@ -149,9 +149,10 @@ func _draw() -> void:
 	for side in 2:
 		_draw_card(side)
 	_draw_middle()
-	_draw_setting("referee", _t("MatchState", 2, "Referee"), _referee_name(), state == State.TOSS)
-	_draw_setting("pitch", _t("MatchState", 3, "Pitch"), _surface_name(), state == State.TOSS)
-	_draw_setting("wind", _t("MatchState", 4, "Wind"), _wind_text(), state == State.TOSS)
+	var choosing := state == State.TOSS and not locked
+	_draw_setting("referee", _t("MatchState", 2, "Referee"), _referee_name(), choosing)
+	_draw_setting("pitch", _t("MatchState", 3, "Pitch"), _surface_name(), choosing)
+	_draw_setting("wind", _t("MatchState", 4, "Wind"), _wind_text(), choosing)
 	match state:
 		State.TOSS:
 			_draw_toss_line()

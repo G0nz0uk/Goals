@@ -57,6 +57,10 @@ func _ready() -> void:
 			Tournament.CURRENT = a.substr(12)
 		if a.begins_with("--screen="):
 			start = a.substr(9)
+		if a.begins_with("--c26-country="):  # screenshots: the club choice in another country
+			_c26_country = a.substr(14)
+		if a.begins_with("--c26-club="):
+			_c26_preview = a.substr(11)
 		if a == "--match" and GameData.ready_to_play():
 			# Straight into a match (exported builds can't take a scene path).
 			get_tree().change_scene_to_file.call_deferred("res://scenes/match.tscn")
@@ -94,8 +98,9 @@ func _show(screen_name: String) -> void:
 			var importer := ImportScreen.new()
 			importer.imported.connect(func(): _show("title"))
 			_screen = importer
-		"teams":
+		"teams", "edit_teams":
 			var teams := TeamSelect.new()
+			teams.editing = screen_name == "edit_teams"
 			teams.back.connect(func(): _show("title"))
 			_screen = teams
 		"replays":
@@ -158,7 +163,7 @@ func _show(screen_name: String) -> void:
 			var parts := screen_name.split(":", true, 2)
 			var editor: Control = load("res://scripts/ui/team_editor.gd").new()
 			editor.setup(parts[1], parts[2])
-			editor.closed.connect(func(): _show("teams"))
+			editor.closed.connect(func(): _show("edit_teams"))
 			_screen = editor
 		"single":
 			_screen = _single_match()
@@ -173,6 +178,8 @@ func _show(screen_name: String) -> void:
 			_screen = _match_screen()
 		"extras":
 			_screen = _title()
+		"import_data":
+			_screen = _import_data()
 		_:
 			# The original's main menu (rebuilt from recordings), or the modern one (Options >
 			# Display > Menu style); F10 opens v2's extras.
@@ -182,7 +189,7 @@ func _show(screen_name: String) -> void:
 			screen_name = "title"
 	# v2's own pages share V2Theme: menus in the original font; data screens (team editor,
 	# asset browser, import) in the same colours with the clearer system font.
-	if screen_name in ["teams", "options"] or (screen_name in ["extras", "replays"] and not _modern()):
+	if screen_name in ["teams", "edit_teams", "options"] or (screen_name in ["extras", "replays"] and not _modern()):
 		_screen.theme = GoalFont.menu_theme()
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	elif screen_name in ["browser", "import"] or screen_name.begins_with("edit:"):
@@ -190,7 +197,7 @@ func _show(screen_name: String) -> void:
 		_screen.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Menu size (Options > Display) applies to v2's pages only; the original's screens fill
 	# the window at their own scale.
-	var v2_page := screen_name in ["teams", "options", "browser", "import"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
+	var v2_page := screen_name in ["teams", "edit_teams", "options", "browser", "import"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
 	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
 	add_child(_screen)
 	_animate(_screen)
@@ -213,13 +220,14 @@ func _exit_tree() -> void:
 func _main_menu_choice(id: String) -> void:
 	match id:
 		"single": _show("single")
-		"edit", "practice", "arcade": _show("teams")
+		"edit": _show("edit_teams")
+		"practice", "arcade": _show("teams")
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
 		"cup": _show("cup")
 		"intl": _show("intl")
-		"career": _show("career_menu")
+		"career": _show("c26_menu")   # v2 (owner, 6 Dec): the 2026/27 career only; the 1992 one is off the menu
 		"extras": _show("extras")
 
 
@@ -232,6 +240,7 @@ func _title() -> Control:
 			{"id": "teams", "text": "Play match", "detail": "Two teams side by side with their kits, the pitch and the length", "primary": true},
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
 			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
+			{"id": "import_data", "text": "Import data", "detail": "The 2026/27 pack, the squads, your player file, and the teams as a CSV"},
 			{"id": "browser", "text": "Asset browser", "detail": "Look through the pictures, sounds and data on your Goal! disks"},
 			{"id": "lab", "text": "v1 research lab", "detail": "The first port's test bench"},
 			{"id": "files", "text": "Change game files", "detail": "Import your Goal! disks again"},
@@ -244,6 +253,9 @@ func _title() -> Control:
 					GameData.forget()
 					_show("import")
 				"quit": get_tree().quit()
+				"import_data":
+					_data_return = "extras"
+					_show("import_data")
 				"exit": _show("title")
 				_: _show(id)
 			pass)
@@ -259,7 +271,7 @@ func _title() -> Control:
 	center.add_child(box)
 	# The original title logo, decoded from the player's disk.
 	var logo := TextureRect.new()
-	logo.texture = ImageTexture.create_from_image(Ilbm.decode(GameData.read("goal.iff")).to_image(true))
+	logo.texture = ImageTexture.create_from_image(GoalsLogo.make(Ilbm.decode(GameData.read("goal.iff")).to_image(true)))   # "GOALS!" (7 Dec)
 	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(0, 120)
@@ -272,6 +284,7 @@ func _title() -> Control:
 	for item in [["Play match", func(): _show("teams")],
 			["Replays", func(): _show("replays")],
 			["Options", func(): _show("options")],
+			["Import data", func(): _data_return = "extras"; _show("import_data")],
 			["Asset browser", func(): _show("browser")],
 			["v1 research lab", func(): get_tree().change_scene_to_file("res://v1/play.tscn")],
 			["Change game files", func(): GameData.forget(); _show("import")],
@@ -474,6 +487,7 @@ func _single_match() -> Control:
 			OriginalAssets.side_speed[side] = int(table[screen.speeds[side]]) if table.size() == 5 else 250
 		OriginalAssets.select_teams(screen.teams[0], screen.teams[1])
 		OriginalAssets.home_computer = screen.controllers[0] == "C"
+		OriginalAssets.away_human = screen.controllers[1] == "J"   # player 2 (7 Dec)
 		_replace(_match_screen()))
 	return screen
 
@@ -1381,6 +1395,7 @@ func _match_screen() -> Control:
 		OriginalAssets.match_wind = Vector2i(-4 * 0x3d70 - 100, 2 * 0x3d70 + 100)  # shows 2▼ 4◄
 	var screen := (ModernMatchScreen.new() if _modern() else AmigaMatchScreen.new()) as AmigaMatchScreen
 	screen.toss_winner = randi() % 2
+	screen.locked = OriginalAssets.competition() and not Settings.get_value("match", "choose_in_competitions")
 	if "--match-screen=fire" in args:
 		screen.state = screen.State.FIRE
 	if "--match-screen=referee" in args:
@@ -1410,6 +1425,8 @@ func _match_screen() -> Control:
 			return
 		var league_match := OriginalAssets.league_fixture >= 0
 		var career_match := OriginalAssets.career_match
+		OriginalAssets.cup_match = []
+		OriginalAssets.intl_match = -1
 		OriginalAssets.league_fixture = -1
 		OriginalAssets.career_match = false
 		_show("career" if career_match else ("league_table" if league_match else "single")))
@@ -1433,6 +1450,101 @@ func _replace(screen: Control) -> void:
 	_animate(_screen)
 
 
+# ---- Import Data (v2, owner 6 Dec: "move the importing out of the Career menu into its own Import
+# Data section, with a CSV export of everything in it") ----
+
+var _data_message := ""
+var _data_return := "title"
+
+
+## Everything imported in one place: the 2026/27 pack (England's clubs and rules), the OpenSWOS
+## squads (England and the rest of Europe, and the national teams), andre's player file, and every
+## team and player as a CSV to edit in a spreadsheet and import again (TeamCsv). All kept on this
+## computer (user://), never in the project.
+func _import_data() -> Control:
+	var pack_id := _c26_pack_id()
+	var pack := C26Pack.load_pack(pack_id) if pack_id != "" else {}
+	var squads := C26Squads.load_squads(pack_id) if pack_id != "" else {}
+	var countries := C26World.countries().size()
+	var players := PlayerFile.count()
+	var items := [
+		{"id": "pack", "text": "2026/27 pack", "detail": ("Imported: %s, %d clubs. Choose the zip to import it again" % [String(pack.get("season", pack_id)), pack.teams.size()]) if not pack.is_empty()
+			else "Not imported: choose the 2026/27 zip (England's clubs, divisions and cups)"},
+		{"id": "squads", "text": "Squads", "detail": ("Imported: %d English clubs, %d countries' leagues and the national teams" % [squads.size(), countries]) if not squads.is_empty() or countries > 0
+			else "Not imported: the OpenSWOS World 2026-27 zip (the pack first)"},
+		{"id": "players", "text": "Player file", "detail": ("Imported: %d players. Choose a CSV to import it again" % players) if players > 0
+			else "Not imported: a CSV with a row a player (names, club, overall, attributes 0-99, birthdate)"},
+		{"id": "export", "text": "Export teams to CSV", "detail": "Every club, squad and player, with your edits, to teams.csv (Open the folder)"},
+		{"id": "import", "text": "Import the CSV", "detail": "Your changes to that file, as edits (the team editor's Revert undoes them)"},
+		{"id": "folder", "text": "Open the folder", "detail": "Where the CSV is kept"},
+		{"id": "exit", "text": "Back"},
+	]
+	var menu
+	if _modern():
+		var m := ModernMenu.new()
+		m.title = "Import data"
+		m.subtitle = _data_message if _data_message != "" else "Your own files, read on this computer and kept with your saves"
+		m.items = items
+		menu = m
+	else:
+		menu = _c26_list()
+		menu.title = "IMPORT DATA"
+		for it in items.slice(0, 3):
+			menu.rows.append({"text": String(it.text).to_upper(), "heading": true})
+			menu.rows.append({"text": String(it.detail).to_upper()})
+		if _data_message != "":
+			menu.rows.append({"text": "LAST", "heading": true})
+			for line in _data_message.split("\n"):
+				menu.rows.append({"text": line.to_upper()})
+		menu.buttons = [["pack", "PACK"], ["squads", "SQUADS"], ["players", "PLAYERS"], ["export", "EXPORT"], ["import", "IMPORT"], ["exit", "EXIT"]]
+	menu.chosen.connect(func(id: String):
+		match id:
+			"pack":
+				_c26_pick_file("Choose the 2026/27 pack (zip)", func(path: String):
+					var p := C26Pack.import(path)
+					_data_message = ("Pack imported: %d clubs" % p.teams.size()) if p.ok else "Pack not imported: " + "; ".join(p.errors)
+					_show("import_data"))
+			"squads":
+				if pack.is_empty():
+					_data_message = "Import the pack first"
+					_show("import_data")
+					return
+				_c26_pick_file("Choose the OpenSWOS World 2026-27 zip", func(path: String):
+					var r := C26Squads.import(path, pack, Kits.palette(OriginalBinary.file("master.dex")))
+					if r.ok:
+						_data_message = "Squads imported: %d clubs" % r.matched
+						var w := C26Teams.import_world(path, Kits.palette(OriginalBinary.file("master.dex")))
+						if w.ok:
+							_data_message += "; European teams: %d in %d lists" % [w.teams, w.lists]
+						if not r.unmatched.is_empty():
+							_data_message += "; not matched: %s" % ", ".join(r.unmatched)
+					else:
+						_data_message = "Squads not imported: " + "; ".join(r.errors)
+					_show("import_data"))
+			"players":
+				_c26_pick_file("Choose your player file (CSV)", func(path: String):
+					var r := PlayerFile.import(path)
+					_data_message = ("Player file imported: %d players" % int(r.players)) if r.ok else "Player file not imported: " + String(r.error)
+					_show("import_data"), "*.csv ; Player files")
+			"export":
+				var r := TeamCsv.export_all(Teams.match_files())
+				_data_message = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)
+				_show("import_data")
+			"import":
+				var r := TeamCsv.import_file()
+				_data_message = ("Imported %d rows: %d teams changed%s" % [r.rows, r.teams, ("; problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok \
+					else "Import failed: " + "; ".join(r.errors)
+				_show("import_data")
+			"folder":
+				DirAccess.make_dir_recursive_absolute(TeamCsv.PATH.get_base_dir())
+				OS.shell_open(ProjectSettings.globalize_path(TeamCsv.PATH.get_base_dir()))
+			_:
+				_data_message = ""
+				_show(_data_return)
+		pass)
+	return menu
+
+
 # ---- the 2026/27 career (scripts/career26, docs/CAREER_2026_PLAN.md E) ----
 
 var _c26_message := ""          # the last import's outcome, on the 2026/27 menu
@@ -1449,13 +1561,19 @@ func _c26_pack_id() -> String:
 
 func _c26_screen(screen_name: String) -> Control:
 	var c: C26Career = null
-	if screen_name != "c26_menu" and screen_name != "c26_club":
+	if not screen_name in ["c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview"]:
 		c = C26Career.load_slot(C26Career.slot)
 		if c == null:
 			screen_name = "c26_menu"
 	match screen_name:
 		"c26_club":
 			return _c26_club()
+		"c26_club_div":
+			return _c26_club_div()
+		"c26_club_list":
+			return _c26_club_list()
+		"c26_club_preview":
+			return _c26_club_preview()
 		"c26":
 			return _c26_hub(c)
 		"c26_table":
@@ -1513,52 +1631,30 @@ func _c26_menu() -> Control:
 		menu.rows.append({"text": "IMPORT", "heading": true})
 		for line in _c26_message.split("\n"):
 			menu.rows.append({"text": line.to_upper()})
-	menu.buttons = [["pack", "PACK"], ["squads", "SQUADS"], ["new", "NEW"], ["continue", "CONTINUE"], ["exit", "EXIT"]]
+	menu.buttons = [["new", "NEW"], ["continue", "CONTINUE"], ["data", "IMPORT DATA"], ["exit", "EXIT"]]
 	if _modern():
 		var m := ModernMenu.new()
 		m.title = "Career 2026/27"
 		m.subtitle = "  ·  ".join(_c26_message.split("
-")) if _c26_message != "" else "England's four divisions, the cups and the transfer market"
+")) if _c26_message != "" else "England's four divisions or another country's leagues, the cups and the transfer market"
 		m.items = [
 			{"id": "continue", "text": "Continue", "primary": saved != null, "enabled": saved != null,
 				"detail": ("%s, %s, day %d" % [saved.name_of(saved.club).capitalize(), saved.season.s.label, int(saved.season.s.day)]) if saved else "No career saved yet"},
-			{"id": "new", "text": "New career", "primary": saved == null and not pack.is_empty(),
-				"detail": "Choose a club in any of the four divisions (replaces the saved career)" if not pack.is_empty() else "Import the 2026/27 pack first"},
-			{"id": "pack", "text": "Import the pack", "detail": ("Imported: %s, %d clubs" % [String(pack.get("season", pack_id)), pack.teams.size()]) if not pack.is_empty()
-				else "Not imported: choose the 2026/27 zip"},
-			{"id": "squads", "text": "Import the squads", "detail": ("Imported: %d clubs" % squads.size()) if not squads.is_empty()
-				else "Not imported: the OpenSWOS World 2026-27 zip (optional)"},
+			{"id": "new", "text": "New career", "primary": saved == null and not pack.is_empty(), "enabled": not pack.is_empty() or not C26World.countries().is_empty(),
+				"detail": "Choose a country, a league and a club (replaces the saved career)" if not pack.is_empty() else "Import the 2026/27 pack first"},
+			{"id": "data", "text": "Import data", "detail": "The 2026/27 pack, the squads, your player file, and the teams as a CSV"},
 			{"id": "exit", "text": "Back"},
 		]
 		menu.queue_free()
 		menu = m
 	menu.chosen.connect(func(id: String):
 		match id:
-			"pack":
-				_c26_pick_file("Choose the 2026/27 pack (zip)", func(path: String):
-					var p := C26Pack.import(path)
-					_c26_message = ("Pack imported: %d clubs" % p.teams.size()) if p.ok else "Pack not imported:\n" + "\n".join(p.errors)
-					_show("c26_menu"))
-			"squads":
-				if pack.is_empty():
-					_c26_message = "Import the pack first"
-					_show("c26_menu")
-					return
-				_c26_pick_file("Choose the OpenSWOS World 2026-27 zip", func(path: String):
-					var r := C26Squads.import(path, pack, Kits.palette(OriginalBinary.file("master.dex")))
-					if r.ok:
-						_c26_message = "Squads imported: %d clubs" % r.matched
-						var w := C26Teams.import_world(path, Kits.palette(OriginalBinary.file("master.dex")))
-						if w.ok:
-							_c26_message += "\nEuropean teams: %d in %d lists" % [w.teams, w.lists]
-						if not r.unmatched.is_empty():
-							_c26_message += "\nNot matched: %s" % ", ".join(r.unmatched)
-					else:
-						_c26_message = "Squads not imported:\n" + "\n".join(r.errors)
-					_show("c26_menu"))
+			"data":
+				_data_return = "c26_menu"
+				_show("import_data")
 			"new":
-				if pack.is_empty():
-					_c26_message = "Import the pack first"
+				if pack.is_empty() and C26World.countries().is_empty():
+					_c26_message = "Import the pack or the squads first (Import data)"
 					_show("c26_menu")
 				else:
 					_show("c26_club")
@@ -1566,18 +1662,18 @@ func _c26_menu() -> Control:
 				_show("c26" if saved else "c26_menu")
 			_:
 				_c26_message = ""
-				_show("career_menu")
+				_show("title")
 		pass)  # (a lambda can't end on a match block)
 	return menu
 
 
-func _c26_pick_file(title: String, done: Callable) -> void:
+func _c26_pick_file(title: String, done: Callable, filter := "*.zip ; Zip files") -> void:
 	var d := FileDialog.new()
 	d.title = title
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	d.access = FileDialog.ACCESS_FILESYSTEM
 	d.use_native_dialog = true
-	d.filters = PackedStringArray(["*.zip ; Zip files"])
+	d.filters = PackedStringArray([filter])
 	d.file_selected.connect(func(path: String):
 		d.queue_free()
 		done.call(path))
@@ -1586,42 +1682,156 @@ func _c26_pick_file(title: String, done: Callable) -> void:
 	d.popup_centered_ratio(0.6)
 
 
-## Choosing the club: the played divisions in turn (OTHER DIVISION); a new career replaces the
-## saved one once a club is chosen.
+## Choosing the club (v2, owner 6 Dec: "a better way to choose ... see a club's squad and its
+## transfer budget before taking the job"): the country (England from the pack, the rest of
+## Europe from the imported world file, C26World), its division, its clubs (strength in the
+## division, squad value, budget), then the club's squad with TAKE THE JOB. A new career replaces
+## the saved one only once the job is taken.
+var _c26_country := "England"
+var _c26_preview := ""
+
+
+## The pack for a country: England's imported pack, else C26World's.
+func _c26_country_pack(country: String) -> Dictionary:
+	if country == "England":
+		var pack := C26Pack.load_pack(_c26_pack_id()) if _c26_pack_id() != "" else {}
+		if pack.is_empty():
+			return {}
+		var unplayed: Array = C26Career.default_rules().get("feeder", {}).get("divisions", [])
+		pack = pack.duplicate()
+		pack.shown = pack.divisions.filter(func(d): return not d.name in unplayed)
+		return pack
+	var w := C26World.pack_for(country)
+	if not w.is_empty():
+		w.shown = w.divisions
+	return w
+
+
 func _c26_club() -> Control:
-	var pack := C26Pack.load_pack(_c26_pack_id())
-	var unplayed: Array = C26Career.default_rules().get("feeder", {}).get("divisions", [])
-	var divisions: Array = pack.get("divisions", []).filter(func(d): return not d.name in unplayed)
 	var list = _c26_list()
-	list.title = "CHOOSE YOUR CLUB"
-	if divisions.is_empty():
-		list.buttons = [["exit", "EXIT"]]
-		list.chosen.connect(func(_id): _show("c26_menu"))
+	list.title = "CHOOSE A COUNTRY"
+	var countries := []
+	if _c26_pack_id() != "":
+		var pack := _c26_country_pack("England")
+		countries.append(["England", pack.shown.size(), pack.teams.filter(func(t): return pack.shown.any(func(d): return d.name == t.division)).size()])
+	for c in C26World.countries():
+		var n := 0
+		for d in c.divisions:
+			for l in C26World._lists():
+				if String(l.file) in d.files:
+					n += (l.squads as Array).size()
+		countries.append([String(c.name), c.divisions.size(), n])
+	list.rows.append({"text": "COUNTRY", "heading": true})
+	for c in countries:
+		list.rows.append({"text": "%s  ·  %s  ·  %d CLUBS" % [String(c[0]).to_upper(), "1 LEAGUE" if int(c[1]) == 1 else "%d DIVISIONS" % int(c[1]), int(c[2])],
+			"mine": c[0] == _c26_country})
+	if C26World.countries().is_empty():
+		list.footer = ["OTHER COUNTRIES: IMPORT THE OPENSWOS SQUADS (IMPORT DATA)"]
+	list.selectable = true
+	list.buttons = [["exit", "EXIT"]]
+	list.chosen.connect(func(_id): _show("c26_menu"))
+	list.row_chosen.connect(func(i: int):
+		if i >= 1 and i - 1 < countries.size():
+			_c26_country = countries[i - 1][0]
+			_c26_division = 0
+			_show("c26_club_list" if int(countries[i - 1][1]) == 1 else "c26_club_div"))
+	return list
+
+
+func _c26_club_div() -> Control:
+	var list = _c26_list()
+	var pack := _c26_country_pack(_c26_country)
+	list.title = _c26_country.to_upper()
+	var shown: Array = pack.get("shown", [])
+	list.rows.append({"text": "DIVISION", "heading": true})
+	for d in shown:
+		list.rows.append({"text": "%s  ·  %d CLUBS" % [String(d.name).to_upper(), pack.teams.filter(func(t): return t.division == d.name).size()]})
+	list.selectable = true
+	list.buttons = [["exit", "BACK"]]
+	list.chosen.connect(func(_id): _show("c26_club"))
+	list.row_chosen.connect(func(i: int):
+		if i >= 1 and i - 1 < shown.size():
+			_c26_division = i - 1
+			_show("c26_club_list"))
+	return list
+
+
+func _c26_club_list() -> Control:
+	var list = _c26_list()
+	var pack := _c26_country_pack(_c26_country)
+	var shown: Array = pack.get("shown", [])
+	if shown.is_empty():
+		list.title = "CHOOSE YOUR CLUB"
+		list.buttons = [["exit", "BACK"]]
+		list.chosen.connect(func(_id): _show("c26_club"))
 		return list
-	_c26_division = posmod(_c26_division, divisions.size())
-	var dname: String = divisions[_c26_division].name
+	_c26_division = posmod(_c26_division, shown.size())
+	var dname: String = shown[_c26_division].name
 	var squads := C26Squads.load_squads(String(pack.id))
 	var ids: Array = pack.teams.filter(func(t): return t.division == dname).map(func(t): return t.id)
 	var names := {}
 	for t in pack.teams:
 		names[t.id] = String(t.name).to_upper()
-	ids.sort_custom(func(a, b): return names[a] < names[b])
-	list.rows.append({"text": dname.to_upper(), "heading": true})
+	var power := {}
 	for id in ids:
-		list.rows.append({"text": names[id] + ("" if squads.has(id) or squads.is_empty() else "  (NO SQUAD)")})
+		power[id] = C26Squads.strength(squads[id]) if squads.has(id) else 0.0
+	ids.sort_custom(func(a, b): return power[a] > power[b] if power[a] != power[b] else names[a] < names[b])
+	list.title = "CHOOSE YOUR CLUB"
+	list.rows.append({"text": "%s  ·  STRONGEST FIRST" % dname.to_upper(), "heading": true})
+	for k in ids.size():
+		var id: String = ids[k]
+		if squads.has(id):
+			var value := C26Market.squad_value(squads[id])
+			list.rows.append({"text": "%d  %s  ·  SQUAD %s  ·  BUDGET %s" % [k + 1, names[id], C26Market.money(value), C26Market.money(int(value / 5000) * 1000)]})
+		else:
+			list.rows.append({"text": "%d  %s  (NO SQUAD)" % [k + 1, names[id]]})
 	list.selectable = true
-	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	list.footer = ["CHOOSE A CLUB TO SEE ITS SQUAD AND BUDGET"]
+	list.buttons = ([["division", "OTHER DIVISION"]] if shown.size() > 1 else []) + [["exit", "BACK"]]
 	list.chosen.connect(func(id: String):
 		if id == "division":
 			_c26_division += 1
-			_show("c26_club")
+			_show("c26_club_list")
 		else:
-			_show("c26_menu"))
+			_show("c26_club_div" if shown.size() > 1 else "c26_club"))
 	list.row_chosen.connect(func(i: int):
-		var c := C26Career.start(pack, ids[i - 1])
-		c.save(C26Career.slot)
-		_c26_day = -1
-		_show("c26"))
+		if i >= 1 and i - 1 < ids.size():
+			_c26_preview = ids[i - 1]
+			_show("c26_club_preview"))
+	return list
+
+
+## A club before taking the job: its budget, squad value and squad (first eleven first).
+func _c26_club_preview() -> Control:
+	var list = _c26_list()
+	var pack := _c26_country_pack(_c26_country)
+	var squads := C26Squads.load_squads(String(pack.get("id", "")))
+	var sq: Dictionary = squads.get(_c26_preview, {})
+	var name := _c26_preview
+	var division := ""
+	for t in pack.get("teams", []):
+		if t.id == _c26_preview:
+			name = String(t.name).to_upper()
+			division = String(t.division).to_upper()
+	list.title = name
+	var value := C26Market.squad_value(sq) if not sq.is_empty() else 0
+	list.rows.append({"text": "%s  ·  BUDGET %s  ·  SQUAD VALUE %s" % [division, C26Market.money(int(value / 5000) * 1000), C26Market.money(value)], "heading": true})
+	var players: Array = sq.get("players", [])
+	var order := range(players.size())
+	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
+	for i in order:
+		list.rows.append({"text": _c26_player_line(players[i])})
+	if players.is_empty():
+		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
+	list.buttons = [["take", "TAKE THE JOB"], ["exit", "BACK"]]
+	list.chosen.connect(func(id: String):
+		if id == "take" and not pack.is_empty():
+			var c := C26Career.start(pack, _c26_preview)
+			c.save(C26Career.slot)
+			_c26_day = -1
+			_show("c26")
+		else:
+			_show("c26_club_list"))
 	return list
 
 
@@ -1643,6 +1853,13 @@ func _c26_hub(c: C26Career) -> Control:
 				hub.rows.append({"text": "%s: %s OF %d, %d PTS FROM %d" % [String(s.divisions[di].name).to_upper(),
 					C26View.ordinal(i + 1), tb.size(), tb[i].pts, tb[i].p]})
 	hub.rows.append({"text": "BUDGET %s.  %s" % [C26Market.money(c.budget), C26Market.window_text(int(s.day))]})
+	var offer: Dictionary = c.offers[0] if not c.offers.is_empty() else {}
+	if not offer.is_empty():
+		hub.rows.append({"text": "OFFER", "heading": true})
+		hub.rows.append({"text": "%s BID %s FOR %s" % [c.name_of(offer.club), C26Market.money(int(offer.fee)), String(offer.player)], "mine": true})
+	var banned: Dictionary = c.suspensions.get(c.club, {})
+	for name in banned:
+		hub.rows.append({"text": "SUSPENDED: %s, MISSES %d MATCH%s" % [name, int(banned[name]), "" if int(banned[name]) == 1 else "ES"]})
 	var hurt: Dictionary = c.injuries.get(c.club, {})
 	for name in hurt:
 		hub.rows.append({"text": "INJURED: %s, OUT FOR %d MATCH%s" % [name, int(hurt[name]), "" if int(hurt[name]) == 1 else "ES"]})
@@ -1682,7 +1899,9 @@ func _c26_hub(c: C26Career) -> Control:
 		var d := C26View.details_line(last)
 		if d != "":
 			hub.rows.append({"text": d, "small": true})
-	if finished:
+	if not offer.is_empty():
+		hub.top_buttons = [["accept", "ACCEPT OFFER"], ["reject", "TURN IT DOWN"]]
+	elif finished:
 		hub.top_buttons = [["next", "NEXT SEASON"]]
 	elif m.is_empty():
 		hub.top_buttons = [["continue", "CONTINUE"]]
@@ -1697,6 +1916,8 @@ func _c26_hub(c: C26Career) -> Control:
 				return
 			"quick":
 				c.quick_player(m)
+			"accept", "reject":
+				C26Market.answer_offer(c, id == "accept")
 			"continue":
 				c.run_to_next()
 			"next":
@@ -1729,7 +1950,7 @@ func _c26_hub(c: C26Career) -> Control:
 				_show("c26_" + id)
 				return
 			_:
-				_show("career_menu")
+				_show("c26_menu")
 				return
 		c.save(C26Career.slot)
 		_show("c26"))
@@ -1827,7 +2048,16 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.side_speed = [OriginalAssets.DEFAULT_SPEED, OriginalAssets.DEFAULT_SPEED]
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
-	_replace(_match_screen())
+	var screen := _match_screen()
+	if Settings.get_value("match", "career_pitches"):
+		# By the month and the country (7 Dec); the match screen still lets the player change it.
+		OriginalAssets.pitch_surface = c.pitch_for(m, int(c.season.s.day))   # read by the screen as it opens
+		var windy := c.windy_for(m, int(c.season.s.day))
+		OriginalAssets.match_wind = AmigaMatchScreen.roll_wind() if windy else Vector2i.ZERO
+		if windy:
+			while OriginalAssets.match_wind == Vector2i.ZERO:
+				OriginalAssets.match_wind = AmigaMatchScreen.roll_wind()
+	_replace(screen)
 
 
 
@@ -1884,7 +2114,8 @@ func _c26_squad(c: C26Career) -> Control:
 			list.rows.append({"text": "SUBSTITUTES AND RESERVES", "heading": true})
 			map.append(-1)
 		var out := c.injured_for(c.club, String(players[i].name))
-		list.rows.append({"text": _c26_player_line(players[i], ("  INJURED %d" % out) if out > 0 else ""), "mine": i == _c26_sel})
+		var ban := c.suspended_for(c.club, String(players[i].name))
+		list.rows.append({"text": _c26_player_line(players[i], (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else "")), "mine": i == _c26_sel})
 		map.append(i)
 	list.selectable = true
 	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(int(c.season.s.day))],
@@ -2016,8 +2247,9 @@ func _c26_transfers(c: C26Career) -> Control:
 ## Each filter's choices: [label, value] (value as C26Market.for_sale's filters take it).
 const _C26_FILTERS := {
 	"min_rating": ["MINIMUM RATING", [["ANY", 0], ["60+", 60], ["65+", 65], ["70+", 70], ["75+", 75], ["80+", 80], ["85+", 85], ["90+", 90]]],
-	"max_price": ["MAXIMUM PRICE", [["ANY", -1], ["WITHIN MY BUDGET", "budget"], ["£500K", 500000], ["£1M", 1000000], ["£2M", 2000000],
-		["£5M", 5000000], ["£10M", 10000000], ["£20M", 20000000], ["£50M", 50000000], ["£100M", 100000000]]],
+	# The prices' labels are made by _c26_filter_label (in the chosen currency).
+	"max_price": ["MAXIMUM PRICE", [["ANY", -1], ["WITHIN MY BUDGET", "budget"], ["", 1000000], ["", 2000000], ["", 5000000],
+		["", 10000000], ["", 20000000], ["", 50000000], ["", 100000000], ["", 150000000]]],
 	"available": ["CLUBS WILLING TO SELL", [["ALL PLAYERS", false], ["ONLY THOSE FOR SALE", true]]],
 	"eleven": ["PLAYING", [["ANY", 0], ["FIRST ELEVEN", 1], ["SUBSTITUTES AND RESERVES", 2]]],
 	"sort": ["SORT BY", [["DEAREST FIRST", "dearest"], ["CHEAPEST FIRST", "cheapest"], ["BEST RATING", "rating"],
@@ -2025,6 +2257,11 @@ const _C26_FILTERS := {
 }
 const _C26_FILTER_ORDER := ["min_rating", "max_price", "available", "eleven", "sort"]
 var _c26_filter := {}      # filter key -> chosen choice index (0: the first, "any")
+
+
+func _c26_filter_label(k: String, i: int) -> String:
+	var choice: Array = _C26_FILTERS[k][1][i]
+	return C26Market.money(int(choice[1])).to_upper() if String(choice[0]) == "" else String(choice[0])
 
 
 func _c26_filter_values() -> Dictionary:
@@ -2048,10 +2285,10 @@ func _c26_filter_summary() -> String:
 	for k in _C26_FILTER_ORDER:
 		var i := int(_c26_filter.get(k, 0))
 		if i != 0:
-			var label: String = _C26_FILTERS[k][1][i][0]
+			var label := _c26_filter_label(k, i)
 			match k:
 				"min_rating": label = "RATING " + label
-				"max_price": label = "UP TO " + label if label.begins_with("£") else label
+				"max_price": label = "UP TO " + label if String(_C26_FILTERS[k][1][i][0]) == "" else label
 				"sort": label = "SORTED: " + label
 			parts.append(label)
 	return "  ·  ".join(parts)
@@ -2063,7 +2300,7 @@ func _c26_filters(c: C26Career) -> Control:
 	list.title = "TRANSFER FILTERS"
 	for k in _C26_FILTER_ORDER:
 		var f: Array = _C26_FILTERS[k]
-		list.rows.append({"text": "%s:  %s" % [f[0], f[1][int(_c26_filter.get(k, 0))][0]]})
+		list.rows.append({"text": "%s:  %s" % [f[0], _c26_filter_label(k, int(_c26_filter.get(k, 0)))]})
 	var found := C26Market.for_sale(c, _c26_pos, _c26_div, _c26_search, _c26_filter_values()).size()
 	list.selectable = true
 	list.footer = ["%d PLAYERS FOUND" % found, "CHOOSE A FILTER TO CHANGE IT"]
@@ -2116,7 +2353,9 @@ func _c26_player(c: C26Career) -> Control:
 	for comp in c.season.s.get("scorers", {}):
 		goals += int(c.season.s.scorers[comp].get("%s|%s" % [club, p.name], 0))
 	var out := c.injured_for(club, String(p.name))
-	list.rows.append({"text": "GOALS THIS SEASON %d%s" % [goals, ("  ·  INJURED, OUT FOR %d MATCH%s" % [out, "" if out == 1 else "ES"]) if out > 0 else ""]})
+	var ban := c.suspended_for(club, String(p.name))
+	list.rows.append({"text": "GOALS THIS SEASON %d%s%s" % [goals, ("  ·  INJURED, OUT FOR %d MATCH%s" % [out, "" if out == 1 else "ES"]) if out > 0 else "",
+		("  ·  SUSPENDED FOR %d MATCH%s" % [ban, "" if ban == 1 else "ES"]) if ban > 0 else ""]})
 	list.rows.append({"text": "SKILLS", "heading": true})
 	var names := ["PACE", "STAMINA", "RESILIENCE", "AGGRESSION", "PASSING", "SHOOTING", "TACKLING", "KEEPING"]
 	var sk: Array = p.get("skills", [])
@@ -2220,7 +2459,8 @@ func _c26_clubview(c: C26Career) -> Control:
 	list.rows.append({"text": "BUDGET %s  ·  SQUAD VALUE %s" % [C26Market.money(C26Market.budget_of(c, id)), C26Market.money(C26Market.squad_value(sq))], "heading": true})
 	for i in order:
 		var out := c.injured_for(id, String(players[i].name))
-		list.rows.append({"text": _c26_player_line(players[i], ("  INJURED %d" % out) if out > 0 else "")})
+		var ban := c.suspended_for(id, String(players[i].name))
+		list.rows.append({"text": _c26_player_line(players[i], (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else ""))})
 		map.append(i)
 	if players.is_empty():
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})

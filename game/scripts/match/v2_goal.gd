@@ -44,6 +44,13 @@ const FRAME_SHADE := Color(0.62, 0.64, 0.74)
 ## it's more the posts causing shadows"). Was one shade of 0.28 over the whole goal. v2 choices.
 const SHADOW := Color(0.0, 0.12, 0.0, 0.07)
 const FRAME_SHADOW := Color(0.0, 0.1, 0.0, 0.3)
+## v2 (owner, 6 Dec: "the goals net needs to have a little shade showing too"): the netting's
+## panels get a faint fill so the net reads as cloth, the roof lightest (it faces the sky), the
+## back and sides a little greyer; and the grass inside the goal, under the roof, a little darker.
+const NET_FILL_ROOF := Color(0.95, 0.96, 1.0, 0.10)
+const NET_FILL_BACK := Color(0.78, 0.8, 0.86, 0.10)
+const NET_FILL_SIDE := Color(0.82, 0.84, 0.9, 0.08)
+const INSIDE_SHADE := Color(0.0, 0.08, 0.0, 0.12)
 ## The sun: where the shadow of a point lands, per pixel of its height. The original's own, from
 ## its ball shadow (original_camera.gd shadow_height_offset, $9ce6: height/4 right, height/2 up
 ## the screen), the same way the players' shadows fall (up and to the right). Owner, 29 Nov:
@@ -369,6 +376,8 @@ func draw_shadows(ci: CanvasItem) -> void:
 			_shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, 0, ROOF, 1), _shadow_of(g, W, ROOF, 1),
 			_shadow_of(g, 0, DEPTH, 0), _shadow_of(g, W, DEPTH, 0)]))
 		ci.draw_colored_polygon(hull, SHADOW)
+		# The grass inside the goal, shaded by the roof and the back.
+		ci.draw_colored_polygon(PackedVector2Array([point(g, 0, 0, 0), point(g, W, 0, 0), point(g, W, DEPTH, 0), point(g, 0, DEPTH, 0)]), INSIDE_SHADE)
 		# The posts' and the bar's, from the foot of each post.
 		var path := PackedVector2Array([_shadow_of(g, 0, 0, 0), _shadow_of(g, 0, 0, 1), _shadow_of(g, W, 0, 1), _shadow_of(g, W, 0, 0)])
 		ci.draw_polyline(path, FRAME_SHADOW, 2.0)
@@ -430,7 +439,19 @@ func _side_point(g: Dictionary, side: int, c: int, r: int) -> Vector2:
 	return point(g, -push if side == 0 else W + push, d, float(r) / (NH - 1) * top)
 
 
+static func cols4(colour: Color) -> PackedColorArray:
+	return PackedColorArray([colour, colour, colour, colour])
+
+
+## A panel of netting's faint fill: one quad per cell of its grid (it follows the cloth).
+func _fill(ci: CanvasItem, at: Callable, cols: int, rows: int, colour: Color) -> void:
+	for r in rows - 1:
+		for c in cols - 1:
+			ci.draw_primitive(PackedVector2Array([at.call(c, r), at.call(c + 1, r), at.call(c + 1, r + 1), at.call(c, r + 1)]), cols4(colour), PackedVector2Array())
+
+
 func _draw_back(ci: CanvasItem, g: Dictionary) -> void:
+	_fill(ci, func(c, r): return _back_point(g, c, r), NU, NH, NET_FILL_BACK)
 	for r in NH:
 		var pts := PackedVector2Array()
 		for c in NU:
@@ -444,6 +465,7 @@ func _draw_back(ci: CanvasItem, g: Dictionary) -> void:
 
 
 func _draw_roof(ci: CanvasItem, g: Dictionary) -> void:
+	_fill(ci, func(c, r): return _roof_point(g, c, r), NU, NR, NET_FILL_ROOF)
 	for r in range(1, NR):
 		var pts := PackedVector2Array()
 		for c in NU:
@@ -457,6 +479,7 @@ func _draw_roof(ci: CanvasItem, g: Dictionary) -> void:
 
 
 func _draw_side(ci: CanvasItem, g: Dictionary, side: int) -> void:
+	_fill(ci, func(c, r): return _side_point(g, side, c, r), ND, NH, NET_FILL_SIDE)
 	for r in NH:
 		var pts := PackedVector2Array()
 		for c in ND:

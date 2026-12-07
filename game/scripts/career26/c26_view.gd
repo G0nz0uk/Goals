@@ -161,8 +161,10 @@ static func scorer_name(full: String) -> String:
 ## The competitions to view: cups (id) then play-offs ("po:" + division), in the season.
 static func competitions(c: C26Career) -> Array:
 	var out := []
-	for id in ["CS", "FA", "EFL"]:
-		if c.season.s.cups.has(id):
+	if c.season.s.cups.has("CS"):
+		out.append("CS")
+	for id in c.season.s.cups:
+		if id != "CS":
 			out.append(id)
 	for d in c.season.s.divisions:
 		if d.stages.size() > 0:
@@ -204,8 +206,11 @@ static func competition_rows(c: C26Career, id: String) -> Array:
 		rows.append({"text": "%s  (DAY %d)" % [String(r.name).to_upper(), int(r.day)], "heading": true, "mine": false})
 		if not bool(r.drawn):
 			var n: int = r.entrants.size()
-			rows.append({"text": "NOT DRAWN YET" + (", %d CLUBS ENTER" % n if n > 0 else ""), "heading": false,
-				"mine": c.club in r.entrants})
+			# Marked (the club's colour) when the club enters here: say so (owner, 7 Dec: "why is
+			# this different colour").
+			var yours: bool = c.club in r.entrants
+			rows.append({"text": "NOT DRAWN YET" + (", %d CLUBS ENTER" % n if n > 0 else "") + (", YOURS AMONG THEM" if yours else ""),
+				"heading": false, "mine": yours})
 			continue
 		for t in r.ties:
 			rows.append_array(_tie_rows(c, t))

@@ -42,6 +42,9 @@ var contact_ball := Vector2i.ZERO
 var flags_byte := 0
 var possession_action := false
 var events: Array = []
+## v2 (owner, 7 Dec: two players on one computer): player 2's controls while he plays this man,
+## {"dir": 0-7 or -1, "fire_edge": fire just pressed}; empty: the computer's own decisions.
+var human: Dictionary = {}
 
 func begin_header() -> void:
 	if not header.active: header.begin(movement)
@@ -144,6 +147,9 @@ func _owner(ball: OriginalBallMotion, context: Dictionary) -> void:
 		_pursue(ball)
 		return
 	if height <= 10:
+		if not human.is_empty():
+			_human_ground(ball,context)
+			return
 		begin_ground(ball,context)
 		return
 	var result := OwnerContact.high_contact(ball,movement.fixed_position,{"direction":movement.direction,"desired_direction":desired_direction,
@@ -200,6 +206,8 @@ func _wait(ball: OriginalBallMotion, random: OriginalShooting, context: Dictiona
 			_kick_metadata(context,false)
 		"pass":
 			ControlBall.pass_to(ball,movement.fixed_position,recipient.position_fixed,int(recipient.speed),int(recipient.direction))
+			if int(context.get("pass_error",0)) > 0:
+				_misplace(ball,int(context.pass_error),random)
 			if int(recipient.role) != 0: owner = int(pending.player)
 			cooldown = 10
 			receiver_cooldown = 0
@@ -267,27 +275,96 @@ func tick_action(ball: OriginalBallMotion, random: OriginalShooting, touch: Orig
 			automatic_direction = random.goal_shot(ball,movement,touch,int(context.keeper_x),int(context.side),context.projections,absi(_position().y-int(context.goal_y)),int(context.skill))
 			events.append("automatic_aftertouch")
 			_kick_metadata(context,true)
+		"human_shot":
+			automatic_direction = random.goal_shot(ball,movement,touch,int(context.keeper_x),int(context.side),context.projections,absi(_position().y-int(context.goal_y)),int(context.skill))
+			events.append("automatic_aftertouch")
+			_kick_metadata(context,true)
+		"human_long":
+			automatic_direction = random.long_goal_kick(ball,movement,touch,int(context.goal_y),int(context.skill),false)
+			events.append("automatic_aftertouch")
+			_kick_metadata(context,true)
 		"long_kick", "central_kick":
 			automatic_direction = random.long_goal_kick(ball,movement,touch,int(context.goal_y),int(context.skill),pending.route == "central_kick")
+			if int(context.get("pass_error",0)) > 0:
+				_misplace(ball,int(context.pass_error),random)  # v2: long balls and clearances go astray too
 			events.append("automatic_aftertouch")
 			_kick_metadata(context,true)
 		"dribble":
-			if int(pending.direction) < 0:
-				Dribble.stop_ball(ball,movement.fixed_position,movement.speed_fixed>>16,movement.direction)
-				cooldown = 1
-				requested_speed = 0
-			else:
-				var result := Dribble.choose({"x":_position().x,"y":_position().y,"direction":movement.direction,"desired_direction":int(pending.direction),"speed":movement.speed_fixed>>16,"maximum_speed":movement.maximum_speed,"cooldown":cooldown,"turn_timer":movement.turn_delay})
-				desired_direction = int(result.desired_direction)
-				requested_speed = int(result.requested_speed)
-				speed_cap = int(result.cap)
-				if result.route == "running_touch":
-					ControlBall.running_touch(ball,movement.fixed_position,movement.speed_fixed>>16,int(result.control_direction))
-					cooldown = 10
-				elif result.route == "close_control":
-					ControlBall.close_control(ball,movement.fixed_position,movement.speed_fixed>>16,int(result.control_direction))
-					cooldown = 1
+			_dribble(ball,int(pending.direction))
 			mode = "owner" if possession_action else "normal"
+
+## v2 (GoalSimulation.v2_tuning): the pass goes up to `degrees` either way and 15% long or short.
+func _misplace(ball: OriginalBallMotion, degrees: int, random: OriginalShooting) -> void:
+	var angle := deg_to_rad(float(int(random.next_word() % (2 * degrees + 1)) - degrees))
+	var scale := 0.85 + float(random.next_word() % 31) / 100.0
+	var v := Vector2(ball.velocity_fixed).rotated(angle) * scale
+	ball.velocity_fixed = Vector2i(roundi(v.x), roundi(v.y))
+
+
+func _dribble(ball: OriginalBallMotion, direction: int) -> void:
+	if direction < 0:
+		Dribble.stop_ball(ball,movement.fixed_position,movement.speed_fixed>>16,movement.direction)
+		cooldown = 1
+		requested_speed = 0
+	else:
+		var result := Dribble.choose({"x":_position().x,"y":_position().y,"direction":movement.direction,"desired_direction":direction,"speed":movement.speed_fixed>>16,"maximum_speed":movement.maximum_speed,"cooldown":cooldown,"turn_timer":movement.turn_delay})
+		desired_direction = int(result.desired_direction)
+		requested_speed = int(result.requested_speed)
+		speed_cap = int(result.cap)
+		if result.route == "running_touch":
+			ControlBall.running_touch(ball,movement.fixed_position,movement.speed_fixed>>16,int(result.control_direction))
+			cooldown = 10
+		elif result.route == "close_control":
+			ControlBall.close_control(ball,movement.fixed_position,movement.speed_fixed>>16,int(result.control_direction))
+			cooldown = 1
+
+## v2, player 2 on the ball (two players on one computer): the stick dribbles with the computer
+## side's own dribble; fire shoots when within SHOOT_RANGE of the goal and facing it (the computer's
+## own shot, random.goal_shot), else passes to the nearest team-mate within 45 degrees of the way
+## he is facing (as the computer's pass), else kicks it long up the pitch. v2's choices.
+const SHOOT_RANGE := 380
+const PASS_RANGE := 420
+
+func _human_ground(ball: OriginalBallMotion, context: Dictionary) -> void:
+	var d := int(human.get("dir",-1))
+	if not bool(human.get("fire_edge",false)):
+		_dribble(ball,d)
+		mode = "owner"
+		return
+	var facing := d if d >= 0 else movement.direction
+	var forward := Vector2(Movement.VECTORS[facing]).normalized()
+	var me := _position()
+	var to_goal := Vector2(456 - me.x, int(context.goal_y) - me.y)
+	if absi(int(context.goal_y) - me.y) < SHOOT_RANGE and forward.dot(to_goal.normalized()) > 0.5:
+		pending = {"route":"human_shot"}
+		mode = "action_start"
+		return
+	var best := -1
+	var best_d := INF
+	for i in range(1,(context.teammates as Array).size()):
+		if i == int(context.self_index):
+			continue
+		var mate: Dictionary = context.teammates[i]
+		var delta := Vector2(mate.position - me)
+		if delta.length() < 24.0 or delta.length() > PASS_RANGE or forward.dot(delta.normalized()) < 0.707:
+			continue
+		if delta.length() < best_d:
+			best_d = delta.length()
+			best = i
+	if best > 0:
+		var mate: Dictionary = context.teammates[best]
+		ControlBall.pass_to(ball,movement.fixed_position,mate.position_fixed,int(mate.speed),int(mate.direction))
+		owner = best
+		cooldown = 10
+		receiver_cooldown = 0
+		receiver_timer = 100
+		movement.phase = 256
+		requested_speed = 0
+		events.append("pass")
+		_recover(true)
+		return
+	pending = {"route":"human_long"}
+	mode = "action_start"
 
 func animate() -> void:
 	if interruption_update:

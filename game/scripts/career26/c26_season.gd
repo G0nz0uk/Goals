@@ -55,8 +55,8 @@ static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Ar
 	s.playoffs = {}
 	s.cups = {}
 	var cal: Dictionary = rules.calendar.cup_rounds
-	for id in ["FA", "EFL"]:
-		if rules.cups.has(id):
+	for id in rules.cups:   # England: FA, EFL; another country (C26World): CUP
+		if id != "CS":
 			s.cups[id] = season._make_cup(id, pack, rules, rng)
 	if shield.size() == 2:
 		s.cups["CS"] = {"name": rules.cups.CS.name, "rounds": [{"name": "Final", "day": int(cal.CS.Final),
@@ -312,6 +312,8 @@ static func _keep_details(x: Dictionary, extra) -> void:
 			x.goals = extra.goals
 		if not extra.get("motm", []).is_empty():
 			x.motm = extra.motm
+		if not extra.get("cards", []).is_empty():
+			x.cards = extra.cards   # [[side, name, minute, red]] (7 Dec: suspensions)
 
 
 ## A quick result for a match (strengths: id -> float).

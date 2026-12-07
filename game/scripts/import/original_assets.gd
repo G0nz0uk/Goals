@@ -54,6 +54,11 @@ static var c26_swapped := false
 ## team is its away side (the human is always side 0).
 static var intl_match := -1
 static var intl_swapped := false
+
+
+## v2: a league, cup, tournament or career match (not a single match).
+static func competition() -> bool:
+	return league_fixture >= 0 or career_match or not cup_match.is_empty() or not c26_match.is_empty() or intl_match >= 0
 ## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
 static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
 
@@ -97,6 +102,9 @@ static func pitch_file() -> String:
 ## v2: a computer v computer single match (the Single Match screen's home J/C set to C): the
 ## match view runs the home side with GoalSimulation.set_home_computer. select_teams clears it.
 static var home_computer := false
+## v2 (owner, 7 Dec: two players on one computer): the away side played by player 2 (the Single
+## Match screen's away C set to J). select_teams clears it.
+static var away_human := false
 
 
 ## Drops every decoded image (a different graphics pack was chosen).
@@ -106,6 +114,7 @@ static func clear_images() -> void:
 
 static func select_teams(home: String, away: String) -> void:
 	home_computer = false
+	away_human = false
 	selected = [home, away]
 	match_team = [null, null]
 	_cache.clear()  # kit-coloured sheets depend on the teams
@@ -138,6 +147,10 @@ static func match_team_copy(side: int) -> TeamFile.Team:
 			q.pad = p.pad
 			q.look = p.look.duplicate()
 			q.price = p.price
+			q.overall = p.overall
+			q.born = p.born
+			q.value_set = p.value_set
+			q.nation = p.nation
 			c.players.append(q)
 		match_team[side] = c
 	return match_team[side]

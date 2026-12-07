@@ -256,15 +256,16 @@ func quick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 	var l := League.new()
 	l.teams = teams
 	l.fixtures = [{"home": int(f.home), "away": int(f.away), "played": false, "home_goals": 0, "away_goals": 0}]
-	var g := l.quick_result(0, rng)
+	var g := l.quick_result(0, rng, true)   # neutral grounds
 	var hg := g.x
 	var ag := g.y
 	var et := false
 	var pens := []
 	if is_knockout(i) and hg == ag:
 		et = true
-		hg += League._goals((g.x + 0.6) / 3.0, rng)
-		ag += League._goals((g.y + 0.6) / 3.0, rng)
+		var mean := l.last_means if l.last_means != Vector2.ZERO else Vector2(g.x + 0.6, g.y + 0.6)
+		hg += League._goals(mean.x / 3.0, rng)
+		ag += League._goals(mean.y / 3.0, rng)
 		if hg == ag:
 			pens = C26Season.shootout(rng)
 	return {"hg": hg, "ag": ag, "et": et, "pens": pens, "ft": [g.x, g.y]}

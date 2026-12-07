@@ -86,6 +86,58 @@ func _action(target: Control, action: String) -> void:
 	target._gui_input(e)
 
 
+## EDIT TEAMS with a pad (owner, 7 Dec): its own page (no kick-off), the list focused; A on a
+## team opens the editor; in it A on a number, right raises it, A ends; B closes the editor.
+## The edit isn't saved (Close without Save).
+func _press(action: String) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	Input.parse_input_event(e)
+	await _frames(2)
+	var r := InputEventAction.new()
+	r.action = action
+	r.pressed = false
+	Input.parse_input_event(r)
+	await _frames(1)
+
+
+func _edit_teams_pad() -> void:
+	var page := await _show("edit_teams")
+	_check(page.editing and page._columns.size() == 1 and (page._columns[0].list as ItemList).has_focus(),
+		"EDIT TEAMS: its own page, one list, focused for the pad")
+	(page._columns[0].list as ItemList).item_activated.emit(0)
+	await _frames(3)
+	var editor: Node = null
+	for c in page.get_children():
+		if c.get_script() == page.TeamEditor:
+			editor = c
+	_check(editor != null and editor._grid.has_focus(), "A on a team opens the editor, its grid focused")
+	if editor == null:
+		return
+	var it: TreeItem = editor._grid.get_root().get_first_child()
+	editor._grid.set_selected(it, 4)   # pace
+	var before: float = it.get_range(4)
+	await _press("ui_accept")
+	await _press("ui_left" if before >= 200 else "ui_right")
+	await _press("ui_accept")
+	_check(not editor._adjusting and absf(it.get_range(4) - before) == 1.0, "pad: A, then left/right changes pace by one (%d to %d)" % [before, it.get_range(4)])
+	var closed := [false]
+	editor.closed.connect(func(): closed[0] = true)
+	await _press("ui_cancel")
+	await _frames(2)
+	_check(closed[0] and main._current == "edit_teams" and not _find_text(page, "Kick off"), "B closes the editor, back on EDIT TEAMS (no kick-off)")
+
+
+func _find_text(node: Node, text: String) -> bool:
+	for c in node.get_children():
+		if c is Button and c.text == text and c.is_visible_in_tree():
+			return true
+		if _find_text(c, text):
+			return true
+	return false
+
+
 func _run() -> void:
 	await _team_lists()
 	await _single_match()
@@ -94,6 +146,7 @@ func _run() -> void:
 	await _cup()
 	await _goal_career()
 	await _career_2026()
+	await _edit_teams_pad()
 	await _replays()
 	await _options()
 	await _modern_match_screen()
@@ -102,7 +155,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"c26_menu", "c26_club", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
 				"c26_history", "match_screen"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -204,7 +257,8 @@ func _single_match() -> void:
 	single = await _show("single")
 	single._press("jc0", 1)
 	single._press("jc1", 1)
-	_check(single.controllers == ["C", "C"], "J/C: the home side switches to the computer, the away side stays C (%s)" % [single.controllers])
+	_check(single.controllers == ["C", "J"], "J/C: the home side switches to the computer, the away side to player 2 (%s)" % [single.controllers])
+	single._press("jc1", 1)
 	single.play.emit()
 	_check(OriginalAssets.home_computer, "PLAY starts a computer v computer match")
 	await _frames(2)
@@ -362,8 +416,18 @@ func _career_2026() -> void:
 	if main._c26_pack_id() == "":
 		print("  (no 2026/27 pack imported: the 2026/27 career isn't checked)")
 		return
+	# Country (England first), division, club, then the squad and TAKE THE JOB (7 Dec).
 	var clubs := await _show("c26_club")
 	clubs.row_chosen.emit(1)
+	await _frames(2)
+	_check(main._current == "c26_club_div", "choosing England shows its divisions")
+	main._screen.row_chosen.emit(1)
+	await _frames(2)
+	_check(main._current == "c26_club_list", "a division shows its clubs, strongest first")
+	main._screen.row_chosen.emit(1)
+	await _frames(2)
+	_check(main._current == "c26_club_preview" and main._screen.rows.size() > 11, "a club shows its squad and budget before the job is taken")
+	main._screen.chosen.emit("take")
 	await _frames(2)
 	var c := C26Career.load_slot(C26Career.slot)
 	_check(c != null, "a 2026/27 career is started and saved")
@@ -481,7 +545,7 @@ func _options() -> void:
 		"MODERN on the original OPTIONS brings the modern menus back")
 	Settings.set_value("display", "menu_style", "modern")
 	var extras := await _show("extras")
-	_check(extras.get("items") != null and extras.items.size() == 7, "the modern extras page")
+	_check(extras.get("items") != null and extras.items.size() == 8, "the modern extras page")
 	extras.chosen.emit("replays")
 	await _frames(2)
 	_check(main._current == "replays", "extras: Replays opens")

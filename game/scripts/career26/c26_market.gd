@@ -38,16 +38,98 @@ static func value_of_price(price: int) -> int:
 
 
 static func value(p: Dictionary) -> int:
+	# v2 (owner, 7 Dec): a value set by hand in the team editor or a CSV wins over everything.
+	if int(p.get("value_set", 0)) > 0:
+		return int(p.value_set)
 	# v2 (owner, 5 Dec): the reference's value for a player it names (ClubStrength).
 	var ref := ClubStrength.player_value(String(p.get("name", "")))
 	if ref > 0:
 		return ref
+	# v2 (owner, 6 Dec: "many tottenham players are on 18k a week and valued at 4million"): the
+	# OpenSWOS price index alone undervalued many (Maddison, overall 80: £4.1M), so the value is
+	# now the greater of the price index's and one from the overall rating (value_of_rating). The
+	# index still lifts young players it rates highly (Dowman, overall 71: £30.6M).
+	var by_rating := value_of_rating(PlayerRating.of_dict(p), int(p.get("position", 1))) if (p.get("skills", []) as Array).size() >= 8 else 0
+	if by_rating > 0 and int(p.get("born", 0)) > 0:
+		by_rating = _rounded(by_rating * age_factor(SEASON_YEAR - int(p.born)))
 	if p.has("price"):
-		return value_of_price(int(p.price))
-	var total := 0
-	for k in 7:
-		total += int(p.skills[k])
-	return value_of_price(clampi(int((total / 7.0 - 100.0) / 2.0), 0, 49))
+		return maxi(value_of_price(int(p.price)), by_rating)
+	return by_rating if by_rating > 0 else value_of_price(0)
+
+
+## v2 (owner, 6 Dec: "use the player file's birth dates for the values"): a young player is worth
+## more than his rating alone says, an old one less. The age is the season's year (2026) less the
+## year he was born, so about his age on 1 September. v2's figures, unverified, roughly as fees
+## go: 21 and under 1.35, 22-24 1.15, 25-28 1.0, 29 0.85, 30 0.72, 31 0.6, 32 0.5, 33 and over
+## 0.38. Only players whose birthdate the file gave (TeamFile.Player.born), on the rating's value.
+const SEASON_YEAR := 2026
+const AGE_FACTORS := {29: 0.85, 30: 0.72, 31: 0.6, 32: 0.5}
+
+
+## Where value() gets a player's value, in words, for the team editor (owner, 7 Dec: "I need see
+## why"): set by hand, the reference, or the rating (with the age and position factors) against
+## the OpenSWOS price.
+static func value_why(p: Dictionary) -> String:
+	var name := String(p.get("name", ""))
+	if int(p.get("value_set", 0)) > 0:
+		return "%s: %s, set by hand (clear the cell to work it out again)" % [name, money(int(p.value_set))]
+	var ref := ClubStrength.player_value(name)
+	if ref > 0:
+		return "%s: %s from the reference (data/club_reference.json)" % [name, money(ref)]
+	var overall := PlayerRating.of_dict(p)
+	var position := int(p.get("position", 1))
+	var parts := ["%s: overall %d gives %s" % [name, overall, money(value_of_rating(overall, position))]]
+	if position == 1:
+		parts.append("defender x%.2f" % RATING_DEFENDER)
+	if int(p.get("born", 0)) > 0:
+		var age := SEASON_YEAR - int(p.born)
+		parts.append("age %d x%.2f" % [age, age_factor(age)])
+	else:
+		parts.append("no birthdate, so no age factor")
+	var why := ", ".join(parts)
+	if p.has("price"):
+		why += "; OpenSWOS price %s" % money(value_of_price(int(p.price)))
+	return why + "; value %s (the greater). Type a value to set it." % money(value(p))
+
+
+static func age_factor(age: int) -> float:
+	if age <= 21:
+		return 1.35
+	if age <= 24:
+		return 1.15
+	if age <= 28:
+		return 1.0
+	return float(AGE_FACTORS.get(age, 0.38))
+
+
+static func _rounded(v: float) -> int:
+	v = clampf(v, 10000.0, 200000000.0)
+	var step := 100000.0 if v >= 1000000.0 else 10000.0
+	return int(round(v / step) * step)
+
+
+## v2's value for an overall rating (unverified, chosen to look like today's fees; owner, 7 Dec:
+## "too low compared realism ... about x2.2 times more", Tonali, overall 82, cost Spurs £92.5M,
+## and the dearest players are about £185M): £66M at 80, about 18% more or less a point up to 82
+## (£93M), then 7% a point above it (85 £114M, 88 £141M, 91 £174M), and 75 £28M, 70 £12M, 65
+## £5M, 60 £2.2M; keepers at RATING_KEEPER of that, at most £200M; rounded to £100K over £1M,
+## else £10K. (6 Dec: £30M at 80, 17% a point all the way.)
+const RATING_VALUE_AT_80 := 66000000.0
+const RATING_STEP := 0.17
+const RATING_STEP_TOP := 0.07
+const RATING_TOP := 82
+const RATING_KEEPER := 0.5
+## v2 (owner, 7 Dec: "senesi is to high on value"): defenders go for less than midfielders and
+## forwards of the same rating (unverified, as fees go). Keepers keep RATING_KEEPER.
+const RATING_DEFENDER := 0.7
+
+
+static func value_of_rating(overall: int, position: int) -> int:
+	var rise := (mini(overall, RATING_TOP) - 80) * RATING_STEP + maxi(overall - RATING_TOP, 0) * RATING_STEP_TOP
+	var v := RATING_VALUE_AT_80 * exp(rise) * (RATING_KEEPER if position == 0 else (RATING_DEFENDER if position == 1 else 1.0))
+	v = clampf(v, 10000.0, 200000000.0)
+	var step := 100000.0 if v >= 1000000.0 else 10000.0
+	return int(round(v / step) * step)
 
 
 ## v2 (owner, 6 Dec: "in each players stats show their transfer value and wages"): a weekly wage
@@ -67,20 +149,51 @@ static func wage(value: int) -> int:
 
 ## "£120K a week", "£1.5K a week", "£800 a week" (short: "£120K/WK").
 static func wage_text(value: int, short := false) -> String:
-	var w := wage(value)
-	var t := "£%d" % w
+	var cur := currency()
+	var w := wage(value) * float(cur[1])
+	var t := "%s%d" % [cur[0], int(w)]
 	if w >= 10000:
-		t = "£%dK" % int(w / 1000)
+		t = "%s%dK" % [cur[0], int(w / 1000)]
 	elif w >= 1000:
-		t = "£%.1fK" % (w / 1000.0)
+		t = "%s%.1fK" % [cur[0], w / 1000.0]
 	return t + ("/WK" if short else " a week")
 
 
-## "£25.4M", "£850K".
+## v2 (owner, 7 Dec: "option to change to sterling or euros or dollar"): money is kept in pounds
+## and shown in the currency chosen in Options (Settings display/currency), at these rates
+## (v2's fixed figures, unverified: roughly late-2026 rates).
+const CURRENCIES := {"gbp": ["£", 1.0], "eur": ["€", 1.17], "usd": ["$", 1.27]}
+
+
+static func currency() -> Array:
+	return CURRENCIES.get(str(Settings.get_value("display", "currency")), CURRENCIES.gbp)
+
+
+## "£25.4M", "£850K" (or € / $, converted).
+## An amount typed in: "15000000", "15m", "£15.5M", "500k", "€20M" (pounds; other currencies'
+## signs are only dropped). -1 when it isn't one; 0 for empty.
+static func parse_money(text: String) -> int:
+	var s := text.strip_edges().to_lower().replace(",", "").replace("£", "").replace("€", "").replace("$", "").replace(" ", "")
+	if s == "":
+		return 0
+	var mult := 1.0
+	if s.ends_with("m"):
+		mult = 1000000.0
+		s = s.trim_suffix("m")
+	elif s.ends_with("k"):
+		mult = 1000.0
+		s = s.trim_suffix("k")
+	if not s.is_valid_float():
+		return -1
+	return maxi(int(round(s.to_float() * mult)), 0)
+
+
 static func money(v: int) -> String:
-	if absi(v) >= 1000000:
-		return "£%.1fM" % (v / 1000000.0)
-	return "£%dK" % int(v / 1000)
+	var cur := currency()
+	var x := v * float(cur[1])
+	if absf(x) >= 1000000.0:
+		return "%s%.1fM" % [cur[0], x / 1000000.0]
+	return "%s%dK" % [cur[0], int(x / 1000.0)]
 
 
 static func window_open(day: int) -> bool:
@@ -123,7 +236,7 @@ static func all_squads(c: C26Career) -> Dictionary:
 	var out := _pack_squads(c).duplicate()
 	for id in c.squads:
 		out[id] = c.squads[id]
-	for id in c.injuries:
+	for id in c.injuries.keys() + c.suspensions.keys():
 		if out.has(id):
 			out[id] = match_squad(c, id)
 	return out
@@ -133,7 +246,7 @@ static func all_squads(c: C26Career) -> Dictionary:
 ## best fit substitute (his position first, then by value), so he sits out (v2, injuries).
 static func match_squad(c: C26Career, id: String) -> Dictionary:
 	var sq := squad(c, id)
-	var out: Dictionary = c.injuries.get(id, {})
+	var out: Dictionary = c.unavailable(id)   # injured and suspended (7 Dec)
 	if out.is_empty() or sq.is_empty():
 		return sq
 	sq = sq.duplicate(true)
@@ -148,7 +261,7 @@ static func match_squad(c: C26Career, id: String) -> Dictionary:
 			var q: Dictionary = players[k]
 			if int(q.shirt) >= 1 and int(q.shirt) <= 11 or out.has(String(q.name)):
 				continue
-			var v := value(q) + (100000000 if int(q.position) == int(p.position) else 0)
+			var v := value(q) + (1000000000 if int(q.position) == int(p.position) else 0)
 			if v > best_v:
 				best_v = v
 				best = k
@@ -359,6 +472,95 @@ static func computer_deals(c: C26Career) -> Array:
 	return out
 
 
+## v2 (NOTES list: "computer clubs bidding for the player's own players"; Settings
+## teams/computer_bids): on each window day, after the computer clubs' own deals, each computer
+## club in the career's divisions may (OFFER_CHANCE) bid for one of the player's players: one in
+## the position of its weakest first-eleven player, at least BUY_GAIN better than him, the best
+## gain for the money, if the player's squad has more than MIN_SQUAD and the fee is within
+## BUY_SHARE of the club's budget. The fee is his value x 1.0-1.3 (x1.5 more for one of the
+## club's first eleven), rounded to £100K. One offer at a time (C26Career.offers); it stands until
+## the window shuts. The player accepts (the club pays, the player goes, as a computer deal) or
+## turns it down (that club doesn't bid for him again this window). v2's figures, unverified.
+const OFFER_CHANCE := 0.04
+
+
+static func computer_bids_on() -> bool:
+	return bool(Settings.get_value("teams", "computer_bids"))
+
+
+## The day's offer for one of the player's players, or {} (also kept in c.offers).
+static func make_offer(c: C26Career) -> Dictionary:
+	var day := int(c.season.s.day)
+	c.offers = c.offers.filter(func(o): return String(o.season) == String(c.season.s.label) and window_open(day))
+	if c.club == "" or not window_open(day) or not computer_bids_on() or not c.offers.is_empty():
+		return {}
+	var mine := squad(c, c.club)
+	var players: Array = mine.get("players", [])
+	if players.size() <= MIN_SQUAD:
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("offers:%s:%d:%d" % [c.season.s.label, day, c.rng.seed])
+	var refused: Array = c.refused.get(c.season.s.label + ":" + str(window_of(day)), [])
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			if id == c.club or r.randf() >= OFFER_CHANCE:
+				continue
+			var sq := squad(c, id)
+			var weak := -1
+			var weak_r := 1 << 30
+			for i in (sq.get("players", []) as Array).size():
+				var p: Dictionary = sq.players[i]
+				if int(p.shirt) >= 1 and int(p.shirt) <= 11 and PlayerRating.of_dict(p) < weak_r:
+					weak_r = PlayerRating.of_dict(p)
+					weak = i
+			if weak < 0 or sq.players.size() >= MAX_SQUAD:
+				continue
+			var cash := budget_of(c, id)
+			var best := {}
+			var best_score := 0.0
+			for p in players:
+				if int(p.position) != int(sq.players[weak].position) or ("%s>%s" % [id, p.name]) in refused:
+					continue
+				var pr := PlayerRating.of_dict(p)
+				if pr < weak_r + BUY_GAIN:
+					continue
+				var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
+				var fee := int(value(p) * r.randf_range(1.0, 1.3) * (1.5 if first else 1.0) / 100000.0) * 100000
+				if fee > int(cash * BUY_SHARE) or fee <= 0:
+					continue
+				var score := float(pr - weak_r) / sqrt(float(fee))
+				if score > best_score:
+					best_score = score
+					best = {"season": c.season.s.label, "day": day, "club": id, "player": String(p.name), "fee": fee, "replace": weak}
+			if not best.is_empty():
+				c.offers.append(best)
+				return best
+	return {}
+
+
+## 0 the summer window, 1 January's (WINDOWS), -1 shut.
+static func window_of(day: int) -> int:
+	for w in WINDOWS.size():
+		if day >= int(WINDOWS[w][0]) and day <= int(WINDOWS[w][1]):
+			return w
+	return -1
+
+
+## The player's answer to the standing offer: accepted, the deal (or {} if it can't be done now);
+## turned down, {}.
+static func answer_offer(c: C26Career, accept: bool) -> Dictionary:
+	if c.offers.is_empty():
+		return {}
+	var o: Dictionary = c.offers.pop_front()
+	if not accept:
+		var key: String = c.season.s.label + ":" + str(window_of(int(c.season.s.day)))
+		var list: Array = c.refused.get(key, [])
+		list.append("%s>%s" % [o.club, o.player])
+		c.refused[key] = list
+		return {}
+	return _computer_move(c, c.club, String(o.player), String(o.club), int(o.fee), int(o.replace))
+
+
 ## Moves the named player from seller to buyer for fee. replace: the buyer's first-eleven player
 ## he replaces (-1: he joins the bench). The transfer entry, or {}.
 static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_id: String, fee: int, replace := -1) -> Dictionary:
@@ -429,7 +631,7 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 ## 1; EFL Cup 2, 1, 0.5. {club id -> amount}.
 static func cup_prize(cups: Dictionary) -> Dictionary:
 	var out := {}
-	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000]}
+	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000], "CUP": [5000000, 2500000, 1000000]}   # CUP: another country's (C26World)
 	for id in prizes:
 		if not cups.has(id) or cups[id].rounds.is_empty():
 			continue
@@ -618,7 +820,7 @@ static func _fill_gap(sq: Dictionary, gone: Dictionary) -> void:
 		var q: Dictionary = sq.players[k]
 		if int(q.shirt) >= 1 and int(q.shirt) <= 11:
 			continue
-		var v := value(q) + (100000000 if int(q.position) == int(gone.position) else 0)
+		var v := value(q) + (1000000000 if int(q.position) == int(gone.position) else 0)
 		if v > best_v:
 			best_v = v
 			best = k
@@ -652,7 +854,8 @@ static func _restrength(c: C26Career, id: String) -> void:
 ## 20 million + 2 million a place above the bottom; Championship 8 + 0.5; League One 3 + 0.2;
 ## League Two 1.5 + 0.1 (millions).
 static func season_income(tier: int, position: int, clubs: int) -> int:
-	var base: Array = [20000000, 8000000, 3000000, 1500000]
-	var step: Array = [2000000, 500000, 200000, 100000]
+	# x2.2 with the players' values (7 Dec), so the money still goes as far.
+	var base: Array = [44000000, 17600000, 6600000, 3300000]
+	var step: Array = [4400000, 1100000, 440000, 220000]
 	var t := clampi(tier - 1, 0, 3)
 	return int(base[t]) + int(step[t]) * maxi(clubs - position, 0)

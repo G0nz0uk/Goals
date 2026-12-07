@@ -204,14 +204,14 @@ static func convert_team(entry: Dictionary, palette: Array) -> Dictionary:
 		players.append({"name": short_name(String(p.player_name)), "position": 0 if pos == 0 else (1 if pos <= 3 else (2 if pos <= 6 else 3)),
 			"shirt": role if role > 0 else 12 + (k - 11), "role": role if role > 0 else (1 if pos == 0 else 0),
 			"number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0)),
-			"face": int(p.get("face", 0))})
+			"face": int(p.get("face", 0)), "nat": int(p.get("nationality", -1))})
 	for p in entry.get("extra_players", []):
 		if players.size() >= 30:
 			break
 		var pos := int(p.position)
 		players.append({"name": short_name(String(p.player_name)), "position": 0 if pos == 0 else (1 if pos <= 3 else (2 if pos <= 6 else 3)),
 			"shirt": 12 + players.size() - 11, "role": 1 if pos == 0 else 0, "number": int(p.get("shirt_number", 0)), "skills": Array(skills(p)), "price": int(p.get("price", 0)),
-			"face": int(p.get("face", 0))})
+			"face": int(p.get("face", 0)), "nat": int(p.get("nationality", -1))})
 	return {"name": String(t.team_name), "manager": String(t.get("coach_name", "")).substr(0, 19), "tactic": 2,
 		"kit": kit(t, "primary_", palette) + kit(t, "secondary_", palette), "players": players}
 
@@ -238,15 +238,25 @@ static func import(path: String, pack: Dictionary, palette: Array) -> Dictionary
 ## The pack's squads, their skills as the 2026/27 team lists have them (andre's player file and
 ## the clubs' strengths: ClubStrength.adjust).
 static func load_squads(pack_id: String) -> Dictionary:
+	if pack_id.begins_with(C26World.PREFIX):
+		return C26World.squads(pack_id)   # another country's career (v2, 7 Dec)
 	var squads := load_raw(pack_id)
 	var skills := C26Teams.adjusted_skills()
+	var overalls := C26Teams.adjusted_overalls()
+	var borns := C26Teams.adjusted_borns()
 	for id in squads:
 		if not skills.has(id):
 			continue
 		var players: Array = squads[id].players
 		var list: Array = skills[id]
+		var rated: Array = overalls.get(id, [])
+		var born: Array = borns.get(id, [])
 		for i in mini(players.size(), list.size()):
 			players[i].skills = Array(list[i])
+			if i < rated.size() and int(rated[i]) > 0:
+				players[i].overall = int(rated[i])   # the player file's (PlayerRating, 7 Dec)
+			if i < born.size() and int(born[i]) > 0:
+				players[i].born = int(born[i])       # the player file's birthdate (C26Market.age_factor)
 	return squads
 
 
@@ -289,6 +299,10 @@ static func to_team(squad: Dictionary) -> TeamFile.Team:
 		pl.role = int(p.role)
 		pl.skills = PackedByteArray(p.skills.map(func(v): return int(v)))
 		pl.price = int(p.get("price", -1))
+		pl.overall = int(p.get("overall", 0))
+		pl.born = int(p.get("born", 0))
+		pl.value_set = int(p.get("value_set", 0))
+		pl.nation = int(p.get("nat", -1))
 		if p.has("look") and p.look is Dictionary:   # set in the team editor or a CSV (with_edits)
 			pl.look = Looks.clean(p.look)
 		elif p.has("face"):
@@ -323,6 +337,10 @@ static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.T
 		q.pad = p.pad
 		q.look = p.look.duplicate()
 		q.price = p.price
+		q.overall = p.overall
+		q.born = p.born
+		q.value_set = p.value_set
+		q.nation = p.nation
 		t.players.append(q)
 	return t
 
@@ -361,6 +379,16 @@ static func apply_edits(squad: Dictionary, e: Dictionary) -> Dictionary:
 		p.shirt = q.shirt
 		p.role = q.role
 		p.skills = Array(q.skills)
+		if q.overall > 0:
+			p.overall = q.overall
+		else:
+			p.erase("overall")   # edited skills or position: worked out from the skills again
+		if q.born > 0:
+			p.born = q.born
+		if q.value_set > 0:
+			p.value_set = q.value_set   # set by hand (C26Market.value)
+		else:
+			p.erase("value_set")
 		if edited.has(str(i)) and edited[str(i)].has("look"):
 			p.look = q.look.duplicate()
 	return sq

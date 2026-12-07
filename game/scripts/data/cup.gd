@@ -248,8 +248,9 @@ func quick(at: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var pens := []
 	if _level_with(rule, hg, ag) and int(rule.extra) in [1, 2]:
 		et = true
-		hg += League._goals((g.x + 0.6) / 3.0, rng)
-		ag += League._goals((g.y + 0.6) / 3.0, rng)
+		var mean := l.last_means if l.last_means != Vector2.ZERO else Vector2(g.x + 0.6, g.y + 0.6)
+		hg += League._goals(mean.x / 3.0, rng)
+		ag += League._goals(mean.y / 3.0, rng)
 	if _level_with(rule, hg, ag) and int(rule.extra) in [2, 3]:
 		pens = C26Season.shootout(rng)
 	return {"hg": hg, "ag": ag, "et": et, "pens": pens, "ft": [g.x, g.y]}

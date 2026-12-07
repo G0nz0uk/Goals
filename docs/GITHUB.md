@@ -258,6 +258,31 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.0 release (to test on the Steam Deck)
+
+Claude has committed the work. In a terminal in `C:\ports\goal-v2-port`:
+
+```
+git push
+git tag -a v1.2.0 -m "Goals! 1.2.0"
+git push origin v1.2.0
+gh release create v1.2.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.0" --notes-file docs/release-notes-v1.2.0.md --prerelease
+```
+
+The same four steps as before:
+- `git push` sends the new commit to GitHub.
+- `git tag -a v1.2.0 -m "..."` names that commit "v1.2.0" (`-a` makes a full tag with a
+  message).
+- `git push origin v1.2.0` sends the tag; a plain `git push` doesn't send tags.
+- `gh release create ...` makes the release page and uploads both builds. `--prerelease` marks
+  it as a test version.
+
+On the Deck, in Desktop Mode, open the release page in the browser (github.com, your repository,
+Releases, Goals! 1.2.0) and download `Goal-v2.x86_64`. If 1.1.0 is already in Steam, put the new
+file in place of the old one with the same name, make it executable again, and Steam starts the
+new one. Otherwise follow docs/STEAM-DECK.md.
+
+
 ## Who can see the repository
 
 ```

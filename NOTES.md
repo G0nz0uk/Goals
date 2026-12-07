@@ -2809,8 +2809,447 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - cup_probe: old saves get details, result card rows. Screenshot options --stats-of= and
   --stats-view= work on the real League and Cup.
 
-## Next (for 7 December)
+## 6 December 2026 (late night): v2 results option, the name Goals!
 
+- Owner asked how computer v computer results are worked out (Bosnia 3-0 England looked odd).
+  They come from the original's formula (OriginalQuickResult). In 2,000 runs of Bosnia v England
+  it gives England 60%, a draw 24% and Bosnia 16%, with 2.6 goals a game. So it was an upset but
+  not a silly one. The original has no home advantage, and every attack is a draw against the
+  keeper.
+- Owner: "do it for the v2". New option, League/Cup results (Options, and on the full Options
+  page under Teams). Original is the default; v2 (League.v2_means) works like this:
+  - It uses the same team ratings as the original, with the ratio raised to the power 1.2, so
+    the stronger side is favoured more.
+  - Each side expects 1.3 goals when the teams are equal.
+  - The home side's goals are multiplied by 1.15 and the away side's by 0.9. Neutral for
+    International.
+  - A keeper above or below 92 at keeping changes the goals against by 1.5% a point.
+  - Goals are then drawn from those means (Poisson).
+  - Extra time uses a third of the means.
+  - All these figures are v2's own (unverified).
+- With your teams, v2 gives:
+  - Bosnia (home) v England: 17% / 21% / 60%;
+  - the same at a neutral ground: 13% / 19% / 66%;
+  - Austria (home) v Romania: 63% / 19% / 17%.
+  The 2026/27 career keeps its own option (Career results).
+- The game is called Goals! now: the window title, the main menu's corner, the import screen,
+  the builds' product name and the graphics pack readme. The project's own name stays
+  "Goal! v2", because Godot names the save folder after it: changing it would leave everyone's
+  saves, settings and imported disks behind. The logo on the main menu is the original's, from
+  the disk, so it still says GOAL!. The build files are still Goal-v2.exe and Goal-v2.x86_64.
+
+## 6 December 2026 (late night): player values, referee's shirt, net shade, stand shadow
+
+- Values (owner: "many tottenham players are on 18k a week and valued at 4million"). They came
+  from the OpenSWOS price index alone, which undervalued many players: Maddison, overall 80,
+  was £4.1M. C26Market.value now takes the greater of that and v2's value for the overall
+  rating (value_of_rating). That is £30M at 80, about 18% more or less a point (85 £70M, 75
+  £13M, 70 £5.5M, 60 £1M), keepers half, at most £200M. These are v2's figures (unverified).
+  The index still lifts young players it rates highly (Dowman, overall 71: £30.6M). Spurs now:
+  Maddison £30M at £103K a week, Porro £35.6M, Van de Ven £42.1M. The reference's own values
+  for the players it names still come first. Transfer fees and squad values in the career rise
+  with this.
+- The referee's shirt (owner: an all-black team clashed with him). It is black unless either
+  side's colours are close to black, then the first that doesn't clash of yellow, sky blue,
+  lime, orange and pink (the Premier League's). Shorts stay black. (MatchView.referee_shirt;
+  checked in cup_probe.)
+- The goal net (owner: "needs to have a little shade"). The netting's panels get a faint fill
+  that follows the cloth (the roof lightest), and the grass inside the goal is a little darker.
+- The stand's shadow (owner: "must follow the same direction as the players and goal
+  shadows"). It falls up and to the right like theirs (SUN, 0.25 right and 0.5 up per pixel of
+  height). The main stand is along the left touchline in the upright view and along the bottom
+  in the view across. Its shadow has a straight edge, and a slanting edge at the stand's end
+  in the sun's direction. It is now worked out in drawn (screen) space, so it stays put at
+  half-time. Before, it reached further down the pitch, the wrong way.
+- Full suite passing. Builds not remade since 22:13 (they lack the v2 results option, Goals!,
+  values, referee shirt, net and shadow).
+
+## 7 December 2026 (after midnight): values x2.2, currency (unfinished)
+
+- Owner: values still too low ("about x2.2 times more"; Tonali cost Spurs £92.5M; the dearest
+  players are about £185M). value_of_rating is now £66M at overall 80. It rises 17% a point up
+  to 82 (£93M), then 7% a point above that (85 £114M, 88 £141M, 91 £174M). Below 80: 75 £28M,
+  70 £12M, 65 £5M, 60 £2.2M. Keepers get half, at most £200M. The season income is x2.2 to
+  match (Premier League champions £127.6M). Two sorting keys that assumed values under £100M
+  now use £1,000M.
+- Money in pounds, euros or dollars: Options (Money £ / € / $) and the full Options page.
+  Values are kept in pounds and converted at fixed rates (€1.17, $1.27: v2's, unverified).
+  C26Market.money and wage_text convert. The transfer filter's prices are labelled in the
+  chosen currency (_c26_filter_label).
+- (Fixed on 7 Dec, see below.) The suite had 1 failure. In run_tests.gd _test_career26_market, the buy of
+  t1_01 P9 (asking £6.0M, budget raised to £1,000M) no longer succeeds: find why (C26Market.buy
+  with the new values). The season income check has been updated to £127.6M but not re-run.
+- Owner's question: Jeremy Doku is 84 in andre's FC 27 file but 78 in the game. Our overall is
+  worked out from the eight Goal! skills (PlayerRating, fitted on 6 Dec, typically 2-3 out). It
+  loses a winger's dribbling, agility and ball control, which Goal! has no skill for, so
+  dribblers come out low. Fix to look at: when the player file has the player, show the file's
+  own overall_rating (and base the value on it), and use the fitted one only for players not in
+  the file. Then check the values against the real ones again. (andre: column E of the FC 27
+  sheet, overall_rating, is the overall. PlayerFile already keeps it per player, at OVERALL.)
+
+## 7 December 2026: the market test, the player file's overall
+
+- The failing market test was the test's fault, not the game's. The made-up players all have one
+  value now, so the "dearest forward" it picked was one of the club's three stars, listed at
+  30% more. The test bought him with C26Market.buy and no fee, which charges the plain price.
+  The game always buys through bid(), which pays the listed price. The test now pays the listed
+  price too. Full suite passing.
+- Overall ratings (owner: Doku 84 in the file, 78 in the game). A player andre's player file has
+  now shows the file's own overall (TeamFile.Player.overall, "overall" in a career squad),
+  set by PlayerFile.apply. His value (C26Market.value) follows from it. The fitted rating from
+  the eight skills is still used for players the file hasn't got. It is also used again once a
+  player's skills or position are edited (team editor, CSV, saved edits), and for a player
+  named in the reference's player_ratings (ClubStrength.rate). The skills, and so the match,
+  are unchanged. The overalls are carried to the career's squads (C26Teams.adjusted_overalls,
+  C26Squads.load_squads). A club a career has already bought or sold players at keeps its saved
+  squad, so in an old save those players show the skills' rating until a new career is started.
+  Checked in playerfile_probe.
+- Still to do: check the values against the real ones again with andre's file (Doku should
+  now be 84 and valued from it).
+
+## 7 December 2026: andre's match list (keeper, referee, flags, crowd, dugouts, kick-off, age)
+
+Full suite: 1005 checks, 0 failures; menu flow 153, 0 failures; every match smoke and probe passes
+(player file 18 checks, 0 failures).
+Builds remade (tools/export.ps1): build/Goal-v2.exe and build/Goal-v2.x86_64; Windows smoke OK.
+- Keeper running backwards with the ball: the simulation was right; the carrying poses
+  (720-807: standing 720+dir, running 728+dir*7+phase) weren't turned by PoseTurn, so after the
+  change of ends and in the view across he was drawn facing the other way. Now turned like the
+  others. Test in run_tests (PoseTurn).
+- Referee at the kick-off: he was hidden for the whole WALK_OUT state (walk-out, places, ready,
+  and the return after a goal). He now leads the teams out (MatchFlow.referee_walk: beside the
+  first keeper, between the two lines) and runs to his place for the kick-off (V2Referee.lead).
+- Varied referees (varied_looks on): Looks.referee_look picks bald (3 in 12), grey (2 in 12,
+  lighter skins only) or ordinary hair, from the fixture's names. New Looks.BALD and GREY.
+- Corner flags (v2_flags.gd; off with the original look): a white post and a fluttering yellow
+  and orange flag at each corner, blown the wind's way, with a shadow; sorted in with the players.
+  The original's tiny painted flags are painted over with grass (and the line put back).
+- Players warming up: the walking policemen looked like them and are gone. In their place
+  (v2_touchline.gd, option renamed "Police and stewards by the crowd"): police and hi-vis
+  stewards standing behind the boards (75 px out, measured), facing the crowd, now and then
+  taking a few steps. Three a side, five at a big ground.
+- Dugouts (v2_dugouts.gd, new option match/dugouts, on; Options, Looks): one either side of
+  halfway on the tunnel's side, between the touchline and the boards: a floor, back wall and a
+  see-through roof, five substitutes in their team's colours, and the manager and a coach in dark
+  suits standing in front, facing the pitch. They stay put on the screen when the ends change.
+- Shouting fans (crowd.gdshader): about one fan in fifteen, for 3 s in each 25 s (each at his own
+  time), stands, points at the pitch and shouts. Not while his side celebrates or despairs.
+  Checked by screenshot with the share turned up for the shot.
+- Goal celebrations (new option match/celebration: "To the fans (v2)", default, or "Original";
+  Options, Rules). The scorer runs to his own fans and celebrates there; his three nearest
+  team-mates run with him and stand round him. The away fans are in their section of the first
+  stand (70-92% along it, as the crowd draws it); the home fans: the nearer touchline, level with
+  him, at least 160 px from the goal lines, the other side if that's the away section. Everyone
+  then walks back for the kick-off as before (MatchView._fan_spot, MatchFlow.celebrate_to_fans).
+  The crowd's cheering is the existing joy by section.
+- Away section: already there (the away colours in their part of the first stand); checked on
+  the screen.
+- Kick-off pass (new option match/kickoff_pass, on; Options, Rules). Checked against the
+  original ($132ca-$134c8, v1 OriginalKickoffActor): the human's short kick-offs are the table's
+  soft taps, nearly square and aimed at no one, and control stays with the taker, so the man
+  beside him treats it as a loose ball (the slide) and the taker can run on to it. With the
+  option a short kick-off (table power 150 or less) is an ordinary pass (pass_to, as fire held
+  with the stick) to the nearest team-mate within one direction of the tap, who gets control when
+  it reaches him. Long kicks are unchanged; off, the original's. Test "kick-off pass".
+- Values by age: the player file's birthdate column is now read (optional; dd-mm-yyyy or
+  yyyy-mm-dd) and the year kept with the player (TeamFile.Player.born, carried like the overall).
+  The value from the rating is multiplied by C26Market.age_factor (age = 2026 less the year
+  born): 21 and under 1.35, 22-24 1.15, 25-28 1.0, 29 0.85, 30 0.72, 31 0.6, 32 0.5, 33+ 0.38.
+  v2's figures, unverified. andre needs to import his file again (Options > Teams) for the dates.
+  Test in playerfile_probe.
+
+## 7 December 2026 (later): the career rework (other countries, club choice, Import Data)
+
+Full suite: 1005 checks, 0 failures; menu flow 164, 0 failures; new world probe 13, 0 failures;
+every other stage passes.
+- Career menu: the 1992 Goal! career is off it (owner: "drop the 1992 career"). CAREER on the
+  main menu opens the 2026/27 career straight away. The 1992 career's code and saves are kept
+  (its screens still open in the tests), only not offered.
+- Other countries' careers (C26World, career26/c26_world.gd): every country in the imported
+  OpenSWOS world file, built from it when the career starts (nothing new to import). Its leagues
+  in order (Italy: Serie A and B only, its lower lists being regional groups; at most four),
+  clubs moving between divisions by the real automatic places where known (Spain 3, Italy 3,
+  Turkey 3, France 2, Germany 2, Portugal 2, Netherlands 1, Scotland 1; otherwise 2; play-offs not
+  played), none down from the lowest. One national cup (Copa del Rey, DFB-Pokal ...; every club
+  in round 1, byes for the strongest, single matches, extra time and penalties), a super cup
+  from the second season, the top four "in Europe". Rules are kept in the career like England's.
+  Strengths from the squads and, for Spain 1, France 1 and Italy 1, ClubStrength's reference.
+  Budgets and prize money as England's (v2's figures; to judge in play: Real Madrid start with
+  about £430M). Engine changes: the cups come from the rules (England's FA/EFL unchanged), the
+  super cup's second club from rules.shield_cup, ClubStrength.apply_career uses the first
+  division's own reference. Test: tests/world_probe.gd (Spain season, promotion and relegation,
+  the cup, saving; Scotland's four divisions; Italy's two), in run_tests.ps1.
+- Club choice (owner: "see a club's squad and budget before taking the job"): CHOOSE A COUNTRY
+  (England from the pack, then the rest) > DIVISION > CHOOSE YOUR CLUB (strongest first, squad
+  value and budget) > the club's squad (overall and value) with TAKE THE JOB / BACK. The saved
+  career is only replaced when the job is taken. Checked by screenshot (Spain, Real Madrid) and
+  in menu_flow. Screenshot flags: --screen=c26_club_list --c26-country=Spain
+  --c26-club=w_spain_real_madrid.
+- Import Data (owner: "move the importing out of the Career menu into its own section, with a
+  CSV export"): a page of its own, from Extras and from the career menu: the 2026/27 pack, the
+  squads (England, Europe, national teams), the player file, Export teams to CSV (every club,
+  squad and player with edits: TeamCsv), Import the CSV, Open the folder. The career menu no
+  longer has PACK and SQUADS. The player file can still also be imported from Options > Teams.
+
+## 7 December 2026 (afternoon): added time, corner walk, offers for your players
+
+Full suite: 1006 checks, 0 failures; menu flow 164; world 13; corners 8; market, data and every
+match stage pass. Builds remade (tools/export.ps1).
+- Added time (new option match/added_time, on; Options, Rules). The original's clock stops at
+  every stoppage (out of play, set pieces, fouls; checked: MatchFlow steps it only in play, the
+  goal and the walk back after a goal), so a half is all playing time. Now the clock shown runs
+  on through the stoppages; when it reaches 45:00 (90:00 ...) the board shows "ADDED TIME +n"
+  and the clock 45+1, 45+2 ... The half ends when the original's clock runs out, as before: only
+  the clock shown changes. Not with the original look or the "original" clock style.
+  MatchFlow._count_stoppage, clock_text, added_minutes. Test "added time" in run_tests.
+- Corners (new option match/corner_walk, on): everyone but the taker walks from where he was to
+  his corner cell (team states 1/2) while the taker gets ready, with the walk used after goals
+  (_places_step), instead of being put there. Unverified: the original's own routine still isn't
+  traced (it runs the players to their state targets); the walk is v2's. Test in corner_probe
+  (19 of 19 away at first, all there before the kick).
+  The taker waits until they are within 24 px of their cells (at most 250 updates, 5 s), so the
+  box is full when the ball comes in (the run_tests corner check counts the players at the kick:
+  12).
+- Offers for your players (new option teams/computer_bids, on; Options, Teams). On each window
+  day, after the computer clubs' own deals, a club may bid (4% each a day) for one of your
+  players who would improve its weakest first-eleven position by 3+, if it can pay (70% of its
+  budget): his value x 1.0-1.3, x1.5 if he's in your first eleven. One offer at a time, shown on
+  the hub ("OFFER"; ACCEPT OFFER / TURN IT DOWN); CONTINUE stops when one arrives. Accepted: he
+  goes, the fee comes in (as a computer deal, in the deals list). Turned down: that club won't
+  ask for him again this window. Offers end when the window shuts. Saved in the career
+  (offers, refused). v2's figures. Test in market_probe.
+- The career hub's EXIT went to the old 1992 career menu: now the 2026/27 menu.
+
+Not done from the list, needing andre:
+- LAN friendly: the match has one human side only; the other is always the computer's team code
+  (GoalSimulation.opponents, from v1's rewrites). A friendly over the network needs a second
+  human side first (a two-player match on one computer, which would also be a feature of its
+  own), then the lockstep link. To agree before starting: is a two-player match on one computer
+  wanted first?
+- Career results played out (computer v computer): waits on andre judging the cvc matches (a
+  played-out match takes seconds, so a whole day of results would take minutes; perhaps only
+  the player's division).
+- Wages, loans and contracts: "if wanted".
+
+## 7 December (evening): Edit Teams with a pad, suspensions, the GOALS! logo
+
+- **Edit Teams** (andre: "goes wrong for me", no kick-off wanted, hard with a joypad):
+  - The cause: opening the editor hid every child of the page, including the modern menu's
+    animator node, which isn't a control. That raised an error and the editor never opened.
+    Only controls are hidden now, and only the ones that were showing come back.
+  - EDIT TEAMS is its own page (`edit_teams`): one list, no Home/Away, no pitch or Kick off.
+    The list has focus, so A (or Enter, or a double-click) on a team opens the editor.
+  - In the editor the grid has focus. A on a number starts changing it: left/right by 1,
+    up/down by 10, then A or B to finish. A on a name or position edits it. B closes the editor.
+  - The Value column is wider, so £106.7M is no longer cut short.
+  - Menu flow test: a pad walk-through (4 new checks, 170 in all).
+- **Suspensions in the 2026/27 career** (andre's rule):
+  - Two yellow cards in one match, then a red: banned for the next match.
+  - A straight red: banned for the next 3 matches.
+  - Bans are served in the club's next matches, in any competition, like injuries. The player
+    is left out of the match squad. Bans carry over the summer.
+  - The played match's cards come from the match. Made-up results get cards too: MatchDetails'
+    figures, plus a second yellow for a booked player a quarter of the time. These are v2
+    figures, unverified. Each result keeps its cards.
+  - The squad, team and player pages show SUSPENDED n. The hub lists the club's suspended players.
+  - World probe: 3 new checks.
+- **GOALS! logo**: the title logo from the disk (goal.iff, "GOAL!") gets an S drawn in at
+  runtime (ui/goals_logo.gd). It has the same slant, gold gradient and dither, black outline and
+  grey edge, and the "!" moves right to make room. Nothing from the disk is stored. If the
+  picture isn't the one expected, it is shown unchanged. Both menu styles use it.
+
+- **Match report: saves and shots on goal** (andre: they showed "-" at half time):
+  - A save is counted when a keeper's save ends with the ball still in play, or out for a
+    corner. It isn't counted for a goal, or a goal kick (a shot wide).
+  - Shots on goal are a side's goals (not own goals) plus the other keeper's saves. This is
+    v2's measure; the original's counting isn't traced.
+  - Cards and injuries now show 0 before the first foul, not "-".
+- **Tiring** (andre: "players should get tired in games based on their fitness"):
+  - The original's tiring was already in, but it stops at a top speed of 150, so a player
+    loses only 1-5% in a match. Also, the kick-off reset after every goal and at half-time
+    rebuilt the players at full speed.
+  - New option, Tiring: "Stronger (v2)" (the default) or "Original". Stronger takes the
+    original's loss twice over (TIRING_STRONGER 2), with a floor of 60% of the player's
+    starting top speed, and keeps tiredness over kick-offs. These are unverified v2 figures.
+  - Measured: by full time the hardest runners and lowest-stamina players are at 60-75%, the
+    fitter ones at 85-95%. A substitute comes on fresh.
+  - Injuries in fouls were already in (from the original), with the injured player slowed.
+- **Marks over players** (option, on):
+  - A small white square with a red cross while a player plays on injured.
+  - A bar, yellow running to red, once he is below 88% of his top speed.
+  - `--marks` forces some marks on for screenshots.
+- **Substitutions** were already there: U, or a click of the left stick, at a stoppage opens
+  the panel. A badly injured player is replaced automatically.
+- **Values** (andre: Senesi's is too high): Senesi is overall 82, has no reference value and no
+  birthdate in the player file, so his value is the rating's alone, £92.7M (his OpenSWOS price
+  gives £4.1M). The rating curve climbs too fast above 80, especially for defenders.
+  andre chose both (3):
+  - A value set by hand (`TeamFile.Player.value_set`, saved in the team edits as "value",
+    carried into new careers like the other edits) wins over everything. It's typed into the
+    Value cell in Edit Teams ("15m", "500k", "£15.5M"; empty works it out again; a set value
+    shows a *), or comes from the value column of teams.csv on import (a figure other than the
+    worked-out one is kept; an empty one is worked out).
+  - Selecting a Value cell says where the value comes from: set by hand, the reference, or the
+    rating with its factors, against the OpenSWOS price.
+  - Defenders are now worth RATING_DEFENDER (0.7) of a midfielder or forward with the same
+    rating. This is unverified; the Tonali calibration (82, about £93M) stands. Senesi: £64.9M
+    from the rating; less once a birthdate gives his age (29, x0.85), or set it by hand.
+  - Data probe: value set in the CSV, money amounts read, the defender factor.
+- **The keeper carrying the ball** (andre: "the goal keeper at the bottom the ball drags behind
+  him"): the original puts a held ball 6-13 px up the screen from the keeper's feet, at his
+  chest. In a turned view (the change of ends, the view across) that offset was turned with the
+  pitch, so the ball showed below his feet, trailing. It is now drawn from his place with the
+  original's offset for the way he is shown facing (MatchView._held_ball). Not yet seen in a
+  picture: andre to check.
+- **Career pitches by season** (option, on): each career match's pitch comes from the month (the
+  season's days spread August to May) and the country's climate.
+  - In-between countries (England, Scotland, France ...): mostly wet or muddy in midwinter, now
+    and then snow.
+  - Cold countries (the east and north, Germany, the Alps): snow likely in midwinter.
+  - Warm countries (Spain, Italy, Portugal ...): dry at the ends of the season.
+  - The same fixture always gets the same pitch. The match screen still lets the player change
+    it. Chances are v2's, unverified. World probe: Scotland in January about two-thirds wet,
+    muddy or snow; Spain in August about half dry.
+- **Tipping round the post** was already in (29 Nov), as an option that is off by default:
+  Options > "Keepers sometimes tip hard, wide shots round the post for a corner". A third of
+  hard, wide diving catches become a tip for a corner.
+
+## 7 December (later): match tuning, own goals, cards, competitions, subs on the d-pad
+
+andre's answers and notes after the computer v computer report:
+- **Match tuning** (andre: goals and out of play "tuned and tested"): Options "Match balance",
+  v2 (default) or Original. GoalSimulation.v2_tuning: keepers reach 18 pixels for a save
+  (KEEPER_REACH 324 squared; the original's 12, $19416), and computer passes, long balls and
+  clearances go up to 30 degrees astray and 15% long or short (PASS_ERROR). v2 figures, picked
+  from batches of 20 computer v computer matches between random teams (normal length):
+  - Original: 6.9 goals, 0.8 corners, 1.2 throw-ins, 2.7 goal kicks a match (30 matches).
+  - 256 and 14 degrees: 4.0 goals, 2.4 throw-ins; 256 and 22: 4.6 to 5.2 goals.
+  - 324 and 30 (chosen): 3.7 goals, 1.8 corners, 3.2 throw-ins, 2.8 goal kicks.
+  - Check on 40 other matches: 3.05 goals, 3.0 corners, 4.1 throw-ins, 3.7 goal kicks a match,
+    12 draws, 1 own goal in 122 goals; every match reached full time.
+  The ball still goes out less than in real football: the computer players collect nearly
+  everything. More would need changes to the computer's play itself.
+- **Own goals** (andre: "lots of own goals ... sometimes the defender gets in the way too and
+  confuses the keeper"): MatchFlow keeps a trail of who touched the ball (touch_trail). A goal
+  the defending side only touched within DEFLECTION_WINDOW (50 updates, about a second) of an
+  attacker's touch is the attacker's (deflected_from), as well as shots in off the keeper.
+  Same option as before, reworded: "A shot that goes in off the keeper or a defender is the
+  shooter's goal". Own goals went from 0.33 a match (5% of goals) to about 1 in 100 goals.
+- **Cards** (andre: "lots of yellow cards, maybe check that"): checked. The original's draw
+  ($18af4, OriginalReferee.discipline) over the 16 referees books about 20% of fouls and sends
+  off nearly 30% (strict referees' red draw, or a warning then a card), in matches of up to 5
+  minutes a half (A5-$308 at its floor of 100). Options "Cards": Fewer (v2, default) divides
+  the [red, yellow, warning] draws by MatchFlow.FEWER_CARDS [20, 3, 3]: about 13% yellow, 3%
+  red. Injuries unchanged.
+- **Referee, pitch and wind in competitions** (andre: you can choose them, but shouldn't in a
+  career, cup or league match; an option to allow it): the match screen's `locked`, set when
+  OriginalAssets.competition() (league, career, cup, international, 2026/27 career) and the
+  option "Choose the referee, pitch and wind in league, cup and career matches" is off
+  (default). Shown, not changeable; the Options referee, pitch and wind settings and the career
+  pitches still apply. Quitting the match screen now clears cup_match and intl_match.
+- **Substitutions on the d-pad** (andre): d-pad left (player 1's pad) opens the substitution
+  panel at any stoppage (throw-in, corner, free kick, goal kick, kick-off), and books one during
+  a replay ("SUBSTITUTION AFTER THE REPLAY"; it opens when play is back). L3 and U still work.
+  At those stoppages the d-pad's left no longer aims; the stick does.
+- Tests: own-goal credit, the fewer-cards draw and the keeper's reach (run_tests, 1010 checks).
+
+## 7 December (night): computer v computer testing, flags, fouls, player 2 slides
+
+- **Computer v computer batch** (andre: "run a computer to computer match against different
+  teams and test everything"): 100 normal-length matches between random 2026/27 teams (clubs
+  and national teams of every level). Every one reached full time; both sides always played the
+  ball. Found and fixed:
+  - No fouls ever: the computer's slides only tackled a human player, and the home computer
+    side never slid. v2_ai_slide now works for either side (team_side); the home side's is
+    GoalSimulation.v2_home_slide. Now 0-4 fouls a match, some injuries; no cards yet (too few
+    fouls for the original's discipline points).
+  - A keeper's own goal in about half the matches: a shot going in off the keeper was his own
+    goal (the original's last-touch rule). Now the shooter's (MatchFlow.shooter_credit, option
+    "A shot that goes in off the keeper is the shooter's goal", on). v2.
+  - Still to decide with andre (not changed, as it is the original's computer play):
+    6.6 goals a match on average (home 28 wins, 8 draws, away 24 in the first 60), and the
+    ball hardly ever goes out (2-8 throw-ins, corners and goal kicks a match; corners nearly
+    never).
+  - The batch runner: scratchpad batch.gd (not kept in the repo); a probe could be added.
+- **Flags** (andre's idea): every player's country from OpenSWOS (Nations). The numbers are
+  named from the national teams' squads at the import (211 of 214; 99.9% of players). Kept
+  as TeamFile.Player.nation (squads' "nat"), and in user://packs/nations.json with an index
+  of names for older career saves. The bundled import's FORMAT is now 8, so the owner's build
+  imports again by itself. Flags are v2's own simple drawings, about 150 countries; others get
+  a three-letter tag. Shown in PICK/VIEW TEAMS (modern) and on a player's statistics page
+  with the country's name.
+- **Player 2's slide tackle:** fire off the ball (ball below height 12) slides, through the
+  computer's slide code (contact, fouls). CVC probe: a check.
+
+Next:
+- Flags in the team editor and the Amiga-style screens (left out: the original's look).
+- Player 2: the away keeper and set pieces.
+- LAN friendly.
+
+## 7 December (late): two players, winter wind, keeper shadows, andre's match notes
+
+- **Two players on one computer** (andre: both this and LAN; this first):
+  - Single Match: set the away side's C to J (PLAYER 2).
+  - Controls: player 1 has the first pad (or WASD with Space or K); player 2 has the second pad
+    (or the arrows with Numpad 0 or /).
+  - Player 2 plays the away side's man on the ball, else the nearest one, through the computer
+    side's own routines (OutfieldTeam.human, OriginalOutfieldActor._human_ground). The stick
+    runs and dribbles. Fire shoots when within 380 px of goal and facing it; otherwise it
+    passes to the nearest team-mate within 45 degrees of his facing; otherwise it kicks long.
+    v2's choices.
+  - The away keeper and the set pieces stay the computer's for now. Player 2 has no slide
+    tackle yet.
+  - CVC probe: a scripted player 2 plays a whole match.
+- **Computer v computer, to watch:** Single Match, set the home side's J to C.
+- **Winter wind in the career:** each career match is windy by the part of the season:
+  45% in midwinter, 30% in the autumn months, 15% at the ends. The same fixture is always the
+  same. Part of the "Career pitches and wind by season" option. v2 figures.
+- **Keeper shadows** (andre: a green keeper's shadow was green): the original draws the keeper's
+  kit in the shadow colour, so recolouring the kit recoloured the shadow. Shadow and kit are
+  now told apart by shape (V2KeeperKits.recolour). Checked by eye on every pose.
+- **Tiring** (andre: bars too big, too many by half time, some back at half time):
+  - The bar is 9 x 2 and shows below 80% of top speed (was 13 x 3, below 88%).
+  - At half time each player gets half his lost speed back (HALF_TIME_REST, v2).
+- **Keeper tips** (andre: "100 miles per hour"): the tip now goes straight to a point past the
+  post at 45% of the shot's speed, 1.5-3.5 px an update. It used to be sent across in the
+  updates left before the line, very fast near it.
+- **Slide after the kick-off** (andre: "when i kick off and press fire the player slid tackles
+  for miles"): the press that took the kick-off was read again when let go, as a tap for a
+  slide. It is now used up (V2Slide.consume_press). Main tests: a check.
+- **Substitutions:** U, or a click of the left stick, in play now books one, and the panel
+  opens by itself at the next stoppage (pressed again, it is called off). At a stoppage it
+  opens at once.
+- **Cup rounds page:** the shaded "not drawn yet" row is the round your club enters; it
+  now says "yours among them".
+- **Referee, pitch and wind in League, Cup and career matches** (andre: can't choose): every
+  kind of match opens the same match screen. The tests change all three on it, so andre has
+  been asked for a picture of what he sees.
+
+Next:
+- Player flags in squad lists (andre's idea): the OpenSWOS files give each player a
+  nationality number, which can be matched to countries from the national teams' squads.
+  Flags would be drawn simply by v2 (nothing copied). Needs the nationality kept in the
+  squads, so a re-import of the world file.
+- Player 2: the away keeper's throws and kicks, set pieces, and slides.
+- LAN friendly after two players (plan below).
+
+## Next (for 8 December)
+
+- andre to try: a career abroad (Career > New career > a country), the Import Data page.
+- Career abroad, to judge: budgets and prize money (England's figures), the moves between divisions.
+
+LAN friendly (plan, to agree with andre before starting; not started):
+- The simulation is deterministic, so each computer runs the whole match and only the controls
+  are sent: each update, both send their stick and fire for that update number; neither steps on
+  until it has the other's (lockstep), with a few updates of input delay to hide the network.
+- Godot's ENetMultiplayerPeer over UDP: one hosts (a port), the other joins by IP address. A
+  lobby screen: host/join, choose teams and options; the host's settings are used for both (the
+  options that change play must match: checked by a hash at the start).
+- A checksum of the match state every second or so to spot a game going out of step.
+- Pausing, replays and the half-time menu need both sides to agree. First step: two copies on one
+  computer playing a friendly through localhost.
+
+andre's list, still to check:
 - andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time
   and penalties.
 - andre to test 1.1.0 on the Steam Deck (docs/STEAM-DECK.md checklist).
@@ -2818,10 +3257,6 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   values and wages); correct anything in the CSV and import it again.
 - andre to try: a snow match (orange ball, grass showing through slides), the grounds of a few
   clubs, the corner run-up, the scorers and MOTM on the fixtures pages.
-- Added time in played matches, if wanted: the original's clock stops at stoppages, so it would
-  be a v2 option that adds the stoppage time back as 45+n/90+n.
 - Restarts on v1's roster engine still wait for v1's match integration (v1 not changed from here).
-- Players walking to their places at corners (the original routine still to be traced in v1).
 - If computer v computer looks right: results played out in the career, as an option.
-- Computer clubs bidding for the player's own players; wages, loans, contracts if wanted.
 - Owner to judge: the 10-yard walls; club strengths; the rating and MOTM weights.

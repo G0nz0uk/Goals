@@ -14,9 +14,18 @@ const AerialAction = preload("res://scripts/original_aerial_action.gd")
 const Referee = preload("res://scripts/original_referee.gd")
 
 var enabled := false
-var slides := {}          # opponent actor index (0-based) -> OriginalAerialAction
+## v2 (7 Dec, computer v computer had no fouls): the side whose players slide. 1 the opponents
+## (the original's computer side); 0 the home side when the computer plays it too
+## (GoalSimulation.v2_home_slide), tackling the opponents' man on the ball.
+var team_side := 1
+var slides := {}
+var started := 0          # slides begun (tests, MatchRunner)          # opponent actor index (0-based) -> OriginalAerialAction
 var _saved := {}
 var _sim
+
+
+func _team(sim):   # OutfieldTeam (untyped: the class refers back to this script)
+	return sim.opponents if team_side == 1 else sim.home_cpu
 
 
 func active(index: int) -> bool:
@@ -34,7 +43,7 @@ func before(sim) -> void:
 	if not enabled:
 		return
 	for i in slides:
-		var actor: OriginalOutfieldActor = sim.opponents.actors[i]
+		var actor: OriginalOutfieldActor = _team(sim).actors[i]
 		var m: OriginalLocomotion = actor.movement
 		_saved[i] = [m.fixed_position, m.speed_fixed, m.direction, m.phase, m.pose]
 		actor.mode = "v2_slide"
@@ -47,21 +56,22 @@ func after(sim) -> void:
 		return
 	_sim = sim
 	for i in _saved:
-		var m: OriginalLocomotion = sim.opponents.actors[i].movement
+		var m: OriginalLocomotion = _team(sim).actors[i].movement
 		var s: Array = _saved[i]
 		m.fixed_position = s[0]
 		m.speed_fixed = s[1]
 		m.direction = s[2]
 		m.phase = s[3]
 		m.pose = s[4]
-	for request in sim.opponents.deferred:
+	for request in _team(sim).deferred:
 		var i := int(request.player) - 1
-		var actor: OriginalOutfieldActor = sim.opponents.actors[i]
+		var actor: OriginalOutfieldActor = _team(sim).actors[i]
 		if request.kind != "aerial_kick" or slides.has(i) or actor.action_state() != 0:
 			continue
 		var aerial := AerialAction.new()
 		aerial.begin(actor.movement)
 		slides[i] = aerial
+		started += 1
 		actor.mode = "v2_slide"
 		return_owner(sim, i)
 	for i in slides.keys():
@@ -71,41 +81,65 @@ func after(sim) -> void:
 
 
 func return_owner(sim, i: int) -> void:
-	if sim.opponents.owner == i + 1:
-		sim.opponents.owner = -1
+	if _team(sim).owner == i + 1:
+		_team(sim).owner = -1
 
 
 func _step(sim, i: int) -> void:
-	var actor: OriginalOutfieldActor = sim.opponents.actors[i]
+	var actor: OriginalOutfieldActor = _team(sim).actors[i]
 	var aerial: OriginalAerialAction = slides[i]
 	var m: OriginalLocomotion = actor.movement
 	var ball := Vector2i(sim.ball_motion.position_fixed.x >> 16, sim.ball_motion.position_fixed.y >> 16)
 	var enemy := {"owner": false}
 	var victim := -1
-	if sim.has_ball and not sim.practice_mode:
+	var victim_actor: OriginalOutfieldActor = null
+	var victim_cooldown := 0
+	if team_side == 1 and sim.has_ball and not sim.practice_mode:
 		victim = sim.controlled_index
-		var pm: OriginalLocomotion = sim.movement
+		victim_actor = sim.player_actors[victim]
+		victim_cooldown = sim.contact_cooldown
+	elif team_side == 1 and sim.home_cpu != null and sim.home_cpu.owner > 0 and not sim.practice_mode:
+		victim = sim.home_cpu.owner - 1   # computer v computer: the home side's man on the ball
+		victim_actor = sim.player_actors[victim]
+		victim_cooldown = int(sim.player_contact_cooldowns[victim])
+	elif team_side == 0 and sim.opponents.owner > 0:
+		victim = sim.opponents.owner - 1
+		victim_actor = sim.opponents.actors[victim]
+		victim_cooldown = victim_actor.cooldown
+	if victim >= 0:
+		var pm: OriginalLocomotion = victim_actor.movement
 		var at := Vector2i(pm.fixed_position.x >> 16, pm.fixed_position.y >> 16)
 		enemy = {"owner": true, "position": at, "direction": pm.direction,
-			"action_state": sim.player_actors[victim].action_state(), "cooldown": sim.contact_cooldown,
+			"action_state": victim_actor.action_state(), "cooldown": victim_cooldown,
 			"distance_squared": (at - ball).length_squared()}
 	var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
-	var context := {"distance_squared": (here - ball).length_squared(), "skill": int(sim.opponents.sample.shooting_skills[i + 1]),
+	var skills: Array = sim.opponents.sample.shooting_skills if team_side == 1 else sim.shooting_skills
+	var context := {"distance_squared": (here - ball).length_squared(), "skill": int(skills[i + 1]),
 		"clock": sim.frame, "controlled": false, "collision_enabled": 1, "referee_busy": sim.v2_slide.referee_busy}
 	aerial.cooldown = actor.cooldown
 	aerial.referee_callback = func() -> void: _notice_foul(i, victim, aerial)
 	aerial.step(sim.ball_motion, m, sim.aftertouch, context, enemy)
 	actor.cooldown = aerial.cooldown
 	if victim >= 0:
-		sim.contact_cooldown = int(enemy.cooldown)
-		sim.player_contact_cooldowns[victim] = int(enemy.cooldown)
+		if team_side == 1:
+			if sim.home_cpu == null:
+				sim.contact_cooldown = int(enemy.cooldown)
+			sim.player_contact_cooldowns[victim] = int(enemy.cooldown)
+		else:
+			victim_actor.cooldown = int(enemy.cooldown)
 		if "fall" in aerial.events:
-			sim.player_actors[victim].interrupt("fall")
+			victim_actor.interrupt("fall")
 		if not enemy.owner:
-			sim.has_ball = false
-			sim.trapped = false
+			if team_side == 0:
+				victim_actor.owner = -1
+				sim.opponents.owner = -1
+			elif sim.home_cpu != null:
+				sim._home_loses_ball()
+			else:
+				sim.has_ball = false
+				sim.trapped = false
 	if "contact" in aerial.events:
-		sim.last_touch_side = 0
+		sim.last_touch_side = 0 if team_side == 1 else 1   # 1: the home side touched last
 	if "strike" in aerial.events:
 		sim.last_kick_frame = sim.frame
 	if aerial.active:
@@ -122,14 +156,15 @@ func _notice_foul(i: int, victim: int, aerial: OriginalAerialAction) -> void:
 	var decision := Referee.notice_foul(_sim.v2_slide.referee_busy, _sim.v2_slide.referee_threshold, _sim.shooting)
 	_sim.v2_slide.referee_busy = int(decision.busy)
 	if decision.accepted:
-		_sim.v2_slide.foul = {"fouler_side": 1, "fouler": i + 1, "victim": victim + 1, "position": aerial.foul_position, "direction": aerial.foul_direction}
+		_sim.v2_slide.foul = {"fouler_side": team_side, "fouler": i + 1, "victim": victim + 1, "position": aerial.foul_position, "direction": aerial.foul_direction}
 		_sim.v2_events.append("foul")
 
 
 ## Set pieces and kick-offs: any slide in progress stops.
 func clear(sim) -> void:
+	var team = _team(sim)
 	for i in slides:
-		if i < sim.opponents.actors.size():
-			sim.opponents.actors[i].mode = "normal"
+		if team != null and i < team.actors.size():
+			team.actors[i].mode = "normal"
 	slides.clear()
 	_saved.clear()

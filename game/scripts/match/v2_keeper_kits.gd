@@ -67,13 +67,49 @@ static func _clashes(c: Color, others: Array) -> bool:
 	return false
 
 
-## The keeper sheet with the original green replaced.
+## The keeper sheet with the original green replaced on the kit only. The original draws the
+## keeper's kit in the shadow colour (index 7, #004400, the outfield sheets' shadow), so kit and
+## shadow are one colour on the disk (owner, 7 Dec: "something wrong with the keepers shadow": a
+## pink keeper had a pink shadow). The shadow falls down and to the right, so in each 16 x 24 pose
+## a green pixel is kit when it has black or skin to its right on its row (the row's edge taken
+## with the rows up to two above and below, for rows of shirt alone) or below it in its column
+## (shorts, legs, boots); the rest is shadow and keeps the original green. v2's rule, checked by eye
+## on every pose of keeper.iff (7 Dec).
 static func recolour(img: Image, colour: Color) -> Image:
 	var out := img.duplicate()
 	out.convert(Image.FORMAT_RGBA8)
-	for y in out.get_height():
-		for x in out.get_width():
-			var p: Color = out.get_pixel(x, y)
-			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN):
-				out.set_pixel(x, y, Color(colour, p.a))
+	var src := out.duplicate()
+	for cy in src.get_height() / 24:
+		for cx in src.get_width() / 16:
+			var x0: int = cx * 16
+			var y0: int = cy * 24
+			var lasts := []
+			for y in range(y0, y0 + 24):
+				var last := -1
+				for x in range(x0, x0 + 16):
+					if _detail(src.get_pixel(x, y)):
+						last = x
+				lasts.append(last)
+			var bottoms := []
+			for x in range(x0, x0 + 16):
+				var low := -1
+				for y in range(y0, y0 + 24):
+					if _detail(src.get_pixel(x, y)):
+						low = y
+				bottoms.append(low)
+			for y in range(y0, y0 + 24):
+				var i: int = y - y0
+				var edge: int = lasts[i]
+				for k in [1, 2]:
+					if i - k >= 0 and i + k < 24:
+						edge = maxi(edge, mini(int(lasts[i - k]), int(lasts[i + k])))
+				for x in range(x0, x0 + 16):
+					var p: Color = src.get_pixel(x, y)
+					if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and (x < edge or y < int(bottoms[x - x0])):
+						out.set_pixel(x, y, Color(colour, p.a))
 	return out
+
+
+## Black or skin: the keeper himself, not his kit or shadow.
+static func _detail(p: Color) -> bool:
+	return p.a > 0.0 and not p.is_equal_approx(ORIGINAL_GREEN)

@@ -176,7 +176,8 @@ const TOP_PPG := 1.95
 ## DIVISION_GAP, its clubs spread about it so the best expects TOP_PPG. `divisions`: [{name,
 ## teams}] as played; `feeder`: the pool below them (spread as the last division).
 static func apply_career(c: C26Career, divisions: Array, feeder: Array) -> void:
-	var table := points("Premier League")
+	# The first division's reference (Premier League, Spain 1, France 1, Italy 1; none: as it is).
+	var table := points(String(divisions[0].name) if not divisions.is_empty() else "Premier League")
 	var top: Array = divisions[0].teams if not divisions.is_empty() else []
 	if table.is_empty() or top.is_empty():
 		return
@@ -359,6 +360,7 @@ static func _stars(teams: Array) -> void:
 
 ## Scales a player's weighted skills so PlayerRating gives him `rating` (as near as 0-200 allows).
 static func rate(p: TeamFile.Player, rating: float) -> void:
+	p.overall = 0   # the rating given here stands, in place of the player file's
 	var w: Array = PlayerRating.WEIGHTS[clampi(p.position, 0, 3)]
 	for attempt in 6:
 		var now := PlayerRating.exact(p.skills, p.position)

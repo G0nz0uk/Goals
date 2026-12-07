@@ -9,8 +9,13 @@ extends RefCounted
 ##   outfield standing  pose = dir                     running  pose = 8 + dir*8 + phase
 ##   aerial   POSES[dir]          header   POSES[dir*8 + frame]   overhead POSES[dir*6 + frame]
 ##   falls / get-ups  FALL, GETUP[dir*3 + frame]
-##   keeper   standing 560 + dir, running 568 + dir*7 + phase, throw 808 + dir*3 + frame
-## Keeper carrying and dives depend on side, not direction, and are left as they are.
+##   keeper   standing 560 + dir, running 568 + dir*7 + phase, throw 808 + dir*3 + frame,
+##            carrying the ball 160 on from standing and running (720 + dir, 728 + dir*7 + phase:
+##            OriginalKeeperLocomotion.tick_carry)
+## Keeper dives depend on side, not direction (half_turned). Until 7 Dec carrying was left out
+## too, so in the half with the ends changed (and in the view across) a keeper carrying the
+## ball was drawn facing back the way he came (owner: "the keeper keeps running backwards
+## when he has the ball").
 
 static var _map: Dictionary = {}  # raw pose -> [turned raw pose, turned anchor or null]
 static var _half: Dictionary = {} # keeper save pose -> [the pose turned right round, its anchor]
@@ -52,6 +57,9 @@ static func _build() -> void:
 			_put(8 + d * 8 + p, 8 + t * 8 + p, null)
 		for p in 7:
 			_put(568 + d * 7 + p, 568 + t * 7 + p, null)
+		_put(720 + d, 720 + t, null)              # carrying the ball, standing
+		for p in 7:
+			_put(728 + d * 7 + p, 728 + t * 7 + p, null)   # and running
 		for p in 3:
 			_put(808 + d * 3 + p, 808 + t * 3 + p, null)
 	var header: Script = load("res://scripts/original_header_tables.gd")

@@ -100,7 +100,7 @@ func _side_card(r: Rect2, side: int) -> void:
 	ModernStyle.box(self, Rect2(r.position.x + r.size.x / 2, r.position.y, r.size.x / 2, 10 * u), ModernStyle.kit_colour(t, true), 4 * u)
 	ModernStyle.text(self, Rect2(r.position.x + 24 * u, r.position.y + 24 * u, r.size.x - 48 * u, 24 * u),
 		"HOME" if side == 0 else "AWAY", 16 * u, ModernStyle.DIM, 0)
-	var who := "Player 1" if controllers[side] == "J" else "Computer"
+	var who := ("Player %d" % (side + 1)) if controllers[side] == "J" else "Computer"
 	var tag_r := Rect2(r.end.x - 24 * u - 120 * u, r.position.y + 22 * u, 120 * u, 28 * u)
 	var tag_lit := _hover == "jc%d" % side or (_focus == "jc%d" % side and has_focus())
 	ModernStyle.tag(self, tag_r, who.to_upper(), u,
@@ -184,6 +184,7 @@ func _press(id: String, step: int) -> void:
 		"back": quit.emit()
 		"team0", "team1": pick_team.emit(int(base.right(1)))
 		"jc0": controllers[0] = "C" if controllers[0] == "J" else "J"
+		"jc1": controllers[1] = "C" if controllers[1] == "J" else "J"   # player 2 (7 Dec)
 		"speed0", "speed1":
 			var side := int(base.right(1))
 			var d := -1 if id.ends_with(":left") else 1

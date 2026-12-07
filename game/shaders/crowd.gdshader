@@ -163,7 +163,13 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 
 	// What the fan is doing.
 	float down = smoothstep(0.2, 0.5, sad);
-	float stand = smoothstep(thr, thr + 0.08, max(level, j * 1.2)) * (1.0 - down);
+	// v2 (owner, 7 Dec: "the odd person stands up and points as if shouting"): one fan in about
+	// fifteen (kind 0.6-0.667) now and then (a 3 s spell in each 25 s, each at his own time)
+	// stands, points at the pitch and shouts. Not while his side celebrates or despairs.
+	float spell = fract(time / 25.0 + ph * 0.159 + kind * 7.3);
+	float shout = (kind > 0.6 && kind < 0.667) ? smoothstep(0.0, 0.01, spell) * (1.0 - smoothstep(0.11, 0.12, spell)) : 0.0;
+	shout *= (1.0 - down) * (1.0 - smoothstep(0.2, 0.3, j));
+	float stand = max(smoothstep(thr, thr + 0.08, max(level, j * 1.2)) * (1.0 - down), shout);
 	float jump = j * abs(sin(time * 6.5 + ph)) * 1.4;
 	float up = j * step(kind, 0.8);
 	float scarf_up = scarf ? max(ch, j) : 0.0;
@@ -181,7 +187,8 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	float sway = sin(time * 1.1 + ph) * 0.25 + sin(time * 7.0 + ph) * 0.5 * j;
 	vec2 f = vec2(q.x - sway * 0.4, q.y + lift);
 	if (who == 2) f = vec2(f.x / 0.72, (f.y - 10.0) / 0.72 + 10.0);   // a child: smaller, lower
-	bool cheer = j > 0.3 || ch > 0.5;
+	bool cheer = j > 0.3 || ch > 0.5 || shout > 0.5;
+	float jab = sin(time * 11.0 + ph) * 0.35;   // the pointing arm jabs as he shouts
 
 	if (view != 1) seat(col, q);
 
@@ -198,6 +205,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		hand = mix(hand, vec2(1.0, 0.6), on_head);
 		hand = mix(hand, vec2(1.0 + sin(time * 7.0 + ph) * 0.8, -1.6), max(max(up, scarf_up), wave));
 		if (has_flag) hand = vec2(1.0, -1.6);
+		hand = mix(hand, vec2(3.6 + jab, 2.6), shout);   // pointing out at the pitch
 		vec2 nc = vec2(0.4, 2.0);
 		if (woman) paint(col, sd_box(f, nc + vec2(-0.8, 1.4), vec2(0.95, 1.6), 0.7), tone(hair, 0.0));
 		paint(col, sd_circle(f, vec2(1.95, 2.35), 0.45), skin);
@@ -233,6 +241,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	hr = mix(hr, scarf ? vec2(2.6, -1.0) + sc : vec2(2.7 + sw, -1.4), ups);
 	hr = mix(hr, vec2(2.5 + sw, -1.6), wave * (1.0 - ups));
 	if (has_flag) hr = vec2(2.4, -1.6);
+	hr = mix(hr, vec2(3.0, 1.2 + jab), shout);   // one arm out and up, pointing at the pitch
 	vec2 nc = vec2(0.0, 2.0);
 	vec2 rel = f - nc;
 	if (view == 0) {

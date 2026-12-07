@@ -66,8 +66,11 @@ const FOLD := {"Á": "A", "À": "A", "Â": "A", "Ä": "A", "Ã": "A", "Å": "A",
 	"Ù": "U", "Û": "U", "Ü": "U", "Ů": "U", "Ű": "U", "ú": "u", "ù": "u", "û": "u", "ü": "u", "ů": "u", "ű": "u",
 	"Ý": "Y", "ý": "y", "ÿ": "y", "Ž": "Z", "Ź": "Z", "Ż": "Z", "ž": "z", "ź": "z", "ż": "z", "ō": "o", "Ō": "O"}
 
-## Row fields (import's): first, last, common, club, position, overall, then the eight values.
+## Row fields (import's): first, last, common, club, position, overall, then the eight values,
+## then (7 Dec, when the file has a birthdate column) the year he was born (0: not known; files
+## imported before then have no such field).
 enum { FIRST, LAST, COMMON, CLUB, POSITION, OVERALL, VALUES }
+const BORN := VALUES + 8
 
 static var _rows: Array = []
 static var _clubs: Array = []    # each row's club words
@@ -97,6 +100,7 @@ static func import(csv_path: String) -> Dictionary:
 	if not missing.is_empty():
 		return {"ok": false, "players": 0, "error": "Columns missing: " + ", ".join(missing)}
 	var gender: int = col.get("gender", -1)
+	var birth: int = col.get("birthdate", col.get("dob", -1))   # optional: dd-mm-yyyy or yyyy-mm-dd
 	var rows := []
 	while not f.eof_reached():
 		var r := f.get_csv_line()
@@ -109,7 +113,8 @@ static func import(csv_path: String) -> Dictionary:
 		rows.append([r[col.first_name], r[col.last_name], r[col.common_name], r[col.club], r[col.position], int(v.call("overall_rating")),
 			v.call("movement_sprint_speed"), v.call("power_stamina"), v.call("power_strength"), v.call("mentality_aggression"),
 			(v.call("attacking_short_passing") + v.call("skill_long_passing")) / 2.0, v.call("attacking_finishing"),
-			(v.call("defending_standing_tackle") + v.call("defending_sliding_tackle")) / 2.0, keeping])
+			(v.call("defending_standing_tackle") + v.call("defending_sliding_tackle")) / 2.0, keeping,
+			birth_year(r[birth]) if birth >= 0 else 0])
 	if rows.is_empty():
 		return {"ok": false, "players": 0, "error": "No players in the file"}
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -123,6 +128,14 @@ static func import(csv_path: String) -> Dictionary:
 	C26Teams.reload()
 	ClubStrength.reload()
 	return {"ok": true, "players": rows.size(), "error": ""}
+
+
+## The year in a birthdate, "27-05-2002" or "2002-05-27" (0: none found).
+static func birth_year(date: String) -> int:
+	for part in date.strip_edges().split("-"):
+		if part.length() == 4 and part.is_valid_int():
+			return int(part)
+	return 0
 
 
 ## How many players the imported file holds (0: none imported).
@@ -308,6 +321,8 @@ static func apply(teams: Array, nations := false) -> int:
 				continue
 			var was: PackedByteArray = p.skills
 			p.skills = skills(row, p.position == 0, p.skills)
+			p.overall = clampi(int(row[OVERALL]), 1, 99)   # shown in place of PlayerRating's (7 Dec)
+			p.born = int(row[BORN]) if row.size() > BORN else 0
 			for k in 7:
 				old_sum[k] += was[k]
 				new_sum[k] += p.skills[k]

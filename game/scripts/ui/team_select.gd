@@ -3,6 +3,12 @@ extends Control
 
 signal back
 
+## v2 (owner, 7 Dec: "edit teams goes wrong ... no need for kick off in this screen ... hard to
+## use the joypad"): EDIT TEAMS opens this page in editing mode: one list of teams, no home and
+## away, pitch, length or kick-off; A (Enter, a double click) on a team opens the editor. Play
+## match (Extras) keeps the two sides.
+var editing := false
+
 ## The 2026/27 lists (Teams.match_files; the disk's with Options "Disk teams" or before an import).
 var FILES: Array = Teams.match_files()
 
@@ -26,16 +32,17 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 10)
 	add_child(root)
 	var title := Label.new()
-	title.text = "Choose teams"
+	title.text = "Edit teams" if editing else "Choose teams"
 	title.theme_type_variation = "Title"
 	root.add_child(title)
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 16)
 	root.add_child(cols)
-	for side in 2:
+	for side in (1 if editing else 2):
 		_columns.append(_make_column(cols, side))
 	var pitch_row := HBoxContainer.new()
+	pitch_row.visible = not editing
 	root.add_child(pitch_row)
 	var pitch_label := Label.new()
 	pitch_label.text = "Pitch"
@@ -54,9 +61,11 @@ func _ready() -> void:
 	_length.select(OriginalAssets.match_length_option)
 	pitch_row.add_child(_length)
 	_summary = Label.new()
+	_summary.visible = not editing
 	root.add_child(_summary)
 	var note := Label.new()
-	note.text = "Kits, names and player abilities come from the team files on your disks. Each side's starting XI is shirts 1-11; speeds use the original formula at match speed 250."
+	note.text = ("Choose a team and press A (Enter, or double-click) to edit it. In the editor: move with the stick, A on a number to change it (left/right 1, up/down 10), A or B when done; B closes the editor." if editing
+		else "Kits, names and player abilities come from the team files on your disks. Each side's starting XI is shirts 1-11; speeds use the original formula at match speed 250.")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.theme_type_variation = "Note"
 	root.add_child(note)
@@ -73,6 +82,7 @@ func _ready() -> void:
 	play.text = "Kick off"
 	play.custom_minimum_size = Vector2(220, 0)
 	play.pressed.connect(_play)
+	play.visible = not editing
 	buttons.add_child(play)
 	# v2 (owner, 5 Dec): every team and player to a CSV file for a spreadsheet, and back (TeamCsv).
 	var csv := HBoxContainer.new()
@@ -90,8 +100,8 @@ func _ready() -> void:
 		["Import CSV", func():
 			var r := TeamCsv.import_file()
 			csv_note.text = ("Imported %d rows: %d teams changed.%s" % [r.rows, r.teams, ("  Problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok 				else "Import failed: " + "; ".join(r.errors)
-			_fill(_columns[0], _columns[0].files.selected)
-			_fill(_columns[1], _columns[1].files.selected)],
+			for col in _columns:
+				_fill(col, col.files.selected)],
 		["Open folder", func(): DirAccess.make_dir_recursive_absolute(TeamCsv.PATH.get_base_dir()); OS.shell_open(ProjectSettings.globalize_path(TeamCsv.PATH.get_base_dir()))]]:
 		var btn := Button.new()
 		btn.text = b[0]
@@ -100,7 +110,9 @@ func _ready() -> void:
 		csv.add_child(btn)
 	root.add_child(csv_note)
 	_preselect(0, OriginalAssets.side_spec(0))
-	_preselect(1, OriginalAssets.side_spec(1))
+	if not editing:
+		_preselect(1, OriginalAssets.side_spec(1))
+	(_columns[0].list as ItemList).grab_focus.call_deferred()
 
 
 func _make_column(parent: Node, side: int) -> Dictionary:
@@ -109,6 +121,7 @@ func _make_column(parent: Node, side: int) -> Dictionary:
 	parent.add_child(box)
 	var label := Label.new()
 	label.text = "Home (you)" if side == 0 else "Away (computer)"
+	label.visible = not editing
 	box.add_child(label)
 	var files := OptionButton.new()
 	for f in FILES:
@@ -119,6 +132,7 @@ func _make_column(parent: Node, side: int) -> Dictionary:
 	list.fixed_icon_size = Vector2i(60, 23)
 	list.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	list.item_selected.connect(func(_i): _update_summary())
+	list.item_activated.connect(func(_i): _edit(_columns[side]))   # A on a pad, Enter, a double click
 	box.add_child(list)
 	var edit := Button.new()
 	edit.text = "Edit team…"
@@ -169,6 +183,8 @@ func _spec(side: int) -> String:
 func _update_summary() -> void:
 	if _columns.size() < 2 or _summary == null:
 		return
+	if editing:
+		return
 	_summary.text = "%s  v  %s" % [_selected_name(0), _selected_name(1)]
 
 
@@ -191,21 +207,27 @@ func _edit(col: Dictionary) -> void:
 	var file: String = FILES[col.files.selected][0]
 	var editor := TeamEditor.new()
 	editor.setup(file, col.originals[sel[0]].name)
-	for c in get_children():
+	# Only the page's own controls (7 Dec: the menu's ModernAnimator node is a child too, and
+	# setting its visible stopped the editor opening: "edit teams goes wrong").
+	var shown := get_children().filter(func(c): return c is CanvasItem and c.visible)
+	for c in shown:
 		c.visible = false
 	add_child(editor)
 	editor.closed.connect(func():
 		editor.queue_free()
-		for c in get_children():
+		for c in shown:
 			c.visible = true
-		var keep := [_spec(0), _spec(1)]
+		var keep := []
+		for side in _columns.size():
+			keep.append(_spec(side))
 		Teams.reload()
-		_preselect(0, keep[0])
-		_preselect(1, keep[1]))
+		for side in _columns.size():
+			_preselect(side, keep[side])
+		(col.list as ItemList).grab_focus())
 
 
 func _play() -> void:
-	if _spec(0) == "" or _spec(1) == "":
+	if editing or _spec(0) == "" or _spec(1) == "":
 		return
 	OriginalAssets.pitch_surface = PITCHES[_pitch.selected][0]
 	OriginalAssets.match_length_option = _length.selected

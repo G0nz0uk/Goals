@@ -185,6 +185,19 @@ func _init() -> void:
 	check(not MatchDetails.leaders(back_cup.stats, "scorers").is_empty(), "an old cup's top scorers are made up on loading")
 	var rows := MatchDetails.card_rows("ARSENAL", "CHELSEA", 2, 1, true, "FT", lg.last_details)
 	check(rows.size() >= 2 and rows[0].first and rows[-1].last and String(rows[0].card) == "score", "a result card's rows")
+	# v2 results (Settings teams/quick_results): the means.
+	var even := League.v2_means({"rating": 4000, "keeper": 92}, {"rating": 4000, "keeper": 92}, true)
+	var home := League.v2_means({"rating": 4000, "keeper": 92}, {"rating": 4000, "keeper": 92}, false)
+	var strong := League.v2_means({"rating": 5126, "keeper": 95}, {"rating": 3491, "keeper": 93}, true)
+	check(is_equal_approx(even.x, 1.3) and is_equal_approx(even.y, 1.3) and home.x > home.y and strong.x > 1.8 and strong.y < 0.9,
+		"v2 results' means: even %s, home %s, strong v weak %s" % [even, home, strong])
+	# The referee's shirt against the kits (owner, 6 Dec: all black clashed).
+	var mv = load("res://scripts/match/match_view.gd")
+	var ref_plain: Color = mv.pick_referee_shirt([Color.RED, Color.WHITE, Color.BLUE, Color.WHITE])
+	var ref_black: Color = mv.pick_referee_shirt([Color(0.05, 0.05, 0.05), Color(0.1, 0.1, 0.1), Color.RED, Color.WHITE])
+	var ref_yellow: Color = mv.pick_referee_shirt([Color.BLACK, Color.BLACK, Color(1, 0.9, 0.2), Color.BLACK])
+	check(ref_plain.get_luminance() < 0.1 and ref_black.get_luminance() > 0.3 and ref_yellow != ref_black and ref_yellow.get_luminance() > 0.1,
+		"the referee's shirt: black %s, against black %s, against black and yellow %s" % [ref_plain.to_html(false), ref_black.to_html(false), ref_yellow.to_html(false)])
 	lg.restart()
 	check(lg.stats.is_empty() and lg.last_details.is_empty(), "a restarted league's tables are cleared")
 	print("CUP PROBE: %d checks, %d failures" % [checks, failures])

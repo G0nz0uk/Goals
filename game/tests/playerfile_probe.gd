@@ -73,6 +73,17 @@ func _init() -> void:
 	check(n == 6, "a club the file names differently (Stade Rennais FC) is found by its squad (%d found)" % n)
 	check(team.players[0].skills[0] == clampi(roundi(PlayerFile.MAPS[0][0] * 70 + PlayerFile.MAPS[0][1]), 1, 200), "found players get the file's skills")
 	check(team.players[6].skills[5] < 191, "a player not in the file is brought onto the file's scale with his team-mates (shooting %d)" % team.players[6].skills[5])
+	# The file's own overall is shown (7 Dec: Doku 84 in the file, 78 from the skills), and the
+	# value follows; the player it hasn't got, and an edited one, are rated from the skills.
+	var c3: TeamFile.Player = team.players[3]
+	var d3 := {"name": c3.name, "position": c3.position, "shirt": 1, "role": 1, "skills": Array(c3.skills), "overall": c3.overall}
+	check(c3.overall == 73 and PlayerRating.of(c3) == 73 and PlayerRating.of_dict(d3) == 73
+		and PlayerRating.value_of(c3) == C26Market.value_of_rating(73, 2) and team.players[6].overall == 0,
+		"a player the file has: its overall, %d (from the skills %d), and his value from it" % [PlayerRating.of(c3), PlayerRating.overall(c3.skills, 2)])
+	var copy := C26Squads.to_team({"name": "X", "kit": [0, 0, 0, 0, 0, 0], "players": [d3]})
+	Teams.apply(copy, {"players": {"0": {"skills": [100, 100, 100, 100, 100, 100, 100, 20]}}})
+	check(copy.players[0].overall == 0 and PlayerRating.of(copy.players[0]) == PlayerRating.overall(copy.players[0].skills, 2),
+		"carried into a career squad; his skills edited, he is rated from them again")
 	# The rating weighs the skills by position, and a named player's rating is reached.
 	var striker := PackedByteArray([150, 150, 150, 150, 150, 190, 150, 20])
 	var defender := PackedByteArray([150, 150, 150, 150, 150, 190, 150, 20])
@@ -82,6 +93,16 @@ func _init() -> void:
 	star.skills = PackedByteArray([150, 150, 150, 150, 150, 150, 150, 20])
 	ClubStrength.rate(star, 93.0)
 	check(absf(PlayerRating.exact(star.skills, 2) - 93.0) < 0.6 and PlayerRating.overall(star.skills, 2) == 93, "a named player's skills are scaled to his rating (%.1f)" % PlayerRating.exact(star.skills, 2))
+	# Age (7 Dec): the file's birthdate gives the year he was born; a young player is worth more
+	# than an old one of the same rating.
+	check(PlayerFile.birth_year("27-05-2002") == 2002 and PlayerFile.birth_year("1990-01-31") == 1990 and PlayerFile.birth_year("") == 0, "a birthdate's year, either way round")
+	var young := {"name": "A", "position": 2, "skills": [150, 150, 150, 150, 150, 150, 150, 20], "overall": 80, "born": 2006}
+	var old := young.duplicate()
+	old.born = 1993
+	var plain := young.duplicate()
+	plain.erase("born")
+	check(C26Market.value(young) > C26Market.value(plain) and C26Market.value(old) < C26Market.value(plain),
+		"value by age: 20 %d, unknown %d, 33 %d" % [C26Market.value(young), C26Market.value(plain), C26Market.value(old)])
 	Settings.set_value("teams", "player_file", false)
 	check(PlayerFile.apply([team]) == 0, "the option off: the file isn't used")
 	for x in ["players.json", "players.csv"]:

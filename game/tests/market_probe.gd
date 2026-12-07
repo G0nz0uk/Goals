@@ -249,5 +249,32 @@ func _init() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real_settings
 	Settings.reload()
+	# Offers for the player's players (C26Market.make_offer, 7 Dec): at a strong club, some club
+	# bids within a few window days; accepting moves the player and pays the fee; turning it down
+	# stops that club asking again for him this window.
+	var strong: Array = c.season.s.divisions[0].teams.duplicate()
+	strong.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
+	var oc: C26Career = C26Career.start(pack, strong[0], 1, squads)
+	var offer := {}
+	for seed in range(1, 60):
+		oc.rng.seed = seed
+		for day in 4:
+			oc.season.s.day = day
+			offer = C26Market.make_offer(oc)
+			if not offer.is_empty():
+				break
+		if not offer.is_empty():
+			break
+	check(not offer.is_empty() and offer.club != oc.club and offer.fee > 0, "a club bids for one of the player's players (%s)" % [offer])
+	if not offer.is_empty():
+		check(C26Market.make_offer(oc).is_empty(), "one offer at a time")
+		var copy := C26Career.from_dict(oc.to_dict().duplicate(true))
+		var before := copy.budget
+		var deal := C26Market.answer_offer(copy, true)
+		var gone: bool = not C26Market.squad(copy, copy.club).players.any(func(p): return p.name == offer.player)
+		var there: bool = C26Market.squad(copy, offer.club).players.any(func(p): return p.name == offer.player)
+		check(not deal.is_empty() and gone and there and copy.budget == before + int(offer.fee), "accepted: he goes, the fee comes in")
+		C26Market.answer_offer(oc, false)
+		check(oc.offers.is_empty() and (oc.refused.values()[0] as Array).has("%s>%s" % [offer.club, offer.player]), "turned down: remembered for the window")
 	print("MARKET: %d checks, %d failures" % [checks, failures])
 	quit()

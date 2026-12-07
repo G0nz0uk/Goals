@@ -51,6 +51,20 @@ var v2_fire_hold := 20000
 var v2_ball_near := false
 var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)
 var v2_ai_slide = preload("res://scripts/match/v2_ai_slide.gd").new() # v2: computer slide tackles (off unless enabled)
+## v2 (7 Dec): the home side's slide tackles when the computer plays it (computer v computer), on
+## when v2_ai_slide is: before, the home side never slid, so no one was ever fouled.
+var v2_home_slide = _home_slide()
+
+static func _home_slide() -> RefCounted:
+	var s = preload("res://scripts/match/v2_ai_slide.gd").new()
+	s.team_side = 0
+	return s
+
+
+## Every computer slide stops (set pieces, kick-offs).
+func clear_ai_slides() -> void:
+	v2_ai_slide.clear(self)
+	v2_home_slide.clear(self)
 const STEP := 1.0 / 50.0 # Laboratory clock, not verified original update frequency.
 var movement := Locomotion.new()
 var ball_motion := BallMotion.new()
@@ -199,7 +213,28 @@ func set_practice_mode(enabled: bool) -> void:
 func opposition_keeper_holds() -> bool:
 	return not practice_mode and opposing_keeper.holds_ball()
 
+## v2 match tuning (owner, 7 Dec: "tuned and tested": about 6.6 goals a match and the ball
+## hardly ever out of play in computer v computer). On: keepers reach further for a save
+## (KEEPER_REACH, squared pixels; the original's 144) and computer passes go a little astray
+## (PASS_ERROR degrees either way, and a little long or short; long kicks too). Options match/tuning. v2 figures.
+const KEEPER_REACH := 324
+const PASS_ERROR := 30
+var v2_tuning := false
+
+
+func _apply_tuning() -> void:
+	var reach := KEEPER_REACH if v2_tuning else 144
+	opposing_keeper.save_reach = reach
+	v2_keeper.save_reach = reach
+	var error := PASS_ERROR if v2_tuning else 0
+	if opponents:
+		opponents.pass_error = error
+	if home_cpu:
+		home_cpu.pass_error = error
+
+
 func tick(direction: Vector2, fire: bool) -> void:
+	_apply_tuning()
 	if home_cpu != null:
 		_tick_home_computer()
 		return
@@ -383,12 +418,15 @@ func tick(direction: Vector2, fire: bool) -> void:
 ## routines for both sides when MatchFlow.scripted is set) sees the same players. The human
 ## path (tick's input handling) is left exactly as it was.
 ## v2 simplifications, not the original's two-team scheduler: the home side's update runs
-## where the human's would (before the ball moves), the opponents' after; the home side makes no
-## slide tackles (v2_ai_slide is the opponents'), so it gives away no fouls.
+## where the human's would (before the ball moves), the opponents' after; the home side's slide
+## tackles are v2_home_slide's (7 Dec; none before, so no fouls).
 var home_computer := false
 var v2_seed := 0
 var v2_resets := 0
 var home_cpu: OutfieldTeam = null
+## v2 (two players on one computer): player 2's controls for the away side, {"dir", "fire"}
+## (OutfieldTeam.human); empty: the computer (the original). Set by match_view.gd each update.
+var player2: Dictionary = {}
 var home_events: Array = []
 
 
@@ -433,12 +471,15 @@ func _tick_home_computer() -> void:
 		nearest_distance = mini(nearest_distance, int(other[i].distance_squared))
 	var away_owner := opponents.owner if opponents.owner > 0 else -1
 	var home_keeper_xy := Vector2i(v2_keeper.movement.fixed_position.x >> 16, v2_keeper.movement.fixed_position.y >> 16)
+	v2_home_slide.enabled = v2_ai_slide.enabled
+	v2_home_slide.before(self)
 	home_cpu.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": v2_keeper.holds_ball(),
 		"keeper_position": home_keeper_xy, "enemy_keeper_x": opposing_keeper.movement.fixed_position.x >> 16,
 		"opponents": other, "opponent_owner": away_owner >= 0 or opposition_keeper_holds(), "opponent_index": away_owner,
 		"opponent_nearest_distance": nearest_distance, "last_touch_side": last_touch_side})
 	home_events = home_cpu.events.duplicate(true)
 	_automatic_aftertouch(home_events, home_cpu)
+	v2_home_slide.after(self)
 	for collision in home_cpu.collisions:
 		var index := int(collision.index) - 1
 		if index < 0 or index >= opponents.actors.size():
@@ -534,6 +575,7 @@ func _update_opponents_v_computer() -> void:
 			nearest_distance = mini(nearest_distance, int(other[i].distance_squared))
 	var own_owner := home_cpu.owner if home_cpu.owner > 0 else -1
 	v2_ai_slide.before(self)
+	opponents.human = player2
 	opponents.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": opposing_keeper.holds_ball(),
 		"keeper_position": Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16),
 		"enemy_keeper_x": v2_keeper.movement.fixed_position.x >> 16, "opponents": other, "opponent_owner": own_owner >= 0 or v2_keeper.holds_ball(),
@@ -646,6 +688,7 @@ func update_opponents() -> void:
 		nearest_distance = mini(nearest_distance,int(row.distance_squared))
 	var own_owner := controlled_index+1 if has_ball else passing_target+1 if passing_target >= 0 else -1
 	v2_ai_slide.before(self)
+	opponents.human = player2
 	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
 		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),
 		"enemy_keeper_x":456,"opponents":other,"opponent_owner":own_owner >= 0,"opponent_index":own_owner,

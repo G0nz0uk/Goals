@@ -88,5 +88,18 @@ func _init() -> void:
 	var o := _setup(false, 1, Vector2(900, 1390))
 	var ro := _run(o[0], o[1])
 	check(ro.kicked and ro.path.all(func(p): return p == ro.path[0]), "Corner run-up OFF: the taker stands at the ball (%d updates)" % ro.updates)
+	# Players walk to their corner places (MatchFlow.corner_walk, 7 Dec): from the kick-off
+	# positions, none is on his cell at first; after the setup wait they have walked there.
+	var w := _setup(false, 0, Vector2(900, 1391))
+	var wf: MatchFlow = w[1]
+	var walk: Dictionary = wf._corner.get("walk", {})
+	var away_count := func(): return walk.keys().filter(func(m): return Vector2(m.position_pixels()).distance_to(Vector2(walk[m])) > 8.0).size()
+	var at_start: int = away_count.call()
+	for t in 400:
+		wf._corner_tick(w[0])
+		if wf.state != MatchFlow.State.CORNER:
+			break
+	var at_end: int = away_count.call()
+	check(walk.size() >= 18 and at_start > 10 and at_end <= 2, "players walk to their corner places: %d of %d away at first, %d after" % [at_start, walk.size(), at_end])
 	print("CORNER: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

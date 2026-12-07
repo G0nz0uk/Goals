@@ -44,6 +44,21 @@ var transfers: Array = []
 ## club id -> {player name -> matches still to miss} (see _on_result).
 var budgets := {}
 var injuries := {}
+## v2: computer clubs' offers for the player's players (C26Market.make_offer): the one standing,
+## and those turned down this window ("season:window" -> ["club>player"]).
+var offers: Array = []
+var refused := {}
+## v2 (owner, 7 Dec: "2 yellows in the same game and you get a red and miss the next match, a
+## straight red and you miss the next 3 matches"): club id -> {player name -> matches still to
+## miss}. Sent off after two yellow cards in one match: SECOND_YELLOW_BAN matches; a straight red:
+## STRAIGHT_RED_BAN. Served in the club's next matches, any competition, as injuries are
+## (C26Market.match_squad leaves him out); the summer doesn't wipe them.
+var suspensions := {}
+const SECOND_YELLOW_BAN := 1
+const STRAIGHT_RED_BAN := 3
+## Made-up results' cards (MatchDetails' figures): yellows a side, a straight red's chance, and
+## the chance a booked player's second booking stands (sent off). v2 figures, unverified.
+const SECOND_YELLOW_CHANCE := 0.25
 
 
 static func default_rules() -> Dictionary:
@@ -64,7 +79,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	var c := C26Career.new()
 	c.pack_id = pack.get("id", "")
 	c.club = club_id
-	c.rules = default_rules()
+	c.rules = (pack.rules as Dictionary).duplicate(true) if pack.has("rules") else default_rules()   # C26World's packs carry their own
 	c.year = int(String(pack.season).get_slice("/", 0)) if pack.has("season") else 2026
 	c.rng.seed = seed if seed != 0 else hash(club_id + str(Time.get_unix_time_from_system()))
 	if squads.is_empty():
@@ -151,6 +166,7 @@ func _market_day() -> void:
 		return
 	market_done = key
 	C26Market.computer_deals(self)
+	C26Market.make_offer(self)
 
 
 ## Whether quick results use the original's formula (Settings teams/career_results).
@@ -228,7 +244,7 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 	if pens.size() == 2:
 		p = [int(pens[1]), int(pens[0])] if swapped else [int(pens[0]), int(pens[1])]
 	# Scorers and injuries come with the club as side 0: home first, as the results.
-	for key in ["scorers", "injuries", "goals"]:
+	for key in ["scorers", "injuries", "goals", "cards"]:
 		if m.has(key) and swapped:
 			m[key] = m[key].map(func(e): var f: Array = e.duplicate(); f[0] = 1 - int(f[0]); return f)
 	if m.has("motm") and swapped and not m.motm.is_empty():
@@ -252,8 +268,11 @@ func run_to_next() -> int:
 	while not season.finished() and n < 400:
 		if not pending().is_empty():
 			break
+		var offered := offers.size()
 		advance()
 		n += 1
+		if offers.size() > offered:
+			break   # an offer for one of his players: he answers it on the hub
 	return n
 
 
@@ -342,7 +361,7 @@ func next_season() -> Dictionary:
 	var top: Array = finals[0].order
 	var european := top.slice(0, int(rules.european_places.count))
 	var champions: String = top[0]
-	var fa: String = entry.cups.get("FA", "")
+	var fa: String = entry.cups.get(String(rules.get("shield_cup", "FA")), "")
 	var shield := [champions, fa if fa != "" and fa != champions else top[1]]
 	year += 1
 	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
@@ -372,6 +391,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	r.seed = hash([str(rng.seed), String(season.s.label), String(m.kind), m.ref, hg, ag])
 	var comp := competition_of(m)
 	var events := []          # [side, name, minute, added, own goal]
+	var cards := []           # [side, name, minute, red]
 	var elevens := [[], []]
 	for side in 2:
 		var id: String = m.home if side == 0 else m.away
@@ -416,13 +436,161 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 			injuries.erase(id)
 		else:
 			injuries[id] = out
+		# Suspensions: the ones served in this match count down, then this match's cards.
+		var banned: Dictionary = suspensions.get(id, {})
+		for name in banned.keys():
+			banned[name] = int(banned[name]) - 1
+			if int(banned[name]) <= 0:
+				banned.erase(name)
+		var side_cards: Array = m.cards.filter(func(e): return int(e[0]) == side) if m.has("cards") else _made_up_cards(side, xi, r)
+		cards.append_array(side_cards)
+		for name in sent_off_bans(side_cards):
+			banned[name] = maxi(int(banned.get(name, 0)), int(sent_off_bans(side_cards)[name]))
+		if banned.is_empty():
+			suspensions.erase(id)
+		else:
+			suspensions[id] = banned
 	if m.has("goals"):
 		events = m.goals.duplicate(true)
 	events.sort_custom(func(a, b): return int(a[2]) < int(b[2]) or (int(a[2]) == int(b[2]) and int(a[3]) < int(b[3])))
 	var motm: Array = m.get("motm", [])
 	if motm.is_empty():
 		motm = pick_motm(elevens, events, hg, ag, r)
-	return {"goals": events, "motm": motm}
+	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
+	return {"goals": events, "motm": motm, "cards": cards}
+
+
+## The bans from one side's cards in a match ([side, name, minute, red], in order): name ->
+## matches. A red after a yellow for the same player in the match is the second yellow.
+static func sent_off_bans(cards: Array) -> Dictionary:
+	var booked := {}
+	var out := {}
+	for e in cards:
+		var name := String(e[1])
+		if bool(e[3]):
+			out[name] = SECOND_YELLOW_BAN if booked.has(name) else STRAIGHT_RED_BAN
+		else:
+			booked[name] = true
+	return out
+
+
+## A made-up result's cards for one side (its eleven xi): MatchDetails' yellows and straight reds,
+## and now and then a second yellow for a booked player.
+func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator) -> Array:
+	var outfield := xi.filter(func(p): return int(p.position) != 0)
+	if outfield.is_empty():
+		return []
+	var out := []
+	var booked := {}
+	for k in MatchDetails._poisson(MatchDetails.YELLOW_MEAN, r):
+		var p: Dictionary = outfield[r.randi() % outfield.size()]
+		var minute := r.randi_range(10, 90)
+		if booked.has(p.name):
+			if r.randf() < SECOND_YELLOW_CHANCE and not bool(booked[p.name]):
+				var at := maxi(minute, 46)
+				out.append([side, String(p.name), at, false])
+				out.append([side, String(p.name), at, true])
+				booked[p.name] = true
+			continue
+		booked[p.name] = false
+		out.append([side, String(p.name), minute, false])
+	if r.randf() < MatchDetails.RED_CHANCE:
+		var p: Dictionary = outfield[r.randi() % outfield.size()]
+		if not booked.has(p.name):
+			out.append([side, String(p.name), r.randi_range(30, 90), true])
+	out.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
+	return out
+
+
+# ---- v2: pitches by the time of year (owner, 7 Dec: "are the pitches wet and muddy in the winter
+# for european teams as they should be") ----
+## A career match's pitch from the month and the country (Options "Career pitches by season",
+## match/career_pitches; off: the Options pitch as before). The season runs August to May over
+## its days, so the month is how far through it the day is. The chances are v2's (unverified):
+##  - in between (England, France, the Low Countries ...): dry now and then in August, September
+##    and May; wet and muddy more often from October, most of all November to February, snow
+##    seldom in December and January;
+##  - cold (the east and north, the Alps, Germany): as that, with snow likely in midwinter;
+##  - warm (the Mediterranean): dry at the ends of the season, wet some winter days, little mud.
+## The same fixture always gets the same pitch (seeded by the career, season and teams).
+const COLD := ["Russia", "Ukraine", "Belarus", "Kazakhstan", "Finland", "Norway", "Sweden", "Iceland", "Estonia",
+	"Latvia", "Lithuania", "Poland", "Czechia", "Slovakia", "Austria", "Switzerland", "Germany", "Romania",
+	"Moldova", "Bulgaria", "Hungary", "Serbia", "Bosnia and Herzegovina", "Faroe Islands", "Liechtenstein"]
+const WARM := ["Spain", "Portugal", "Italy", "Greece", "Cyprus", "Malta", "Turkey", "Israel", "Gibraltar",
+	"Albania", "Montenegro", "North Macedonia", "Andorra", "San Marino"]
+## climate -> season part -> [[surface, weight], ...]
+const PITCH_CHANCES := {
+	"mild": {"ends": [["norm", 70], ["dry", 20], ["wet", 10]], "autumn": [["norm", 50], ["wet", 35], ["muddy", 15]],
+		"winter": [["norm", 25], ["wet", 35], ["muddy", 35], ["snow", 5]]},
+	"cold": {"ends": [["norm", 75], ["dry", 10], ["wet", 15]], "autumn": [["norm", 40], ["wet", 30], ["muddy", 20], ["snow", 10]],
+		"winter": [["norm", 15], ["wet", 20], ["muddy", 30], ["snow", 35]]},
+	"warm": {"ends": [["norm", 50], ["dry", 45], ["wet", 5]], "autumn": [["norm", 70], ["wet", 20], ["dry", 10]],
+		"winter": [["norm", 55], ["wet", 30], ["muddy", 15]]}}
+
+
+## The country of the career (England for the 2026/27 pack).
+func country() -> String:
+	if pack_id.begins_with(C26World.PREFIX):
+		for ctry in C26World.countries():
+			if C26World.pack_id_for(String(ctry.name)) == pack_id:
+				return String(ctry.name)
+	return "England"
+
+
+## The month (8 August ... 12, 1 ... 5 May) of a season day.
+func month_of(day: int) -> int:
+	var last := maxi(int(season.s.get("last_day", 46)), 1)
+	var m := 8 + int(floor(10.0 * clampf(float(day) / float(last + 1), 0.0, 0.999)))
+	return m if m <= 12 else m - 12
+
+
+static func season_part(month: int) -> String:
+	if month in [11, 12, 1, 2]:
+		return "winter"
+	if month in [10, 3, 4]:
+		return "autumn"
+	return "ends"
+
+
+func pitch_for(m: Dictionary, day: int) -> String:
+	var ctry := country()
+	var climate := "cold" if ctry in COLD else ("warm" if ctry in WARM else "mild")
+	var table: Array = PITCH_CHANCES[climate][season_part(month_of(day))]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([str(rng.seed), String(season.s.get("label", "")), String(m.get("home", "")), String(m.get("away", "")), day])
+	var total := 0
+	for e in table:
+		total += int(e[1])
+	var roll := r.randi_range(0, total - 1)
+	for e in table:
+		roll -= int(e[1])
+		if roll < 0:
+			return String(e[0])
+	return "norm"
+
+
+## v2 (owner, 7 Dec: "Chance of it being windy in winter"): whether a career match is windy, by
+## the part of the season (WIND_CHANCE, v2's figures, unverified); the same fixture always the
+## same. Its strength and direction come from the original's roll (AmigaMatchScreen.roll_wind).
+const WIND_CHANCE := {"winter": 0.45, "autumn": 0.3, "ends": 0.15}
+
+func windy_for(m: Dictionary, day: int) -> bool:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["wind", str(rng.seed), String(season.s.get("label", "")), String(m.get("home", "")), String(m.get("away", "")), day])
+	return r.randf() < float(WIND_CHANCE[season_part(month_of(day))])
+
+
+## Matches a player still misses through suspension (0: none).
+func suspended_for(id: String, name: String) -> int:
+	return int(suspensions.get(id, {}).get(name, 0))
+
+
+## Everyone a club is without today: injured or suspended, name -> matches.
+func unavailable(id: String) -> Dictionary:
+	var out: Dictionary = injuries.get(id, {}).duplicate()
+	for name in suspensions.get(id, {}):
+		out[name] = maxi(int(out.get(name, 0)), int(suspensions[id][name]))
+	return out
 
 
 ## v2: when a made-up goal was scored, (minute, added time): in 90 minutes 1-90, with 3 goals
@@ -524,10 +692,10 @@ func injured_for(id: String, name: String) -> int:
 ## The strengths for today's quick results: a club with injured first-eleven players plays
 ## with them replaced (C26Market.match_squad), its strength scaled as a transfer would.
 func match_strength() -> Dictionary:
-	if injuries.is_empty():
+	if injuries.is_empty() and suspensions.is_empty():
 		return strength
 	var out := strength.duplicate()
-	for id in injuries:
+	for id in injuries.keys() + suspensions.keys():
 		var full := C26Market.squad(self, id)
 		if full.is_empty() or not out.has(id):
 			continue
@@ -559,7 +727,8 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "squads": squads, "transfers": transfers,
-		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "market_done": market_done}
+		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "market_done": market_done,
+		"offers": offers, "refused": refused}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -575,7 +744,10 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.season.on_result = c._on_result
 	c.budgets = d.get("budgets", {})
 	c.injuries = d.get("injuries", {})
+	c.suspensions = d.get("suspensions", {})
 	c.market_done = String(d.get("market_done", ""))
+	c.offers = d.get("offers", [])
+	c.refused = d.get("refused", {})
 	c.rng.seed = String(d.get("rng_seed", "0")).to_int()
 	c.rng.state = String(d.get("rng_state", "0")).to_int()
 	c._pack = d.get("pack", {})
