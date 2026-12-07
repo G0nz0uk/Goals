@@ -7,10 +7,27 @@ but anyone with their own copy of Goal! is welcome to use it. It builds on the f
 recreation in `C:\goal!-port` (the project's folders and builds still carry the working name
 "Goal v2").
 
-**No original game data is included.** You need your own copy of Goal! for the Amiga:
-ADF disk images, a WHDLoad install (folder, `.lha` or `.zip`) or an `.hdf` hard-disk image.
-Supported release: v1.1 (SPS 1817), Disk.1 + Disk.2. Graphics, pitches, sounds and data are
-read from your disks when the game runs.
+## What you need
+
+**Your own copy of Goal! for the Amiga.** No original game data is included: graphics,
+pitches, sounds and data are read from your disks when the game runs, and nothing from them is
+ever uploaded or shared.
+
+Supported: Goal! v1.1 (SPS 1817), both disks (Disk.1 and Disk.2). The game checks each disk
+and says so if it doesn't recognise one. Any of these forms works:
+
+| What you have | File types |
+|---|---|
+| Disk images | `.adf` (both disks) |
+| A WHDLoad install | its folder, or the archive: `.lha`, `.lzh` or `.zip` |
+| A hard-disk image with Goal! installed | `.hdf` |
+| A `.zip` with the disk images inside | `.zip` |
+
+**Where to put them:** anywhere you like. The easiest place is your **Downloads** folder (or
+Desktop or Documents), because **Find my Goal! files** looks there, in your home folder and on
+SD cards and USB sticks, a few folders deep. If they're somewhere else, choose the file or
+folder yourself on the first-run screen, or drag the files onto the window. You only do this
+once: the game keeps its own copy, so you can move or delete the originals afterwards.
 
 ## Install
 
