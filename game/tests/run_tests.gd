@@ -1781,3 +1781,11 @@ func _test_career26_market(pack: Dictionary) -> void:
 	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"
 		and C26Market.season_income(1, 1, 20) == 127600000,
 		"career26 market: swap, sell to %s, window shut on day 10, values and prize money" % [s.get("buyer", "?")])
+	# Wages from the rating (andre, 8 Dec): an 88 at 32 earns more than an 84 at 26; 34 and over
+	# less; a player valued over £100M at least £250K.
+	var w88 := C26Market.wage({"overall": 88, "born": 1994, "position": 2, "value_set": 45000000})
+	var w84 := C26Market.wage({"overall": 84, "born": 2000, "position": 2, "value_set": 77000000})
+	var w84old := C26Market.wage({"overall": 84, "born": 1990, "position": 2, "value_set": 20000000})
+	var wstar := C26Market.wage({"overall": 72, "position": 2, "value_set": 120000000})
+	_check(w88 == 312000 and w84 == 157000 and w84old == 78000 and wstar == 250000 and int(C26Market.wage_of_rating(91)) == 530000,
+		"career26 wages from the rating: 88 %d, 84 %d, 84 at 36 %d, valued £120M %d" % [w88, w84, w84old, wstar])

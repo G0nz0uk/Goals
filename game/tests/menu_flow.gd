@@ -310,9 +310,24 @@ func _cup() -> void:
 	picker._button("random")
 	_check(picker._marks.size() == 16, "RANDOM picks 16 teams (%d)" % picker._marks.size())
 	picker._button("clear")
+	# Teams from any league or country (andre, 8 Dec): RANDOM, ANY draws from every country, and
+	# a team chosen in one country stays chosen after changing to another.
+	picker._button("random_any")
+	var countries := {}
+	for spec in picker._marks:
+		countries[String(spec).get_slice(":", 0)] = true
+	_check(picker._marks.size() == 16 and countries.size() > 1, "RANDOM, ANY picks 16 teams from %d lists" % countries.size())
+	picker._button("clear")
+	if picker._countries.size() > 1:
+		picker._choose(0)
+		picker._show_country(1)
+		picker._choose(0)
+		_check(picker._marks.size() == 2, "teams chosen in two countries both stay chosen (%d)" % picker._marks.size())
+		picker._button("clear")
+		picker._show_country(0)
 	if not C26Teams.files().is_empty():
 		picker._button("whole")
-		_check(picker._marks.size() == 16, "ADD THIS LEAGUE fills the cup with the 16 strongest")
+		_check(picker._marks.size() == 16, "FILL FROM HERE fills the cup with the 16 strongest")
 	else:
 		for i in 16:
 			picker._choose(i)
@@ -545,7 +560,7 @@ func _options() -> void:
 		"MODERN on the original OPTIONS brings the modern menus back")
 	Settings.set_value("display", "menu_style", "modern")
 	var extras := await _show("extras")
-	_check(extras.get("items") != null and extras.items.size() == 9, "the modern extras page (with LAN friendly)")
+	_check(extras.get("items") != null and extras.items.size() == 10, "the modern extras page (with LAN friendly and Export and import teams)")
 	extras.chosen.emit("replays")
 	await _frames(2)
 	_check(main._current == "replays", "extras: Replays opens")

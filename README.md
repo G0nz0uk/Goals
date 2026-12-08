@@ -103,13 +103,15 @@ ratings. To use it on a second machine (such as the Deck), import it there too.
 
 **Values:** the team editor (Teams > Edit team) shows every player's value and weekly wage, with
 his skills and overall; a player's statistics page in Pick/View Teams and the 2026/27 career's
-Transfers show them too.
+Transfers show them too. Wages follow the overall rating (a 90 earns about £450K a week, an 80
+about £90K), lower from 34; a player valued over £100M earns at least £250K.
 
-**Editing in a spreadsheet**, in Extras > **Import data**:
+**Editing in a spreadsheet:** your own ratings first, if you have them (Extras > **Import
+data** > Player file, above); then Extras > **Export and import teams**:
 
-1. **Player file** (optional): import your own ratings first (above).
-2. **Export teams to CSV**: writes `teams.csv` with every club and player, the game's own
-   figures included:
+1. **Export teams to CSV**: writes `teams.csv` to a **Goals** folder in your Documents
+   (`Documents\Goals` on Windows, `~/Documents/Goals` on Linux and the Steam Deck), with every
+   club and player and the game's own figures:
    - `pace, stamina, resilience, aggression, passing, shooting, tackling, keeping`: the eight
      skills the matches use (Goal!'s scale, 0-200). Editable.
    - `value`: editable (`15m`, `500k` or a plain figure); leave it empty and the game works it
@@ -117,9 +119,10 @@ Transfers show them too.
    - name, position, shirt, kits, manager: editable.
    - `overall` and `weekly_wage`: for reading only; the game works them out again from the
      skills and the value.
-3. **Open the folder**, edit `teams.csv` in Excel or LibreOffice and save it as CSV. Leave the
-   `list`, `team` and `player` columns as they are: they say which player each row is.
-4. **Import the CSV**: your changes are kept as edits on top of the squads (and your player
+2. Edit `teams.csv` in Excel or LibreOffice (**Open the folder** opens it on a PC; on the Deck,
+   copy it to a PC or edit it in Desktop Mode) and save it as CSV. Leave the `list`, `team`
+   and `player` columns as they are: they say which player each row is.
+3. **Import teams from CSV**: your changes are kept as edits on top of the squads (and your player
    file, if any), so they survive importing a player file again. In the team editor, **Revert
    to original** undoes a team's edits.
 
@@ -139,7 +142,7 @@ A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
 |---|---|---|
 | Run / steer | left stick or d-pad | arrow keys or W A S D |
 | Fire: shoot, pass, tackle (hold to trap) | A | Space or K |
-| Chip | B | L |
+| Chip or lob: tap for a low chip, hold for a higher, longer lob (a bar over the player shows how high) | B | L |
 | Substitution (at a stoppage; in play it's booked for the next one) | Start or L3 | U |
 | Action replay (again to leave it) | Y | Enter |
 | Save the replay (while replaying) | X | S |

@@ -24,6 +24,8 @@ var sound: SoundBank
 var crowd_sound                           # v2 crowd atmosphere (scripts/audio/crowd_atmosphere.gd)
 var message_label: Label
 var test_shot_at := 0
+var _lob_top := -1
+var test_lob_at := 0   # --test-lob=N: from update N, the highest lob as soon as the ball is in reach
 var test_save_at := 0
 var test_out_at := 0
 var _last_message := ""
@@ -93,6 +95,18 @@ const CHIP_WAIT := 25
 var _chip_pending := 0
 var _chip_step := 0
 var _chip_dir := 0
+## v2 lob button (andre, 8 Dec; option match/lob "hold", "original" is the gesture above): hold
+## B or L and let go. Under LOB_HIGH updates (0.2 s) it is the original's chip; to LOB_HIGHEST
+## (0.5 s) a high lob; longer, or held to LOB_FULL, the highest. The simulation waits for the
+## ball to be in reach (GoalSimulation.v2_lob). A bar above the player shows the height.
+const LOB_HIGH := 10
+const LOB_HIGHEST := 25
+const LOB_FULL := 40
+var _lob_on := true
+var _lob_hold := 0        # updates held so far (0: not held)
+var _lob_spent := false   # held to LOB_FULL: asked already, wait for the button to be let go
+var _lob_shown := 0       # the level shown on the bar after the press (fades)
+var _lob_shown_time := 0.0
 var _hair_masks := {}     # sheet name -> [Looks.hair_mask, Looks.eye_mask]
 var _looks := {}          # movement instance id -> Vector4i look (Looks.look_for)
 ## v2 substitution panel (MatchFlow.substitute): U or the left-stick click at a stoppage. The
@@ -206,6 +220,8 @@ func _ready() -> void:
 		if arg == "--no-interpolation": interpolate = false
 		if arg == "--original-look": original_look = true
 		if arg.begins_with("--test-shot="): test_shot_at = int(arg.get_slice("=", 1))
+		if arg.begins_with("--test-lob="): test_lob_at = int(arg.get_slice("=", 1))
+		if arg.begins_with("--perf="): perf_seconds = float(arg.get_slice("=", 1))
 		if arg.begins_with("--test-save="): test_save_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-out="): test_out_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-corner="): test_corner_at = int(arg.get_slice("=", 1))
@@ -351,6 +367,7 @@ func _ready() -> void:
 	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
+	model.v2_tap_buffer_on = Settings.get_value("match", "tap_buffer") != false  # v2 (8 Dec): a tap just before the ball is in reach still shoots
 	for arg in OS.get_cmdline_user_args():  # test: --test-referee=threshold,m1,m2,m3
 		if arg.begins_with("--test-referee="):
 			flow.referee = Array(arg.get_slice("=", 1).split(",")).map(func(v): return int(v))
@@ -378,6 +395,7 @@ func _ready() -> void:
 	flow.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	flow.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	_condition_on = bool(Settings.get_value("match", "condition_marks"))
+	_lob_on = Settings.get_value("match", "lob") != "original"
 	# Options SINGLE MATCH: normal, extra time, or extra time then penalties (MatchFlow.extra).
 	# Single matches only: a league or career match is always normal. Tests: --extra=1 or 2.
 	flow.extra = ["normal", "extra_time", "penalties"].find(str(Settings.get_value("match", "single_match"))) if OriginalAssets.league_fixture < 0 else 0
@@ -444,7 +462,7 @@ func _ready() -> void:
 	if OriginalAssets.home_computer or "--cvc" in OS.get_cmdline_user_args():
 		model.set_home_computer(true)
 		flow.scripted = true
-	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and not viewing and Settings.get_value("match", "team_sheet"):
+	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and perf_seconds <= 0.0 and not viewing and Settings.get_value("match", "team_sheet"):
 		_open_team_sheet()
 
 
@@ -639,7 +657,80 @@ func _leave(screen_name: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
+## --perf=SECONDS (8 Dec, andre: "check the game and match run very smoothly"): times each
+## display frame, simulation update and _draw for that many seconds of play, then prints a summary
+## (PERF ...) and quits. With --cvc the computer plays both sides.
+var perf_seconds := 0.0
+var _perf := {}
+
+
 func _physics_process(_delta: float) -> void:
+	if perf_seconds <= 0.0 or _perf.is_empty():
+		_physics_step()
+		return
+	var t0 := Time.get_ticks_usec()
+	_physics_step()
+	(_perf.sim as Array).append(Time.get_ticks_usec() - t0)
+
+
+func _perf_frame(delta: float) -> void:
+	if _perf.is_empty():
+		_perf = {"frames": [], "sim": [], "draw": [], "gpu": [], "cpu": [], "start": Time.get_ticks_msec(), "skip": 60}
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+		return
+	if int(_perf.skip) > 0:   # the first second: loading, the team sheet
+		_perf.skip = int(_perf.skip) - 1
+		(_perf.sim as Array).clear()
+		(_perf.draw as Array).clear()
+		_perf.laps = {}
+		_perf.lap_max = {}
+		return
+	(_perf.frames as Array).append(delta * 1000.0)
+	var vp := get_viewport().get_viewport_rid()
+	(_perf.gpu as Array).append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+	(_perf.cpu as Array).append(RenderingServer.viewport_get_measured_render_time_cpu(vp))
+	if Time.get_ticks_msec() - int(_perf.start) < int(perf_seconds * 1000.0):
+		return
+	var f: Array = _perf.frames
+	var stat := func(a: Array, scale := 1.0) -> String:
+		if a.is_empty():
+			return "-"
+		var b := a.duplicate()
+		b.sort()
+		var total := 0.0
+		for v in b:
+			total += float(v)
+		return "avg %.2f p99 %.2f max %.2f" % [total / b.size() * scale, float(b[int(b.size() * 0.99)]) * scale, float(b[-1]) * scale]
+	var target := 1000.0 / maxf(DisplayServer.screen_get_refresh_rate(), 1.0)
+	var late := f.filter(func(v): return v > target * 1.5).size()
+	print("PERF display %.0f Hz, %d frames in %.1f s (%.1f fps), late frames (over 1.5 x %.1f ms): %d" % [DisplayServer.screen_get_refresh_rate(), f.size(), perf_seconds, f.size() / perf_seconds, target, late])
+	print("PERF frame ms: ", stat.call(f))
+	print("PERF simulation update ms: ", stat.call(_perf.sim, 0.001))
+	print("PERF _draw ms: ", stat.call(_perf.draw, 0.001))
+	print("PERF render cpu ms: ", stat.call(_perf.cpu), "  gpu ms: ", stat.call(_perf.gpu))
+	var laps: Dictionary = _perf.get("laps", {})
+	for k in laps:
+		var most: Array = _perf.get("lap_max", {}).get(k, [0, 0])
+		print("PERF   _draw %s: avg %.2f ms, longest %.2f ms (update %d)" % [k, float(laps[k]) / 1000.0 / maxf((_perf.draw as Array).size(), 1.0), most[0] / 1000.0, most[1]])
+	get_tree().quit()
+
+
+## --perf: the time since the last lap, added up under its name ("" starts the laps).
+var _lap_at := 0
+func _lap(name: String) -> void:
+	if perf_seconds <= 0.0 or _perf.is_empty():
+		return
+	var now := Time.get_ticks_usec()
+	if name != "":
+		var laps: Dictionary = _perf.get_or_add("laps", {})
+		laps[name] = int(laps.get(name, 0)) + now - _lap_at
+		var most: Dictionary = _perf.get_or_add("lap_max", {})
+		if now - _lap_at > int(most.get(name, [0])[0]):
+			most[name] = [now - _lap_at, model.frame if model else 0]
+	_lap_at = now
+
+
+func _physics_step() -> void:
 	crowd_sound.pause(replaying or _sheet_layer != null)
 	if _rain_sound:
 		_rain_sound.pause(replaying or _sheet_layer != null)
@@ -769,6 +860,10 @@ func _physics_process(_delta: float) -> void:
 		# set piece (owner, 29 Nov: "had a freekick ... i could not take the freekick").
 		_chip_pending = 0
 		_chip_step = 0
+	var lob_ask := _lob_input() if _lob_on else 0
+	if not flow.controls_active():
+		model.v2_lob = 0
+		lob_ask = 0
 	if _chip_pending > 0 and _chip_step == 0 and flow.controls_active():
 		_chip_pending -= 1
 		if model.integer_ball_distance_squared() <= 300 and model.contact_cooldown == 0 and (model.ball_motion.height_fixed >> 16) <= 10:
@@ -781,13 +876,14 @@ func _physics_process(_delta: float) -> void:
 		direction = Vector2(roundf(sin(a)), roundf(-cos(a)))
 		fire = false
 	if Lan.active():
-		var lan := _lan_step(direction, fire)
+		var lan := _lan_step(direction, fire, lob_ask)
 		if lan.is_empty():
 			return   # waiting for the other computer's input
 		var p1: Array = lan.p1
 		var p2: Array = lan.p2
 		direction = Vector2.ZERO if int(p1[0]) < 0 else Vector2(roundf(sin(int(p1[0]) * PI / 4.0)), roundf(-cos(int(p1[0]) * PI / 4.0)))
 		fire = bool(p1[1])
+		lob_ask = int(p1[3]) if p1.size() > 3 else 0
 		model.player2 = {"dir": int(p2[0]), "fire": bool(p2[1])} if flow.controls_active() else {}
 		flow.player2 = true
 		flow.input2_direction = int(p2[0])
@@ -805,13 +901,26 @@ func _physics_process(_delta: float) -> void:
 	if not flow.controls_active():
 		direction = Vector2.ZERO  # goal celebrations and restarts run on without your controls
 		fire = false
+	if lob_ask > 0:
+		model.v2_lob_input = lob_ask
 	if advance:
 		if chip_now:
 			_chip_step -= 1
 		_apply_pitch()
+		var kicks_before := model.last_kick_frame
 		model.tick(direction, fire)
 		_apply_pitch()
 		flow.after_tick(model)
+		if "--log-lob" in OS.get_cmdline_user_args():
+			if model.last_kick_frame != kicks_before and model.pass_kind == "chip":
+				_lob_top = 0
+				print("LOB kicked at update %d, rising at %d" % [model.frame, model.ball_motion.vertical_velocity_fixed])
+			if _lob_top >= 0:
+				_lob_top = maxi(_lob_top, model.ball_motion.height_fixed >> 16)
+				if "--log-lob-path" in OS.get_cmdline_user_args(): print("  h %d v %d ball %s" % [model.ball_motion.height_fixed >> 16, model.ball_motion.vertical_velocity_fixed, model.ball])
+				if model.ball_motion.vertical_velocity_fixed < 0 or ((model.ball_motion.height_fixed >> 16) == 0 and model.frame - model.last_kick_frame > 5):
+					print("LOB top %d px" % _lob_top)
+					_lob_top = -1
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
 	_v2_sounds(advance)
@@ -883,6 +992,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if perf_seconds > 0.0:
+		_perf_frame(delta)
+	if not _look_queue.is_empty():
+		var next: Array = _look_queue.pop_front()
+		_look_texture(next[0], next[1])
 	if replaying:
 		replay_pos += delta * Engine.physics_ticks_per_second * replay_speed
 		if replay_pos >= (history.size() - 1 if replay_end < 0 else replay_end):
@@ -902,6 +1016,7 @@ func _process(delta: float) -> void:
 		_frames = 0
 		_fps_time = 0.0
 	_toast_time = maxf(_toast_time - delta, 0.0)
+	_lob_shown_time = maxf(_lob_shown_time - delta, 0.0)
 	var size := get_viewport_rect().size
 	hud.text = "%d fps   sim %d Hz   %s   view %dx%d original px   -/= zoom   H: view   Esc: back" % [
 		roundi(_fps), Engine.physics_ticks_per_second,
@@ -1435,7 +1550,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_U:
 			_toggle_sub_panel()
 		KEY_L:
-			if not replaying:
+			if not replaying and not _lob_on:
 				_chip_pending = CHIP_WAIT
 		KEY_F4:
 			Settings.set_value("match", "show_fps", not Settings.get_value("match", "show_fps"))
@@ -1568,6 +1683,7 @@ func _snapshot() -> void:
 				var lineup: Array = _xi(1 if enemy else 0)
 				var set_look: Dictionary = lineup[slot].look if slot < lineup.size() else {}
 				_looks[id] = Looks.with_set(Looks.look_for(who), set_look)
+				_queue_look("s2" if enemy else "s1", _looks[id])
 				_tails[id] = bool(set_look.get("tail", Looks.ponytail(who))) or "--ponytails" in OS.get_cmdline_user_args()  # screenshots: all
 			var look: Vector4i = _looks[id]
 			list[id]["look"] = Vector4i(look.x, look.y, look.z, 1 if Looks.blinking(look, Engine.get_physics_frames()) else 0)
@@ -1741,7 +1857,7 @@ var _lan_gone := 0
 
 ## This update's inputs once both computers' are in: {p1, p2} as [direction, fire, ready]; {}
 ## while waiting. Also the half-time CONTINUE of both, and the fingerprints.
-func _lan_step(direction: Vector2, fire: bool) -> Dictionary:
+func _lan_step(direction: Vector2, fire: bool, lob := 0) -> Dictionary:
 	Lan.poll()
 	if Lan.left:
 		_lan_gone += 1
@@ -1754,11 +1870,13 @@ func _lan_step(direction: Vector2, fire: bool) -> Dictionary:
 	var d := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
 	while _lan_sent < _lan_n + Lan.DELAY:
 		_lan_sent += 1
-		_lan_local[_lan_sent] = [d, fire, _lan_ready]
-		Lan.send(["i", _lan_sent, d, fire, _lan_ready])
+		# The lob goes with the first update sent after the button was let go.
+		_lan_local[_lan_sent] = [d, fire, _lan_ready, lob]
+		Lan.send(["i", _lan_sent, d, fire, _lan_ready, lob])
+		lob = 0
 	if "--lan-debug" in OS.get_cmdline_user_args() and Engine.get_physics_frames() % 100 == 0:
 		print("LANDBG %s n=%d sent=%d have=%s keys=%d state=%d frame=%d linked=%s status=%d ko=%s ctl=%s kick=%d" % [Lan.role, _lan_n, _lan_sent, Lan.inputs.has(_lan_n), Lan.inputs.size(), flow.state, model.frame, Lan.linked, Lan.peer.get_connection_status(), flow._ko_actor.mode if flow._ko_actor else "-", flow._ko_actor.controlled if flow._ko_actor else false, flow.kicking_team])
-	var none := [-1, false, false]
+	var none := [-1, false, false, 0]
 	var theirs: Array = none
 	if _lan_n >= Lan.DELAY:
 		if not Lan.inputs.has(_lan_n):
@@ -2077,12 +2195,28 @@ func _look_texture(sheet: String, look: Vector4i) -> String:
 		var base: Texture2D = tex.get(sheet)
 		if base == null:
 			return sheet
-		var img := base.get_image()
-		var masks := _masks(sheet, img)
+		if not _look_plans.has(sheet):
+			var img := base.get_image()
+			var masks := _masks(sheet, img)
+			_look_plans[sheet] = Looks.plan(img, masks[0], masks[1])
+		var plan: Dictionary = _look_plans[sheet]
 		for shut in 2:  # open and shut together, so a first blink doesn't hitch
-			tex["%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, shut]] = ImageTexture.create_from_image(Looks.recolour(img,
-				masks[0], Looks.SKINS[look.x], Looks.hair_colour(look), masks[1], Looks.EYES[look.z], shut == 1))
+			tex["%s_%d_%d_%d_%d" % [sheet, look.x, look.y, look.z, shut]] = ImageTexture.create_from_image(Looks.planned(plan,
+				Looks.SKINS[look.x], Looks.hair_colour(look), Looks.EYES[look.z], shut == 1))
 	return key
+
+
+## Looks to make before they are drawn (8 Dec): [sheet, look], one a frame from _process, so a
+## player coming into view for the first time doesn't hold up that frame.
+var _look_queue: Array = []
+var _look_plans := {}
+
+
+func _queue_look(side_sheet: String, look: Vector4i) -> void:
+	for half in ["a", "b"]:
+		var item := [side_sheet + half, Vector4i(look.x, look.y, look.z, 0)]
+		if not tex.has("%s_%d_%d_%d_0" % [item[0], look.x, look.y, look.z]) and not _look_queue.has(item):
+			_look_queue.append(item)
 
 
 func _lerp(a: Vector2, b: Vector2, t: float) -> Vector2:
@@ -2157,6 +2291,15 @@ func _stop_replay() -> void:
 
 
 func _draw() -> void:
+	if perf_seconds <= 0.0 or _perf.is_empty():
+		_draw_frame()
+		return
+	var t0 := Time.get_ticks_usec()
+	_draw_frame()
+	(_perf.draw as Array).append(Time.get_ticks_usec() - t0)
+
+
+func _draw_frame() -> void:
 	var t := Engine.get_physics_interpolation_fraction()
 	if replaying:
 		var i := mini(int(replay_pos), history.size() - 2)
@@ -2178,10 +2321,13 @@ func _draw() -> void:
 	# makes the nearest-pixel pitch shimmer and crawl as the camera moves.
 	draw_set_transform((-cam * s).round(), 0.0, Vector2(s, s))
 	_draw_scale = s
+	_lap("")
 	draw_texture(tex["pitch"], _pitch_offset())
 	if _marks_on and _marks_tex:
 		draw_texture(_marks_tex, _pitch_offset())
+	_lap("pitch")
 	_draw_crowd(Rect2(cam, view))
+	_lap("crowd")
 	if _goals != null and curr.has("ball"):
 		var b: Dictionary = curr["ball"]
 		var at: Vector2 = _lerp(prev["ball"].at, b.at, t) if prev.has("ball") else b.at
@@ -2193,6 +2339,7 @@ func _draw() -> void:
 		_flags.draw_shadows(self, _world)
 	if _dugouts_on:
 		_dugouts.draw(self, _world_fixed, _dugout_kits)
+	_lap("goals, flags, dugouts")
 	var placed := []
 	for id in curr:
 		var e: Dictionary = curr[id]
@@ -2219,14 +2366,18 @@ func _draw() -> void:
 					under = piece.key
 			if under != INF:
 				item[0] = under - 0.001
+		# Only goals in view are drawn (8 Dec: each net is many lines).
+		var seen := Rect2(cam, view).grow(8.0)
 		for piece in parts:
-			placed.append([piece.key, piece])
+			if (piece.rect as Rect2).intersects(seen):
+				placed.append([piece.key, piece])
 	if _flags != null:
 		for piece in _flags.pieces(_world):
 			placed.append([piece.key, piece, "flag"])
 		# The wind as drawn (the view's turn and change of ends), for the way the flags fly.
 		_flag_wind = _world(Vector2(456, 696) + Vector2(flow.wind) / 65536.0) - _world(Vector2(456, 696))
 	placed.sort_custom(func(a, b): return a[0] < b[0])
+	_lap("place and sort")
 	for item in placed:
 		if item.size() == 3:
 			_flags.draw_piece(self, item[1], _flag_wind)
@@ -2277,12 +2428,59 @@ func _draw() -> void:
 			draw_rect(Rect2(feet + Vector2(-5, 3), Vector2(11, 1)), Color(0.05, 0.05, 0.05))
 			if Settings.get_value("match", "player_marker") and not replaying:
 				_draw_player_marker(feet)
+			if _lob_on and not replaying and (_lob_hold > 0 or _lob_shown_time > 0.0):
+				_draw_lob_bar(feet)
+	_lap("players and ball")
 	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd).
 	for poly in _weather.shadow_polygons(horizontal):
 		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
 	draw_set_transform(Vector2.ZERO)
 	_weather.draw_sky(self, get_viewport_rect().size, float(Engine.get_physics_frames()) + t)
+	_lap("shadow, weather")
 	_draw_hud()
+	_lap("hud")
+
+
+## The lob button (see LOB_HIGH): which height this update asks for, when it is let go (or held
+## to LOB_FULL). Read every update the simulation runs, from the pad's B or the L key.
+func _lob_input() -> int:
+	var held := not replaying and not _sub_open and smoke_frames == 0 and (Input.is_physical_key_pressed(KEY_L)
+		or (controls.device >= 0 and Input.is_joy_button_pressed(controls.device, JOY_BUTTON_B)))
+	if test_lob_at > 0 and model.frame >= test_lob_at and model.integer_ball_distance_squared() <= 400:
+		test_lob_at = 0
+		print("LOB asked at update %d" % model.frame)
+		return 3
+	var level := 0
+	if held and not _lob_spent:
+		_lob_hold += 1
+		if _lob_hold >= LOB_FULL:
+			level = 3
+			_lob_spent = true
+	elif not held:
+		if _lob_hold > 0 and not _lob_spent:
+			level = 1 if _lob_hold < LOB_HIGH else (2 if _lob_hold < LOB_HIGHEST else 3)
+		_lob_spent = false
+	if level > 0:
+		_lob_hold = 0
+		_lob_shown = level
+		_lob_shown_time = 0.6
+	elif not held:
+		_lob_hold = 0
+	return level
+
+
+## Three small steps over the controlled player while the lob button is held, filling as the
+## lob gets higher; the chosen one stays a moment after the button is let go.
+func _draw_lob_bar(feet: Vector2) -> void:
+	var level := _lob_shown
+	if _lob_hold > 0:
+		level = 1 if _lob_hold < LOB_HIGH else (2 if _lob_hold < LOB_HIGHEST else 3)
+	var base := feet + Vector2(9, -2)
+	for k in 3:
+		var h := 3 + 2 * k
+		var r := Rect2(base + Vector2(3 * k, -h), Vector2(2, h))
+		draw_rect(r.grow(0.5), Color(0, 0, 0, 0.6))
+		draw_rect(r, Color(1.0, 0.85, 0.2) if k < level else Color(1, 1, 1, 0.25))
 
 
 ## v2 (owner, 7 Dec): over a player's head, a small white square with a red cross while he plays

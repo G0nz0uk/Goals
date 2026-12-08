@@ -209,6 +209,36 @@ static func recolour(img: Image, mask: PackedByteArray, skin: Color, hair: Color
 	return Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d)
 
 
+## recolour() in two steps (8 Dec: about 60 ms a sheet in the match made a hitch when a player
+## first came into view): plan() finds the sheet's eye, hair and skin pixels once; planned()
+## then paints a look over a copy, the same result as recolour().
+static func plan(img: Image, mask: PackedByteArray, eyes := PackedByteArray()) -> Dictionary:
+	var d := _rgba(img)
+	var skins := _colour_mask(d, SKIN)
+	var eye_at := PackedInt32Array()
+	var hair_at := PackedInt32Array()
+	var skin_at := PackedInt32Array()
+	for i in mask.size():
+		if i < eyes.size() and eyes[i]:
+			eye_at.append(i)
+		elif mask[i]:
+			hair_at.append(i)
+		elif skins[i]:
+			skin_at.append(i)
+	return {"data": d, "w": img.get_width(), "h": img.get_height(), "eyes": eye_at, "hair": hair_at, "skin": skin_at}
+
+
+static func planned(p: Dictionary, skin: Color, hair: Color, eye := BLACK, shut := false) -> Image:
+	var d: PackedByteArray = (p.data as PackedByteArray).duplicate()
+	for i in p.eyes:
+		_put(d, i, skin if shut else eye)
+	for i in p.hair:
+		_put(d, i, hair)
+	for i in p.skin:
+		_put(d, i, skin)
+	return Image.create_from_data(p.w, p.h, false, Image.FORMAT_RGBA8, d)
+
+
 ## Keeper sheet with white gloves. Keeper frames have black hair, outlines and shorts, and the
 ## hands touch the outline, so: the head is the black patch holding the frame's topmost black
 ## pixel, the shorts are the row (lower two thirds) with the most black; a hand is a skin patch

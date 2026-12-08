@@ -166,6 +166,11 @@ func _ready() -> void:
 	_choice(rules, "Cards (original: about 1 foul in 5 is a yellow card and 1 in 4 a red; fewer: 1 in 8 a yellow and 1 in 35 a red)", PackedStringArray(["Fewer (v2)", "Original"]),
 		maxi(0, card_modes.find(str(Settings.get_value("match", "cards")))),
 		func(i): Settings.set_value("match", "cards", card_modes[i]))
+	_check(rules, "A fire tap just before the ball reaches the player still shoots (off: only with the ball at his feet, as the original seems to)", "match", "tap_buffer")
+	var lob_modes := ["hold", "original"]
+	_choice(rules, "Chip button, B or L (hold: a tap is the original chip, hold it for a higher, longer lob; original: the stick one way then the other)", PackedStringArray(["Hold for height (v2)", "Original chip"]),
+		maxi(0, lob_modes.find(str(Settings.get_value("match", "lob")))),
+		func(i): Settings.set_value("match", "lob", lob_modes[i]))
 	_check(rules, "Choose the referee, pitch and wind in league, cup and career matches (off: the competition sets them)", "match", "choose_in_competitions")
 	_check(rules, "Marks over players: a red cross when injured, a bar when tired", "match", "condition_marks")
 	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
@@ -334,7 +339,7 @@ func _player_file(parent: Node) -> void:
 		dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 		dlg.access = FileDialog.ACCESS_FILESYSTEM
 		dlg.filters = PackedStringArray(["*.csv ; Player files"])
-		dlg.use_native_dialog = true
+		dlg.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
 		dlg.file_selected.connect(func(path: String):
 			b.text = "Reading..."
 			var r := PlayerFile.import(path)

@@ -252,7 +252,7 @@ func _draw_stats_modern() -> void:
 	ModernStyle.text(self, Rect2(name_x, y, w - (name_x - x), 34 * u), p.name.to_upper(), 28 * u, ModernStyle.TEXT, 0)
 	var facts := ("%s   ·   " % Nations.nice(nation) if nation != "" else "") + "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(p.shirt) if p.shirt > 0 else "-",
 		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p)),
-		C26Market.wage_text(PlayerRating.value_of(p))]
+		C26Market.wage_text(PlayerRating.as_dict(p))]
 	ModernStyle.text(self, Rect2(x, y + 36 * u, w, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)
 	var rh := (card.size.y - 140 * u) / 8.0
 	# v2 (owner, 6 Dec): each bar coloured from red (weak) to green (strong), and the player's two

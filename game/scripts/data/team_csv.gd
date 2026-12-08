@@ -14,7 +14,21 @@ class_name TeamCsv
 ## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
 ## C26Squads.with_edits); a career already started keeps its own (with the transfers made).
 
-const PATH := "user://packs/export/teams.csv"
+const PATH := "user://packs/export/teams.csv"   # before 7 Dec (still read if teams.csv isn't in folder())
+
+
+## Where the CSVs go (andre, 7 Dec: on the Deck the export couldn't be found, in a hidden
+## folder): a "Goals" folder in the player's Documents (Documents/Goals on Windows, ~/Documents/Goals
+## on Linux and the Deck); the game's own folder if there is no Documents.
+static func folder() -> String:
+	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	if docs == "":
+		docs = OS.get_environment("HOME").path_join("Documents") if OS.get_environment("HOME") != "" else ""
+	return docs.path_join("Goals") if docs != "" else ProjectSettings.globalize_path(PATH.get_base_dir())
+
+
+static func default_path() -> String:
+	return folder().path_join("teams.csv")
 const HEADER := ["list", "file", "team", "name", "manager", "tactic", "kit1_main", "kit1_second", "kit1_style",
 	"kit2_main", "kit2_second", "kit2_style", "player", "player_name", "position", "shirt", "role",
 	"pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping",
@@ -26,7 +40,9 @@ const EYE_WORDS := ["dark", "brown", "blue", "green"]
 
 ## Writes every team of `files` ([[file, title]], Teams.match_files()) with edits applied.
 ## {ok, path, teams, players, error}.
-static func export_all(files: Array, path := PATH) -> Dictionary:
+static func export_all(files: Array, path := "") -> Dictionary:
+	if path == "":
+		path = default_path()
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -76,14 +92,16 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 	row.append(("yes" if p.look.tail else "no") if p.look.has("tail") else "")
 	row.append(str(PlayerRating.of(p)))
 	row.append(str(PlayerRating.value_of(p)))
-	row.append(str(C26Market.wage(PlayerRating.value_of(p))))
+	row.append(str(PlayerRating.wage_of(p)))
 	return row
 
 
 ## Reads a CSV written by export_all (columns found by their header names, so a spreadsheet may
 ## reorder them or leave some out) and saves the differences as edits.
 ## {ok, teams (changed), rows, errors: ["line 12: ..."]}.
-static func import_file(path := PATH) -> Dictionary:
+static func import_file(path := "") -> Dictionary:
+	if path == "":
+		path = default_path() if FileAccess.file_exists(default_path()) or not FileAccess.file_exists(PATH) else PATH
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {"ok": false, "teams": 0, "rows": 0, "errors": ["can't read %s" % ProjectSettings.globalize_path(path)]}

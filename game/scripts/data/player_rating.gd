@@ -74,6 +74,16 @@ static func of_dict(p: Dictionary) -> int:
 ## The player's value (C26Market.value: the reference's, else from the price index, else from
 ## the skills).
 static func value_of(p: TeamFile.Player) -> int:
+	return C26Market.value(as_dict(p))
+
+
+## The player's weekly wage (C26Market.wage: from the overall rating and age).
+static func wage_of(p: TeamFile.Player) -> int:
+	return C26Market.wage(as_dict(p))
+
+
+## The fields C26Market's value and wage read, from a team file's player.
+static func as_dict(p: TeamFile.Player) -> Dictionary:
 	var d := {"name": p.name, "skills": p.skills, "position": p.position}
 	if p.overall > 0:
 		d.overall = p.overall
@@ -83,7 +93,7 @@ static func value_of(p: TeamFile.Player) -> int:
 		d.price = p.price
 	if p.value_set > 0:
 		d.value_set = p.value_set
-	return C26Market.value(d)
+	return d
 
 
 ## Where a player's value comes from, in words (C26Market.value_why).

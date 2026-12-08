@@ -443,53 +443,83 @@ static func cols4(colour: Color) -> PackedColorArray:
 	return PackedColorArray([colour, colour, colour, colour])
 
 
-## A panel of netting's faint fill: one quad per cell of its grid (it follows the cloth).
-func _fill(ci: CanvasItem, at: Callable, cols: int, rows: int, colour: Color) -> void:
-	for r in rows - 1:
-		for c in cols - 1:
-			ci.draw_primitive(PackedVector2Array([at.call(c, r), at.call(c + 1, r), at.call(c + 1, r + 1), at.call(c, r + 1)]), cols4(colour), PackedVector2Array())
+## A panel's points, row by row (cols x rows), each worked out once a frame. (8 Dec, andre: "the
+## match must run very smoothly": the nets were 7.9 ms of each frame's 9 ms of drawing, each
+## point worked out up to six times through lambdas, and each cell of fill its own draw call.)
+func _back_grid(g: Dictionary) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.resize(NU * NH)
+	for r in NH:
+		for c in NU:
+			pts[r * NU + c] = _back_point(g, c, r)
+	return pts
+
+
+func _roof_grid(g: Dictionary) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.resize(NU * NR)
+	for r in NR:
+		for c in NU:
+			pts[r * NU + c] = _roof_point(g, c, r)
+	return pts
+
+
+func _side_grid(g: Dictionary, side: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.resize(ND * NH)
+	for r in NH:
+		for c in ND:
+			pts[r * ND + c] = _side_point(g, side, c, r)
+	return pts
+
+
+var _tri_cache := {}
+
+## A panel of netting's faint fill: two triangles a cell (it follows the cloth), in one call.
+func _fill(ci: CanvasItem, pts: PackedVector2Array, cols: int, rows: int, colour: Color) -> void:
+	var key := "%d_%d_%s" % [cols, rows, colour]
+	if not _tri_cache.has(key):
+		var idx := PackedInt32Array()
+		for r in rows - 1:
+			for c in cols - 1:
+				var i := r * cols + c
+				idx.append_array([i, i + 1, i + cols + 1, i, i + cols + 1, i + cols])
+		var colours := PackedColorArray()
+		colours.resize(cols * rows)
+		colours.fill(colour)
+		_tri_cache[key] = [idx, colours]
+	var cached: Array = _tri_cache[key]
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), cached[0], pts, cached[1])
+
+
+## The netting's lines: each row (from first_row) and each column (from first_col) of a panel.
+func _lines(ci: CanvasItem, pts: PackedVector2Array, cols: int, rows: int, first_row: int, first_col: int, rope_row: bool) -> void:
+	for r in range(first_row, rows):
+		ci.draw_polyline(pts.slice(r * cols, r * cols + cols), ROPE if rope_row and r == 0 else NET, 0.6 if rope_row and r == 0 else 0.35, true)
+	var line := PackedVector2Array()
+	line.resize(rows)
+	for c in range(first_col, cols):
+		for r in rows:
+			line[r] = pts[r * cols + c]
+		ci.draw_polyline(line, NET, 0.35, true)
 
 
 func _draw_back(ci: CanvasItem, g: Dictionary) -> void:
-	_fill(ci, func(c, r): return _back_point(g, c, r), NU, NH, NET_FILL_BACK)
-	for r in NH:
-		var pts := PackedVector2Array()
-		for c in NU:
-			pts.append(_back_point(g, c, r))
-		ci.draw_polyline(pts, ROPE if r == 0 else NET, 0.6 if r == 0 else 0.35, true)
-	for c in NU:
-		var pts := PackedVector2Array()
-		for r in NH:
-			pts.append(_back_point(g, c, r))
-		ci.draw_polyline(pts, NET, 0.35, true)
+	var pts := _back_grid(g)
+	_fill(ci, pts, NU, NH, NET_FILL_BACK)
+	_lines(ci, pts, NU, NH, 0, 0, true)
 
 
 func _draw_roof(ci: CanvasItem, g: Dictionary) -> void:
-	_fill(ci, func(c, r): return _roof_point(g, c, r), NU, NR, NET_FILL_ROOF)
-	for r in range(1, NR):
-		var pts := PackedVector2Array()
-		for c in NU:
-			pts.append(_roof_point(g, c, r))
-		ci.draw_polyline(pts, NET, 0.35, true)
-	for c in NU:
-		var pts := PackedVector2Array()
-		for r in NR:
-			pts.append(_roof_point(g, c, r))
-		ci.draw_polyline(pts, NET, 0.35, true)
+	var pts := _roof_grid(g)
+	_fill(ci, pts, NU, NR, NET_FILL_ROOF)
+	_lines(ci, pts, NU, NR, 1, 0, false)
 
 
 func _draw_side(ci: CanvasItem, g: Dictionary, side: int) -> void:
-	_fill(ci, func(c, r): return _side_point(g, side, c, r), ND, NH, NET_FILL_SIDE)
-	for r in NH:
-		var pts := PackedVector2Array()
-		for c in ND:
-			pts.append(_side_point(g, side, c, r))
-		ci.draw_polyline(pts, ROPE if r == 0 else NET, 0.6 if r == 0 else 0.35, true)
-	for c in range(1, ND):
-		var pts := PackedVector2Array()
-		for r in NH:
-			pts.append(_side_point(g, side, c, r))
-		ci.draw_polyline(pts, NET, 0.35, true)
+	var pts := _side_grid(g, side)
+	_fill(ci, pts, ND, NH, NET_FILL_SIDE)
+	_lines(ci, pts, ND, NH, 0, 1, true)
 
 
 ## A post or the crossbar: white, shaded on the side away from the light (bottom right).

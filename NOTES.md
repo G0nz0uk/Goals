@@ -3216,6 +3216,49 @@ andre's answers and notes after the computer v computer report:
 Next:
 - andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
+- **After 1.2.3 (7 Dec, late; not committed):** andre on the Deck: the player file imported
+  but "a weird menu came up" (the system's own file dialog in Game Mode, through the portal);
+  he quit, went back in and the players were there. Exports "don't work": they went to a hidden
+  folder (user://packs/export) and Open the folder can't open anything in Game Mode. Now:
+  - CSVs go to Documents/Goals (TeamCsv.folder(): ~/Documents/Goals on the Deck); Import
+    teams reads teams.csv there (or the old place if it's only there); the team editor's
+    Export CSV writes there too.
+  - On the Deck the game's own file dialog (use_native_dialog off: main, import screen,
+    options).
+  - Extras has two pages: Import data (pack, squads, player file) and Export and import teams
+    (export, import, open the folder; on the Deck it shows the folder's path instead).
+  - README updated. Untested on the Deck.
+- **To do (andre, 7 Dec):** all four done on 8 December (see that section).
+  1. League and cup set-up: choose teams from any league or country (and random from all of
+     them), keeping today's way of choosing from one league.
+  2. The cup menu has an odd "add this league" option: look at it (wording or a leftover).
+  3. Wages: Bruno Fernandes (88, one of the best) earns less than lower-rated team-mates.
+     Cause: C26Market.wage() is worked out from the value, and the value has the age factor
+     (0.6 at 31, 0.5 at 32), so older stars earn less. Fix: wages from the rating (and a much
+     smaller age effect), not from the value.
+     andre's guide: Bruno is United's best paid in the real world; Mainoo, Sesko, Mbeumo and
+     Tielemans would never be on 300K+; 250K or more only for the world's best (Mbappe about
+     500K, Haaland 450K, Bellingham 400K). Now (no player file): Bruno 88 at 32 GBP 148K,
+     Cunha/Mbeumo/Sesko 319K, Mainoo 316K, Maguire 87K. Proposed (unverified v2 figures):
+     these points, in between in proportion (andre: 85 about 180K): 91 530K, 90 450K, 85 180K,
+     80 90K, 75 40K, 70 18K, 65 8K, 60 3.5K (so 89 about 375K, 88 310K, 84 155K, 82 120K); age (andre: "younger should not mean higher
+     wages; 34 or older lower"): the same wage for any age up to 33, then 34 x0.8, 35 x0.65,
+     36 and over x0.5 (v2 figures, unverified). Tonali (85, 26, Spurs) now 340K, would be 180K; and, as an addition (andre: "if a player is valued
+     at over 100 million then they will be over 250k"), a value over GBP 100m means at least
+     250K. With it, values come down so only the world's best (about 87+, or an outstanding
+     young player) pass 100m: now Tonali 85 114m, Cunha/Mbeumo 84 107m, Sesko 82 107m, Mainoo 81
+     106m (real fees: Sesko about 74m, Mbeumo 71m, Cunha 62.5m); the young players' boost
+     (x1.35 at 21 and under) smaller. Aim: Sesko or Mainoo about 60-75m; above 91 the
+     wage stops at 550K (Kane 92, 33: 550K; real about 400K: andre may want 500K). andre
+     agreed the planned wages (7 Dec: "much better"): Bruno 310K, Tonali 180K, Kane 550K; perhaps less in lower divisions (clubs' income).
+  4. The lob (andre: "the button needs improving, I can't get it to lob high"). Now: the chip
+     button (B / L, match_view CHIP_WAIT) only plays the original's chip gesture (stick one
+     way, then the opposite way, without fire, within 20 px of a low ball), and the original
+     chip is one fixed kick (OriginalShooting.chip: ground speed 400, upward 120000): always
+     the same height and length, and it often doesn't come at all while dribbling. Ideas, for
+     andre to agree (a gameplay change: option toggle): hold the button longer for a higher,
+     longer lob (two or three heights); the press kept until the ball is in reach rather than
+     25 updates; a lob over the keeper when he's off his line.
 - **1.2.2 and 1.2.3 committed (7 Dec, late).** 1.2.2: the list below (report, attendance,
   crowd, tired marks, player file columns). 1.2.3: ratings without a player file
   (ClubStrength._cap): each player eased (ease_down, from SOFT under the ceiling) under the
@@ -3340,6 +3383,67 @@ Next:
   squads, so a re-import of the world file.
 - Player 2: the away keeper's throws and kicks, set pieces, and slides.
 - LAN friendly after two players (plan below).
+
+## 8 December: smoothness, shots that connect, the lob, wages, picking teams
+
+Committed as **1.2.4** with the "After 1.2.3" Deck changes above (release notes
+docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
+
+- **Smoothness** (andre: "check the game and match run very smoothly and no slowdowns"). New
+  `--perf=SECONDS` on the match scene (with --cvc the computer plays both sides) prints frame
+  times, the simulation update, _draw by section and the renderer's CPU and GPU time, then quits.
+  Measured on the PC (windowed, 60 Hz, computer v computer, 60 s):
+  - Before: _draw 9.2 ms a frame, 7.9 ms of it the two goals' nets (about 650 small draw calls
+    a goal, every net point worked out up to six times, both goals drawn even off screen);
+    render CPU 2.4 ms; a 60-80 ms hitch whenever a player first came into view (his skin and
+    hair sheet made then, Looks.recolour over every pixel).
+  - Now: _draw 1.4 ms (nets 0.2 ms), render CPU 0.6 ms, simulation 0.7 ms an update; no late
+    frames in 60 s, slowest frame 18.9 ms (at 60 Hz, 16.7). Zoomed out (both goals in view) the
+    same. One 37 ms frame remains at the walk-out's first frame (kit numbers' first set-up),
+    before play.
+  - How: v2_goal.gd works each panel's points out once and draws its fill in one call
+    (RenderingServer.canvas_item_add_triangle_array); goals out of view aren't drawn; looks
+    (Looks.plan/planned) find each sheet's skin, hair and eye pixels once, and each player's
+    look is made one a frame as soon as it's known. The nets look the same (screenshots
+    compared). The Deck's CPU is slower, but these costs are now a small part of a frame there
+    too. andre to try on the Deck.
+- **Shots that connect** (andre: "the ball connects to the player ok for shooting"): a fire tap
+  only kicked if the ball was within 20 px at the moment it was let go; dribbling at speed the
+  ball is 20-25 px ahead about a third of the time (measured), so about a third of shot taps
+  did nothing. Now a tap let go with the ball within 45 px waits up to 12 updates (a quarter of
+  a second) and kicks as soon as the ball is in reach (GoalSimulation.v2_tap_wait). v2,
+  option "A fire tap just before the ball reaches the player still shoots" (on).
+- **The lob** (item 4): the cause of "can't get it to lob high": the original's aftertouch dips
+  a chip while the stick is held towards where it's going (LIFT -5500), which is how anyone
+  aims a lob, so it barely left the ground. Now (option "Chip button": Hold for height, v2,
+  default; Original chip): B or L, tap = the original chip (about 27 px high, 325 px long),
+  hold 0.2 s = high lob (about 58 px, 420 px), 0.5 s = highest (about 74 px, 500 px). The higher
+  two ignore the dip from the stick (bend and pull-back lift still work). The request waits up
+  to 1.5 s for the ball to be in reach. Three small bars over the player fill as it's held.
+  Over LAN the lob goes with the inputs. Heights and lengths are v2's (unverified). Test: run_tests
+  "lob: the highest rose to 74 px".
+- **Wages** (item 3, as agreed): C26Market.wage(player) from the overall rating (the agreed
+  points), age 34 x0.8, 35 x0.65, 36+ x0.5, at least £250K for a player valued over £100M.
+  Values lowered (andre's aim: only the world's best over £100M): £55M at 80, 8.5% a point to 87
+  (£100M), then 10%; young players' boost 1.15 (21 and under) and 1.05 (22-24). Without the
+  player file: Bruno 88 £312K (value £45M), Tonali 85 £180K (£84M), Kane 92 £550K, Sesko 82
+  £119K (£68.5M), Mainoo 81 £103K (£68.9M), Cunha/Mbeumo 84 £157K (£77M), Bellingham 90 £450K
+  (£138M), Haaland 92 £550K (£189M). Not done: less in lower divisions; keepers earn as
+  outfield players of the same rating (andre to say).
+- **Picking teams** (items 1 and 2): the picker already kept teams chosen when changing
+  country or division (now said on screen). New RANDOM, ANY: from every country's teams;
+  RANDOM HERE is the old RANDOM. The Cup's "ADD THIS LEAGUE" is now FILL FROM HERE (the
+  division's strongest teams, up to the places left); in the League ADD THIS DIVISION; while
+  searching ADD THESE TEAMS. Original style: Shift+R picks from all lists. Buttons fit small
+  windows. Menu tests: both checked.
+- Tests: run_tests all pass (1013 checks, menus 172), v1 equivalence PASS.
+
+Next:
+- andre: play a match on the PC and the Deck (smoothness, shots, the lob button and its bar);
+  check wages and values in Edit Teams and the career; try RANDOM, ANY in a cup.
+- andre: push, tag and release 1.2.4 (docs/GITHUB.md), copy the Linux build to the Deck.
+- andre to decide: keeper tips over the bar and onto the post or bar, and keeper tips on by
+  default; wages lower in lower divisions; keepers' wages.
 
 ## Next (for 8 December)
 

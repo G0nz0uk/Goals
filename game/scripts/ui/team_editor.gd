@@ -309,7 +309,7 @@ func _fill_grid() -> void:
 ## hand has a * after it.
 func _figures(it: TreeItem, p: TeamFile.Player) -> void:
 	var texts := [str(PlayerRating.of(p)), C26Market.money(PlayerRating.value_of(p)) + ("*" if p.value_set > 0 else ""),
-		C26Market.wage_text(PlayerRating.value_of(p), true).trim_suffix("/WK")]
+		C26Market.wage_text(PlayerRating.as_dict(p), true).trim_suffix("/WK")]
 	for k in 3:
 		var c := _tc(FIGURES + k)
 		if c >= 0:
@@ -439,6 +439,6 @@ func _export_csv() -> void:
 	for entry in Teams.match_files():
 		if String(entry[0]) == file_name:
 			list = String(entry[1])
-	var path := Teams.DIR.path_join("export").path_join("%s.csv" % _team.name.to_lower().replace(" ", "_").replace("/", "_").replace(".", ""))
+	var path := TeamCsv.folder().path_join("%s.csv" % _team.name.to_lower().replace(" ", "_").replace("/", "_").replace(".", ""))
 	var r := TeamCsv.export_team(list, file_name, original_name, _team, path)
-	_status.text = ("Exported %s (CSV, for a spreadsheet; to edit teams in a spreadsheet and read them back, use Import data's teams CSV). " % r.path) if r.ok else String(r.error) + ". "
+	_status.text = ("Exported %s (CSV, for a spreadsheet; to edit teams and read them back, use Extras > Export and import teams). " % r.path) if r.ok else String(r.error) + ". "

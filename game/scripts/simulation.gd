@@ -47,6 +47,23 @@ var v2_dribble_direction := -1
 ## when the ball first comes within 20 px ($1ad32), so fire held before the ball arrives always
 ## counts as a long hold. Off: v1's lab rule (a fresh press in possession shoots at once).
 var v2_release_fire := false
+var v2_tap_buffer_on := false # v2: set by scripts/match/match_view.gd only (see v2_tap_kick)
+const V2_TAP_BUFFER := 12
+const V2_TAP_REACH := 45
+var v2_tap_wait := 0
+## v2 lob button (andre, 8 Dec: "I can't get it to lob high"; option match/lob "hold"): the match
+## view sets v2_lob_input for one update when the button is let go (1 the original chip, 2 high,
+## 3 highest, from how long it was held). The request waits up to V2_LOB_WAIT updates for the ball
+## to be in reach (within 20 px, low, no touch cooldown), as the original's chip gesture asks,
+## then the player lobs it the way the stick points (else the way he faces). Level 1 is the
+## original chip ($14a52); 2 and 3 are v2's (unverified): about 58 and 70 px high, 420 and 500 px
+## long on a still day, where the original's rises about 27 px over 325 px.
+const V2_LOBS := [[400, 120000], [380, 180000], [420, 200000]]
+const V2_LOB_WAIT := 75
+var v2_lob_input := 0
+var v2_lob := 0
+var v2_lob_wait := 0
+var v2_lob_flight := false # the last kick was a v2 lob (level 2 or 3): no dip from the stick
 var v2_fire_hold := 20000
 var v2_ball_near := false
 var v2_slide = preload("res://scripts/match/v2_slide.gd").new() # v2: slide tackles (off unless the match view enables it)
@@ -288,9 +305,34 @@ func tick(direction: Vector2, fire: bool) -> void:
 	# v2: a tap released with the ball within 20 px, not trapped, kicks it ($1ad44 -> $1afd0;
 	# the original sets up a kick action there, v2 kicks at once).
 	var v2_tap_kick := v2_release_fire and not interrupted and not raised_wait and ball_available and not fire and was_fire and not trapped and v2_fire_hold < 10 and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10
+	# v2 tap buffer (andre, 8 Dec: the ball must connect for shots; option match/tap_buffer): a tap
+	# let go while the ball is a little out of reach (within V2_TAP_REACH px, as it is about a third
+	# of the time while dribbling) is kept for V2_TAP_BUFFER updates and kicks as soon as the ball
+	# is in reach. Unverified: the original sets up a kick action on the tap; how long it waits
+	# for the ball isn't traced.
+	if v2_tap_buffer_on and v2_release_fire:
+		if fire:
+			v2_tap_wait = 0
+		elif was_fire and not v2_tap_kick and not trapped and v2_fire_hold < 10 and not interrupted and not raised_wait and ball_available and distance_squared <= V2_TAP_REACH * V2_TAP_REACH and (has_ball or distance_squared <= 900):
+			v2_tap_wait = V2_TAP_BUFFER
+		elif v2_tap_wait > 0:
+			v2_tap_wait -= 1
+			if not interrupted and not raised_wait and ball_available and not trapped and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10:
+				v2_tap_kick = true
+		if v2_tap_kick:
+			v2_tap_wait = 0
 	# Possession survives the gap between running touches. A fresh fire press
 	# must shoot during that gap, rather than require another foot contact.
 	var shoot_on_press := not v2_release_fire and not interrupted and not raised_wait and fire and not was_fire and has_ball and contact_cooldown == 0
+	if v2_lob_input > 0:
+		v2_lob = clampi(v2_lob_input, 1, V2_LOBS.size())
+		v2_lob_wait = V2_LOB_WAIT
+		v2_lob_input = 0
+	elif v2_lob > 0:
+		v2_lob_wait -= 1
+		if v2_lob_wait <= 0:
+			v2_lob = 0
+	var v2_lob_now := v2_lob > 0 and not interrupted and not raised_wait and ball_available and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10
 	var chip_direction := previous_input_direction if not raised_wait and ball_available and not fire and not was_fire and contact_cooldown == 0 and input_direction >= 0 and previous_input_direction >= 0 and ((input_direction-previous_input_direction)&7) == 4 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10 else -1
 	# Controlled-player proximity $1acea uses $79; ordinary low-ball acquisition
 	# $1a3b8 uses $51. The complete team/action state machine is still pending.
@@ -331,6 +373,11 @@ func tick(direction: Vector2, fire: bool) -> void:
 		kick_ball(movement.direction,false)
 	elif chip_direction >= 0:
 		kick_ball(chip_direction,true)
+	elif v2_lob_now:
+		var lob_direction := movement.direction if input_direction < 0 else input_direction
+		var level := v2_lob
+		v2_lob = 0
+		kick_ball(lob_direction, true, level)
 	elif v2_tap_kick:
 		last_touch_side = 1
 		v2_tap_shot()
@@ -354,7 +401,13 @@ func tick(direction: Vector2, fire: bool) -> void:
 			BallControl.close_control(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
 		else:
 			BallControl.running_touch(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
-	aftertouch.tick(ball_motion,automatic_aftertouch_direction if automatic_aftertouch else input_direction)
+	var touch_direction := automatic_aftertouch_direction if automatic_aftertouch else input_direction
+	if v2_lob_flight and touch_direction >= 0:
+		# v2 lobs: the stick held towards the target doesn't dip the ball (the original's LIFT for
+		# the kick's own direction and either side of it); it still bends and, pulled back, lifts.
+		var relative := (touch_direction - aftertouch.shot_direction) & 7
+		touch_direction = -1 if relative == 0 else ((aftertouch.shot_direction + 2) & 7 if relative == 1 else ((aftertouch.shot_direction + 6) & 7 if relative == 7 else touch_direction))
+	aftertouch.tick(ball_motion, touch_direction)
 	var v2_previous_position := ball_motion.position_fixed
 	var v2_previous_velocity := ball_motion.velocity_fixed
 	ball_motion.tick()
@@ -609,12 +662,18 @@ func cancel_held_input() -> void:
 	trapped = false
 	previous_input_direction = -1
 
-func kick_ball(direction: int, chip: bool) -> void:
+func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 	automatic_aftertouch = false
 	has_ball = false
 	last_touch_side = 1
 	last_kick_frame = frame
-	if chip:
+	v2_lob_flight = chip and lob > 1
+	if chip and lob > 1:
+		var l: Array = V2_LOBS[clampi(lob, 1, V2_LOBS.size()) - 1]
+		ball_motion.velocity_fixed = Locomotion.VECTORS[direction & 7] * int(l[0])
+		ball_motion.vertical_velocity_fixed = int(l[1])
+		pass_kind = "chip"
+	elif chip:
 		Shooting.chip(ball_motion,direction)
 		pass_kind = "chip"
 	else:

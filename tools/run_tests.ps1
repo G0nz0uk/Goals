@@ -32,6 +32,10 @@ $full = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dum
 if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! - PLAYER 1 after \d+ clock updates, half 1, score 1-0' -or $full -notmatch 'HALF TIME after 3001 clock updates, half 1' -or $full -notmatch 'FULL TIME after 3001 clock updates, half 2') {
     Write-Output "FAIL full match:`n$full"; $code = 1
 } else { Write-Output 'full match: goal; half and full time after 3001 updates (original strict deadline)' }
+# Lob button (andre, 8 Dec): the highest lob, asked with the stick held forward, still rises high.
+$lob = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=300 --test-lob=200 --log-lob 2>&1 | Out-String
+$lobTop = [regex]::Match($lob, 'LOB top (\d+) px')
+if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[1].Value -lt 60) { Write-Output "FAIL lob:`n$lob"; $code = 1 } else { Write-Output "lob: the highest rose to $($lobTop.Groups[1].Value) px" }
 # Sound (owner, 5 Dec: "full testing of ... sound"): in that match every kind of sound was started:
 # the original's effects (kick, whistle, ball bounce, the goal roar) from master.dex's records and
 # the disks' samples, and v2's crowd (the bed, applause).

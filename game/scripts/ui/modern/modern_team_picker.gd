@@ -158,9 +158,18 @@ func _layout() -> void:
 	out.append([_buttons[0][0], Rect2(m, y, bw, bh), _buttons[0][1], _buttons[0][2]])
 	if want > 0:
 		var mid := size.x / 2.0
-		out.append(["whole", Rect2(mid - 1.5 * bw - 12 * _u, y, bw, bh), "ADD THIS LEAGUE", false])
-		out.append(["random", Rect2(mid - 0.5 * bw, y, bw, bh), "RANDOM", false])
-		out.append(["clear", Rect2(mid + 0.5 * bw + 12 * _u, y, bw, bh), "CLEAR", false])
+		var gap := 12 * _u
+		# v2 (andre, 8 Dec: the Cup's "ADD THIS LEAGUE" was odd, and teams from any league or
+		# country, random from all of them): in the League it adds the division shown; in the
+		# Cup it fills the places left with the division's strongest teams. RANDOM picks from
+		# the division shown (then its country), RANDOM, ANY from every country's teams.
+		var whole := "ADD THESE TEAMS" if _query != "" else ("ADD THIS DIVISION" if grow_to > 0 else "FILL FROM HERE")
+		# Four between BACK and DONE, narrower in a small window.
+		var mw := minf(bw, (size.x - 2 * m - 2 * bw - 5 * gap) / 4.0)
+		out.append(["whole", Rect2(mid - 2 * mw - 1.5 * gap, y, mw, bh), whole, false])
+		out.append(["random", Rect2(mid - mw - 0.5 * gap, y, mw, bh), "RANDOM HERE", false])
+		out.append(["random_any", Rect2(mid + 0.5 * gap, y, mw, bh), "RANDOM, ANY", false])
+		out.append(["clear", Rect2(mid + mw + 1.5 * gap, y, mw, bh), "CLEAR", false])
 		out.append(["done", Rect2(size.x - m - bw, y, bw, bh), "DONE", _marks.size() == want])
 	_buttons = out
 
@@ -262,7 +271,7 @@ func _draw() -> void:
 			if _marks[s] == "J":
 				yours.append(_names.get(s, s.get_slice(":", 1)))
 		info = "%d of %d chosen.  %s" % [_marks.size(), want, ("Yours: " + ", ".join(yours)) if not yours.is_empty() else
-			"Choose a team once for the computer (CPU), twice for yours (YOU)."]
+			"Choose a team once for the computer (CPU), twice for yours (YOU). Teams stay chosen when you change country or division."]
 		ModernStyle.text(self, Rect2(m, size.y - 120 * _u, size.x - 2 * m, 28 * _u), info, 16 * _u, ModernStyle.DIM, 1)
 	else:
 		info = "Choose a team: click it, or the arrows and fire.  Escape goes back."
@@ -390,6 +399,8 @@ func _button(id: String) -> void:
 		add_division()
 	elif id == "random":
 		add_random()
+	elif id == "random_any":
+		add_random(true)
 	elif id == "clear":
 		_marks.clear()
 		if _want_start > 0:
@@ -401,12 +412,22 @@ func _button(id: String) -> void:
 
 ## RANDOM (owner, 5 Dec: "the computer to randomly pick the teams ... in your chosen country /
 ## league"): fills the places left with teams picked at random from the division shown (or the
-## search's teams), then, if it hasn't enough, from the rest of its country.
-func add_random() -> void:
+## search's teams), then, if it hasn't enough, from the rest of its country. any (andre, 8 Dec):
+## from every team of every country.
+func add_random(any := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var pools := [_teams.map(func(e): return e.spec)]
-	if _query == "" and not _countries.is_empty():
+	var pools := [] if any else [_teams.map(func(e): return e.spec)]
+	if any:
+		var all := []
+		for c in _countries:
+			for d in c.divisions:
+				for f in d.files:
+					for t in Teams.original(f):
+						all.append("%s:%s" % [f, t.name])
+						_names["%s:%s" % [f, t.name]] = t.name
+		pools.append(all)
+	elif _query == "" and not _countries.is_empty():
 		var rest := []
 		for d in _countries[_ci].divisions:
 			for f in d.files:

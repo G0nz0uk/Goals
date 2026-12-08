@@ -101,7 +101,7 @@ static func poll() -> void:
 static func _receive(m: Variant) -> void:
 	if m is Array and m.size() >= 2:
 		match String(m[0]):
-			"i": inputs[int(m[1])] = [int(m[2]), bool(m[3]), bool(m[4])]
+			"i": inputs[int(m[1])] = [int(m[2]), bool(m[3]), bool(m[4]), int(m[5]) if m.size() > 5 else 0]
 			"h": checks[int(m[1])] = int(m[2])
 		return
 	if not m is Dictionary:

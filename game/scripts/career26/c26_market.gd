@@ -64,6 +64,9 @@ static func value(p: Dictionary) -> int:
 ## 0.38. Only players whose birthdate the file gave (TeamFile.Player.born), on the rating's value.
 const SEASON_YEAR := 2026
 const AGE_FACTORS := {29: 0.85, 30: 0.72, 31: 0.6, 32: 0.5}
+## v2 (andre, 8 Dec): the young players' boost made smaller (was 1.35 and 1.15), so a good young
+## player (Sesko, 82 at 23; Mainoo, 81 at 21) is about £65-70M, not over £100M.
+const YOUNG_FACTORS := [1.15, 1.05]
 
 
 ## Where value() gets a player's value, in words, for the team editor (owner, 7 Dec: "I need see
@@ -94,9 +97,9 @@ static func value_why(p: Dictionary) -> String:
 
 static func age_factor(age: int) -> float:
 	if age <= 21:
-		return 1.35
+		return YOUNG_FACTORS[0]
 	if age <= 24:
-		return 1.15
+		return YOUNG_FACTORS[1]
 	if age <= 28:
 		return 1.0
 	return float(AGE_FACTORS.get(age, 0.38))
@@ -108,16 +111,17 @@ static func _rounded(v: float) -> int:
 	return int(round(v / step) * step)
 
 
-## v2's value for an overall rating (unverified, chosen to look like today's fees; owner, 7 Dec:
-## "too low compared realism ... about x2.2 times more", Tonali, overall 82, cost Spurs £92.5M,
-## and the dearest players are about £185M): £66M at 80, about 18% more or less a point up to 82
-## (£93M), then 7% a point above it (85 £114M, 88 £141M, 91 £174M), and 75 £28M, 70 £12M, 65
-## £5M, 60 £2.2M; keepers at RATING_KEEPER of that, at most £200M; rounded to £100K over £1M,
-## else £10K. (6 Dec: £30M at 80, 17% a point all the way.)
-const RATING_VALUE_AT_80 := 66000000.0
+## v2's value for an overall rating (unverified, chosen to look like today's fees). 8 Dec (andre:
+## only the world's best should pass £100M; Sesko and Mainoo about £60-75M, real fees Sesko
+## about £74M, Mbeumo £71M, Cunha £62.5M): £55M at 80, 17% a point below it (75 £23M, 70 £10M,
+## 65 £4.3M, 60 £1.8M), 8.5% a point from 80 to 87 (82 £65M, 85 £84M, 87 £100M), then 10% a point
+## (88 £111M, 90 £135M, 92 £165M); keepers at RATING_KEEPER of that, at most £200M; rounded to
+## £100K over £1M, else £10K. (7 Dec: £66M at 80, 85 £114M; 6 Dec: £30M at 80.)
+const RATING_VALUE_AT_80 := 55000000.0
 const RATING_STEP := 0.17
-const RATING_STEP_TOP := 0.07
-const RATING_TOP := 82
+const RATING_STEP_MID := 0.085
+const RATING_MID := 87
+const RATING_STEP_TOP := 0.10
 const RATING_KEEPER := 0.5
 ## v2 (owner, 7 Dec: "senesi is to high on value"): defenders go for less than midfielders and
 ## forwards of the same rating (unverified, as fees go). Keepers keep RATING_KEEPER.
@@ -125,32 +129,69 @@ const RATING_DEFENDER := 0.7
 
 
 static func value_of_rating(overall: int, position: int) -> int:
-	var rise := (mini(overall, RATING_TOP) - 80) * RATING_STEP + maxi(overall - RATING_TOP, 0) * RATING_STEP_TOP
+	var rise := mini(overall - 80, 0) * RATING_STEP + clampi(overall - 80, 0, RATING_MID - 80) * RATING_STEP_MID \
+		+ maxi(overall - RATING_MID, 0) * RATING_STEP_TOP
 	var v := RATING_VALUE_AT_80 * exp(rise) * (RATING_KEEPER if position == 0 else (RATING_DEFENDER if position == 1 else 1.0))
 	v = clampf(v, 10000.0, 200000000.0)
 	var step := 100000.0 if v >= 1000000.0 else 10000.0
 	return int(round(v / step) * step)
 
 
-## v2 (owner, 6 Dec: "in each players stats show their transfer value and wages"): a weekly wage
-## from the player's value, WAGE_AT_1M a week for a £1M player, rising as value ^ WAGE_POWER (a
-## £100M player about £300K a week, a £250K player about £1.5K), at least WAGE_MIN. Rounded to
-## £100 under £10K, £1K above. v2's figures, unverified: no wage is in the original or the squads.
-const WAGE_AT_1M := 5000.0
-const WAGE_POWER := 0.89
+## v2's weekly wage for a player (unverified figures; no wage is in the original or the squads).
+## 8 Dec (andre: Bruno Fernandes, 88 at 32, was paid less than lower-rated team-mates, because
+## the wage came from the value and the value falls with age): the wage comes from the overall
+## rating, through these points and in proportion between them (log scale): 60 £3.5K, 65 £8K,
+## 70 £18K, 75 £40K, 80 £90K, 85 £180K, 90 £450K, 91 £530K, at most WAGE_TOP (so 82 £120K,
+## 84 £155K, 88 £310K, 89 £375K). Age: the same up to 33, then 34 x0.8, 35 x0.65, 36 and over
+## x0.5 (andre: "younger should not mean higher wages; 34 or older lower"). A player valued
+## over £100M earns at least WAGE_STAR (andre). Rounded to £100 under £10K, £1K above; at least
+## WAGE_MIN. (6 Dec: £5K a week for a £1M player, rising as value ^ 0.89.)
+const WAGE_POINTS := [[60, 3500.0], [65, 8000.0], [70, 18000.0], [75, 40000.0], [80, 90000.0],
+	[85, 180000.0], [90, 450000.0], [91, 530000.0]]
+const WAGE_TOP := 550000.0
+const WAGE_OLD := {34: 0.8, 35: 0.65}
+const WAGE_OLDEST := 0.5
+const WAGE_STAR := 250000.0
+const WAGE_STAR_VALUE := 100000000
 const WAGE_MIN := 500
 
 
-static func wage(value: int) -> int:
-	var w := maxf(WAGE_AT_1M * pow(maxf(value, 1.0) / 1000000.0, WAGE_POWER), WAGE_MIN)
+## The wage for an overall rating at any age up to 33.
+static func wage_of_rating(overall: int) -> float:
+	var pts: Array = WAGE_POINTS
+	if overall > int(pts[-1][0]):
+		return WAGE_TOP
+	if overall == int(pts[-1][0]):
+		return float(pts[-1][1])
+	var i := 0
+	while i < pts.size() - 2 and overall > int(pts[i + 1][0]):
+		i += 1
+	var a: Array = pts[i]
+	var b: Array = pts[i + 1]
+	var t := float(overall - int(a[0])) / float(int(b[0]) - int(a[0]))
+	return float(a[1]) * pow(float(b[1]) / float(a[1]), t)
+
+
+## A player's weekly wage (a player Dictionary, as value() takes).
+static func wage(p: Dictionary) -> int:
+	var w := wage_of_rating(PlayerRating.of_dict(p))
+	if int(p.get("born", 0)) > 0:
+		var age := SEASON_YEAR - int(p.born)
+		if age >= 36:
+			w *= WAGE_OLDEST
+		else:
+			w *= float(WAGE_OLD.get(age, 1.0))
+	if value(p) > WAGE_STAR_VALUE:
+		w = maxf(w, WAGE_STAR)
+	w = maxf(w, WAGE_MIN)
 	var step := 100.0 if w < 10000.0 else 1000.0
 	return int(round(w / step) * step)
 
 
 ## "£120K a week", "£1.5K a week", "£800 a week" (short: "£120K/WK").
-static func wage_text(value: int, short := false) -> String:
+static func wage_text(p: Dictionary, short := false) -> String:
 	var cur := currency()
-	var w := wage(value) * float(cur[1])
+	var w := wage(p) * float(cur[1])
 	var t := "%s%d" % [cur[0], int(w)]
 	if w >= 10000:
 		t = "%s%dK" % [cur[0], int(w / 1000)]

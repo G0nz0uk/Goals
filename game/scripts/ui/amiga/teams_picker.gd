@@ -11,7 +11,8 @@ extends AmigaScreen
 ## keyboard) adds every team in the list, strongest first; with grow_to > 0 (the League) the
 ## number of teams grows to fit it (up to grow_to).
 ## RANDOM (v2): clicking "TEAMS TO SELECT" (or R on the keyboard, the pad's Back) fills the places
-## left with teams at random from the list shown, then from the other lists.
+## left with teams at random from the list shown, then from the other lists; Shift+R from all the
+## lists at once.
 var grow_to := 0
 const BAR_NAME := Rect2(30, 49, 262, 11)
 
@@ -153,7 +154,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif want > 0 and ((event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK)
 			or (event is InputEventKey and event.pressed and event.keycode == KEY_R)):
-		add_random()
+		add_random(event is InputEventKey and event.shift_pressed)
 		accept_event()
 	elif event.is_action_pressed("ui_cancel"):
 		cancelled.emit()
@@ -226,13 +227,23 @@ func add_list() -> void:
 	queue_redraw()
 
 
-func add_random() -> void:
+func add_random(any := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var order := [file_index]
 	for k in FILES.size():
 		if k != file_index and (only_files.is_empty() or FILES[k][0] in only_files):
 			order.append(k)
+	if any:
+		# Shift+R (andre, 8 Dec): from every list's teams at once, not the list shown first.
+		var all := []
+		for k in order:
+			all += Teams.original(FILES[k][0]).map(func(t): return "%s:%s" % [FILES[k][0], t.name])
+		var pool := all.filter(func(sp): return not _marks.has(sp))
+		while _marks.size() < want and not pool.is_empty():
+			_marks[pool.pop_at(rng.randi_range(0, pool.size() - 1))] = "C"
+		queue_redraw()
+		return
 	for k in order:
 		var left := Teams.original(FILES[k][0]).map(func(t): return "%s:%s" % [FILES[k][0], t.name]).filter(func(sp): return not _marks.has(sp))
 		while _marks.size() < want and not left.is_empty():

@@ -258,6 +258,26 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.4 release
+
+Claude has committed 1.2.4 and made its builds (build/). In a terminal in
+`C:\ports\goal-v2-port`:
+
+```
+git push
+git tag -a v1.2.4 -m "Goals! 1.2.4"
+git push origin v1.2.4
+gh release create v1.2.4 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.4" --notes-file docs/release-notes-v1.2.4.md --prerelease
+```
+
+- `git push` sends the 1.2.4 commit to GitHub.
+- `git tag -a v1.2.4 -m ...` names that commit "v1.2.4" (an annotated tag, with a message), and
+  `git push origin v1.2.4` sends the name to GitHub (tags don't go with a plain `git push`).
+- `gh release create ...` makes the release page for the tag and uploads both builds, with the
+  notes from docs/release-notes-v1.2.4.md; `--prerelease` marks it as a test version.
+
+Then copy the Linux build to the Deck with `pscp` and `chmod +x`, as in the 1.2.2 steps below.
+
 ### Making the v1.2.3 release
 
 Claude has committed 1.2.2 and 1.2.3. If 1.2.2 isn't released yet, do its steps first (below),

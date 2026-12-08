@@ -327,7 +327,7 @@ func _draw_stats() -> void:
 	if p != null:
 		label(Rect2(34, 202, 68, 8), "OVERALL %d" % PlayerRating.of(p), GoalFont.Style.SMALL_ORANGE)
 		# Value and weekly wage (C26Market.wage) share the right box.
-		label(Rect2(233, 202, 68, 8), "%s %s" % [C26Market.money(PlayerRating.value_of(p)).to_upper(), C26Market.wage_text(PlayerRating.value_of(p), true)], GoalFont.Style.SMALL_ORANGE)
+		label(Rect2(233, 202, 68, 8), "%s %s" % [C26Market.money(PlayerRating.value_of(p)).to_upper(), C26Market.wage_text(PlayerRating.as_dict(p), true)], GoalFont.Style.SMALL_ORANGE)
 	var d := ST_DONE
 	fill_rect(Rect2(d.position + Vector2(-1, -1), d.size + Vector2(4, 4)), BLACK)
 	fill_rect(Rect2(d.position - Vector2(3, 3), Vector2(d.size.x + 3, 3)), STAT_LABEL_HI)

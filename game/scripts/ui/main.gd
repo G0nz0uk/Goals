@@ -245,7 +245,8 @@ func _title() -> Control:
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
 			{"id": "lan", "text": "LAN friendly", "detail": "Play someone on another computer on the same network"},
 			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
-			{"id": "import_data", "text": "Import data", "detail": "The 2026/27 pack, the squads, your player file, and the teams as a CSV"},
+			{"id": "import_data", "text": "Import data", "detail": "The 2026/27 pack, the squads and your player file"},
+			{"id": "sheet", "text": "Export and import teams", "detail": "Every club and player to a spreadsheet (CSV) to edit, and back again"},
 			{"id": "browser", "text": "Asset browser", "detail": "Look through the pictures, sounds and data on your Goal! disks"},
 			{"id": "lab", "text": "v1 research lab", "detail": "The first port's test bench"},
 			{"id": "files", "text": "Change game files", "detail": "Import your Goal! disks again"},
@@ -258,8 +259,10 @@ func _title() -> Control:
 					GameData.forget()
 					_show("import")
 				"quit": get_tree().quit()
-				"import_data":
+				"import_data", "sheet":
 					_data_return = "extras"
+					_data_page = id
+					_data_message = ""
 					_show("import_data")
 				"exit": _show("title")
 				_: _show(id)
@@ -290,7 +293,8 @@ func _title() -> Control:
 			["Replays", func(): _show("replays")],
 			["LAN friendly", func(): _show("lan")],
 			["Options", func(): _show("options")],
-			["Import data", func(): _data_return = "extras"; _show("import_data")],
+			["Import data", func(): _data_return = "extras"; _data_page = "import_data"; _show("import_data")],
+			["Export and import teams", func(): _data_return = "extras"; _data_page = "sheet"; _show("import_data")],
 			["Asset browser", func(): _show("browser")],
 			["v1 research lab", func(): get_tree().change_scene_to_file("res://v1/play.tscn")],
 			["Change game files", func(): GameData.forget(); _show("import")],
@@ -1468,6 +1472,9 @@ var _data_return := "title"
 ## squads (England and the rest of Europe, and the national teams), andre's player file, and every
 ## team and player as a CSV to edit in a spreadsheet and import again (TeamCsv). All kept on this
 ## computer (user://), never in the project.
+var _data_page := "import_data"   # "import_data" or "sheet" (Export and import teams)
+
+
 func _import_data() -> Control:
 	var pack_id := _c26_pack_id()
 	var pack := C26Pack.load_pack(pack_id) if pack_id != "" else {}
@@ -1481,29 +1488,34 @@ func _import_data() -> Control:
 			else "Not imported: the OpenSWOS World 2026-27 zip (the pack first)"},
 		{"id": "players", "text": "Player file", "detail": ("Imported: %d players. Choose a CSV to import it again" % players) if players > 0
 			else "Not imported: a CSV with a row a player (names, club, overall, attributes 0-99, birthdate)"},
-		{"id": "export", "text": "Export teams to CSV", "detail": "Every club, squad and player, with your edits, to teams.csv (Open the folder)"},
-		{"id": "import", "text": "Import the CSV", "detail": "Your changes to that file, as edits (the team editor's Revert undoes them)"},
-		{"id": "folder", "text": "Open the folder", "detail": "Where the CSV is kept"},
+		{"id": "export", "text": "Export teams to CSV", "detail": "Every club and player, skills, values and your edits, to " + TeamCsv.default_path()},
+		{"id": "import", "text": "Import teams from CSV", "detail": "Your changes to teams.csv in that folder, as edits (the team editor's Revert undoes them)"},
+		{"id": "folder", "text": "Open the folder", "detail": TeamCsv.folder()},
 		{"id": "exit", "text": "Back"},
 	]
+	# Two pages (andre, 7 Dec: "a new section for importing and exporting"): the files the game
+	# reads (pack, squads, player file), and the teams to and from a spreadsheet.
+	var sheet := _data_page == "sheet"
+	items = items.filter(func(it): return String(it.id) == "exit" or (String(it.id) in ["export", "import", "folder"]) == sheet)
 	var menu
 	if _modern():
 		var m := ModernMenu.new()
-		m.title = "Import data"
-		m.subtitle = _data_message if _data_message != "" else "Your own files, read on this computer and kept with your saves"
+		m.title = "Export and import teams" if sheet else "Import data"
+		m.subtitle = _data_message if _data_message != "" else ("Edit clubs and players in a spreadsheet: export, edit teams.csv, import" if sheet
+			else "Your own files, read on this computer and kept with your saves")
 		m.items = items
 		menu = m
 	else:
 		menu = _c26_list()
-		menu.title = "IMPORT DATA"
-		for it in items.slice(0, 3):
+		menu.title = "EXPORT AND IMPORT TEAMS" if sheet else "IMPORT DATA"
+		for it in items.filter(func(it): return String(it.id) != "exit"):
 			menu.rows.append({"text": String(it.text).to_upper(), "heading": true})
 			menu.rows.append({"text": String(it.detail).to_upper()})
 		if _data_message != "":
 			menu.rows.append({"text": "LAST", "heading": true})
 			for line in _data_message.split("\n"):
 				menu.rows.append({"text": line.to_upper()})
-		menu.buttons = [["pack", "PACK"], ["squads", "SQUADS"], ["players", "PLAYERS"], ["export", "EXPORT"], ["import", "IMPORT"], ["exit", "EXIT"]]
+		menu.buttons = [["export", "EXPORT"], ["import", "IMPORT"], ["exit", "EXIT"]] if sheet else [["pack", "PACK"], ["squads", "SQUADS"], ["players", "PLAYERS"], ["exit", "EXIT"]]
 	menu.chosen.connect(func(id: String):
 		match id:
 			"pack":
@@ -1543,8 +1555,11 @@ func _import_data() -> Control:
 					else "Import failed: " + "; ".join(r.errors)
 				_show("import_data")
 			"folder":
-				DirAccess.make_dir_recursive_absolute(TeamCsv.PATH.get_base_dir())
-				OS.shell_open(ProjectSettings.globalize_path(TeamCsv.PATH.get_base_dir()))
+				DirAccess.make_dir_recursive_absolute(TeamCsv.folder())
+				if Settings.is_steam_deck() or OS.shell_open(TeamCsv.folder()) != OK:
+					# Game Mode has no file manager to open: say where it is.
+					_data_message = "The folder: " + TeamCsv.folder()
+					_show("import_data")
 			_:
 				_data_message = ""
 				_show(_data_return)
@@ -1649,7 +1664,7 @@ func _c26_menu() -> Control:
 				"detail": ("%s, %s, day %d" % [saved.name_of(saved.club).capitalize(), saved.season.s.label, int(saved.season.s.day)]) if saved else "No career saved yet"},
 			{"id": "new", "text": "New career", "primary": saved == null and not pack.is_empty(), "enabled": not pack.is_empty() or not C26World.countries().is_empty(),
 				"detail": "Choose a country, a league and a club (replaces the saved career)" if not pack.is_empty() else "Import the 2026/27 pack first"},
-			{"id": "data", "text": "Import data", "detail": "The 2026/27 pack, the squads, your player file, and the teams as a CSV"},
+			{"id": "data", "text": "Import data", "detail": "The 2026/27 pack, the squads and your player file"},
 			{"id": "exit", "text": "Back"},
 		]
 		menu.queue_free()
@@ -1658,6 +1673,7 @@ func _c26_menu() -> Control:
 		match id:
 			"data":
 				_data_return = "c26_menu"
+				_data_page = "import_data"
 				_show("import_data")
 			"new":
 				if pack.is_empty() and C26World.countries().is_empty():
@@ -1679,7 +1695,7 @@ func _c26_pick_file(title: String, done: Callable, filter := "*.zip ; Zip files"
 	d.title = title
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	d.access = FileDialog.ACCESS_FILESYSTEM
-	d.use_native_dialog = true
+	d.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
 	d.filters = PackedStringArray([filter])
 	d.file_selected.connect(func(path: String):
 		d.queue_free()
@@ -2355,7 +2371,7 @@ func _c26_player(c: C26Career) -> Control:
 	list.title = String(p.name)
 	list.rows.append({"text": "%s  ·  %s" % [c.name_of(club), ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"][clampi(int(p.position), 0, 3)]], "heading": true})
 	list.rows.append({"text": "OVERALL %d  ·  VALUE %s  ·  WAGE %s  ·  %s" % [PlayerRating.of_dict(p), C26Market.money(C26Market.value(p)),
-		C26Market.wage_text(C26Market.value(p)).to_upper(), "FIRST ELEVEN, SHIRT %d" % int(p.shirt) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
+		C26Market.wage_text(p).to_upper(), "FIRST ELEVEN, SHIRT %d" % int(p.shirt) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
 	var goals := 0
 	for comp in c.season.s.get("scorers", {}):
 		goals += int(c.season.s.scorers[comp].get("%s|%s" % [club, p.name], 0))

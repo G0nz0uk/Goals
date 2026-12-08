@@ -68,7 +68,7 @@ func _make_dialog(mode: FileDialog.FileMode) -> FileDialog:
 	var d := FileDialog.new()
 	d.file_mode = mode
 	d.access = FileDialog.ACCESS_FILESYSTEM
-	d.use_native_dialog = true
+	d.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
 	add_child(d)
 	return d
 

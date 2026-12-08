@@ -93,7 +93,7 @@ func _ready() -> void:
 	csv_note.theme_type_variation = "Note"
 	csv_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	csv_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	csv_note.text = "Teams and players as a spreadsheet: EXPORT writes %s; edit it, then IMPORT applies the changes as edits (the editor's Revert undoes them)." % ProjectSettings.globalize_path(TeamCsv.PATH)
+	csv_note.text = "Teams and players as a spreadsheet: EXPORT writes %s; edit it, then IMPORT applies the changes as edits (the editor's Revert undoes them)." % TeamCsv.default_path()
 	for b in [["Export CSV", func():
 			var r := TeamCsv.export_all(Teams.match_files())
 			csv_note.text = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)],
@@ -102,7 +102,7 @@ func _ready() -> void:
 			csv_note.text = ("Imported %d rows: %d teams changed.%s" % [r.rows, r.teams, ("  Problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok 				else "Import failed: " + "; ".join(r.errors)
 			for col in _columns:
 				_fill(col, col.files.selected)],
-		["Open folder", func(): DirAccess.make_dir_recursive_absolute(TeamCsv.PATH.get_base_dir()); OS.shell_open(ProjectSettings.globalize_path(TeamCsv.PATH.get_base_dir()))]]:
+		["Open folder", func(): DirAccess.make_dir_recursive_absolute(TeamCsv.folder()); OS.shell_open(TeamCsv.folder())]]:
 		var btn := Button.new()
 		btn.text = b[0]
 		btn.custom_minimum_size = Vector2(180, 0)
