@@ -46,6 +46,20 @@ func _card(r: Rect2, side: int, u: float) -> void:
 		if i % 2 == 0:
 			ModernStyle.box(self, row, ModernStyle.ROW, 6 * u)
 		ModernStyle.text(self, Rect2(row.position.x + 8 * u, y, 36 * u, row.size.y), str(xi[i].shirt), 19 * u, ModernStyle.ACCENT, 2)
-		ModernStyle.text(self, Rect2(row.position.x + 58 * u, y, row.size.x - 160 * u, row.size.y), xi[i].name.to_upper(), 19 * u, ModernStyle.TEXT, 0)
+		# v2 (andre, 8 Dec): his head, then the name and, at 85 and over, his rating star.
+		var hh := minf(row.size.y * 0.9, 34 * u)
+		var hw := hh * 16.0 / 13.0
+		var head := PlayerFaces.head(xi[i], _shirts[side], t.name, side)
+		if head:
+			draw_texture_rect(head, Rect2(row.position.x + 52 * u, row.get_center().y - hh / 2.0, hw, hh), false)
+		var nx := row.position.x + 60 * u + hw
+		var room := row.end.x - 100 * u - nx - 24 * u
+		var name := xi[i].name.to_upper()
+		ModernStyle.text(self, Rect2(nx, y, room, row.size.y), name, 19 * u, ModernStyle.TEXT, 0)
+		var size := int(19 * u)
+		while ModernStyle.font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room and size > 8:
+			size -= 1
+		var w := minf(ModernStyle.font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, room)
+		PlayerFaces.star(self, Vector2(nx + w + 14 * u, row.get_center().y), 9 * u, PlayerRating.of(xi[i]), Time.get_ticks_msec() / 1000.0)
 		ModernStyle.text(self, Rect2(row.end.x - 92 * u, y, 40 * u, row.size.y), str(PlayerRating.of(xi[i])), 17 * u, ModernStyle.ACCENT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(row.end.x - 44 * u, y, 36 * u, row.size.y), POSITIONS[clampi(xi[i].position, 0, 3)], 16 * u, ModernStyle.DIM, 1)

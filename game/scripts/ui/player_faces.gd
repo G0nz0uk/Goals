@@ -15,8 +15,8 @@ static var _cache := {}
 
 ## The head of player p of a team whose shirt is `shirt` (Color), as a small texture (16 x 13,
 ## draw it scaled with nearest filtering). null without the disks.
-static func head(p: TeamFile.Player, shirt: Color, team_name := "") -> Texture2D:
-	var look := Looks.with_set(Looks.look_for("0:%s:%s" % [team_name, p.name]), p.look)
+static func head(p: TeamFile.Player, shirt: Color, team_name := "", _side := 0) -> Texture2D:
+	var look := Looks.with_set(Looks.look_for(look_key(team_name, p.name)), p.look)
 	var key := "%s|%d|%d|%d" % [shirt.to_html(false), look.x, look.y, look.z]
 	if _cache.has(key):
 		return _cache[key]
@@ -28,6 +28,12 @@ static func head(p: TeamFile.Player, shirt: Color, team_name := "") -> Texture2D
 	var tex := ImageTexture.create_from_image(cell)
 	_cache[key] = tex
 	return tex
+
+
+## The name a player's look is picked from (Looks.look_for), the same in matches (MatchView)
+## and menus, so his head on a menu is the player on the pitch: his club and his name.
+static func look_key(team_name: String, player_name: String) -> String:
+	return "%s:%s" % [team_name.to_upper(), player_name.to_upper()]
 
 
 static func _plan(shirt: Color) -> Dictionary:
@@ -53,6 +59,15 @@ static func shirt_of(team: TeamFile.Team) -> Color:
 	if pal.size() == Kits.COLOURS and team.kit.size() >= 3:
 		return pal[int(team.kit_of(0).main) & 15].colour
 	return Color.WHITE
+
+
+## The shirt colour of a match side's kit (OriginalAssets.side_kit), white if unknown.
+static func side_shirt(side: int) -> Color:
+	var kit := OriginalAssets.side_kit(side)
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	if kit.is_empty() or pal.size() != Kits.COLOURS:
+		return Color.WHITE
+	return pal[int(kit.main) & 15].colour
 
 
 ## The star's colour for an overall rating, or transparent under 85.

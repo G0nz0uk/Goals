@@ -1696,9 +1696,12 @@ func _snapshot() -> void:
 			if not _looks.has(id):
 				var slot: int = (enemy_movements.find(actor) if enemy else model.players.find(actor)) + 1
 				var side := 1 if enemy else 0
-				var who := "%d:%s:%s" % [side, flow.names_fallback(side) if flow else "", flow._player_name(side, slot) if flow else str(slot)]
 				# A look set in the team editor or a data pack wins over the name's pick.
 				var lineup: Array = _xi(1 if enemy else 0)
+				# The club and the player's name (PlayerFaces.look_key), as the menus' heads use
+				# (8 Dec; before, the side's label and the name, so menus couldn't match).
+				var club: TeamFile.Team = home if side == 0 else away
+				var who := PlayerFaces.look_key(club.name if club else str(side), lineup[slot].name if slot < lineup.size() else (flow._player_name(side, slot) if flow else str(slot)))
 				var set_look: Dictionary = lineup[slot].look if slot < lineup.size() else {}
 				_looks[id] = Looks.with_set(Looks.look_for(who), set_look)
 				_queue_look("s2" if enemy else "s1", _looks[id])

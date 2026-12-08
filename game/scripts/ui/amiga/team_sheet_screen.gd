@@ -12,6 +12,7 @@ var _teams: Array = [null, null]
 var _kits: Array = [null, null]
 var _tactics := ["", ""]
 var _age := 0.0
+var _shirts := [Color.WHITE, Color.WHITE]   # each side's match shirt, for the heads (PlayerFaces)
 const TACTIC_NAMES := ["4-4-2", "5-3-2", "4-2-4", "4-3-3"]   # TeamFile default_tactic order
 
 
@@ -24,6 +25,7 @@ func _ready() -> void:
 		var t: TeamFile.Team = _teams[side]
 		if t != null:
 			_tactics[side] = TACTIC_NAMES[clampi(t.default_tactic, 0, 3)]
+		_shirts[side] = PlayerFaces.side_shirt(side)
 		var kit := OriginalAssets.side_kit(side)
 		if kit.is_empty() or pal.size() != Kits.COLOURS:
 			continue
@@ -47,6 +49,7 @@ func fire_anywhere() -> bool:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_age += delta
+	queue_redraw()   # rating stars of 90 and over turn and glint
 
 
 func _input(event: InputEvent) -> void:
@@ -90,7 +93,14 @@ func draw_screen() -> void:
 			if i % 2 == 1:
 				fill_rect(Rect2(r.position.x + 3, y - 1, r.size.x - 6, 15), Color(0, 0, 0, 0.12))
 			label(Rect2(r.position.x + 4, y, 18, 13), str(xi[i].shirt), GoalFont.Style.BIG_ORANGE, Color.WHITE, true)
-			label(Rect2(r.position.x + 28, y, r.size.x - 32, 13), xi[i].name.to_upper(), GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
+			# v2 (andre, 8 Dec): his head and, at 85 and over, his rating star (PlayerFaces).
+			var head := PlayerFaces.head(xi[i], _shirts[side], t.name, side)
+			if head:
+				draw_texture_rect(head, Rect2(r.position.x + 24, y, 16, 13), false)
+			var overall := PlayerRating.of(xi[i])
+			var starred := PlayerFaces.star_colour(overall).a > 0.0
+			label(Rect2(r.position.x + 42, y, r.size.x - (56 if starred else 46), 13), xi[i].name.to_upper(), GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
+			PlayerFaces.star(self, Vector2(r.end.x - 9, y + 6.5), 4.5, overall, Time.get_ticks_msec() / 1000.0)
 	label(Rect2(150, 8, 20, 30), "V", GoalFont.Style.BIG_ORANGE)
 	panel(Rect2(110, 228, 100, 18), PANEL)
 	label(Rect2(110, 229, 100, 16), "PRESS FIRE", GoalFont.Style.BIG_ORANGE)

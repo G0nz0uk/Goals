@@ -98,7 +98,7 @@ func _draw() -> void:
 			draw_texture(_ball, -_ball.get_size() / 2.0)
 			draw_set_transform(Vector2.ZERO)
 			draw_circle(Vector2(x, size.y - 70 * u + d / 2.0), d * 0.35 * (1.0 - bounce / (40 * u)), Color(0, 0, 0, 0.25))
-	ModernStyle.text(self, Rect2(0, size.y - 40 * u, size.x - 24 * u, 24 * u), GameData.TITLE.to_upper() + " " + GameData.version() + "  ·  A FAN-MADE PORT WRITTEN BY CLAUDE  ·  F10 EXTRAS", 14 * u, ModernStyle.DIM, 2)
+	ModernStyle.text(self, Rect2(0, size.y - 40 * u, size.x - 24 * u, 24 * u), GameData.TITLE.to_upper() + " " + GameData.version() + "  ·  A FAN-MADE PORT  ·  F10 EXTRAS", 14 * u, ModernStyle.DIM, 2)
 
 
 func _gui_input(event: InputEvent) -> void:
