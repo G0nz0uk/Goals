@@ -3511,7 +3511,7 @@ Then (andre: "yes to all those questions", and "create a new release"):
   andre to push, tag and release.
 - Tests: run_tests 1014 checks (a new wage check), menus 172, all pass; v1 equivalence PASS.
 
-Then andre's notes while 1.2.5 was being made (all in 1.2.5):
+Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, commit 95ea5e0):
 - **Sound driver** (SoundBank, from SR $a6a2/$a86c, read this time): an effect is a chain of
   18-byte segments from record +4 (flags, sample, updates the sample plays, period from/to/
   updates, volume from/to/updates, start). The sample loops (Paula repeats it) for its time,

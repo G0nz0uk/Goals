@@ -32,26 +32,7 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
   to where the tactic sends them, so you see each player's area (with menu animation on).
 - **Wages:** keepers earn less than outfield players of the same rating, and clubs below the
   top division pay less.
-- **Sound effects as the original plays them.** Each effect now runs through all its parts as
-  the original's sound driver does: samples loop for their set time, and pitch and volume
-  sweep through every stage. The crowd's whistles after a save last five seconds and fade,
-  chants swell and carry on, and the murmur drifts.
-- **The computer takes its free kicks.** It now passes them. Before, in the game itself (not
-  in testing), the pass was never made and the taker ran off with the ball.
-- **Kick-off passes** go to the team-mate in the direction you push, or to the nearest one with
-  the stick centred.
-- **A moment to see the save:** when a keeper's save goes out for a corner, play waits a little
-  longer before the corner.
-- **Longer goal celebrations** (Options > Rules, on by default).
-- **Into the tunnel:** at half and full time the players walk into the tunnel and fade into the
-  dark, and come out of it for the second half, instead of vanishing at the edge of the stand.
-- **Player ratings** on a second page of the match report: everyone's rating for the match,
-  with the man of the match starred. Keepers now get credit for saves.
-- **Single Match: play away.** Set the home side to C and the away side to J, and you play the
-  away team with player 1's controls.
-- **Match report:** CONTINUE works with fire, Enter or a pad button in the modern menus.
-- **Shirt numbers** on players' backs are off by default (Options > Looks turns them on).
-- The title screen: "GOALS! 1.2.5 · A FAN-MADE PORT".
+- The version shown on the title screen.
 
 ## Known
 
