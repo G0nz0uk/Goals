@@ -258,6 +258,17 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.7 release
+
+The same as 1.2.6 below, with the new number:
+
+```
+git push
+git tag -a v1.2.7 -m "Goals! 1.2.7"
+git push origin v1.2.7
+gh release create v1.2.7 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.7" --notes-file docs/release-notes-v1.2.7.md --prerelease
+```
+
 ### Making the v1.2.6 release
 
 Claude has committed 1.2.6 and made its builds (build/). In a terminal in

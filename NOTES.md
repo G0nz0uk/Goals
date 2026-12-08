@@ -3543,7 +3543,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - Tired players: Options > Rules > "Marks over players" (on by default) shows a small bar over
   a tired player, red when very tired.
 - andre may send menu music as a WAV (his own) to add to the menus.
-- Later the same evening (also 1.2.6): option match/skill_effects (passing stray from the
+- Later the same evening (1.2.7; 1.2.6 is tag v1.2.6, commit a586615): option match/skill_effects (passing stray from the
   passing skill, shooting skill counts more, harder shots from good shooters; GoalSimulation);
   match/penalty_pause (150 updates, then a whistle); the crowd's murmur from each half's start
   ($1054c is the match loop, once a half: $13fc6 then, not at kick-offs), stopped at half time;
