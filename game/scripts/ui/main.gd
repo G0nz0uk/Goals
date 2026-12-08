@@ -1391,9 +1391,10 @@ func _play_career_match(c: Career, i: int) -> void:
 	OriginalAssets.league_fixture = i
 	OriginalAssets.league_swapped = swapped
 	OriginalAssets.career_match = true
-	# v2 career: both sides at the default speed (250, SEMI-PRO), so a league or single match
-	# played before doesn't carry its speeds over.
-	OriginalAssets.side_speed = [OriginalAssets.DEFAULT_SPEED, OriginalAssets.DEFAULT_SPEED]
+	# v2 career: both sides at the career level (Options > Rules; andre, 8 Dec: "on career mode
+	# you can't choose the level"; SEMI-PRO by default), so a league or single match played
+	# before doesn't carry its speeds over.
+	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams(c.club, l.teams[f.home if swapped else f.away].spec)
 	_replace(_match_screen())
 
@@ -2067,6 +2068,14 @@ func _c26_results(c: C26Career) -> Control:
 ## The club's match in the real match: the club is side 0 (v2 controls side 0), the teams from
 ## the imported squads (C26Squads), both at the default speed; full time records it
 ## (match_view.gd, C26Career.record_played).
+## Both sides' speed settings for a career match: the career level (option match/career_level).
+func _career_speeds() -> Array:
+	var table := MatchFlow.speeds()
+	var level := clampi(int(Settings.get_value("match", "career_level")), 0, 4)
+	var speed := int(table[level]) if table.size() == 5 else OriginalAssets.DEFAULT_SPEED
+	return [speed, speed]
+
+
 func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	c.match_setup(m)
 	c.save(C26Career.slot)
@@ -2076,7 +2085,7 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.c26_swapped = m.away == c.club
 	OriginalAssets.league_fixture = -1
 	OriginalAssets.career_match = false
-	OriginalAssets.side_speed = [OriginalAssets.DEFAULT_SPEED, OriginalAssets.DEFAULT_SPEED]
+	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
 	var screen := _match_screen()

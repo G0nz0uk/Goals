@@ -177,6 +177,13 @@ func _ready() -> void:
 	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
 	_check(rules, "Skills count for more: passes stray with the passer's passing, shooting skill matters more and the best shooters hit it harder (off: the original, where every pass is exact)", "match", "skill_effects")
+	var level_styles := ["v2", "original"]
+	_choice(rules, "Levels: v2's (speeds kept close and slower; a higher level makes the computer pass, chase and decide better) or the original's (the level is the match speed: ACE is very fast)", PackedStringArray(["v2", "Original"]),
+		maxi(0, level_styles.find(str(Settings.get_value("match", "levels")))),
+		func(i): Settings.set_value("match", "levels", level_styles[i]))
+	_choice(rules, "Career level: the level of your career matches, for both sides", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
+		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
+		func(i): Settings.set_value("match", "career_level", i))
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")

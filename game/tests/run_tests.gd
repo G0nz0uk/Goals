@@ -11,6 +11,7 @@ var pitch_pictures := {}
 
 
 func _init() -> void:
+	OriginalAssets.level_style = "original"   # the captures were made at the original's speeds
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
 		print("usage: -- <source_dir> [v1_assets_dir]")

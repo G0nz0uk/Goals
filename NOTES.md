@@ -3551,6 +3551,13 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   separation, assumed) and samples held x4 (no smoothing); celebration timing fix (the
   scorer/replay checks subtracted celebrate_extra); team badges (PlayerFaces.team_badge) and
   team-sheet flags; long kicks stray at most 20 degrees and never backwards; face 1 always blond.
+- 1.2.8 (1.2.7 is tag v1.2.7, commit ee693bb). Levels (andre: "the game is just too fast at higher levels ... harder teams pass the ball
+  quicker and shoot better and make better decisions"): option match/levels "v2" (default):
+  OriginalAssets.effective_speed maps the speed setting to V2_LEVEL_SPEEDS [195 210 225 235 245]
+  (the original 150 200 250 300 320); GoalSimulation.v2_levels moves each computer team's
+  difficulty by LEVEL_DIFFICULTY [20 10 0 -12 -25] (lower chases more, $1ab7e) and scales its
+  pass error by LEVEL_PASS_ERROR. Tests set OriginalAssets.level_style = "original" (captures).
+  match/career_level (2) for both careers (before: always 250). v2 figures; andre to judge feel.
 - Wrong-side free kick: likely the 1.2.5 free-kick bug (the computer never kicked, so the free
   kick was set up again after SET_PIECE_LIMIT). Check in 1.2.6.
 - **Next:** andre's throw-in bug: "he threw it and it just spun on the spot and no player could

@@ -310,6 +310,35 @@ static func sample_team(file_name: String, team_name: String, speed := DEFAULT_S
 	return sample_from(_find_team("%s:%s" % [file_name, team_name]), speed)
 
 
+## v2 option match/levels (andre, 8 Dec: "the game is just too fast at higher levels ... harder
+## teams pass the ball quicker and shoot better and make better decisions"). "original": the
+## level is the match speed (MatchFlow.speeds(): 150 200 250 300 320 for NOVICE to ACE), as in
+## the original. "v2": the speeds sit in a narrow, slower band (V2_LEVEL_SPEEDS) and the level
+## makes the computer play better instead (GoalSimulation.v2_levels). v2's figures.
+const ORIGINAL_SPEEDS := [150, 200, 250, 300, 320]
+const V2_LEVEL_SPEEDS := [195, 210, 225, 235, 245]
+
+
+## The level (0 NOVICE to 4 ACE) a speed setting is.
+static func level_of(speed: int) -> int:
+	var best := 0
+	for i in ORIGINAL_SPEEDS.size():
+		if absi(int(ORIGINAL_SPEEDS[i]) - speed) < absi(int(ORIGINAL_SPEEDS[best]) - speed):
+			best = i
+	return best
+
+
+## The speed players run at for a speed setting (see match/levels).
+## Tests: "original" or "v2" in place of the option (the captures were made at the original's).
+static var level_style := ""
+
+
+static func effective_speed(speed: int) -> int:
+	if (level_style if level_style != "" else str(Settings.get_value("match", "levels"))) == "v2":
+		return int(V2_LEVEL_SPEEDS[level_of(speed)])
+	return speed
+
+
 static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED) -> Dictionary:
 	if team == null:
 		push_error("No team for sample")
@@ -322,7 +351,7 @@ static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED) -> Dictiona
 	out["maximum_speeds"] = []
 	out["maximum_speeds_fixed"] = []
 	for p in team.lineup():
-		var s := TeamFile.max_speed(p.skills[0], speed)
+		var s := TeamFile.max_speed(p.skills[0], effective_speed(speed))
 		out.maximum_speeds.append(s)
 		out.maximum_speeds_fixed.append(s << 16)
 		for k in keys:

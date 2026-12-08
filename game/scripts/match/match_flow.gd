@@ -914,7 +914,7 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 	for k in keys:
 		if sample.has(k) and slot < (sample[k] as Array).size():
 			sample[k][slot] = int(incoming.skills[keys[k]]) >> 1
-	var speed := TeamFile.max_speed(int(incoming.skills[0]), int(sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED)))
+	var speed := TeamFile.max_speed(int(incoming.skills[0]), OriginalAssets.effective_speed(int(sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED))))
 	if sample.has("maximum_speeds"):
 		sample.maximum_speeds[slot] = speed
 		sample.maximum_speeds_fixed[slot] = speed << 16

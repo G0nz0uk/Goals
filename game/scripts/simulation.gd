@@ -251,6 +251,13 @@ var v2_tuning := false
 ##  - better shooters hit it harder: x (0.94 + 0.12 x shooting / 100).
 ## v2's figures, unverified. Off: as before.
 var v2_skill_effects := false
+## v2 option match/levels "v2" (see OriginalAssets.effective_speed): a computer team's level
+## (from its speed setting) moves its difficulty (lower: chases the ball more readily, $1ab7e)
+## by LEVEL_DIFFICULTY from the Options computer level's, and scales its pass error (match
+## tuning) by LEVEL_PASS_ERROR. v2's figures.
+var v2_levels := false
+const LEVEL_DIFFICULTY := [20, 10, 0, -12, -25]
+const LEVEL_PASS_ERROR := [1.5, 1.25, 1.0, 0.75, 0.5]
 var passing_skills: Array = []
 const SKILL_EXACT := 80
 const SKILL_STRAY := 0.6
@@ -287,12 +294,17 @@ func _apply_tuning() -> void:
 	for team in [opponents, home_cpu]:
 		if team == null:
 			continue
-		team.pass_error = error
+		var team_error := error
+		if v2_levels:
+			var level := OriginalAssets.level_of(int(team.sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED)))
+			team.difficulty = clampi(computer_difficulty + int(LEVEL_DIFFICULTY[level]), 0, 50)
+			team_error = roundi(error * float(LEVEL_PASS_ERROR[level]))
+		team.pass_error = team_error
 		team.skill_effects = v2_skill_effects
 		team.pass_errors.clear()
 		if v2_skill_effects:
 			for p in team.sample.get("passing_skills", []):
-				team.pass_errors.append(pass_stray(int(p), error))
+				team.pass_errors.append(pass_stray(int(p), team_error))
 
 
 func tick(direction: Vector2, fire: bool) -> void:
