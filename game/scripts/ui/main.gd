@@ -498,6 +498,14 @@ func _single_match() -> Control:
 		OriginalAssets.select_teams(screen.teams[0], screen.teams[1])
 		OriginalAssets.home_computer = screen.controllers[0] == "C"
 		OriginalAssets.away_human = screen.controllers[1] == "J"   # player 2 (7 Dec)
+		if screen.controllers[0] == "C" and screen.controllers[1] == "J":
+			# Player 1 away, the computer at home (8 Dec): player 1 is always side 0, so the
+			# away team is side 0 (OriginalAssets.single_swapped).
+			OriginalAssets.select_teams(screen.teams[1], screen.teams[0])
+			OriginalAssets.single_swapped = true
+			var speeds := OriginalAssets.side_speed.duplicate()
+			OriginalAssets.side_speed[0] = speeds[1]
+			OriginalAssets.side_speed[1] = speeds[0]
 		_replace(_match_screen()))
 	return screen
 

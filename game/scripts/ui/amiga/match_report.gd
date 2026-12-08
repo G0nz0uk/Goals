@@ -35,6 +35,12 @@ var stats := {}
 var scorers := ["", ""]
 ## v2 (andre, 7 Dec): the crowd (Stadiums.attendance), shown in the title box; 0 shows nothing.
 var attendance := 0
+## v2 (andre, 8 Dec: "can the match report show all player ratings based on how they performed
+## in the game?"): MatchFlow.player_ratings(), [{side, name, rating, goals}]; when there are
+## any, fire on the figures goes on to a second page, each side's players with their ratings
+## (the man of the match starred), and fire there goes on.
+var ratings: Array = []
+var _page := 0
 var _words := PackedStringArray()
 var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
@@ -68,6 +74,9 @@ func _word(i: int, fallback: String) -> String:
 
 
 func draw_screen() -> void:
+	if _page == 1:
+		_draw_ratings()
+		return
 	panel(Rect2(30, 31, 273, 190), GREY)
 	_raised(TITLE, GREY)
 	if attendance > 0:
@@ -136,10 +145,77 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if CONTINUE_B.grow(2).has_point(to_amiga(event.position)):
-			done.emit()
-	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
-		done.emit()
-		accept_event()
+			_next()
+
+
+## Fire goes on wherever the pointer is: CONTINUE is the only choice. (andre, 8 Dec: "on the match
+## report half time screen I can't select continue": in the modern style there is no pointer,
+## and fire became a click where the hidden one was, off the button.) Fire is Enter or Space,
+## K, or any pad button; Escape too.
+var _age := 0.0
+
+
+func fire_anywhere() -> bool:
+	return true
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_age += delta
+
+
+func _input(event: InputEvent) -> void:
+	super._input(event)
+	if not is_visible_in_tree() or _age < 0.3:
+		return
+	var go := false
+	if (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")) and not event.is_echo():
+		go = true
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_K:
+		go = true
+	elif event is InputEventJoypadButton and event.pressed:
+		go = true
+	if go:
+		get_viewport().set_input_as_handled()
+		_next()
+
+
+## CONTINUE: the ratings page after the figures, then on.
+func _next() -> void:
+	if _page == 0 and not ratings.is_empty():
+		_page = 1
+		_age = 0.0
+		queue_redraw()
+		return
+	done.emit()
+
+
+func _draw_ratings() -> void:
+	panel(Rect2(30, 31, 273, 190), GREY)
+	_raised(TITLE, GREY)
+	label(TITLE, "PLAYER RATINGS", GoalFont.Style.SMALL_SILVER)
+	var best: Dictionary = ratings[0]
+	for side in 2:
+		if _kits[side]:
+			draw_texture(_kits[side], KIT_AT[side])
+		_inset(NAME_BOX[side], BLACK)
+		label(NAME_BOX[side], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
+		var x := 34.0 if side == 0 else 189.0
+		var rows := ratings.filter(func(r): return int(r.side) == side)
+		for i in mini(rows.size(), 14):
+			var r: Dictionary = rows[i]
+			var y := 72.0 + i * 8.5
+			_inset(Rect2(x, y, 111, 7), BLACK)
+			var starred: bool = r == best
+			label(Rect2(x + 2, y, 84, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+			var v := float(r.rating)
+			var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
+			label(Rect2(x + 86, y, 24, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint, true)
+	button(CONTINUE_B, false, FIELD.lightened(0.15))
+	if modern():
+		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
+	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
+	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
 
 
 ## The pointer rolls to CONTINUE when keys or pad are used (AmigaScreen).

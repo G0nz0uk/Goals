@@ -45,6 +45,16 @@ const REPLAY_AFTER := 60
 ## 866-896 and 1872-1898, measured; unverified), whether or not the ball has been kicked.
 const KICK_OFF_MESSAGE := 185
 const OUT_PAUSE := 60            # v2: 1.2 s before a restart
+## v2 (andre, 8 Dec): "when the keeper tips the ball out for a corner ... let there be more of a
+## pause so you can appreciate the keeper save": a corner off a keeper's touch in the last
+## SAVE_RECENT updates waits SAVE_PAUSE more. "After scoring it should wait with the players
+## celebrating longer": option match/long_celebration adds celebrate_extra updates of
+## celebration before the scorer's name and the replay. v2's figures.
+const SAVE_PAUSE := 90
+const SAVE_RECENT := 100
+const LONG_CELEBRATION := 150
+var celebrate_extra := 0
+var _keeper_touch_frame := -1000
 ## Half and full time (session 7 frames 2340-2386): "HALF TIME", every player jogs off to the
 ## tunnel on the left at the halfway line with the camera there (about 4.6 s), a short black,
 ## then the match screen. v2 opens the screen over the pitch after the walk-off (owner likes it
@@ -459,9 +469,9 @@ func before_tick(model: GoalSimulation) -> bool:
 			_timer -= 1
 			if state == State.GOAL:
 				_goal_hold(model)
-			if state == State.GOAL and _timer == CELEBRATE - SCORER_AFTER and not goals.is_empty() and int(goals[-1].scorer) >= 0:
+			if state == State.GOAL and _timer == CELEBRATE - SCORER_AFTER - celebrate_extra and not goals.is_empty() and int(goals[-1].scorer) >= 0:
 				message = "SCORER - %s" % _player_name(int(goals[-1].get("scorer_side", goals[-1].side)), int(goals[-1].scorer))
-			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT and auto_replay:
+			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT - celebrate_extra and auto_replay:
 				replay_due = true
 			# The clock runs on through the goal (session 7: 1:03 to 1:00 before the replay);
 			# only the kick-off event stops it.
@@ -1038,7 +1048,7 @@ func after_tick(model: GoalSimulation) -> void:
 		sounds.append([3, 1])
 		state = State.GOAL
 		message = "GOAL! - %s" % names[side]
-		_timer = CELEBRATE
+		_timer = CELEBRATE + celebrate_extra
 		goal_frame = model.frame
 		_start_celebration(model, side, scorer_side, scorer)
 	elif "touchline" in events or "end_line" in events:
@@ -1048,6 +1058,8 @@ func after_tick(model: GoalSimulation) -> void:
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
 		state = State.OUT
 		_timer = OUT_PAUSE
+		if _restart.kind == "corner" and model.frame - _keeper_touch_frame < SAVE_RECENT:
+			_timer += SAVE_PAUSE   # a moment to see the save
 		if in_shootout():
 			return  # a missed shoot-out kick: no restart (and none counted in the report)
 		restarts.append(_restart)
@@ -1303,15 +1315,32 @@ func _walk_off_tick(model: GoalSimulation) -> void:
 ## coming out for the walk-out. Out of sight from the front of the stand (owner, 29 Nov:
 ## "players are running over the stadium and crowd ... and not coming out of the tunnel": they
 ## were drawn from 300 px out, over the stand).
+## v2 (andre, 8 Dec: "players don't go down the stadium tunnel, they just disappear"): a player
+## is drawn TUNNEL_DEPTH px into the tunnel, darker the further in (tunnel_shade), and out of
+## sight beyond; coming out for the walk-out, the same the other way.
+const TUNNEL_DEPTH := 40
+
 func in_tunnel(m: OriginalLocomotion) -> bool:
+	return _tunnel_depth(m) > TUNNEL_DEPTH
+
+
+## How dark to draw a player going into or coming out of the tunnel: 0 (on the pitch) to 1.
+func tunnel_shade(m: OriginalLocomotion) -> float:
+	return clampf(_tunnel_depth(m) / float(TUNNEL_DEPTH), 0.0, 1.0)
+
+
+## How far into the tunnel a player is (px past the front of the stand), 0 if not in it.
+func _tunnel_depth(m: OriginalLocomotion) -> float:
 	var x := m.fixed_position.x >> 16
 	if x <= SENT_OFF_X / 2:
-		return false
+		return 0.0
 	if tunnel_right():
 		x = 912 - x
 	if x >= -SIDE_STAND:
-		return false
-	return state in [State.HALF_TIME, State.FULL_TIME] or (state == State.WALK_OUT and _walk.get("phase", "") == "in")
+		return 0.0
+	if not (state in [State.HALF_TIME, State.FULL_TIME] or (state == State.WALK_OUT and _walk.get("phase", "") == "in")):
+		return 0.0
+	return float(-SIDE_STAND - x)
 
 
 ## True when the tunnel is on the world's right: the second half, ends changed.
@@ -1345,7 +1374,7 @@ func camera_focus() -> Variant:
 	# From the scorer's credit ("SCORER - NAME") the camera follows him celebrating: the goal
 	# event's "credit" step sets focus_player ($18ec0); the Mega Drive version does the same
 	# (owner's recording, 26 Nov).
-	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE - SCORER_AFTER:
+	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE - SCORER_AFTER - celebrate_extra:
 		var m: OriginalLocomotion = _celebration.movement
 		return Vector2i(m.position_pixels().round())
 	# v2: the camera follows a sent-off player to the touchline ($12eb2 walks him to (0, 696)
@@ -1406,7 +1435,8 @@ func _track_toucher(model: GoalSimulation) -> void:
 # Not in the original, which rates no one. v2's own measure, from what the match flow sees:
 # 6.0, +0.05 for each time the player came on the ball (up to 40), +1.0 a goal, -0.5 an own
 # goal, +0.5 on the winning side or -0.3 on the losing side, and for the keeper +1.0 for a clean
-# sheet or -0.25 for each goal let in; 3.0 to 10.0, one decimal place.
+# sheet or -0.25 for each goal let in, and (8 Dec) +0.25 for each save; 3.0 to 10.0, one
+# decimal place.
 var touch_counts := {}      # "side|NAME" -> times on the ball
 var _last_counted := [-1, -1]
 
@@ -1442,6 +1472,7 @@ func player_ratings() -> Array:
 		if not names.is_empty() and String(names[0]) == name:
 			var against: int = goals90[1 - side]
 			rating += 1.0 if against == 0 else -0.25 * against
+			rating += 0.25 * int(saves[side])
 		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored})
 	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
 	return out
@@ -1459,6 +1490,8 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 		var mode := String(keepers[k].mode)
 		if (mode == "save" or _save_open[k]) and ("contact" in touched[k] or "caught" in touched[k]):
 			crowd_events.append(["save"])
+		if "contact" in touched[k]:
+			_keeper_touch_frame = model.frame
 		if mode == "save":
 			_save_open[k] = true
 		elif _save_open[k] and mode != "recovery" and not ("goal" in events or "touchline" in events or "end_line" in events):
@@ -1607,7 +1640,7 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 		return
 	sounds.append_array(_ko_actor.sounds)
 	if kicking_team == 0 and kickoff_pass and _ko_actor.controlled:
-		_kick_off_pass(model, int(_ko_actor.selected_direction))
+		_kick_off_pass(model, int(_ko_actor.selected_direction), aim)
 	model.ball_motion.wind_fixed = wind  # $9e3c
 	model.last_kick_frame = model.frame
 	if kicking_team == 0:
@@ -1629,12 +1662,20 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 
 
 ## kickoff_pass: the human's short kick-off as a pass to the team-mate it was meant for.
-func _kick_off_pass(model: GoalSimulation, selected: int) -> void:
+## 8 Dec (andre: "passing to the player near you at kick off is difficult"): the team-mate is
+## looked for in the direction the stick was pushed (before: the tap's own direction, which the
+## original's table makes nearly square, so often no one was within 45 degrees of it); with the
+## stick centred, the nearest team-mate. Within KICKOFF_PASS_REACH px.
+const KICKOFF_PASS_REACH := 240
+
+func _kick_off_pass(model: GoalSimulation, selected: int, stick := -1) -> void:
 	var table: Array = OriginalKickoffActor.Tables.KICKS[0]
 	if int(table[selected * 3 + 2]) > 150:
 		return
 	var v := model.ball_motion.velocity_fixed
 	var way := OriginalBallControl.direction_sector(Vector2i(v.x >> 8, v.y >> 8))
+	if stick >= 0:
+		way = stick
 	var from := Vector2i(_kicker.fixed_position.x >> 16, _kicker.fixed_position.y >> 16)
 	var best := -1
 	var best_d := 1 << 30
@@ -1645,7 +1686,7 @@ func _kick_off_pass(model: GoalSimulation, selected: int) -> void:
 		var d := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16) - from
 		var off := absi(posmod(OriginalBallControl.direction_sector(d) - way + 4, 8) - 4)
 		var dist := d.length_squared()
-		if off <= 1 and dist > 16 * 16 and dist < best_d:
+		if (off <= 1 or stick < 0) and dist > 16 * 16 and dist < KICKOFF_PASS_REACH * KICKOFF_PASS_REACH and dist < best_d:
 			best = i
 			best_d = dist
 	if best < 0:

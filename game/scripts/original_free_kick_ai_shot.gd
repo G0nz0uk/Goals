@@ -39,7 +39,10 @@ func step(ball: OriginalBallMotion, movement: OriginalLocomotion, teammates: Arr
 	assert(mode == "turn")
 	if movement.direction != desired_direction: return false
 	var recipient: Dictionary = teammates[selected_index]
-	assert(BallControl.pass_to(ball, movement.fixed_position, recipient.position_fixed, int(recipient.speed_fixed) >> 16, int(recipient.direction)))
+	# The pass is made outside the assert: release builds leave asserts out (8 Dec: in the game
+	# the computer's free kicks were never kicked, and the taker ran on with the ball).
+	var kicked := BallControl.pass_to(ball, movement.fixed_position, recipient.position_fixed, int(recipient.speed_fixed) >> 16, int(recipient.direction))
+	assert(kicked)
 	owner_index = selected_index
 	recipient_timer = 100
 	recipient_cooldown = 0

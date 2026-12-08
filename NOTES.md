@@ -3511,6 +3511,39 @@ Then (andre: "yes to all those questions", and "create a new release"):
   andre to push, tag and release.
 - Tests: run_tests 1014 checks (a new wage check), menus 172, all pass; v1 equivalence PASS.
 
+Then andre's notes while 1.2.5 was being made (all in 1.2.5):
+- **Sound driver** (SoundBank, from SR $a6a2/$a86c, read this time): an effect is a chain of
+  18-byte segments from record +4 (flags, sample, updates the sample plays, period from/to/
+  updates, volume from/to/updates, start). The sample loops (Paula repeats it) for its time,
+  then flags & 3: stop, next segment's sample, again, first; pitch sweeps chain on flags & $0c,
+  volume on & $30 (hold, next, again, first). Priority: a sounding effect with a lower priority
+  number isn't interrupted. Callers can hold a voice's period or volume ($26/$28: the crowd's
+  murmur). Traced: effect 33 (save whistles) lasts 5.3 s and fades, 3 (chant4) 12 s, 28 (kick)
+  0.1 s. Before, only segment one played, once. Assumed: 50 updates a second (vertical blank).
+  andre to judge whether it now sounds like the original.
+- **Free kicks:** OriginalFreeKickAIShot made its pass inside assert(), which release builds
+  leave out: in the exported game the computer never kicked its free kicks (the taker ran on).
+  Fixed there and in three roster sweeps (not used in matches); run_tests now fails on an
+  assert that does work.
+- **Kick-off pass:** the team-mate is looked for in the stick's direction (before, the tap's,
+  nearly square in the original's table), the nearest with the stick centred, within 240 px.
+- **Pauses:** a corner off a keeper's touch in the last 100 updates waits 90 more (SAVE_PAUSE);
+  option match/long_celebration (on) adds 150 updates of celebration before the scorer's name
+  and the replay.
+- **Tunnel:** players are drawn 40 px into the tunnel, darkening (MatchFlow.tunnel_shade), then
+  hidden; the same coming out.
+- **Ratings page** on the match report (MatchFlow.player_ratings; keepers +0.25 a save).
+- **Single Match away:** home C, away J swaps the sides (OriginalAssets.single_swapped; player 1
+  is always side 0); OriginalAssets.home_side() for the crowd, stands and team sheet.
+- **Match report CONTINUE:** fire went to a hidden pointer in the modern style; now fire, K or
+  any pad button goes on.
+- **Shirt numbers** (match/kit_details) off by default.
+- **Not reproduced:** "they just fouled me but they got the free kick". A long scripted match
+  gave every free kick to the side fouled. andre: what did the FOUL message say (who on whom)?
+- Tired players: Options > Rules > "Marks over players" (on by default) shows a small bar over
+  a tired player, red when very tired.
+- andre may send menu music as a WAV (his own) to add to the menus.
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

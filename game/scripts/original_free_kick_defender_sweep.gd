@@ -18,7 +18,8 @@ func step(team_state: int) -> void:
 		if roster.rows[index].active: assert(formation_targets.has(index), "Ordinary-defender sweep received another active callback")
 	roster.moved_count = 0
 	roster.sweep.begin(roster.rows, roster.ball, roster.nearest, _action.bind(team_state), _animate)
-	assert(roster.sweep.run(), "Ordinary defender must not suspend the sweep")
+	var ran: bool = roster.sweep.run()   # outside the assert: release builds leave asserts out
+	assert(ran, "Ordinary defender must not suspend the sweep")
 	roster._finish()
 
 func _action(index: int, _context: Dictionary, team_state: int) -> bool:

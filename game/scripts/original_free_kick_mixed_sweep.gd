@@ -46,7 +46,8 @@ func step(team_states: Vector2i) -> void:
 		assert(int(wall_targets.has(index)) + int(formation_targets.has(index)) + int(attackers.has(index)) + int(unselected_targets.has(index)) + int(keepers.has(index)) + int(takers.has(index)) == 1, "Mixed sweep needs one known callback per active slot")
 	roster.moved_count = 0
 	roster.sweep.begin(roster.rows, roster.ball, roster.nearest, _action.bind(team_states), _animate)
-	assert(roster.sweep.run(), "Defender callbacks must not suspend this sweep")
+	var ran: bool = roster.sweep.run()   # outside the assert: release builds leave asserts out
+	assert(ran, "Defender callbacks must not suspend this sweep")
 	roster._finish()
 
 func _action(index: int, context: Dictionary, team_states: Vector2i) -> bool:
@@ -130,7 +131,8 @@ func _action(index: int, context: Dictionary, team_states: Vector2i) -> bool:
 					roster.rows[recipient_index].cooldown = 0
 				for key in ["desired_direction","requested_speed","quadrant"]: row[key] = shooter.get(key)
 				return true
-			assert(not waiter.step(roster.ball,row.movement),"AI waiter reached shot boundary")
+			var waited: bool = waiter.step(roster.ball,row.movement)   # outside the assert: release builds leave asserts out
+			assert(not waited,"AI waiter reached shot boundary")
 			for key in ["desired_direction","requested_speed","quadrant"]: row[key] = waiter.get(key)
 			roster.moved_count += waiter.moved_count
 			return true

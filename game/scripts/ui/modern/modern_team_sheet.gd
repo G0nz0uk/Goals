@@ -34,7 +34,7 @@ func _card(r: Rect2, side: int, u: float) -> void:
 	var tx := r.position.x + 20 * u + kit_size + 14 * u
 	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 20 * u, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 20 * u, 22 * u),
-		("HOME" if side == 0 else "AWAY") + "  ·  " + _tactics[side] + ("  ·  OVERALL %d" % PlayerRating.team_overall(t) if t else ""), 15 * u, ModernStyle.DIM, 0)
+		("HOME" if side == OriginalAssets.home_side() else "AWAY") + "  ·  " + _tactics[side] + ("  ·  OVERALL %d" % PlayerRating.team_overall(t) if t else ""), 15 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(r.position.x + 20 * u, r.position.y + 86 * u, r.size.x - 40 * u, 1 * u), ModernStyle.CARD_EDGE)
 	if t == null:
 		return

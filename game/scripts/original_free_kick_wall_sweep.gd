@@ -22,7 +22,8 @@ func step(next_team_state: int) -> void:
 		if roster.rows[index].active: assert(targets.has(index),"Wall-only sweep received another active restart callback")
 	roster.moved_count = 0
 	roster.sweep.begin(roster.rows,roster.ball,roster.nearest,_action,_animate)
-	assert(roster.sweep.run(),"Wall action must not suspend the sweep")
+	var ran: bool = roster.sweep.run()   # outside the assert: release builds leave asserts out
+	assert(ran,"Wall action must not suspend the sweep")
 	roster._finish()
 
 func _action(index: int, context: Dictionary) -> bool:

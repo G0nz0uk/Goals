@@ -347,7 +347,7 @@ func _ready() -> void:
 	crowd_sound.bank = sound
 	# The home supporters: the fixture's home side (a league or career match may have the
 	# human side away).
-	crowd_sound.home_side = 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) or (OriginalAssets.cup_swapped and not OriginalAssets.cup_match.is_empty()) else 0
+	crowd_sound.home_side = OriginalAssets.home_side()
 	add_child(crowd_sound)
 	# Toss: from the match screen, else random; --toss=0/1 fixes the winner, and scripted runs default to the
 	# computer winning (so the human side kicks off) to keep tests repeatable.
@@ -376,6 +376,7 @@ func _ready() -> void:
 	flow.kickoff_aim_held = Settings.get_value("match", "kickoff_aim_held")
 	flow.kickoff_pass = Settings.get_value("match", "kickoff_pass") and not original_look
 	flow.added_time = Settings.get_value("match", "added_time") and not original_look
+	flow.celebrate_extra = MatchFlow.LONG_CELEBRATION if Settings.get_value("match", "long_celebration") else 0
 	# The Options screen's COMPUTER LEVEL and KEEPER LEVEL, as the original turns them into play.
 	model.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	# v2 keeper tips: a third of the qualifying diving catches (v2's choice); --keeper-tips=N (%) for tests.
@@ -543,6 +544,7 @@ func _open_break_screen() -> void:
 		report.score = flow.score.duplicate()
 		report.stats = flow.report_stats()
 		report.scorers = [flow.scorers_text(0), flow.scorers_text(1)]
+		report.ratings = flow.player_ratings()
 		var home_side: int = crowd_sound.home_side if crowd_sound else 0
 		report.attendance = Stadiums.attendance(OriginalAssets.side_team(home_side), OriginalAssets.side_team(1 - home_side))
 		screen.visible = false  # the report replaces it (it showed round the report's edges)
@@ -1034,7 +1036,7 @@ func _process(delta: float) -> void:
 	if "--shot-second-half" in OS.get_cmdline_user_args():  # change of ends: the second kick-off
 		shot_now = flow.half == 2 and flow.state == MatchFlow.State.KICK_OFF
 	if "--shot-on-message" in OS.get_cmdline_user_args():
-		shot_now = flow.state == MatchFlow.State.GOAL and flow._timer < MatchFlow.CELEBRATE - 100
+		shot_now = flow.state == MatchFlow.State.GOAL and flow._timer < MatchFlow.CELEBRATE + flow.celebrate_extra - 100
 	if "--shot-on-corner" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.CORNER and not flow.aim_preview(model).is_empty() and Engine.get_physics_frames() % 40 == 0
 	for a in OS.get_cmdline_user_args():
@@ -1489,6 +1491,7 @@ func _xi(side: int) -> Array:
 ## Human side's match slots are shirts 1-11 in order (team loader $bb7e), so the
 ## controlled slot gives the shirt number and name. Score and clock will be added when
 ## v1 wires its goal-event and match-clock modules into the match flow.
+var _shades := {}     # actor id -> how dark he is drawn in the tunnel (MatchFlow.tunnel_shade)
 var _name_side := 0   # whose player _controlled_name() last named (the bar's colour)
 
 
@@ -1665,6 +1668,7 @@ func _snapshot() -> void:
 		if location.x < -1000.0 or flow.in_tunnel(actor):
 			continue  # sent off (MatchFlow.SENT_OFF_X), or gone down the tunnel at the break
 		var id: int = actor.get_instance_id()
+		_shades[id] = flow.tunnel_shade(actor)
 		if actor == model.opposing_keeper.movement or actor == model.v2_keeper.movement:
 			var keeper: OriginalKeeperActor = model.opposing_keeper if actor == model.opposing_keeper.movement else model.v2_keeper
 			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location,
@@ -1779,7 +1783,7 @@ func _world(p: Vector2) -> Vector2:
 ## The simulation side whose supporters fill the home sections (the crowd's teams[0]): 1 when a
 ## League or 2026/27 fixture has the sides swapped.
 func _home_side() -> int:
-	return 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) else 0
+	return OriginalAssets.home_side()
 
 
 ## v2 (7 Dec, MatchFlow.fan_spot): where a side's scorer runs to celebrate with his own fans, in
@@ -2430,7 +2434,8 @@ func _draw_frame() -> void:
 			var right := Rect2(Vector2(0, src.position.y + 24), Vector2(src.size.x - 16, src.size.y))
 			draw_texture_rect_region(sheet, Rect2(p + Vector2(16, 0), right.size), right)
 		else:
-			draw_texture_rect_region(sheet, Rect2(p, src.size), src)
+			var shade: float = _shades.get(item[4], 0.0) if item.size() > 4 else 0.0
+			draw_texture_rect_region(sheet, Rect2(p, src.size), src, Color(1, 1, 1).darkened(shade * 0.92) if shade > 0.0 else Color.WHITE)
 		if e.get("tail", false) and not horizontal:
 			_draw_tail(e, p)
 		if e.get("helmet", false):

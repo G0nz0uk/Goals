@@ -105,6 +105,19 @@ static var home_computer := false
 ## v2 (owner, 7 Dec: two players on one computer): the away side played by player 2 (the Single
 ## Match screen's away C set to J). select_teams clears it.
 static var away_human := false
+## v2 (andre, 8 Dec: "on a single match I can't make player 1 the away team and computer the
+## home team"): the Single Match screen's home side on C and away on J. Player 1 plays side 0, as
+## in every match, so the sides are swapped (side 0 is the away team); the home crowd, the team
+## sheet and the stands treat side 1 as the home side (home_side()). select_teams clears it.
+static var single_swapped := false
+
+
+## The simulation side that is the home team: 1 when a league, cup, career or single match has
+## the human side playing away.
+static func home_side() -> int:
+	if (league_swapped and league_fixture >= 0) or (c26_swapped and not c26_match.is_empty()) 			or (cup_swapped and not cup_match.is_empty()) or single_swapped:
+		return 1
+	return 0
 
 
 ## Drops every decoded image (a different graphics pack was chosen).
@@ -115,6 +128,7 @@ static func clear_images() -> void:
 static func select_teams(home: String, away: String) -> void:
 	home_computer = false
 	away_human = false
+	single_swapped = false
 	selected = [home, away]
 	match_team = [null, null]
 	_cache.clear()  # kit-coloured sheets depend on the teams

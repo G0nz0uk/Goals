@@ -12,6 +12,12 @@ if (Test-Path $V1Assets) { $userArgs += $V1Assets }
 & $Godot --headless --path $game --quit-after 2000 --script res://tests/run_tests.gd -- @userArgs
 $code = $LASTEXITCODE
 
+# Release builds leave asserts out, so an assert must only check, never do the work (8 Dec: the
+# computer's free kick pass was inside one and never happened in the game).
+$asserts = Get-ChildItem (Join-Path $game 'scripts') -Recurse -Filter *.gd | Select-String -Pattern 'assert\(.*\.(run|step|pass_to|kick|tick|start|play|apply)\w*\(' 
+if ($asserts) { Write-Output "FAIL asserts that do work (left out of release builds):`n$($asserts -join "`n")"; $code = 1 }
+else { Write-Output 'asserts: none does work' }
+
 # Every script must compile (UI scripts need the GameData autoload, absent under --script).
 $compile = & $Godot --headless --path $game --quit-after 2000 --script res://tests/compile_all.gd 2>&1 | Out-String
 $broken = ([regex]::Matches($compile, 'BROKEN (\S+)') | ForEach-Object { $_.Groups[1].Value }) | Where-Object { $_ -notlike 'res://scripts/ui/*' }

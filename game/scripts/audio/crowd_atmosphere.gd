@@ -81,10 +81,10 @@ const PAL := 3546895.0
 const AMBIENT := [3, 4, 5, 44, 45, 46, 47, 48, 49, 50, 51, 52, 44, 45, 46, 47, 48, 49, 50, 51, 52, 44, 45, 46, 47, 48, 49, 50, 51, 52]
 var bank: SoundBank                       # the match's sound bank (effect records)
 var _style := "original"
-var _murmur: Array[AudioStreamPlayer] = []
+var _murmur: Array = []                   # SoundBank.Voice: effects 21 and 22, their period and volume held
 var _murmur_in := [0, 0]                  # updates until each murmur starts (-1 started)
-var _pool: Array[AudioStreamPlayer] = []  # reactions and random sounds, so none cuts another off
-var _ambient: AudioStreamPlayer
+var _pool: Array = []                     # SoundBank.Voice: reactions, so none cuts another off
+var _ambient = null                       # SoundBank.Voice: the random crowd sounds
 var _excite := 0                          # the original's level (A5-$3dce), 0-64
 var _wobble := [0, 0]                     # A5-$3dcc / -$3dca
 var _odd := false                         # every second update
@@ -99,15 +99,12 @@ func _ready() -> void:
 	if not _on:
 		return
 	if _style != "v2":
-		for k in 2:
-			var m := AudioStreamPlayer.new()
-			m.stream = _stream("bongo3", 4729.0, true)
-			m.volume_db = -80.0
-			add_child(m)
-			_murmur.append(m)
-		for k in 6:
-			_pool.append(_player())
-		_ambient = _player()
+		if bank:
+			for k in 2:
+				_murmur.append(bank.voice())
+			for k in 6:
+				_pool.append(bank.voice())
+			_ambient = bank.voice()
 		_murmur_in = [-2, -2]
 		return
 	for b in BED:
@@ -291,10 +288,7 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 	for k in _murmur.size():
 		if int(_murmur_in[k]) >= 0:
 			_murmur_in[k] = int(_murmur_in[k]) - 1
-			if int(_murmur_in[k]) < 0:
-				_murmur[k].volume_db = -80.0
-				if not _murmur[k].playing:
-					_murmur[k].play(_rng.randf() * 0.3)
+			if int(_murmur_in[k]) < 0 and bank.play_voice(_murmur[k], 21 + k):
 				SoundBank.played["crowd:bongo3"] = SoundBank.played.get("crowd:bongo3", 0) + 1
 	# Goals: the crowd drawn cheering (the roar itself is MatchFlow's).
 	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
@@ -308,9 +302,9 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 	_odd = not _odd
 	if _started and _odd:
 		# A random crowd sound now and then (on its own player; one at a time).
-		if in_play and _rng.randi() % 1800 < 30 and not (_ambient and _ambient.playing):
+		if in_play and _rng.randi() % 1800 < 30 and _ambient and not _ambient.on:
 			var fx: int = AMBIENT[_rng.randi() % AMBIENT.size()]
-			if bank and _ambient and bank.play_on(_ambient, fx) and fx in [3, 4]:
+			if bank.play_voice(_ambient, fx) and fx in [3, 4]:
 				_singing = int(5.0 * TICKS)
 		# The excitement and the murmurs.
 		var target := 10
@@ -323,9 +317,9 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 		for k in 2:
 			_wobble[k] = clampi(int(_wobble[k]) + (1 if _rng.randi() & 1 else -1), 0, 10)
 		for k in _murmur.size():
-			if int(_murmur_in[k]) < 0 and _murmur[k].playing:
-				_murmur[k].volume_db = linear_to_db(maxf(minf(_excite + int(_wobble[k]), 64), 0.5) / 64.0)
-				_murmur[k].pitch_scale = PAL / ((750.0 if k == 0 else 825.0) - 1.5 * _excite) / 4729.0
+			if int(_murmur_in[k]) < 0 and _murmur[k].on:
+				_murmur[k].hold_volume = mini(_excite + int(_wobble[k]), 64)
+				_murmur[k].hold_period = int((750.0 if k == 0 else 825.0) - 1.5 * _excite)
 	level = 0.25 + 0.75 * clampf((_excite - 10) / 54.0, 0.0, 1.0)
 	for k in 2:
 		if state != MatchFlow.State.GOAL:
@@ -341,23 +335,22 @@ func _react(a: int, b: int) -> void:
 	if bank == null:
 		return
 	for fx in [a, b]:
-		var free: AudioStreamPlayer = null
+		var free = null
 		for p in _pool:
-			if not p.playing:
+			if not p.on:
 				free = p
 				break
 		if free == null:
 			free = _pool[0]
 			_pool.push_back(_pool.pop_front())
-		bank.play_on(free, fx)
+		bank.play_voice(free, fx)
 
 
 ## Silent while a replay or a screen is up.
 func pause(on: bool) -> void:
-	for p in _murmur + _pool:
-		p.stream_paused = on
-	if _ambient:
-		_ambient.stream_paused = on
+	if bank:
+		for v in _murmur + _pool + ([_ambient] if _ambient else []):
+			bank.pause_voice(v, on)
 	for p in _bed:
 		p.stream_paused = on or not _started
 	for p in [_shout, _drum, _clap]:

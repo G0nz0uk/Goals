@@ -122,7 +122,7 @@ func _ready() -> void:
 	_choice(looks, "Keepers' kits (varied: each keeper in a colour that doesn't clash with either team or the other keeper)", PackedStringArray(["Green (original)", "Varied"]),
 		maxi(0, keeper_kits.find(str(Settings.get_value("match", "keeper_kits")))),
 		func(i): Settings.set_value("match", "keeper_kits", keeper_kits[i]))
-	_check(looks, "Shirt numbers on the back", "match", "kit_details")
+	_check(looks, "Shirt numbers on the back (off by default from 1.2.5)", "match", "kit_details")
 	_check(looks, "Shaded kits (a light side and a dark side, as the Mega Drive version; the original's are flat)", "match", "kit_shading")
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
 	_check(looks, "Pitch marks (a little mud where keepers dive and players slide, for the rest of the match)", "match", "pitch_marks")
@@ -176,6 +176,7 @@ func _ready() -> void:
 	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
 	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
+	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long as the original's)", "match", "added_time")
