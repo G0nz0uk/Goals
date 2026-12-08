@@ -263,6 +263,14 @@ const PENALTY_SPOTS := [Vector2(456, 136), Vector2(456, 1256)]
 ## (a shot wide). Shots on goal: a side's goals (own goals aside) and the other keeper's saves.
 ## v2's measure: the original's own counting isn't traced. Penalties and shoot-outs aside.
 var saves := [0, 0]
+## For the crowd (crowd_atmosphere.gd), as they happen, read and cleared by the match view each
+## update: ["save"] when a keeper making a save touches the ball (the original's $1a0ac/$1a132
+## whistles), ["near_miss", close] when the ball goes over an end line near the goal ($175e6:
+## within x 372-540, under 56 high; close: the last kick was taken within 144 px of that goal's
+## centre). kick_at: where the ball was at the last change of who touched it (the original's
+## A5-$1844, the place of the last kick).
+var crowd_events: Array = []
+var kick_at := Vector2(456, 696)
 var _save_open := [false, false]
 var possession := [0, 0]         # ticks of play with each side on the ball (match report)
 ## The player's stick (0 = up, clockwise; -1 none) and fire, set by the view before each
@@ -1034,6 +1042,9 @@ func after_tick(model: GoalSimulation) -> void:
 		goal_frame = model.frame
 		_start_celebration(model, side, scorer_side, scorer)
 	elif "touchline" in events or "end_line" in events:
+		if "end_line" in events and absf(model.ball.x - 456.0) < 84.0 and (model.ball_motion.height_fixed >> 16) < 56:
+			var line_y := 0.0 if model.ball.y < 696.0 else 1392.0
+			crowd_events.append(["near_miss", kick_at.distance_squared_to(Vector2(456.0, line_y)) < 20736.0])
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
 		state = State.OUT
 		_timer = OUT_PAUSE
@@ -1380,6 +1391,7 @@ func _track_toucher(model: GoalSimulation) -> void:
 			if int(e.get("player", 0)) == int(last_toucher[1]):
 				how = String(e.kind)
 		touch_trail.append([int(last_toucher[0]), int(last_toucher[1]), model.frame, model.frame, how])
+		kick_at = model.ball
 		if touch_trail.size() > 6:
 			touch_trail.pop_front()
 	elif not touch_trail.is_empty():
@@ -1442,8 +1454,11 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 		_save_open[1 - scored] = false
 		return
 	var keepers := [model.v2_keeper, model.opposing_keeper]
+	var touched := [model.v2_home_keeper_events, model.keeper_events]
 	for k in 2:
 		var mode := String(keepers[k].mode)
+		if (mode == "save" or _save_open[k]) and ("contact" in touched[k] or "caught" in touched[k]):
+			crowd_events.append(["save"])
 		if mode == "save":
 			_save_open[k] = true
 		elif _save_open[k] and mode != "recovery" and not ("goal" in events or "touchline" in events or "end_line" in events):

@@ -136,6 +136,7 @@ var opposing_keeper := KeeperActor.new(0)
 var last_touch_side := 1
 var last_kick_frame := -25
 var keeper_events: Array = []
+var v2_home_keeper_events: Array = [] # v2: the home keeper's events this update (crowd, MatchFlow)
 var control_switch_reason := "reset"
 
 func _init(include_opponents: bool = false) -> void:
@@ -439,9 +440,11 @@ func tick(direction: Vector2, fire: bool) -> void:
 		pass_kind = "keeper_clearance"
 	# v2: the human side's keeper (v1 has only the opposing one so far). KeeperActor is the
 	# original side-generic routine; side 1 defends the bottom goal. Off unless v2 sets the flag.
+	v2_home_keeper_events = []
 	if v2_home_keeper and not practice_mode:
 		var home_events: Array = v2_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
 			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0,"keeper_clock_bias":keeper_bias},shooting)
+		v2_home_keeper_events = home_events
 		if "contact" in home_events or "clearance" in home_events or "caught" in home_events:
 			last_touch_side = 1
 			has_ball = false
@@ -583,9 +586,11 @@ func _tick_home_computer() -> void:
 	if "clearance" in keeper_events:
 		last_kick_frame = frame
 		pass_kind = "keeper_clearance"
+	v2_home_keeper_events = []
 	if v2_home_keeper and not practice_mode:
-		var home_keeper_events: Array = v2_keeper.step(ball_motion, {"elapsed": frame - last_kick_frame, "aftertouch_remaining": aftertouch.remaining,
+		v2_home_keeper_events = v2_keeper.step(ball_motion, {"elapsed": frame - last_kick_frame, "aftertouch_remaining": aftertouch.remaining,
 			"last_touch_side": last_touch_side, "opponent_owner": opponents.owner >= 0, "keeper_clock_bias": keeper_bias}, shooting)
+		var home_keeper_events: Array = v2_home_keeper_events
 		if "contact" in home_keeper_events or "clearance" in home_keeper_events or "caught" in home_keeper_events:
 			last_touch_side = 1
 		if "clearance" in home_keeper_events:

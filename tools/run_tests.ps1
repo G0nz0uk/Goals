@@ -40,7 +40,8 @@ if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[
 # the original's effects (kick, whistle, ball bounce, the goal roar) from master.dex's records and
 # the disks' samples, and v2's crowd (the bed, applause).
 $sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
-$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd bed:cheersv2', 'crowd bed:nearclap', 'crowd:nearclap') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
+# The crowd (8 Dec): the original's murmurs (bongo3) under play; run with the default crowd.
+$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd:bongo3') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
@@ -49,7 +50,7 @@ if ($out -notmatch 'KICK-OFF after 0 clock updates' -or $out -notmatch 'THROW-IN
 else { Write-Output 'out of play: kick-off, throw-in to the right side, thrown in from the touchline' }
 # Diving save on the goal line (owner playtest 25 Nov): the keeper holds the ball at y 0-1, which
 # must not count as crossing the line (no corner, goal kick or goal); he then distributes it.
-$save = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=420 --test-save=200 --test-save-top=30,8,9 --log-keeper 2>&1 | Out-String
+$save = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=420 --test-save=200 --test-save-top=30,8,9 --log-keeper --keeper-tips=0 2>&1 | Out-String
 if ($save -cmatch 'match: (CORNER|GOAL)' -or $save -notmatch 'mode=save holds=true' -or $save -notmatch 'mode=run_up ') { Write-Output "FAIL keeper save on the line:`n$((($save -split "`n") | Select-String 'match:|ERROR|t=2[01]\d |mode=run_up' | Select-Object -First 40) -join "`n")"; $code = 1 }
 else { Write-Output 'keeper save on the line: held, no restart, then distributed' }
 

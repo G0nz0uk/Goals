@@ -3447,6 +3447,70 @@ Next:
 - andre to decide: keeper tips over the bar and onto the post or bar, and keeper tips on by
   default; wages lower in lower divisions; keepers' wages.
 
+## 8 December (later): the original's crowd, heads and stars, the moving formation
+
+andre: "check the crowd sounds with the original": no gasp at a near miss, the save gasp late,
+the kick-off sound wrong, crowd sounds cut off; heads on Pick/View Teams and the player view;
+stars for 85+ (bronze, silver, gold; 90+ spinning or flashing); the tactics pitch's icons to
+move; an odd crowd sound before the match; the opponent on the ball not named at the top.
+
+- **The original's crowd, traced in the SR listing** (now the default; Options > Sound > Crowd
+  "Original", or "v2" for the earlier crowd; settings match/crowd_style):
+  - Kick-off ($13fcc): no cheer. Two murmurs start, effects 21 and 22 (bongo3, a low rumble),
+    the second half a second later.
+  - Every second update ($1402e): the excitement aims at 10, or, when the ball is in the half
+    the last kicker's side attacks, 10 + (640 - (|x - 456| + distance to that goal line)) / 8
+    (10-64); it moves one step a check. Murmur volume = excitement + a random wobble 0-10,
+    periods 750 and 825 less 1.5 x excitement. A 30-in-1800 chance of a random sound from the
+    table at A5-$3bea (chant4, chant7, cheersv2 once each, hitpost1 nine times, and samples 16
+    and 17, not on the disks, so silence, eighteen times).
+  - Saves ($1a0ac/$1a132): whistles, effects 33 and 34, at the keeper's touch (MatchFlow
+    crowd_events "save"; was v2's applause when the save ended, so late).
+  - Near miss ($175e6): over the end line with x 372-540 and under 56 high: effects 33 and 34,
+    or 35 and the horn (36) if the kick was within 144 px of that goal.
+  - Post or bar: half the time the crowd's "oooh" (chant10), already played as the original.
+  - Unverified: that the murmurs loop (the effect record's later segments aren't decoded), and
+    the wobble's step (+-1 a check).
+  - Not cut off: SoundBank plays the crowd's samples on four players of their own, so a kick on
+    the same Paula channel doesn't stop them (the original's four channels did). The crowd's
+    reactions each take a free player of six.
+- **Odd sound before the match:** it was v2's crowd (cheering and applause at the kick-off,
+  and its bed starting while the team sheet was up). Original crowd: nothing before the
+  kick-off whistle. v2 crowd: silent until the kick-off.
+- **Opponent's name:** the name at the top is the opponents' player on the ball (or their keeper
+  holding it), in their colour in the bar HUD; otherwise your controlled player as before.
+- **Heads** (scripts/ui/player_faces.gd): the disk's standing player, head and shoulders, in
+  his skin, hair and eyes (Looks; his set look first) and the team's shirt colour, by each name
+  on the modern Pick/View Teams, Pick Players and the statistics card. The original-style rows
+  are 7 px high, so no heads there.
+- **Stars:** 85-86 bronze, 87-88 silver, 89 and over gold; 90 and over turns and glints. Both
+  menu styles, squad and Pick Players lists, and the statistics card.
+- **Moving formation** (both styles, with menu animation on): a ball goes round the pitch and
+  the players move to the tactic's spots for its zone (the 12 loose-ball zones the match uses,
+  OriginalTactics), so each player's area shows. Still pictures as before.
+- Tests: run_tests all pass (1013 checks, menus 172; the sound check now wants the murmurs),
+  v1 equivalence PASS.
+
+Next:
+- andre: play a match and listen: the murmur rising near the goals, gasps at saves and near
+  misses, nothing odd before the kick-off; look at Pick/View Teams (heads, stars, the moving
+  formation).
+
+Then (andre: "yes to all those questions", and "create a new release"):
+- **Keeper tips on by default**, and now three kinds (OriginalKeeperActor; option
+  match/keeper_tips, tip_chance 33): a high shot (18 px or more up) is tipped over the bar (3 in
+  4) or onto it; a wide low one round the post (3 in 4) or onto it. The tip's lift is found by
+  trying the flight with the ball's own steps, so the ball is 46 px up at the line (over; the
+  bar's top is 36), 32 (the bar) or 12 (the post, aimed at its middle). Checked in computer
+  matches at --keeper-tips=100: heights at the line as aimed. The run_tests save-on-the-line
+  check runs with --keeper-tips=0 (it checks the original's save). v2's figures, unverified.
+- **Wages:** keepers WAGE_KEEPER 0.7; divisions WAGE_TIER 1.0, 0.55, 0.3, 0.18 (tier 1 the top).
+  The tier is the club's division in the world file (C26World.tier_of: "England 2" is 2; Goal!
+  disk teams 1), in the career the club's division this season. v2's figures.
+- **Release 1.2.5** (docs/release-notes-v1.2.5.md, docs/GITHUB.md): committed, builds made;
+  andre to push, tag and release.
+- Tests: run_tests 1014 checks (a new wage check), menus 172, all pass; v1 equivalence PASS.
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

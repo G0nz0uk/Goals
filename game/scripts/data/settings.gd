@@ -51,7 +51,7 @@ const DEFAULTS := {
 		"keeper_kits": "original",
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
 		# post for a corner (OriginalKeeperActor.tip_chance). Off: the original's saves.
-		"keeper_tips": false,
+		"keeper_tips": true,   # on by default from 8 Dec (andre)
 		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,
@@ -61,6 +61,7 @@ const DEFAULTS := {
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players
 		"tuning": "v2",   # v2 (owner, 7 Dec): "v2" (GoalSimulation.v2_tuning: better keepers, passes can go astray) or "original"
 		"tap_buffer": true,   # v2 (andre, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
+		"crowd_style": "original",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd) or "v2" (v2's own crowd before 8 Dec)
 		"lob": "hold",   # v2 (andre, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
 		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
 		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches

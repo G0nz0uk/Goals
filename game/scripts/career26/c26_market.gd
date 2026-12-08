@@ -154,6 +154,11 @@ const WAGE_OLDEST := 0.5
 const WAGE_STAR := 250000.0
 const WAGE_STAR_VALUE := 100000000
 const WAGE_MIN := 500
+## 8 Dec (andre agreed): keepers earn WAGE_KEEPER of an outfield player of the same rating, and
+## clubs below the top division pay less for the same rating: WAGE_TIER[tier - 1] (tier 1 the top
+## division; 4 and below the last). v2's figures, unverified.
+const WAGE_KEEPER := 0.7
+const WAGE_TIER := [1.0, 0.55, 0.3, 0.18]
 
 
 ## The wage for an overall rating at any age up to 33.
@@ -183,6 +188,10 @@ static func wage(p: Dictionary) -> int:
 			w *= float(WAGE_OLD.get(age, 1.0))
 	if value(p) > WAGE_STAR_VALUE:
 		w = maxf(w, WAGE_STAR)
+	if int(p.get("position", 1)) == 0:
+		w *= WAGE_KEEPER
+	var tier := clampi(int(p.get("tier", 1)), 1, WAGE_TIER.size())
+	w *= float(WAGE_TIER[tier - 1])
 	w = maxf(w, WAGE_MIN)
 	var step := 100.0 if w < 10000.0 else 1000.0
 	return int(round(w / step) * step)

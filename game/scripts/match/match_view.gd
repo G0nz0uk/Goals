@@ -344,6 +344,7 @@ func _ready() -> void:
 	sound = SoundBank.new()
 	add_child(sound)
 	crowd_sound = preload("res://scripts/audio/crowd_atmosphere.gd").new()
+	crowd_sound.bank = sound
 	# The home supporters: the fixture's home side (a league or career match may have the
 	# human side away).
 	crowd_sound.home_side = 1 if (OriginalAssets.league_swapped and OriginalAssets.league_fixture >= 0) or (OriginalAssets.c26_swapped and not OriginalAssets.c26_match.is_empty()) or (OriginalAssets.cup_swapped and not OriginalAssets.cup_match.is_empty()) else 0
@@ -925,7 +926,8 @@ func _physics_step() -> void:
 		sound.play(int(request[0]), int(request[1]))
 	_v2_sounds(advance)
 	# The human side (0) always attacks the top goal in the simulation.
-	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0, flow.saves)
+	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0, flow.saves, flow.crowd_events, int(flow.last_toucher[0]))
+	flow.crowd_events.clear()
 	if flow.replay_due:
 		flow.replay_due = false
 		_replay_after_snapshot = true
@@ -1487,9 +1489,25 @@ func _xi(side: int) -> Array:
 ## Human side's match slots are shirts 1-11 in order (team loader $bb7e), so the
 ## controlled slot gives the shirt number and name. Score and clock will be added when
 ## v1 wires its goal-event and match-clock modules into the match flow.
+var _name_side := 0   # whose player _controlled_name() last named (the bar's colour)
+
+
 func _controlled_name() -> String:
 	if home == null:
 		return ""
+	# v2 (andre, 8 Dec: "when the opposition player has the ball his name isn't shown"): the
+	# opponents' man on the ball, or their keeper holding it, instead of your controlled player.
+	var opp := -1
+	_name_side = 0
+	if model.opponents and model.opponents.owner > 0:
+		opp = model.opponents.owner
+	elif model.opposition_keeper_holds():
+		opp = 0
+	if opp >= 0:
+		var their := _xi(1)
+		if opp < their.size():
+			_name_side = 1
+			return "%d  %s" % [their[opp].shirt, their[opp].name]
 	var xi := _xi(0)
 	# players[] holds roles 1-10 (the keeper, slot 0, is not in it), so slot = index + 1.
 	var i: int = model.controlled_index + 1
@@ -2709,7 +2727,7 @@ func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 	var colours := _team_colours()
 	var name_text := _controlled_name()
 	if name_text != "" and not viewing:
-		draw_string(small, Vector2(origin.x + 4.0 * k, bar_top + 9.0 * k), name_text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), colours[0])
+		draw_string(small, Vector2(origin.x + 4.0 * k, bar_top + 9.0 * k), name_text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), colours[_name_side])
 	# Scores with direction arrows: the font has arrows at '#' (up) and '$' (down).
 	var cx := size.x / 2.0
 	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[0])

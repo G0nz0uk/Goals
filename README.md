@@ -104,7 +104,9 @@ ratings. To use it on a second machine (such as the Deck), import it there too.
 **Values:** the team editor (Teams > Edit team) shows every player's value and weekly wage, with
 his skills and overall; a player's statistics page in Pick/View Teams and the 2026/27 career's
 Transfers show them too. Wages follow the overall rating (a 90 earns about £450K a week, an 80
-about £90K), lower from 34; a player valued over £100M earns at least £250K.
+about £90K), lower from 34; a player valued over £100M earns at least £250K. Keepers earn 70% of
+an outfield player of the same rating, and clubs below the top division pay less (55% in the
+second, 30% in the third, 18% in the fourth and below).
 
 **Editing in a spreadsheet:** your own ratings first, if you have them (Extras > **Import
 data** > Player file, above); then Extras > **Export and import teams**:

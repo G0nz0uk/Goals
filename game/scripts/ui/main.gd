@@ -2371,7 +2371,7 @@ func _c26_player(c: C26Career) -> Control:
 	list.title = String(p.name)
 	list.rows.append({"text": "%s  ·  %s" % [c.name_of(club), ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"][clampi(int(p.position), 0, 3)]], "heading": true})
 	list.rows.append({"text": "OVERALL %d  ·  VALUE %s  ·  WAGE %s  ·  %s" % [PlayerRating.of_dict(p), C26Market.money(C26Market.value(p)),
-		C26Market.wage_text(p).to_upper(), "FIRST ELEVEN, SHIRT %d" % int(p.shirt) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
+		C26Market.wage_text(_c26_tiered(c, club, p)).to_upper(), "FIRST ELEVEN, SHIRT %d" % int(p.shirt) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
 	var goals := 0
 	for comp in c.season.s.get("scorers", {}):
 		goals += int(c.season.s.scorers[comp].get("%s|%s" % [club, p.name], 0))
@@ -2548,3 +2548,14 @@ func _c26_scorers(c: C26Career) -> Control:
 		else:
 			_show("c26"))
 	return list
+
+
+## A career player's fields with his club's division this season (1 the top; a club outside the
+## played divisions as tier 1), for the wage: lower divisions pay less (andre, 8 Dec).
+func _c26_tiered(c: C26Career, club: String, p: Dictionary) -> Dictionary:
+	var d := p.duplicate()
+	d.tier = 1
+	for di in c.season.s.divisions.size():
+		if club in c.season.s.divisions[di].teams:
+			d.tier = int(c.season.s.divisions[di].get("tier", di + 1))
+	return d

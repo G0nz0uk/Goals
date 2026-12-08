@@ -61,6 +61,25 @@ static func countries() -> Array:
 	return out
 
 
+## A club's division in the world file (1 the top; "England 2" is 2), 1 if it isn't there (the
+## Goal! disks' teams, national sides). For wages (C26Market.wage).
+static var _tiers := {}
+static var _tiers_stamp := -1
+static func tier_of(team_name: String) -> int:
+	_lists()
+	if _tiers_stamp != _cached_stamp:
+		_tiers_stamp = _cached_stamp
+		_tiers.clear()
+		for c in countries():
+			for di in c.divisions.size():
+				for l in _lists():
+					if String(l.file) in c.divisions[di].files:
+						for sq in l.squads:
+							if not _tiers.has(String(sq.name)):
+								_tiers[String(sq.name)] = di + 1
+	return int(_tiers.get(team_name, 1))
+
+
 static func pack_id_for(country: String) -> String:
 	return PREFIX + _slug(country)
 

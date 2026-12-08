@@ -1789,3 +1789,8 @@ func _test_career26_market(pack: Dictionary) -> void:
 	var wstar := C26Market.wage({"overall": 72, "position": 2, "value_set": 120000000})
 	_check(w88 == 312000 and w84 == 157000 and w84old == 78000 and wstar == 250000 and int(C26Market.wage_of_rating(91)) == 530000,
 		"career26 wages from the rating: 88 %d, 84 %d, 84 at 36 %d, valued £120M %d" % [w88, w84, w84old, wstar])
+	# Keepers earn less, and so do lower divisions (andre, 8 Dec).
+	var wk := C26Market.wage({"overall": 84, "born": 2000, "position": 0, "value_set": 30000000})
+	var w2 := C26Market.wage({"overall": 84, "born": 2000, "position": 2, "value_set": 77000000, "tier": 2})
+	_check(wk < w84 and w2 < w84 and wk == 110000 and w2 == 86000,
+		"career26 wages: keeper 84 %d, second-division 84 %d (top-division outfield %d)" % [wk, w2, w84])

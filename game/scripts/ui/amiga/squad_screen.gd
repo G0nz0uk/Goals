@@ -82,6 +82,16 @@ var _text := {}
 var _kit: Texture2D
 var _hover := ""
 var _formation: Array = []       # 10 outfield points (pitch units), one per role 2-11
+var _roles: Array = []           # the tactic's ten roles, all 152 points each (TacticFile)
+## v2 (andre, 8 Dec: "make them slightly move ... showing the area the players will be moving
+## in"): with menu animation on, a ball goes round the pitch and the players move to the
+## tactic's spots for it, as they do in a match: the tactic has a spot for each of 12 ball zones
+## (3 columns of 4 rows, OriginalTactics.ball_sector) when the ball is loose; shown mirrored, as
+## for the side attacking the top (the ball in zone c is drawn at (912, 1392) less the zone's
+## centre). The ball's round: up the middle, down the left, up the right. Still pictures show
+## FORMATION_CELL, as before.
+const TOUR := [5, 6, 7, 11, 10, 9, 8, 4, 0, 1, 2, 3, 7, 6]
+const TOUR_HOLD := 1.6           # seconds at each zone, half of it moving on
 ## Tactic cell drawn in the formation picture (see the header comment).
 const FORMATION_CELL := 5
 
@@ -125,9 +135,11 @@ func _refresh() -> void:
 	numbered.sort_custom(func(a, b): return a.shirt < b.shirt)
 	_squad = numbered
 	_formation.clear()
+	_roles.clear()
 	var roles := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] + ".tac"))
 	for r in roles:
 		_formation.append(r[FORMATION_CELL])
+		_roles.append(r)
 	queue_redraw()
 
 
@@ -162,7 +174,9 @@ func _draw_squad() -> void:
 		if i < _squad.size():
 			var p: TeamFile.Player = _squad[i]
 			label(Rect2(SQ_NO, y, 19, 8), str(p.shirt), GoalFont.Style.SMALL_SILVER)
-			label(Rect2(SQ_NAME + 2, y, 109, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+			var starred := PlayerFaces.star_colour(PlayerRating.of(p)).a > 0.0
+			label(Rect2(SQ_NAME + 2, y, 101 if starred else 109, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+			PlayerFaces.star(self, Vector2(SQ_NAME + 108, y + 3.5), 3.5, PlayerRating.of(p), Time.get_ticks_msec() / 1000.0)
 			label(Rect2(SQ_POS, y, 20, 8), _pos_letter(p), GoalFont.Style.SMALL_SILVER)
 	# Right-hand panel: side, kit, formation, tactic, buttons.
 	_raised(Rect2(176, 37, 132, 182), GREY6, GREYA, DARK)
@@ -185,16 +199,42 @@ func _draw_squad() -> void:
 	_big_button(OK_B, _t("SquadOptions", 11, "OK"), "ok")
 
 
+## v2 (andre, 8 Dec): rating stars by the names of players rated 85 and over (PlayerFaces); those
+## of 90 and over turn and glint, so the screen is redrawn each frame.
+func _process(delta: float) -> void:
+	super(delta)
+	queue_redraw()
+
+
+## Where role index i (0-9: roles 2-11) stands now, in pitch units, and the ball (index -1).
+func _spot(i: int) -> Vector2:
+	if not ModernStyle.animated() or _roles.size() != _formation.size():
+		return Vector2(456, 870) if i < 0 else _formation[i]
+	var t := Time.get_ticks_msec() / 1000.0 / TOUR_HOLD
+	var k := int(t) % TOUR.size()
+	var f := clampf((fmod(t, 1.0) - 0.5) * 2.0, 0.0, 1.0)
+	f = f * f * (3.0 - 2.0 * f)
+	var a: int = TOUR[k]
+	var b: int = TOUR[(k + 1) % TOUR.size()]
+	if i < 0:
+		var centre := func(c: int) -> Vector2: return Vector2(912, 1392) - Vector2(c / 4 * 304 + 152, c % 4 * 348 + 174)
+		return (centre.call(a) as Vector2).lerp(centre.call(b), f)
+	return (_roles[i][a] as Vector2).lerp(_roles[i][b], f)
+
+
 func _draw_formation() -> void:
 	if team == null:
 		return
 	var xi := team.lineup()
 	var at := func(p: Vector2) -> Vector2:
 		return PITCH.position + Vector2(p.x / TacticFile.PITCH.x * PITCH.size.x, p.y / TacticFile.PITCH.y * PITCH.size.y)
+	if ModernStyle.animated():
+		var bp: Vector2 = at.call(_spot(-1))
+		draw_rect(Rect2(bp.x - 1.5, bp.y - 1.5, 3, 3), Color.WHITE)
 	for p in xi:
 		var spot: Vector2
 		if p.role >= 2 and p.role - 2 < _formation.size():
-			spot = at.call(_formation[p.role - 2])
+			spot = at.call(_spot(p.role - 2))
 		elif p.role == 1:
 			spot = Vector2(PITCH.get_center().x, PITCH.end.y - 5)
 		else:
@@ -248,7 +288,9 @@ func _draw_pick() -> void:
 			fill_rect(Rect2(x, y, 21, 7), PICK_BG)
 		if i < players.size():
 			var p: TeamFile.Player = players[i]
-			label(Rect2(col[0] + 2, y, 87, 8), p.name.to_upper(), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+			var starred := PlayerFaces.star_colour(PlayerRating.of(p)).a > 0.0
+			label(Rect2(col[0] + 2, y, 79 if starred else 87, 8), p.name.to_upper(), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+			PlayerFaces.star(self, Vector2(col[0] + 85, y + 3.5), 3.5, PlayerRating.of(p), Time.get_ticks_msec() / 1000.0)
 			label(Rect2(col[1], y, 21, 8), _pos_letter(p), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
 			if p.shirt > 0:
 				label(Rect2(col[2], y, 21, 8), str(p.shirt), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
@@ -327,7 +369,7 @@ func _draw_stats() -> void:
 	if p != null:
 		label(Rect2(34, 202, 68, 8), "OVERALL %d" % PlayerRating.of(p), GoalFont.Style.SMALL_ORANGE)
 		# Value and weekly wage (C26Market.wage) share the right box.
-		label(Rect2(233, 202, 68, 8), "%s %s" % [C26Market.money(PlayerRating.value_of(p)).to_upper(), C26Market.wage_text(PlayerRating.as_dict(p), true)], GoalFont.Style.SMALL_ORANGE)
+		label(Rect2(233, 202, 68, 8), "%s %s" % [C26Market.money(PlayerRating.value_of(p)).to_upper(), C26Market.wage_text(PlayerRating.with_tier(PlayerRating.as_dict(p), team.name if team else ""), true)], GoalFont.Style.SMALL_ORANGE)
 	var d := ST_DONE
 	fill_rect(Rect2(d.position + Vector2(-1, -1), d.size + Vector2(4, 4)), BLACK)
 	fill_rect(Rect2(d.position - Vector2(3, 3), Vector2(d.size.x + 3, 3)), STAT_LABEL_HI)

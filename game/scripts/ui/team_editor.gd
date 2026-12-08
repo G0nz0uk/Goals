@@ -309,7 +309,7 @@ func _fill_grid() -> void:
 ## hand has a * after it.
 func _figures(it: TreeItem, p: TeamFile.Player) -> void:
 	var texts := [str(PlayerRating.of(p)), C26Market.money(PlayerRating.value_of(p)) + ("*" if p.value_set > 0 else ""),
-		C26Market.wage_text(PlayerRating.as_dict(p), true).trim_suffix("/WK")]
+		C26Market.wage_text(PlayerRating.with_tier(PlayerRating.as_dict(p), _team.name if _team else ""), true).trim_suffix("/WK")]
 	for k in 3:
 		var c := _tc(FIGURES + k)
 		if c >= 0:

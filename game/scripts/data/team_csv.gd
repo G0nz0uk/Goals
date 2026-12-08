@@ -92,7 +92,7 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 	row.append(("yes" if p.look.tail else "no") if p.look.has("tail") else "")
 	row.append(str(PlayerRating.of(p)))
 	row.append(str(PlayerRating.value_of(p)))
-	row.append(str(PlayerRating.wage_of(p)))
+	row.append(str(PlayerRating.wage_of(p, t.name)))
 	return row
 
 

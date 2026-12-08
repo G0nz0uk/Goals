@@ -78,8 +78,16 @@ static func value_of(p: TeamFile.Player) -> int:
 
 
 ## The player's weekly wage (C26Market.wage: from the overall rating and age).
-static func wage_of(p: TeamFile.Player) -> int:
-	return C26Market.wage(as_dict(p))
+static func wage_of(p: TeamFile.Player, team_name := "") -> int:
+	return C26Market.wage(with_tier(as_dict(p), team_name))
+
+
+## as_dict's fields with the division (C26World.tier_of) of the team called team_name, for the
+## wage (lower divisions pay less).
+static func with_tier(d: Dictionary, team_name: String) -> Dictionary:
+	if team_name != "":
+		d.tier = C26World.tier_of(team_name)
+	return d
 
 
 ## The fields C26Market's value and wage read, from a team file's player.

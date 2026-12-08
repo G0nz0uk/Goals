@@ -15,6 +15,9 @@ extends Node
 ##    were silent; the original has no gasp sample, so the cheering swells instead); applause at
 ##    half and full time.
 ##  - chants now and then (rarer since 7 Dec: andre found odd cheers in play).
+## 8 Dec (andre: "check the crowd sounds with the original"): the original's crowd is now traced
+## (SR $13fcc-$141b0, $175e6, $18366, $1a040; below, ORIGINAL), and is the default (option
+## match/crowd_style "original"); the v2 crowd above stays as "v2".
 ## Presentation only: the simulation never sees it. Option: the original Options screen's
 ## CROWD FX (match/crowd). Rates: 8287 Hz is the rate the original's own effects give chant10
 ## and cheersv2 (period 428); the bed's other rates are v2 choices.
@@ -57,12 +60,55 @@ var joy := [0.0, 0.0]
 var chant := 0.0
 var _singing := 0                         # updates left of the current chant
 
+## ---- The original's crowd (match/crowd_style "original") ----
+## At each kick-off ($13fcc) two quiet murmurs start on channels 0 and 1, effect 21 and, half a
+## second later, 22 (both bongo3, a low rumble, looped: the original then keeps setting their
+## volume and period). Every second update ($1402e):
+##  - a 30-in-1800 chance of a random crowd sound from the table at A5-$3bea (SPS): chant4,
+##    chant7 and cheersv2 once each, hitpost1 nine times (a murmur), and samples 16 and 17
+##    eighteen times, which aren't on the disks, so nothing plays then;
+##  - the excitement: 10 unless the ball is in the half the side that last kicked it attacks;
+##    there 10 + (640 - (|x - 456| + distance to that goal line)) / 8, from 10 to 64; the level
+##    moves one step towards it, and the murmurs' volume is the level plus a random wobble of 0-10
+##    each (out of 64), their periods 750 and 825 less 1.5 x the level (higher as it rises).
+## Reactions: a keeper's save, whistles (effects 33 and 34, $1a0ac); the ball over an end line
+## near the goal, whistles, or effect 35 and the horn (36) if the shot was from within 144 px
+## ($175e6); the post or bar, half the time the crowd's "oooh" (chant10, 41/42) instead of the
+## clang, and the goal roars (effects 0 and 1), both through MatchFlow's sounds. No cheer at
+## kick-offs. Assumed: the murmurs loop (the record's later segments aren't decoded); the
+## random wobble's step is the original's (+-1 a check, kept to 0-10).
+const PAL := 3546895.0
+const AMBIENT := [3, 4, 5, 44, 45, 46, 47, 48, 49, 50, 51, 52, 44, 45, 46, 47, 48, 49, 50, 51, 52, 44, 45, 46, 47, 48, 49, 50, 51, 52]
+var bank: SoundBank                       # the match's sound bank (effect records)
+var _style := "original"
+var _murmur: Array[AudioStreamPlayer] = []
+var _murmur_in := [0, 0]                  # updates until each murmur starts (-1 started)
+var _pool: Array[AudioStreamPlayer] = []  # reactions and random sounds, so none cuts another off
+var _ambient: AudioStreamPlayer
+var _excite := 0                          # the original's level (A5-$3dce), 0-64
+var _wobble := [0, 0]                     # A5-$3dcc / -$3dca
+var _odd := false                         # every second update
+var _started := false
+
 
 func _ready() -> void:
 	_on = bool(Settings.get_value("match", "crowd"))
+	_style = str(Settings.get_value("match", "crowd_style"))
 	_rng.randomize()
 	_chant_in = _next_chant()
 	if not _on:
+		return
+	if _style != "v2":
+		for k in 2:
+			var m := AudioStreamPlayer.new()
+			m.stream = _stream("bongo3", 4729.0, true)
+			m.volume_db = -80.0
+			add_child(m)
+			_murmur.append(m)
+		for k in 6:
+			_pool.append(_player())
+		_ambient = _player()
+		_murmur_in = [-2, -2]
 		return
 	for b in BED:
 		var p := AudioStreamPlayer.new()
@@ -73,6 +119,7 @@ func _ready() -> void:
 		p.volume_db = -60.0
 		add_child(p)
 		p.play(float(b[2]) / float(b[1]))
+		p.stream_paused = true   # silent until the kick-off (andre, 8 Dec: an odd crowd sound before it)
 		_bed.append(p)
 		SoundBank.played["crowd bed:" + String(b[0])] = SoundBank.played.get("crowd bed:" + String(b[0]), 0) + 1
 	_shout = _player()
@@ -120,7 +167,12 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
-func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0]) -> void:
+func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
+	if _style != "v2":
+		_tick_original(ball, state, score, events, kicker_side)
+		return
+	if state == MatchFlow.State.KICK_OFF:
+		_started = true
 	var target := 0.3
 	var in_play := state == MatchFlow.State.PLAY
 	if in_play:
@@ -225,10 +277,89 @@ func _drum_tick() -> void:
 		_one_shot(_drum, DRUMS[_beats % 2], 6000.0, 0.3)
 
 
+## The original's crowd, once per match update (see the notes at the top). kicker_side: the side
+## that last touched the ball (0 attacks the top goal, y 0; 1 the bottom, y 1392).
+func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kicker_side: int) -> void:
+	var in_play := state == MatchFlow.State.PLAY
+	# Kick-offs: the murmurs start again from silence, the second half a second after the first.
+	if state != _last_state:
+		if state == MatchFlow.State.KICK_OFF:
+			_excite = 0
+			_murmur_in = [0, 25]
+			_started = true
+		_last_state = state
+	for k in _murmur.size():
+		if int(_murmur_in[k]) >= 0:
+			_murmur_in[k] = int(_murmur_in[k]) - 1
+			if int(_murmur_in[k]) < 0:
+				_murmur[k].volume_db = -80.0
+				if not _murmur[k].playing:
+					_murmur[k].play(_rng.randf() * 0.3)
+				SoundBank.played["crowd:bongo3"] = SoundBank.played.get("crowd:bongo3", 0) + 1
+	# Goals: the crowd drawn cheering (the roar itself is MatchFlow's).
+	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
+		var home_scored: bool = score[home_side] != _last_score[home_side]
+		_last_score = score.duplicate()
+		joy[0 if home_scored else 1] = 1.0
+	for e in events:
+		match String(e[0]):
+			"save": _react(33, 34)
+			"near_miss": _react(35, 36) if bool(e[1]) else _react(33, 34)
+	_odd = not _odd
+	if _started and _odd:
+		# A random crowd sound now and then (on its own player; one at a time).
+		if in_play and _rng.randi() % 1800 < 30 and not (_ambient and _ambient.playing):
+			var fx: int = AMBIENT[_rng.randi() % AMBIENT.size()]
+			if bank and _ambient and bank.play_on(_ambient, fx) and fx in [3, 4]:
+				_singing = int(5.0 * TICKS)
+		# The excitement and the murmurs.
+		var target := 10
+		if in_play and kicker_side >= 0:
+			var top := kicker_side == 0
+			if (ball.y < 696.0) == top:
+				var d := absf(ball.x - 456.0) + (ball.y if top else 1392.0 - ball.y)
+				target = clampi(int((640.0 - d) / 8.0) + 10, 10, 64)
+		_excite += signi(target - _excite)
+		for k in 2:
+			_wobble[k] = clampi(int(_wobble[k]) + (1 if _rng.randi() & 1 else -1), 0, 10)
+		for k in _murmur.size():
+			if int(_murmur_in[k]) < 0 and _murmur[k].playing:
+				_murmur[k].volume_db = linear_to_db(maxf(minf(_excite + int(_wobble[k]), 64), 0.5) / 64.0)
+				_murmur[k].pitch_scale = PAL / ((750.0 if k == 0 else 825.0) - 1.5 * _excite) / 4729.0
+	level = 0.25 + 0.75 * clampf((_excite - 10) / 54.0, 0.0, 1.0)
+	for k in 2:
+		if state != MatchFlow.State.GOAL:
+			joy[k] = move_toward(joy[k], 0.0, 1.0 / (3.0 * TICKS))
+	if _singing > 0:
+		_singing -= 1
+	chant = move_toward(chant, 1.0 if _singing > 0 else 0.0, 0.05)
+
+
+## Two effects together, each on a free player of the pool (nothing playing is cut off; if all
+## are busy, the one that started first).
+func _react(a: int, b: int) -> void:
+	if bank == null:
+		return
+	for fx in [a, b]:
+		var free: AudioStreamPlayer = null
+		for p in _pool:
+			if not p.playing:
+				free = p
+				break
+		if free == null:
+			free = _pool[0]
+			_pool.push_back(_pool.pop_front())
+		bank.play_on(free, fx)
+
+
 ## Silent while a replay or a screen is up.
 func pause(on: bool) -> void:
-	for p in _bed:
+	for p in _murmur + _pool:
 		p.stream_paused = on
+	if _ambient:
+		_ambient.stream_paused = on
+	for p in _bed:
+		p.stream_paused = on or not _started
 	for p in [_shout, _drum, _clap]:
 		if p:
 			(p as AudioStreamPlayer).stream_paused = on

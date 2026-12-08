@@ -176,7 +176,7 @@ func _ready() -> void:
 	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
 	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
-	_check(rules, "Keepers sometimes tip hard, wide shots round the post for a corner (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
+	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long as the original's)", "match", "added_time")
 	_check(rules, "Short kick-off passes to the team-mate beside you (the original taps it square, loose, and keeps you on the taker)", "match", "kickoff_pass")
@@ -194,6 +194,11 @@ func _ready() -> void:
 	vol.size_flags_vertical = SIZE_SHRINK_CENTER
 	vol.value_changed.connect(func(v): Settings.set_value("sound", "volume", v); Settings.apply())
 	vol_row.add_child(vol)
+	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
+	var crowd_styles := ["original", "v2"]
+	_choice(sound, "Crowd: the original's (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one (cheering, applause and chants)", PackedStringArray(["Original", "v2"]),
+		maxi(0, crowd_styles.find(str(Settings.get_value("match", "crowd_style")))),
+		func(i): Settings.set_value("match", "crowd_style", crowd_styles[i]))
 
 	var controls := _section(root, "Controls")
 	var info := Label.new()

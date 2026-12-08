@@ -22,7 +22,41 @@ func _input(_event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	pass
+	queue_redraw()   # the stars of players rated 90 and over turn and glint
+
+
+## v2 (andre, 8 Dec): a player's head (PlayerFaces) at the left of `r`, then his name, then his
+## rating star when he is rated 85 or over. Returns nothing; the name is shrunk to fit as before.
+func _named(r: Rect2, p: TeamFile.Player, px: float, colour: Color) -> void:
+	var u := _u
+	var hh := minf(r.size.y * 0.9, 34 * u)
+	var hw := hh * 16.0 / 13.0
+	var tex := PlayerFaces.head(p, _shirt, team.name if team else "")
+	if tex:
+		draw_texture_rect(tex, Rect2(r.position.x, r.get_center().y - hh / 2.0, hw, hh), false)
+	var nx := r.position.x + hw + 8 * u
+	var overall := PlayerRating.of(p)
+	var star := PlayerFaces.star_colour(overall).a > 0.0
+	var room := r.end.x - nx - (px * 1.3 if star else 0.0)
+	var name := p.name.to_upper()
+	ModernStyle.text(self, Rect2(nx, r.position.y, room, r.size.y), name, px, colour, 0)
+	if star:
+		var f := ModernStyle.font()
+		var size := int(px)
+		while f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room and size > 8:
+			size -= 1
+		var w := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		PlayerFaces.star(self, Vector2(nx + minf(w, room) + px * 0.8, r.get_center().y), px * 0.45, overall, Time.get_ticks_msec() / 1000.0)
+
+
+var _shirt_team: TeamFile.Team = null
+var _shirt_cached := Color.WHITE
+var _shirt: Color:
+	get:
+		if _shirt_team != team:
+			_shirt_team = team
+			_shirt_cached = PlayerFaces.shirt_of(team)
+		return _shirt_cached
 
 
 func to_amiga(p: Vector2) -> Vector2:
@@ -148,7 +182,7 @@ func _draw_squad_modern() -> void:
 		if flags:
 			var fh := minf(r.size.y * 0.5, 16 * u)
 			Nations.draw_flag(self, Rect2(r.position.x + 60 * u, r.get_center().y - fh / 2.0, fh * 1.5, fh), Nations.name_of(p))
-		ModernStyle.text(self, Rect2(r.position.x + nx, r.position.y, r.size.x - 200 * u - (nx - 64 * u), r.size.y), p.name.to_upper(), px, colour, 0)
+		_named(Rect2(r.position.x + nx, r.position.y, r.size.x - 200 * u - (nx - 64 * u), r.size.y), p, px, colour)
 		ModernStyle.text(self, Rect2(r.end.x - 130 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 66 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, colour, 1)
 	# The side: kit, name, formation, tactic, buttons.
@@ -187,7 +221,7 @@ func _draw_pitch_modern(pr: Rect2) -> void:
 	for p in team.lineup():
 		var spot: Vector2
 		if p.role >= 2 and p.role - 2 < _formation.size():
-			var f: Vector2 = _formation[p.role - 2]
+			var f: Vector2 = _spot(p.role - 2)
 			spot = pr.position + Vector2(f.x / TacticFile.PITCH.x * pr.size.x, f.y / TacticFile.PITCH.y * pr.size.y)
 		elif p.role == 1:
 			spot = Vector2(pr.get_center().x, pr.end.y - 18 * u)
@@ -195,6 +229,11 @@ func _draw_pitch_modern(pr: Rect2) -> void:
 			continue
 		draw_circle(spot, 14 * u, ModernStyle.ACCENT if p.role != 1 else Color(0.9, 0.9, 0.9))
 		ModernStyle.text(self, Rect2(spot.x - 14 * u, spot.y - 14 * u, 28 * u, 28 * u), str(p.shirt), 14 * u, ModernStyle.DARK_TEXT, 1)
+	if ModernStyle.animated():
+		var bf := _spot(-1)
+		var bp := pr.position + Vector2(bf.x / TacticFile.PITCH.x * pr.size.x, bf.y / TacticFile.PITCH.y * pr.size.y)
+		draw_circle(bp, 6 * u, Color.WHITE)
+		draw_arc(bp, 6 * u, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5 * u)
 
 
 func _draw_pick_modern() -> void:
@@ -222,7 +261,7 @@ func _draw_pick_modern() -> void:
 		elif i % 2 == 0:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
 		var px := r.size.y * 0.6
-		ModernStyle.text(self, Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p.name.to_upper(), px, ModernStyle.TEXT, 0)
+		_named(Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p, px, ModernStyle.TEXT)
 		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(p.shirt) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
@@ -232,6 +271,15 @@ func _draw_pick_modern() -> void:
 		("Swap %s with ..." % _selected.name.to_upper()) if _selected else "Shirts 1-11 start; 12 and up are on the bench", 17 * u,
 		ModernStyle.ACCENT if _selected else ModernStyle.DIM, 0)
 	ModernStyle.button(self, _rects.pk_ok, _t("SquadOptions", 11, "OK"), u, _on("pk_ok"), true)
+
+
+## The statistics card's name, with the rating star after it.
+func _named_big(r: Rect2, p: TeamFile.Player) -> void:
+	var name := p.name.to_upper()
+	ModernStyle.text(self, r, name, 28 * _u, ModernStyle.TEXT, 0)
+	var overall := PlayerRating.of(p)
+	var w := minf(ModernStyle.font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * _u)).x, r.size.x)
+	PlayerFaces.star(self, Vector2(r.position.x + w + 20 * _u, r.get_center().y), 13 * _u, overall, Time.get_ticks_msec() / 1000.0)
 
 
 func _draw_stats_modern() -> void:
@@ -249,11 +297,14 @@ func _draw_stats_modern() -> void:
 	if nation != "":
 		Nations.draw_flag(self, Rect2(x, y + 7 * u, 30 * u, 20 * u), nation)
 		name_x += 42 * u
-	ModernStyle.text(self, Rect2(name_x, y, w - (name_x - x), 34 * u), p.name.to_upper(), 28 * u, ModernStyle.TEXT, 0)
+	var head := PlayerFaces.head(p, _shirt, team.name if team else "")
+	if head:
+		draw_texture_rect(head, Rect2(card.end.x - 30 * u - 64 * u, card.position.y + 16 * u, 64 * u, 52 * u), false)
+	_named_big(Rect2(name_x, y, w - (name_x - x) - 80 * u, 34 * u), p)
 	var facts := ("%s   ·   " % Nations.nice(nation) if nation != "" else "") + "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(p.shirt) if p.shirt > 0 else "-",
 		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p)),
-		C26Market.wage_text(PlayerRating.as_dict(p))]
-	ModernStyle.text(self, Rect2(x, y + 36 * u, w, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)
+		C26Market.wage_text(PlayerRating.with_tier(PlayerRating.as_dict(p), team.name if team else ""))]
+	ModernStyle.text(self, Rect2(x, y + 36 * u, w - 80 * u, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)
 	var rh := (card.size.y - 140 * u) / 8.0
 	# v2 (owner, 6 Dec): each bar coloured from red (weak) to green (strong), and the player's two
 	# best and two worst skills named underneath. An outfield player's keeping doesn't count.

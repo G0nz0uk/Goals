@@ -123,12 +123,30 @@ const TIP_SPEED := 4.0
 const TIP_WIDE := 20
 const TIP_PAST := [396, 516]     # outside the posts' frame (x 404-508, OriginalBallBoundaries)
 const TIP_CENTRE := 456
+## 8 Dec (andre agreed; on by default): a tip can also go over the bar, or onto the post or the
+## bar, where the original's frame (OriginalBallBoundaries: posts at x 404-412 and 500-508 up to
+## 28 high, the bar 28-36 high) bounces it. A high shot (TIP_HIGH or more up) may be tipped even
+## when central; it goes over the bar (TIP_OVER_BAR in 100) or onto it; a low wide shot goes round
+## the post or, TIP_ON_POST in 100, onto it. The ball is aimed to be at the chosen height as it
+## reaches the goal line (_lift). v2's figures.
+const TIP_HIGH := 18
+const TIP_OVER_BAR := 75
+const TIP_ON_POST := 25
+const TIP_POSTS := [408, 504]    # the posts' middles
+const TIP_HEIGHTS := {"over": 46, "bar": 32, "post": 12, "round": -1}
 
 func _try_catch(ball: OriginalBallMotion, random) -> bool:
 	var result := Kernel.catch_ball(ball.position_fixed,ball.velocity_fixed,ball.vertical_velocity_fixed,_pixels().x,skill,cooldown,random)
 	if result.caught and _tip_shot(ball) and random.next_word() % 100 < tip_chance:
-		result = _tip(ball)
+		var roll: int = random.next_word() % 100
+		var kind := "round"
+		if (ball.height_fixed >> 16) >= TIP_HIGH:
+			kind = "over" if roll < TIP_OVER_BAR else "bar"
+		elif roll < TIP_ON_POST:
+			kind = "post"
+		result = _tip(ball, kind)
 		events.append("tipped")
+		events.append("tipped_" + kind)
 	events.append("contact")
 	ball.velocity_fixed = result.velocity
 	ball.vertical_velocity_fixed = int(result.vertical_velocity)
@@ -145,7 +163,7 @@ func _tip_shot(ball: OriginalBallMotion) -> bool:
 	if tip_chance <= 0 or mode != "save" or not save_kind in ["high_diving", "low_diving"]:
 		return false
 	var v := Vector2(ball.velocity_fixed) / 65536.0
-	return v.length() >= TIP_SPEED and absi((ball.position_fixed.x >> 16) - TIP_CENTRE) >= TIP_WIDE
+	return v.length() >= TIP_SPEED and (absi((ball.position_fixed.x >> 16) - TIP_CENTRE) >= TIP_WIDE or (ball.height_fixed >> 16) >= TIP_HIGH)
 
 
 ## The tip: straight at a point on the goal line just past the post on the ball's side, at
@@ -158,16 +176,54 @@ const TIP_SLOW := 0.45
 const TIP_MIN := 1.5
 const TIP_MAX := 3.5
 
-func _tip(ball: OriginalBallMotion) -> Dictionary:
+func _tip(ball: OriginalBallMotion, kind := "round") -> Dictionary:
 	var p := Vector2(ball.position_fixed) / 65536.0
 	var v := Vector2(ball.velocity_fixed) / 65536.0
 	var line := 0.0 if side == 0 else 1391.0
 	var out := 1 if p.x >= TIP_CENTRE else 0
 	var aim := Vector2(float(TIP_PAST[out]), line)
+	match kind:
+		"post": aim.x = float(TIP_POSTS[out])
+		"over", "bar": aim.x = clampf(p.x, 420.0, 492.0)   # straight back over, inside the posts
 	var speed := clampf(v.length() * TIP_SLOW, TIP_MIN, TIP_MAX)
 	var vel := (aim - p).normalized() * speed if aim.distance_to(p) > 0.5 else Vector2(0, signf(line - p.y) * speed)
-	return {"caught": false, "velocity": Vector2i(int(vel.x * 65536.0), int(vel.y * 65536.0)),
-		"vertical_velocity": ball.vertical_velocity_fixed + 30000, "cooldown": 15, "save_count": 1}
+	var vi := Vector2i(int(vel.x * 65536.0), int(vel.y * 65536.0))
+	var lift: int = ball.vertical_velocity_fixed + 30000
+	if int(TIP_HEIGHTS[kind]) >= 0:
+		lift = _lift(ball, vi, line, int(TIP_HEIGHTS[kind]))
+	return {"caught": false, "velocity": vi, "vertical_velocity": lift, "cooldown": 15, "save_count": 1}
+
+
+## The upward speed that has the ball `height` px up when it reaches the goal line (y = line),
+## found by trying the flight (OriginalBallMotion's own steps) and halving the range.
+func _lift(ball: OriginalBallMotion, vel: Vector2i, line: float, height: int) -> int:
+	var lo := -262144
+	var hi := 1048576
+	for i in 18:
+		var mid: int = (lo + hi) / 2
+		if _height_at_line(ball, vel, mid, line) < height:
+			lo = mid
+		else:
+			hi = mid
+	return hi
+
+
+func _height_at_line(ball: OriginalBallMotion, vel: Vector2i, vz: int, line: float) -> int:
+	var b := OriginalBallMotion.new()
+	b.position_fixed = ball.position_fixed
+	b.height_fixed = ball.height_fixed
+	b.velocity_fixed = vel
+	b.vertical_velocity_fixed = vz
+	b.gravity = ball.gravity if ball.gravity != 0 else 0x0d84
+	b.bounce_multiplier = ball.bounce_multiplier
+	b.friction_shift = ball.friction_shift
+	var down := line > 696.0
+	for t in 200:
+		b.tick()
+		var y := b.position_fixed.y / 65536.0
+		if (down and y >= line) or (not down and y <= line):
+			return b.height_fixed >> 16
+	return -1
 
 
 func _clear(ball: OriginalBallMotion, random) -> void:
