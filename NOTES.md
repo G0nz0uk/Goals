@@ -3441,6 +3441,8 @@ docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
 Next:
 - andre: play a match on the PC and the Deck (smoothness, shots, the lob button and its bar);
   check wages and values in Edit Teams and the career; try RANDOM, ANY in a cup.
+- The version is shown on the title screen (GameData.version(), from config/version), bottom
+  right in both menu styles (andre, 8 Dec). Part of 1.2.4.
 - andre: push, tag and release 1.2.4 (docs/GITHUB.md), copy the Linux build to the Deck.
 - andre to decide: keeper tips over the bar and onto the post or bar, and keeper tips on by
   default; wages lower in lower divisions; keepers' wages.

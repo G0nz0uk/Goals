@@ -33,6 +33,7 @@ in these files.
 - **Steam Deck: exports and the file dialog.** Team CSVs are saved to Documents/Goals, where
   you can find them in Game Mode and Desktop Mode, and the game uses its own file dialog on the
   Deck. Extras has two pages: Import data, and Export and import teams.
+- **The version on the title screen**, bottom right, in both menu styles.
 
 ## Known
 

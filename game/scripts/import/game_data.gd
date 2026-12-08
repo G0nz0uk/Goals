@@ -18,6 +18,12 @@ var _cache := {}
 const TITLE := "Goals!"
 
 
+## The release's version (project.godot config/version, such as "1.2.4"), shown on the title
+## screen (andre, 8 Dec).
+static func version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", ""))
+
+
 func _ready() -> void:
 	get_window().title = TITLE
 	load_cached()

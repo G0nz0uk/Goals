@@ -65,6 +65,8 @@ func draw_screen() -> void:
 		var face: Rect2 = b[2]
 		button(face, i == _pressed)
 		label(face, fit_lines(_labels.get(b[0], b[1].to_upper()), face.size.x - 4))
+	# v2 (andre, 8 Dec): the release's version, under the panel's bottom right corner.
+	label(Rect2(200, 238, 112, 8), "%s %s" % [GameData.TITLE.to_upper(), GameData.version()], GoalFont.Style.SMALL_ORANGE, Color.WHITE, true)
 	if _ball:
 		# The big ball never changes (session 1 frames 226-236); the small rolling ball that
 		# moves about is the menu pointer, drawn by AmigaScreen.
