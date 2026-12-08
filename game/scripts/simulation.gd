@@ -153,6 +153,7 @@ func reset() -> void:
 	automatic_aftertouch_direction = -1
 	player_actors.clear()
 	shooting_skills = sample.shooting_skills
+	passing_skills = sample.get("passing_skills", [])
 	shooting = Shooting.new()
 	if v2_seed != 0:  # v2: computer v computer matches differ (the human's input varies the rest)
 		v2_resets += 1
@@ -238,6 +239,44 @@ func opposition_keeper_holds() -> bool:
 const KEEPER_REACH := 324
 const PASS_ERROR := 30
 var v2_tuning := false
+## v2 option match/skill_effects (andre, 8 Dec: "should feel like you are playing with an 85+
+## player as opposed to 60 or 70"). The original uses pace (top speed), shooting (how far a shot
+## strays, $14bc0), tackling (winning a loose ball) and stamina, but every pass is exact whoever
+## makes it, and passing counts only in quick results. With this on:
+##  - passes stray with the passer's passing skill (skill >> 1, 0-100): yours not at all from
+##    SKILL_EXACT up, SKILL_STRAY degrees a point below it (at most 30); the computer's, with
+##    match tuning, PASS_ERROR x (110 - passing) / 50 (0.3 to 1.6 of it), and as yours without;
+##  - shooting counts more: the skill used for a shot's spread is pulled away from 70 by half
+##    (90 -> 100, 60 -> 55, 50 -> 40), for everyone;
+##  - better shooters hit it harder: x (0.94 + 0.12 x shooting / 100).
+## v2's figures, unverified. Off: as before.
+var v2_skill_effects := false
+var passing_skills: Array = []
+const SKILL_EXACT := 80
+const SKILL_STRAY := 0.6
+
+
+## The shooting skill a shot uses (see v2_skill_effects).
+static func shot_skill(skill: int, effects: bool) -> int:
+	return clampi(skill + (skill - 70) / 2, 0, 100) if effects else skill
+
+
+## Degrees a pass by a player of this passing skill (0-100) can stray either way.
+static func pass_stray(passing: int, base: int) -> int:
+	if base > 0:
+		return roundi(base * clampf((110.0 - passing) / 50.0, 0.3, 1.6))
+	return mini(roundi(maxf(0.0, SKILL_EXACT - passing) * SKILL_STRAY), 30)
+
+
+## Turns a kicked ball up to `degrees` either way and makes it a little long or short (as
+## OriginalOutfieldActor._misplace).
+static func misplace(ball: OriginalBallMotion, degrees: int, random: OriginalShooting) -> void:
+	if degrees <= 0:
+		return
+	var angle := deg_to_rad(float(int(random.next_word() % (2 * degrees + 1)) - degrees))
+	var scale := 1.0 + float(int(random.next_word() % (2 * degrees + 1)) - degrees) / 200.0
+	var v := Vector2(ball.velocity_fixed).rotated(angle) * scale
+	ball.velocity_fixed = Vector2i(roundi(v.x), roundi(v.y))
 
 
 func _apply_tuning() -> void:
@@ -245,10 +284,15 @@ func _apply_tuning() -> void:
 	opposing_keeper.save_reach = reach
 	v2_keeper.save_reach = reach
 	var error := PASS_ERROR if v2_tuning else 0
-	if opponents:
-		opponents.pass_error = error
-	if home_cpu:
-		home_cpu.pass_error = error
+	for team in [opponents, home_cpu]:
+		if team == null:
+			continue
+		team.pass_error = error
+		team.skill_effects = v2_skill_effects
+		team.pass_errors.clear()
+		if v2_skill_effects:
+			for p in team.sample.get("passing_skills", []):
+				team.pass_errors.append(pass_stray(int(p), error))
 
 
 func tick(direction: Vector2, fire: bool) -> void:
@@ -682,7 +726,10 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 		Shooting.chip(ball_motion,direction)
 		pass_kind = "chip"
 	else:
-		shooting.shoot(ball_motion,movement,direction,int(shooting_skills[controlled_index+1]))
+		shooting.shoot(ball_motion,movement,direction,shot_skill(int(shooting_skills[controlled_index+1]), v2_skill_effects))
+		if v2_skill_effects:
+			var power := 0.94 + 0.12 * float(shooting_skills[controlled_index+1]) / 100.0
+			ball_motion.velocity_fixed = Vector2i(roundi(ball_motion.velocity_fixed.x * power), roundi(ball_motion.velocity_fixed.y * power))
 		pass_kind = "shot"
 	contact_cooldown = 10
 	passing_target = -1
@@ -723,6 +770,8 @@ func attempt_pass() -> void:
 	if selected >= 0:
 		var recipient: OriginalLocomotion = players[indices[selected]]
 		if BallControl.pass_to(ball_motion,movement.fixed_position,recipient.fixed_position,recipient.speed_fixed >> 16,recipient.direction):
+			if v2_skill_effects and controlled_index + 1 < passing_skills.size():
+				misplace(ball_motion, pass_stray(int(passing_skills[controlled_index + 1]), 0), shooting)
 			passing_target = int(indices[selected])
 			receive_timer = 100 # $13faa sets recipient +$17a to one hundred.
 			pass_kind = "original_recipient"

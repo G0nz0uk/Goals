@@ -80,9 +80,11 @@ func draw_screen() -> void:
 		if _kits[side]:
 			var k: Texture2D = _kits[side]
 			draw_texture_rect(k, Rect2(r.position.x + 5, r.position.y + 4, 24, 22), false)
-		var name_box := Rect2(r.position.x + 36, r.position.y + 4, r.size.x - 40, 12)
+		var name_box := Rect2(r.position.x + 36, r.position.y + 4, r.size.x - 64, 12)
 		label(name_box, t.name.to_upper() if t else "", GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
-		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 40, 10), _tactics[side], GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 64, 10), _tactics[side], GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+		if t:   # v2 (andre, 8 Dec): the team's overall in a badge
+			PlayerFaces.team_badge(self, Vector2(r.end.x - 14, r.position.y + 15), 24, PlayerRating.team_overall(t))
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 29, r.size.x - 8, 1), DARK)
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 30, r.size.x - 8, 1), LIGHT)
 		if t == null:
@@ -99,7 +101,13 @@ func draw_screen() -> void:
 				draw_texture_rect(head, Rect2(r.position.x + 24, y, 16, 13), false)
 			var overall := PlayerRating.of(xi[i])
 			var starred := PlayerFaces.star_colour(overall).a > 0.0
-			label(Rect2(r.position.x + 42, y, r.size.x - (56 if starred else 46), 13), xi[i].name.to_upper(), GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
+			# v2 (andre, 8 Dec): his flag after his head when his country is known.
+			var nx := r.position.x + 42
+			var nation := Nations.name_of(xi[i])
+			if nation != "":
+				Nations.draw_flag(self, Rect2(nx, y + 3, 11, 7), nation)
+				nx += 13
+			label(Rect2(nx, y, r.end.x - nx - (14 if starred else 4), 13), xi[i].name.to_upper(), GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
 			PlayerFaces.star(self, Vector2(r.end.x - 9, y + 6.5), 4.5, overall, Time.get_ticks_msec() / 1000.0)
 	label(Rect2(150, 8, 20, 30), "V", GoalFont.Style.BIG_ORANGE)
 	panel(Rect2(110, 228, 100, 18), PANEL)

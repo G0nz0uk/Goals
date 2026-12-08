@@ -29,6 +29,16 @@ static var played := {}
 ## channel no longer stops the goal roar or the crowd's "oooh". (The original has four channels
 ## only, so there it did.)
 const CROWD_SAMPLES := [0, 1, 2, 7, 8, 9, 10, 12, 13, 14, 15]   # all but whistle4, bounce1, kick1, ouch, hitpost3
+## v2 (andre, 8 Dec: "the sound needs to be the same as the original"): Paula's stereo. Channels
+## 0 and 3 play on the left, 1 and 2 on the right (Amiga hardware); before, everything was in the
+## middle. Option sound/stereo: how far apart, in % (100 an Amiga's own; 70 WinUAE's default).
+## Paula holds each sample value until the next (no smoothing), which gives the Amiga its crisp
+## sound; Godot smooths between values. Each value is stored HOLD times over (and the rate
+## raised to match), so Godot's smoothing has little left to smooth. Offsets in the effect
+## records are in the original's bytes: x HOLD here.
+const HOLD := 4
+const LEFT_BUS := "PaulaLeft"
+const RIGHT_BUS := "PaulaRight"
 var _streams := {}
 var _effects := []
 
@@ -59,8 +69,14 @@ func stream_for(sample: int) -> AudioStreamWAV:
 	if not _streams.has(sample):
 		var wav := AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_8_BITS  # signed 8-bit, as Paula plays
-		wav.mix_rate = 22050
-		wav.data = OriginalBinary.file(SAMPLES[sample] + ".abs")
+		wav.mix_rate = 22050 * HOLD
+		var raw := OriginalBinary.file(SAMPLES[sample] + ".abs")
+		var held := PackedByteArray()
+		held.resize(raw.size() * HOLD)
+		for i in raw.size():
+			for k in HOLD:
+				held[i * HOLD + k] = raw[i]
+		wav.data = held
 		_streams[sample] = wav
 	return _streams[sample]
 
@@ -115,18 +131,36 @@ var _segs := {}                 # [ptr, index] -> PackedInt32Array of the segmen
 var _clock := 0.0
 
 
-func _make_voice() -> Voice:
+func _make_voice(channel := 0) -> Voice:
 	var v := Voice.new()
 	v.player = AudioStreamPlayer.new()
+	v.player.bus = _paula_bus(channel)
 	add_child(v.player)
 	return v
 
 
-## A voice of its own for a caller (the crowd), driven as the Paula channels are.
-func voice() -> Voice:
+## The bus for a Paula channel's side (made on first use, its pan from option sound/stereo).
+static func _paula_bus(channel: int) -> StringName:
+	var right := channel % 4 == 1 or channel % 4 == 2
+	var name := RIGHT_BUS if right else LEFT_BUS
+	var sep := clampf(float(Settings.get_value("sound", "stereo")) / 100.0, 0.0, 1.0)
+	var i := AudioServer.get_bus_index(name)
+	if i < 0:
+		i = AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, name)
+		AudioServer.set_bus_send(i, "Master")
+		AudioServer.add_bus_effect(i, AudioEffectPanner.new())
+	(AudioServer.get_bus_effect(i, 0) as AudioEffectPanner).pan = sep if right else -sep
+	return name
+
+
+## A voice of its own for a caller (the crowd), driven as the Paula channels are, on the side
+## of Paula channel `channel`.
+func voice(channel := 0) -> Voice:
 	if _voices.is_empty():
 		_ready_voices()
-	var v := _make_voice()
+	var v := _make_voice(channel)
 	_extra.append(v)
 	return v
 
@@ -135,8 +169,8 @@ func _ready_voices() -> void:
 	if not _voices.is_empty():
 		return
 	for c in 4:
-		_voices.append(_make_voice())
-		_crowd_voices.append(_make_voice())
+		_voices.append(_make_voice(c))
+		_crowd_voices.append(_make_voice(c))
 
 
 ## Segment k of the effect at ptr: [flags, sample, updates, p from, p to, p updates, v from,
@@ -228,7 +262,7 @@ func _start_sample(v: Voice, s: PackedInt32Array) -> void:
 		return
 	v.player.stream = stream
 	_apply(v)
-	v.player.play(float(s[9]) / stream.mix_rate)
+	v.player.play(float(s[9] * HOLD) / stream.mix_rate)
 
 
 ## A sample looping from `start` to its end (Paula repeats the part it was given).
@@ -243,7 +277,7 @@ func _looped(sample: int, start: int) -> AudioStreamWAV:
 		wav.mix_rate = base.mix_rate
 		wav.data = base.data
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = mini(start, base.data.size() - 2)
+		wav.loop_begin = mini(start * HOLD, base.data.size() - 2)
 		wav.loop_end = base.data.size()
 		_streams[key] = wav
 	return _streams[key]

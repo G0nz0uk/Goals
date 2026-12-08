@@ -61,7 +61,8 @@ var chant := 0.0
 var _singing := 0                         # updates left of the current chant
 
 ## ---- The original's crowd (match/crowd_style "original") ----
-## At each kick-off ($13fcc) two quiet murmurs start on channels 0 and 1, effect 21 and, half a
+## As each half begins ($13fcc, from the match loop $1054c: before the walk-out, and not again
+## after goals) two quiet murmurs start on channels 0 and 1, effect 21 and, half a
 ## second later, 22 (both bongo3, a low rumble, looped: the original then keeps setting their
 ## volume and period). Every second update ($1402e):
 ##  - a 30-in-1800 chance of a random crowd sound from the table at A5-$3bea (SPS): chant4,
@@ -89,6 +90,7 @@ var _excite := 0                          # the original's level (A5-$3dce), 0-6
 var _wobble := [0, 0]                     # A5-$3dcc / -$3dca
 var _odd := false                         # every second update
 var _started := false
+var _half_on := false                     # the murmurs are going (this half)
 
 
 func _ready() -> void:
@@ -101,10 +103,10 @@ func _ready() -> void:
 	if _style != "v2":
 		if bank:
 			for k in 2:
-				_murmur.append(bank.voice())
+				_murmur.append(bank.voice(k))   # channels 0 and 1: left and right
 			for k in 6:
-				_pool.append(bank.voice())
-			_ambient = bank.voice()
+				_pool.append(bank.voice(k))
+			_ambient = bank.voice(2)   # $1406c: channel 2
 		_murmur_in = [-2, -2]
 		return
 	for b in BED:
@@ -278,12 +280,20 @@ func _drum_tick() -> void:
 ## that last touched the ball (0 attacks the top goal, y 0; 1 the bottom, y 1392).
 func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kicker_side: int) -> void:
 	var in_play := state == MatchFlow.State.PLAY
-	# Kick-offs: the murmurs start again from silence, the second half a second after the first.
+	# Each half: the murmurs start from silence as the half begins ($1054c, the match loop, calls
+	# $13fc6 once a half, before the walk-out; not at the kick-offs after goals), the second half
+	# a second after the first; they stop with the half.
 	if state != _last_state:
-		if state == MatchFlow.State.KICK_OFF:
+		if state in [MatchFlow.State.WALK_OUT, MatchFlow.State.KICK_OFF] and not _half_on:
+			_half_on = true
 			_excite = 0
 			_murmur_in = [0, 25]
 			_started = true
+		elif state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME] and _half_on:
+			_half_on = false
+			_murmur_in = [-1, -1]
+			for v in _murmur:
+				bank._stop(v)
 		_last_state = state
 	for k in _murmur.size():
 		if int(_murmur_in[k]) >= 0:

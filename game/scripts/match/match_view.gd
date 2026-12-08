@@ -366,6 +366,8 @@ func _ready() -> void:
 	model.v2_ai_slide.enabled = true  # computer slides (v2_ai_slide.gd)
 	model.v2_dribble = true  # the original owner dribble ($1ac52/$1af68)
 	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
+	model.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
+	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	model.v2_tap_buffer_on = Settings.get_value("match", "tap_buffer") != false  # v2 (8 Dec): a tap just before the ball is in reach still shoots

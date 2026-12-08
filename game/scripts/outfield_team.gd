@@ -15,6 +15,8 @@ var owner := -1
 var nearest := 1
 var side := 0
 var pass_error := 0   # v2 (GoalSimulation.v2_tuning): degrees a pass can go astray either way
+var pass_errors: Array = []   # v2 (GoalSimulation.v2_skill_effects): the same for each player, from his passing
+var skill_effects := false    # v2: GoalSimulation.v2_skill_effects (shooting counts more)
 var difficulty := 25 # Captured chip-wet A5-$2db6.
 var sample: Dictionary
 var roles: Array
@@ -105,9 +107,9 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			next_nearest = index
 		var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
 		var env := {"side":side,"self_index":index,"clock":int(context.clock),"difficulty":difficulty,
-			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":int(sample.shooting_skills[index]),
+			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":GoalSimulation.shot_skill(int(sample.shooting_skills[index]), skill_effects),
 			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
-			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":pass_error}
+			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":int(pass_errors[index]) if index < pass_errors.size() else pass_error}
 		actor.owner = owner
 		actor.events.clear()
 		var p2 := index == controlled

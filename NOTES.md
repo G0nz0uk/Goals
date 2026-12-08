@@ -3543,6 +3543,20 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - Tired players: Options > Rules > "Marks over players" (on by default) shows a small bar over
   a tired player, red when very tired.
 - andre may send menu music as a WAV (his own) to add to the menus.
+- Later the same evening (also 1.2.6): option match/skill_effects (passing stray from the
+  passing skill, shooting skill counts more, harder shots from good shooters; GoalSimulation);
+  match/penalty_pause (150 updates, then a whistle); the crowd's murmur from each half's start
+  ($1054c is the match loop, once a half: $13fc6 then, not at kick-offs), stopped at half time;
+  Paula stereo (buses PaulaLeft/Right, option sound/stereo, 70 default: WinUAE's default
+  separation, assumed) and samples held x4 (no smoothing); celebration timing fix (the
+  scorer/replay checks subtracted celebrate_extra); team badges (PlayerFaces.team_badge) and
+  team-sheet flags; long kicks stray at most 20 degrees and never backwards; face 1 always blond.
+- Wrong-side free kick: likely the 1.2.5 free-kick bug (the computer never kicked, so the free
+  kick was set up again after SET_PIECE_LIMIT). Check in 1.2.6.
+- **Next:** andre's throw-in bug: "he threw it and it just spun on the spot and no player could
+  get the ball". Suspect OriginalThrower's pass_to returning false (a recipient at zero
+  distance: the assert is gone in release builds, so the ball keeps no speed while a receiver
+  is requested). Not yet reproduced.
 
 ## Next (for 8 December)
 

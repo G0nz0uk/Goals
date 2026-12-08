@@ -176,6 +176,8 @@ func _ready() -> void:
 	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
 	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
+	_check(rules, "Skills count for more: passes stray with the passer's passing, shooting skill matters more and the best shooters hit it harder (off: the original, where every pass is exact)", "match", "skill_effects")
+	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
@@ -195,6 +197,10 @@ func _ready() -> void:
 	vol.size_flags_vertical = SIZE_SHRINK_CENTER
 	vol.value_changed.connect(func(v): Settings.set_value("sound", "volume", v); Settings.apply())
 	vol_row.add_child(vol)
+	var seps := [100, 70, 40, 0]
+	_choice(sound, "Stereo: the Amiga plays channels 0 and 3 on the left and 1 and 2 on the right. 100%: as an Amiga; 70%: as WinUAE by default, easier on headphones; 0%: mono", PackedStringArray(["100%", "70%", "40%", "Mono"]),
+		maxi(0, seps.find(int(Settings.get_value("sound", "stereo")))),
+		func(i): Settings.set_value("sound", "stereo", seps[i]))
 	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
 	var crowd_styles := ["original", "v2"]
 	_choice(sound, "Crowd: the original's (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one (cheering, applause and chants)", PackedStringArray(["Original", "v2"]),

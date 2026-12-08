@@ -81,6 +81,40 @@ static func star_colour(overall: int) -> Color:
 	return Color(0, 0, 0, 0)
 
 
+## v2 (andre, 8 Dec: "show the team's overall rating in a badge and larger so you can see
+## it"): a shield centred at `at`, `h` high, with the team's overall (PlayerRating.team_overall)
+## large in it and, 40 high or more, "OVR" small above. Its colour is the level: bronze, silver and gold at 85,
+## 87 and 89 as the stars; under that green from 80, blue from 70, grey below.
+static func team_badge(ci: CanvasItem, at: Vector2, h: float, overall: int) -> void:
+	var c := star_colour(overall)
+	if c.a == 0.0:
+		c = Color(0.25, 0.62, 0.35) if overall >= 80 else (Color(0.25, 0.45, 0.75) if overall >= 70 else Color(0.45, 0.47, 0.5))
+	var w := h * 0.82
+	var tl := at + Vector2(-w / 2.0, -h / 2.0)
+	var pts := PackedVector2Array([tl, tl + Vector2(w, 0), tl + Vector2(w, h * 0.55),
+		at + Vector2(0, h / 2.0), tl + Vector2(0, h * 0.55)])
+	var edge := pts.duplicate()
+	edge.append(pts[0])
+	ci.draw_colored_polygon(pts, c.darkened(0.2))
+	var inner := PackedVector2Array()
+	for p in pts:
+		inner.append(at + (p - at) * 0.84)
+	ci.draw_colored_polygon(inner, c)
+	ci.draw_polyline(edge, c.darkened(0.6), maxf(h * 0.045, 1.0), true)
+	var ink := Color(0.08, 0.08, 0.1) if c.get_luminance() > 0.45 else Color.WHITE
+	var f := ModernStyle.font()
+	var num := str(overall)
+	var big := h >= 40.0   # small badges (the original-style screens): the number alone
+	var size := maxi(int(h * (0.46 if big else 0.5)), 6)
+	var nw := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	ci.draw_string(f, Vector2(at.x - nw / 2.0, at.y + h * (0.2 if big else 0.1)), num, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ink)
+	if not big:
+		return
+	var small := maxi(int(h * 0.17), 4)
+	var lw := f.get_string_size("OVR", HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+	ci.draw_string(f, Vector2(at.x - lw / 2.0, at.y - h * 0.22), "OVR", HORIZONTAL_ALIGNMENT_LEFT, -1, small, ink)
+
+
 ## Draws the rating star centred at `at`, `r` its outer radius. At 90 and over it turns slowly
 ## and glints (t: seconds, Time.get_ticks_msec() / 1000.0). False if the rating gets no star.
 static func star(ci: CanvasItem, at: Vector2, r: float, overall: int, t := 0.0) -> bool:

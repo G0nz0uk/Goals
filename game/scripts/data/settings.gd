@@ -41,7 +41,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
 		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,
@@ -104,7 +104,7 @@ const DEFAULTS := {
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},
-	"sound": {"volume": 0.8},
+	"sound": {"volume": 0.8, "stereo": 70},
 	"net": {"lan_address": ""},   # v2 LAN friendly: the last host address typed
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
 	"keys": {"up": [], "down": [], "left": [], "right": [], "fire": []},

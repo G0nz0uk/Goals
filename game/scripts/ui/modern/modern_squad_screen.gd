@@ -147,6 +147,8 @@ func _draw() -> void:
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), sub, 18 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
+	if team and view != View.STATS:   # v2 (andre, 8 Dec): the team's overall in a badge
+		PlayerFaces.team_badge(self, Vector2(size.x - m - 40 * u, 64 * u), 80 * u, PlayerRating.team_overall(team))
 	match view:
 		View.SQUAD: _draw_squad_modern()
 		View.PICK: _draw_pick_modern()

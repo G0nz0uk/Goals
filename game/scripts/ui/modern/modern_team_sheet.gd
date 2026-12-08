@@ -32,9 +32,12 @@ func _card(r: Rect2, side: int, u: float) -> void:
 	if _kits[side]:
 		draw_texture_rect(_kits[side], Rect2(r.position.x + 20 * u, r.position.y + 16 * u, kit_size, kit_size), false)
 	var tx := r.position.x + 20 * u + kit_size + 14 * u
-	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 20 * u, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 20 * u, 22 * u),
-		("HOME" if side == OriginalAssets.home_side() else "AWAY") + "  ·  " + _tactics[side] + ("  ·  OVERALL %d" % PlayerRating.team_overall(t) if t else ""), 15 * u, ModernStyle.DIM, 0)
+	var badge := 70 * u if t else 0.0   # v2 (andre, 8 Dec): the team's overall in a badge
+	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 30 * u - badge, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 30 * u - badge, 22 * u),
+		("HOME" if side == OriginalAssets.home_side() else "AWAY") + "  ·  " + _tactics[side], 15 * u, ModernStyle.DIM, 0)
+	if t:
+		PlayerFaces.team_badge(self, Vector2(r.end.x - 20 * u - badge / 2.0, r.position.y + 44 * u), badge, PlayerRating.team_overall(t))
 	draw_rect(Rect2(r.position.x + 20 * u, r.position.y + 86 * u, r.size.x - 40 * u, 1 * u), ModernStyle.CARD_EDGE)
 	if t == null:
 		return
@@ -53,6 +56,12 @@ func _card(r: Rect2, side: int, u: float) -> void:
 		if head:
 			draw_texture_rect(head, Rect2(row.position.x + 52 * u, row.get_center().y - hh / 2.0, hw, hh), false)
 		var nx := row.position.x + 60 * u + hw
+		# v2 (andre, 8 Dec): his flag after his head when his country is known.
+		var nation := Nations.name_of(xi[i])
+		if nation != "":
+			var fh := minf(row.size.y * 0.5, 18 * u)
+			Nations.draw_flag(self, Rect2(nx, row.get_center().y - fh / 2.0, fh * 1.5, fh), nation)
+			nx += fh * 1.5 + 8 * u
 		var room := row.end.x - 100 * u - nx - 24 * u
 		var name := xi[i].name.to_upper()
 		ModernStyle.text(self, Rect2(nx, y, room, row.size.y), name, 19 * u, ModernStyle.TEXT, 0)

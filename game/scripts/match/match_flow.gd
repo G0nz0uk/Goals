@@ -49,7 +49,7 @@ const OUT_PAUSE := 60            # v2: 1.2 s before a restart
 ## pause so you can appreciate the keeper save": a corner off a keeper's touch in the last
 ## SAVE_RECENT updates waits SAVE_PAUSE more. "After scoring it should wait with the players
 ## celebrating longer": option match/long_celebration adds celebrate_extra updates of
-## celebration before the scorer's name and the replay. v2's figures.
+## celebration after the scorer's name, before the replay. v2's figures.
 const SAVE_PAUSE := 90
 const SAVE_RECENT := 100
 const LONG_CELEBRATION := 150
@@ -111,6 +111,11 @@ const PenaltyKeeper = preload("res://scripts/original_penalty_keeper.gd")
 ## then he waits (PENALTY_WAIT, a mode his step leaves alone). v2 joins it here; the computer's
 ## own keeper keeps his normal routine (its "normal"/"projection" routes aren't joined).
 const PENALTY_WAIT := "v2_penalty_wait"
+## v2 option match/penalty_pause (andre, 8 Dec: "penalties are taken far too quick ... he needs
+## to stand there for a while then the referee whistles to shoot"): the taker stands at the spot
+## PENALTY_STAND updates (the original: 25) and the referee whistles before he can take it.
+const PENALTY_STAND := 150
+var penalty_pause := false
 var _penalty_keeper := {}
 const DirectActor = preload("res://scripts/original_free_kick_direct_actor.gd")
 const DirectShot = preload("res://scripts/original_free_kick_direct_shot.gd")
@@ -469,9 +474,9 @@ func before_tick(model: GoalSimulation) -> bool:
 			_timer -= 1
 			if state == State.GOAL:
 				_goal_hold(model)
-			if state == State.GOAL and _timer == CELEBRATE - SCORER_AFTER - celebrate_extra and not goals.is_empty() and int(goals[-1].scorer) >= 0:
+			if state == State.GOAL and _timer == CELEBRATE + celebrate_extra - SCORER_AFTER and not goals.is_empty() and int(goals[-1].scorer) >= 0:
 				message = "SCORER - %s" % _player_name(int(goals[-1].get("scorer_side", goals[-1].side)), int(goals[-1].scorer))
-			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT - celebrate_extra and auto_replay:
+			if state == State.GOAL and _timer == CELEBRATE - REPLAY_AT and auto_replay:
 				replay_due = true
 			# The clock runs on through the goal (session 7: 1:03 to 1:00 before the replay);
 			# only the kick-off event stops it.
@@ -1374,7 +1379,7 @@ func camera_focus() -> Variant:
 	# From the scorer's credit ("SCORER - NAME") the camera follows him celebrating: the goal
 	# event's "credit" step sets focus_player ($18ec0); the Mega Drive version does the same
 	# (owner's recording, 26 Nov).
-	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE - SCORER_AFTER - celebrate_extra:
+	if state == State.GOAL and not _celebration.is_empty() and _timer <= CELEBRATE + celebrate_extra - SCORER_AFTER:
 		var m: OriginalLocomotion = _celebration.movement
 		return Vector2i(m.position_pixels().round())
 	# v2: the camera follows a sent-off player to the touchline ($12eb2 walks him to (0, 696)
@@ -2466,7 +2471,7 @@ func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 	actor.prepare(taker)
 	actor.mode = "ready"   # placed: the $1d7fa walk to the mark is done
 	_set_piece = {"kind": "penalty", "team": team, "index": idx, "movement": taker, "actor": actor,
-		"timer": 25, "held": 0, "ticks": 0, "camera": setup.camera_target}
+		"timer": PENALTY_STAND if penalty_pause else 25, "held": 0, "ticks": 0, "camera": setup.camera_target}
 	sounds.append([3, 6])
 
 
@@ -2484,6 +2489,8 @@ func _penalty_tick(model: GoalSimulation) -> void:
 		if int(sp.timer) == 0:
 			actor.begin_take()
 			message = ""
+			if penalty_pause:
+				sounds.append([3, 6])   # the referee's whistle: take it
 		return
 	var p_fire := _fire_of(team)
 	sp.held = int(sp.held) + 1 if p_fire else (int(sp.held) if actor.mode == "release" else 0)

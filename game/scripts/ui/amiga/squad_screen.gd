@@ -160,6 +160,9 @@ func _draw_squad() -> void:
 	fill_rect(Rect2(9, 33, 302, 188), GREYA)
 	fill_rect(Rect2(10, 34, 301, 187), GREY6)
 	_raised(Rect2(12, 36, 157, 17), GREY6, GREYA, DARK)
+	if team:   # v2 (andre, 8 Dec): the team's overall in a badge
+		label(Rect2(16, 40, 120, 10), "TEAM OVERALL", GoalFont.Style.SMALL_SILVER, Color.WHITE, true)
+		PlayerFaces.team_badge(self, Vector2(152, 44.5), 24, PlayerRating.team_overall(team))
 	_blue(Rect2(SQ_NO, 58, 19, 7), "")
 	label(Rect2(SQ_NO, 58, 19, 8), _t("SquadOptions", 1, "NO."), GoalFont.Style.SMALL_SILVER)
 	_blue(Rect2(SQ_NAME, 58, 113, 7), "")
