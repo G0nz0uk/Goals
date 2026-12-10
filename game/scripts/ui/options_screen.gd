@@ -184,6 +184,7 @@ func _ready() -> void:
 	_choice(rules, "Career level: the level of your career matches, for both sides", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
 		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
 		func(i): Settings.set_value("match", "career_level", i))
+	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
@@ -209,8 +210,8 @@ func _ready() -> void:
 		maxi(0, seps.find(int(Settings.get_value("sound", "stereo")))),
 		func(i): Settings.set_value("sound", "stereo", seps[i]))
 	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
-	var crowd_styles := ["original", "v2"]
-	_choice(sound, "Crowd: the original's (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one (cheering, applause and chants)", PackedStringArray(["Original", "v2"]),
+	var crowd_styles := ["stadium", "original", "v2"]
+	_choice(sound, "Crowd: Stadium (the original's crowd with singing and cheering that rises as a team attacks, and big reactions to saves, the post and goals), the original's own (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one", PackedStringArray(["Stadium", "Original", "v2"]),
 		maxi(0, crowd_styles.find(str(Settings.get_value("match", "crowd_style")))),
 		func(i): Settings.set_value("match", "crowd_style", crowd_styles[i]))
 

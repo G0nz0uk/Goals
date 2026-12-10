@@ -368,6 +368,7 @@ func _ready() -> void:
 	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	model.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
 	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))
+	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
@@ -745,8 +746,9 @@ func _physics_step() -> void:
 	if _break_layer == null and flow.screen_due() and not _lan_ready:
 		_open_break_screen()
 	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args()
-	if (flow.half % 2 == 0) != _ends_swapped and flow.swap_ends:
-		_ends_swapped = flow.half % 2 == 0  # ends change every period, extra time too
+	# Ends change every period, extra time too. Over LAN the away player (the joining computer)
+	# sees the match from his own end: the view half-turned the other way round from the host's.
+	_ends_swapped = (flow.swap_ends and flow.half % 2 == 0) != (Lan.role == "client")
 	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
 		replay_test_done = true
 		_start_replay(0.25)
@@ -929,6 +931,8 @@ func _physics_step() -> void:
 					_lob_top = -1
 	for request in flow.sounds:
 		sound.play(int(request[0]), int(request[1]))
+		if int(request[1]) in [39, 40, 41, 42]:
+			flow.crowd_events.append(["post"])   # the ball off the post or bar: the stadium crowd's swell
 	_v2_sounds(advance)
 	# The human side (0) always attacks the top goal in the simulation.
 	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0, flow.saves, flow.crowd_events, int(flow.last_toucher[0]))

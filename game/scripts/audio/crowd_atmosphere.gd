@@ -25,6 +25,19 @@ extends Node
 const RATE := 8287.0
 const BED := [["cheersv2", 7000.0, 0], ["nearclap", 6400.0, 5000], ["cheersv2", 7700.0, 9000]]
 const CHANTS := ["chant4", "chant7", "chant10"]
+## ---- Stadium (match/crowd_style "stadium", the default from 1.2.9) ----
+## andre, 10 Dec: "the crowd atmosphere and ambient need to be singing/cheering and get louder as
+## the team attacks the opposition's goal, hit a post, keeper saves, goal scored". v2's own
+## mix, not the original's: the original's crowd runs underneath as it is (the murmurs that rise
+## near a goal, the gasps and whistles at saves and near misses, the random sounds), and over it
+## v2's cheering bed, louder the nearer the attack is to goal (the original's own excitement,
+## more for the home side), singing (chant4, chant7, now and then with the drums) more often
+## while the home side presses and after a home goal, an "oooh" and a swell when the ball hits
+## the post or bar, applause after a save or near miss, the horn after a home goal. The bed runs
+## at the rate the original gives cheersv2 (period 428, 8287 Hz), a little either side so the
+## loops drift apart; nearclap's rate is in no record, so 8287 Hz is assumed.
+const STADIUM_BED := [["cheersv2", 8050.0, 0], ["nearclap", 8287.0, 5000], ["cheersv2", 8500.0, 9000]]
+const SINGS := ["chant4", "chant7"]
 const DRUMS := ["bongo1", "bongo3"]
 ## The field (world pixels): goals at the top and bottom; a chance is the ball within DANGER of
 ## a goal line and the goal's width (plus a margin) of its centre.
@@ -59,6 +72,8 @@ var level := 0.3
 var joy := [0.0, 0.0]
 var chant := 0.0
 var _singing := 0                         # updates left of the current chant
+var _sing_more := 0                       # stadium: songs still to come after a home goal
+var _after_post := -1                     # stadium: updates until the cheer after the post
 
 ## ---- The original's crowd (match/crowd_style "original") ----
 ## As each half begins ($13fcc, from the match loop $1054c: before the walk-out, and not again
@@ -91,6 +106,7 @@ var _wobble := [0, 0]                     # A5-$3dcc / -$3dca
 var _odd := false                         # every second update
 var _started := false
 var _half_on := false                     # the murmurs are going (this half)
+var _orig_state := -1                     # the state the original's crowd last saw
 
 
 func _ready() -> void:
@@ -108,8 +124,9 @@ func _ready() -> void:
 				_pool.append(bank.voice(k))
 			_ambient = bank.voice(2)   # $1406c: channel 2
 		_murmur_in = [-2, -2]
-		return
-	for b in BED:
+		if _style != "stadium":
+			return
+	for b in (STADIUM_BED if _style == "stadium" else BED):
 		var p := AudioStreamPlayer.new()
 		var s := _stream(b[0], b[1], true)
 		if s == null:
@@ -151,6 +168,8 @@ func _stream(sample: String, rate: float, loop := false) -> AudioStreamWAV:
 
 
 func _next_chant() -> int:
+	if _style == "stadium":
+		return int(_rng.randf_range(25.0, 50.0) * TICKS)
 	return int(_rng.randf_range(35.0, 70.0) * TICKS)
 
 
@@ -167,14 +186,25 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
-	if _style != "v2":
+	if _style == "original":
 		_tick_original(ball, state, score, events, kicker_side)
 		return
+	var stadium := _style == "stadium"
+	if stadium:
+		_tick_original(ball, state, score, events, kicker_side)
 	if state == MatchFlow.State.KICK_OFF:
 		_started = true
 	var target := 0.3
 	var in_play := state == MatchFlow.State.PLAY
-	if in_play:
+	var home_pressing := 0.0
+	if stadium and in_play:
+		# The original's excitement (10-64), towards the goal the side on the ball attacks.
+		var e := clampf((_excite - 10) / 54.0, 0.0, 1.0)
+		var home_on_ball := kicker_side == home_side
+		target = 0.3 + e * (0.7 if home_on_ball else 0.4)
+		if home_on_ball:
+			home_pressing = e
+	elif in_play:
 		var to_top := ball.y - TOP_LINE
 		var to_bottom := BOTTOM_LINE - ball.y
 		var near := minf(to_top, to_bottom)
@@ -185,12 +215,12 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	elif state == MatchFlow.State.GOAL:
 		target = 1.0
 	elif state == MatchFlow.State.PENALTY or state == MatchFlow.State.CORNER:
-		target = 0.5
+		target = 0.6 if stadium else 0.5
 	_level = move_toward(_level, target, 0.02 if target > _level else 0.006)
 	if in_play:
 		_peak = maxf(_peak, _level)
 	for i in _bed.size():
-		var gain := 0.05 + 0.3 * _level
+		var gain := (0.06 + 0.42 * _level) if stadium else (0.05 + 0.3 * _level)
 		if i == 1:
 			gain *= 0.7                       # the applause under the cheering
 		_bed[i].volume_db = linear_to_db(gain)
@@ -204,25 +234,47 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		if home_scored:
 			_one_shot(_shout, "horn5", 11745.0, 0.6)
 			_after_goal = int(3.0 * TICKS)
+			_sing_more = 2 if stadium else 0
 		_peak = 0.0
+	# Stadium: the ball off the post or bar (the original's effects 39-42): a swell, then a cheer
+	# and applause as the "oooh" dies; a near miss: applause.
+	if stadium:
+		for e in events:
+			match String(e[0]):
+				"post":
+					_level = maxf(_level, 0.9)
+					_after_post = int(0.8 * TICKS)
+				"near_miss":
+					_level = maxf(_level, 0.75)
+					_one_shot(_clap, "nearclap", 8287.0, 0.5)
+		if _after_post > 0:
+			_after_post -= 1
+			if _after_post == 0:
+				_cheer(0.55)
+				_one_shot(_clap, "nearclap", 8287.0, 0.55)
 	# A save: the cheering swells, with applause.
 	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
 		_last_saves = int(saves[0]) + int(saves[1])
 		_level = maxf(_level, 0.8)
-		_one_shot(_clap, "nearclap", 7400.0, 0.6)
+		_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
 		_cheer(0.5)
 	if _after_goal > 0:
 		_after_goal -= 1
 		if _after_goal == 0:
 			_chant()
+	# Stadium: after a home goal the singing goes on (two more songs, one after another).
+	if stadium and _sing_more > 0 and _after_goal <= 0 and _shout and not _shout.playing:
+		_sing_more -= 1
+		_chant()
 	# Changes of state: applause at kick-offs and the ends of the halves; a near miss (the ball
 	# out by a goal after a chance) gets applause too.
 	if state != _last_state:
 		match state:
 			MatchFlow.State.KICK_OFF:
 				_level = maxf(_level, 0.65)
-				_one_shot(_clap, "nearclap", RATE, 0.75)
-				_cheer(0.55)
+				_one_shot(_clap, "nearclap", RATE, 0.75 if not stadium else 0.5)
+				if not stadium:
+					_cheer(0.55)
 			MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME:
 				_one_shot(_clap, "nearclap", RATE, 0.5)
 			MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK:
@@ -233,7 +285,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		_last_state = state
 	# Now and then in play, a chant.
 	if in_play:
-		_chant_in -= 1
+		# Stadium: the home crowd sings sooner while its side presses (up to 3x as often).
+		_chant_in -= 1 + int(round(2.0 * home_pressing)) if stadium else 1
 		if _chant_in <= 0:
 			_chant()
 	if not in_play and state != MatchFlow.State.GOAL:
@@ -259,6 +312,14 @@ func _chant() -> void:
 	if _shout and _shout.playing:
 		return
 	_singing = int(5.0 * TICKS)
+	if _style == "stadium":
+		# Songs only (chant10 is the "oooh"), at the original's rate for them; louder with the swell.
+		_singing = int(8.0 * TICKS)
+		_one_shot(_shout, SINGS[_rng.randi() % SINGS.size()], RATE * _rng.randf_range(0.98, 1.02), 0.4 + 0.3 * _level)
+		if _rng.randf() < 0.4:
+			_beats = 24
+			_beat_in = 0
+		return
 	_one_shot(_shout, CHANTS[_rng.randi() % CHANTS.size()], RATE * _rng.randf_range(0.95, 1.05), 0.45)
 	if _rng.randf() < 0.25:
 		_beats = 12
@@ -283,7 +344,7 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 	# Each half: the murmurs start from silence as the half begins ($1054c, the match loop, calls
 	# $13fc6 once a half, before the walk-out; not at the kick-offs after goals), the second half
 	# a second after the first; they stop with the half.
-	if state != _last_state:
+	if state != _orig_state:
 		if state in [MatchFlow.State.WALK_OUT, MatchFlow.State.KICK_OFF] and not _half_on:
 			_half_on = true
 			_excite = 0
@@ -294,14 +355,14 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 			_murmur_in = [-1, -1]
 			for v in _murmur:
 				bank._stop(v)
-		_last_state = state
+		_orig_state = state
 	for k in _murmur.size():
 		if int(_murmur_in[k]) >= 0:
 			_murmur_in[k] = int(_murmur_in[k]) - 1
 			if int(_murmur_in[k]) < 0 and bank.play_voice(_murmur[k], 21 + k):
 				SoundBank.played["crowd:bongo3"] = SoundBank.played.get("crowd:bongo3", 0) + 1
 	# Goals: the crowd drawn cheering (the roar itself is MatchFlow's).
-	if score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
+	if _style == "original" and score.size() == 2 and (score[0] != _last_score[0] or score[1] != _last_score[1]):
 		var home_scored: bool = score[home_side] != _last_score[home_side]
 		_last_score = score.duplicate()
 		joy[0 if home_scored else 1] = 1.0
@@ -309,6 +370,7 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 		match String(e[0]):
 			"save": _react(33, 34)
 			"near_miss": _react(35, 36) if bool(e[1]) else _react(33, 34)
+			_: pass
 	_odd = not _odd
 	if _started and _odd:
 		# A random crowd sound now and then (on its own player; one at a time).
@@ -330,6 +392,8 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 			if int(_murmur_in[k]) < 0 and _murmur[k].on:
 				_murmur[k].hold_volume = mini(_excite + int(_wobble[k]), 64)
 				_murmur[k].hold_period = int((750.0 if k == 0 else 825.0) - 1.5 * _excite)
+	if _style != "original":
+		return   # stadium: the rest is tick()'s
 	level = 0.25 + 0.75 * clampf((_excite - 10) / 54.0, 0.0, 1.0)
 	for k in 2:
 		if state != MatchFlow.State.GOAL:

@@ -29,6 +29,7 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	f.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	f.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	f.carried = carried
+	f.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	for side in 2:
 		var t := OriginalAssets.side_team(side)
 		f.player_names[side] = t.lineup().map(func(p): return p.name.to_upper()) if t else []

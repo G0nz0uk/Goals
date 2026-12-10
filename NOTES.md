@@ -3560,26 +3560,45 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   match/career_level (2) for both careers (before: always 250). v2 figures; andre to judge feel.
 - Wrong-side free kick: likely the 1.2.5 free-kick bug (the computer never kicked, so the free
   kick was set up again after SET_PIECE_LIMIT). Check in 1.2.6.
-- **Next:** andre's throw-in bug: "he threw it and it just spun on the spot and no player could
-  get the ball". Suspect OriginalThrower's pass_to returning false (a recipient at zero
-  distance: the assert is gone in release builds, so the ball keeps no speed while a receiver
-  is requested). Not yet reproduced.
+- andre's throw-in bug ("he threw it and it just spun on the spot and no player could get the
+  ball"), 9 Dec: the pass_to suspicion was wrong (46 computer throws in 40 matches, none stuck).
+  Cause: a human throw at the aim's limits (along the line, lowest power; e.g. yaw 5, power
+  100) on the left touchline drops at x -2 to -9, outside the pitch. The boundary stays status 1
+  from the throw ($9fbe flags a touchline only from status 0), so no new throw-in comes; v1's
+  lab clamp keeps the human's player 6 px inside the lines, so he can't reach a ball at -9, and
+  running at it only pushes it further out. Fix (v2 option match/throw_retake, on; Options >
+  Rules): if the ball is still out THROW_RETAKE (50) updates after the release, the same side
+  throws again (MatchFlow._retake_throw). The original's own handling of this case is untraced.
+  andre to agree the rule. Probe: tests/throw_probe.gd [matches] [human|extreme].
+- LAN, 9 Dec: the away player (Lan.role "client") sees the match from his own end: match_view's
+  _ends_swapped = (swap_ends and second period) XOR client, so the existing change-of-ends view
+  (pitch, poses, radar, arrows, the stick) does it. Drawing and input only; two copies over
+  localhost, 3000 updates: 71 fingerprints compared, none different.
+- Sound, 10 Dec (andre: "sounds like it's in slow motion ... the crowd ... need to be
+  singing/cheering and get louder as the team attacks the opposition's goal, hit a post, keeper
+  saves, goal scored"):
+  - **Bug since 1.2.6:** SoundBank stores each sample value HOLD (4) times but set pitch_scale
+    for the unheld rate, so everything played 4x slow. SoundBank.pitch_for() now includes HOLD;
+    run_tests checks period 428 plays at 8287 Hz. (The 8 Dec descriptions of bongo3 as "a low
+    rumble" were heard at 4x slow.)
+  - **Stadium crowd** (match/crowd_style "stadium", the new default; "original" and "v2" kept):
+    the original's crowd (murmurs, reactions, random sounds) under v2's cheering bed (cheersv2 x2
+    at 8050/8500 Hz, nearclap at 8287 Hz, assumed), its swell from the original's excitement
+    (0.3 + e x 0.7 for the home side on the ball, 0.4 for the away), songs (chant4, chant7,
+    drums 2 in 5) every 25-50 s and up to 3x as often while the home side presses, two more
+    songs after a home goal's chant, the post or bar (effects 39-42, now a crowd event "post")
+    swells to 0.9 with a cheer and applause 0.8 s later, applause at near misses and saves.
+    v2's mix, all figures v2's; presentation only.
+  - Tests: 1015 checks pass.
+  - andre to listen: the effects' speed against the original, and the Stadium crowd.
 
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.
 - Career abroad, to judge: budgets and prize money (England's figures), the moves between divisions.
 
-LAN friendly (plan, to agree with andre before starting; not started):
-- The simulation is deterministic, so each computer runs the whole match and only the controls
-  are sent: each update, both send their stick and fire for that update number; neither steps on
-  until it has the other's (lockstep), with a few updates of input delay to hide the network.
-- Godot's ENetMultiplayerPeer over UDP: one hosts (a port), the other joins by IP address. A
-  lobby screen: host/join, choose teams and options; the host's settings are used for both (the
-  options that change play must match: checked by a hash at the start).
-- A checksum of the match state every second or so to spot a game going out of step.
-- Pausing, replays and the half-time menu need both sides to agree. First step: two copies on one
-  computer playing a friendly through localhost.
+LAN friendly: in since 1.2.1 (see 7 December, evening). Still to do: substitutions over LAN;
+a real network between two computers (andre).
 
 andre's list, still to check:
 - andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time

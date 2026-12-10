@@ -41,7 +41,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.0, "substitutions": "on",
 		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,
@@ -61,7 +61,7 @@ const DEFAULTS := {
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players
 		"tuning": "v2",   # v2 (owner, 7 Dec): "v2" (GoalSimulation.v2_tuning: better keepers, passes can go astray) or "original"
 		"tap_buffer": true,   # v2 (andre, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
-		"crowd_style": "original",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd) or "v2" (v2's own crowd before 8 Dec)
+		"crowd_style": "stadium",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
 		"lob": "hold",   # v2 (andre, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
 		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
 		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches

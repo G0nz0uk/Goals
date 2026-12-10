@@ -116,6 +116,16 @@ const PENALTY_WAIT := "v2_penalty_wait"
 ## PENALTY_STAND updates (the original: 25) and the referee whistles before he can take it.
 const PENALTY_STAND := 150
 var penalty_pause := false
+## v2 option match/throw_retake (andre, 8 Dec: "he threw it and it just spun on the spot and no
+## player could get the ball"): a weak throw-in aimed along the line can drop just outside the
+## pitch (x -2 to -9 on the left touchline). The boundary stays "out" from the throw (status 1,
+## $9fbe only flags a touchline when the status is 0), so no new throw-in comes, and the human's
+## player couldn't reach it (v1's laboratory keeps him 6 px inside the lines). As the laws say (a throw that doesn't enter the field is retaken),
+## the same side throws again when the ball is still out THROW_RETAKE updates after the release.
+## Off: the original's behaviour. v2 rule; the original's own handling of this case is untraced.
+const THROW_RETAKE := 50
+var throw_retake := false
+var _thrown := {}                  # the last throw-in, until the ball comes onto the pitch
 var _penalty_keeper := {}
 const DirectActor = preload("res://scripts/original_free_kick_direct_actor.gd")
 const DirectShot = preload("res://scripts/original_free_kick_direct_shot.gd")
@@ -1024,6 +1034,13 @@ func after_tick(model: GoalSimulation) -> void:
 		return
 	_track_toucher(model)
 	_track_saves(model, events)
+	if not _thrown.is_empty():
+		_thrown.ticks += 1
+		if int(model.v2_boundary.status) != 1 or "goal" in events or "end_line" in events:
+			_thrown = {}
+		elif int(_thrown.ticks) >= THROW_RETAKE:
+			_retake_throw(model)
+			return
 	if model.has_ball or (model.home_cpu != null and model.home_cpu.owner > 0):
 		possession[0] += 1
 	elif model.opponents_enabled and model.opponents.owner >= 0:
@@ -1548,6 +1565,19 @@ func goal_minute(g: Dictionary) -> int:
 
 ## Which restart, for whom, and where. team 0 = home (human, attacks the top goal), 1 = away.
 ## last_touch_side: 1 = the human side touched last, 0 = the opponents (GoalSimulation).
+## v2 (throw_retake): the throw-in didn't come onto the pitch; the same side throws again from
+## the same place, with the usual pause and message.
+func _retake_throw(model: GoalSimulation) -> void:
+	var exit: Vector2i = _thrown.exit
+	_restart = {"kind": "throw_in", "team": int(_thrown.team), "exit": exit,
+		"spot": Vector2(4.0 if exit.x < 456 else 908.0, clampf(exit.y, 8.0, 1384.0)), "retake": true}
+	_thrown = {}
+	state = State.OUT
+	_timer = OUT_PAUSE
+	restarts.append(_restart)
+	message = "THROW-IN TO %s" % names[_restart.team]
+
+
 static func restart_for(boundary: Dictionary, last_touch_side: int, touchline: bool) -> Dictionary:
 	var exit: Vector2i = boundary.get("exit_position", Vector2i(456, 696))
 	var last_team := 0 if last_touch_side == 1 else 1
@@ -1732,6 +1762,7 @@ func _hold_kick_off(model: GoalSimulation) -> void:
 
 
 func _clear_boundary(model: GoalSimulation) -> void:
+	_thrown = {}
 	model.v2_boundary = {"status": 0, "exit_position": Vector2i.ZERO, "hit_timer": 0}
 	model.v2_events.clear()
 
@@ -2121,6 +2152,7 @@ func _throw_in_tick(model: GoalSimulation) -> void:
 		# Released: status 1 until the ball comes back in over the line, as $1c3f6 sets it.
 		model.v2_boundary = {"status": 1, "exit_position": exit, "hit_timer": 0}
 		model.v2_events.clear()
+		_thrown = {"team": team, "exit": exit, "ticks": 0} if throw_retake else {}
 	elif int(_set_piece.ticks) > SET_PIECE_LIMIT:
 		m.fixed_position = Vector2i(m.position_pixels().clamp(Vector2(6, 6), Vector2(906, 1386))) * 65536
 		_set_piece = {}

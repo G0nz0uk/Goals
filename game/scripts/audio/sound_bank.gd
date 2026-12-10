@@ -286,9 +286,17 @@ func _looped(sample: int, start: int) -> AudioStreamWAV:
 func _apply(v: Voice) -> void:
 	if v.player.stream == null:
 		return
-	v.player.pitch_scale = clampf(PAL_CLOCK / maxi(v.period, 1) / (v.player.stream as AudioStreamWAV).mix_rate, 0.01, 16.0)
+	v.player.pitch_scale = pitch_for(v.period, (v.player.stream as AudioStreamWAV).mix_rate)
 	var vol := clampi(v.volume, 0, 64)
 	v.player.volume_db = -80.0 if vol == 0 else linear_to_db(vol / 64.0)
+
+
+## The pitch_scale that plays a stream (held HOLD times over, at mix_rate) at Paula's rate for
+## `period`: PAL_CLOCK / period original sample values a second, so HOLD x that held values.
+## (1.2.6-1.2.8 left out the HOLD, so everything played 4x slow: andre, 10 Dec, "it sounds like
+## it's in slow motion".)
+static func pitch_for(period: int, mix_rate: int) -> float:
+	return clampf(PAL_CLOCK / maxi(period, 1) * HOLD / mix_rate, 0.01, 16.0)
 
 
 func _process(delta: float) -> void:

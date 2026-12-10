@@ -23,7 +23,23 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
   "Original" keeps the original's speeds.
 - **Career level** (Options > Rules): career matches can now be played at any level (Semi-Pro
   by default, as before).
+- **Throw-ins that don't come onto the pitch are taken again** (Options > Rules, on by
+  default). A weak throw aimed along the line could drop just outside the pitch and stay there:
+  the ball was still out of play from the throw, so no new throw-in came, and your player
+  couldn't reach it. Now, if the ball hasn't come onto the pitch a second after the throw, the
+  same side throws again. Off keeps the original's behaviour.
+- **Sound at the right speed.** Since 1.2.6 every sound (kicks, whistles, the goal roar and the
+  crowd) played at a quarter of its speed, two octaves low, like slow motion. Fixed.
+- **A stadium crowd** (Options > Sound > Crowd: Stadium, the new default). The original's crowd
+  is still underneath (the murmur that builds near the goals, the gasps at saves and near
+  misses), with cheering over it that gets louder as a team attacks the goal (most for the home
+  side), singing (more often while the home side presses, and on and on after a home goal), an
+  "oooh" and a roar when the ball hits the post or bar, and applause for saves and near misses.
+  "Original" is the original's crowd alone; "v2" the earlier one.
+- **LAN: the away player sees the match from his own end.** The joining computer's view is
+  turned half round (his side attacks up the screen in the first half), and the ends still
+  change at half time. Only the picture and the stick turn; the match is the same on both.
 
 ## Known
 
-- LAN: no substitutions yet; the away player sees the pitch from the home end.
+- LAN: no substitutions yet.

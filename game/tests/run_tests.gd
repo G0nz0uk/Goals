@@ -1338,6 +1338,11 @@ func _init() -> void:
 	var fx := SoundBank.effects()
 	_check(fx.size() == 54 and fx[25].sample == 5 and fx[25].period == [226, 226, 4] and fx[6].sample == 3 and fx[9].sample == 4,
 		"sound effect records from master.dex (kick, whistle, bounce)")
+	# Played speed: original sample values a second = held values a second / HOLD = Paula's rate
+	# (1.2.6-1.2.8 played everything 4x slow).
+	var held_rate := 22050 * SoundBank.HOLD
+	var played_rate := held_rate * SoundBank.pitch_for(428, held_rate) / SoundBank.HOLD
+	_check(absf(played_rate - SoundBank.PAL_CLOCK / 428.0) < 1.0, "samples play at Paula's rate (period 428: 8287 Hz, not 4x slow)")
 	_test_team_edits()
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://settings_test.cfg"
