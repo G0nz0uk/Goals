@@ -258,6 +258,32 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.9 release
+
+The same as 1.2.8 below, with the new number:
+
+```
+git push
+git tag -a v1.2.9 -m "Goals! 1.2.9"
+git push origin v1.2.9
+gh release create v1.2.9 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.9" --notes-file docs/release-notes-v1.2.9.md --prerelease
+```
+
+**"already exists" errors.** Running these again after a release has been made gives
+`! [rejected] v1.2.9 -> v1.2.9 (already exists)` from `git push origin v1.2.9` and
+`a release with the same tag name already exists` from `gh release create`. Nothing is broken:
+git never overwrites a tag that GitHub already has, and gh never makes a second release with the
+same tag. (`gh release create` also makes the tag on GitHub itself if it isn't there yet, so
+running it before pushing the tag gives the first error too.) Check what's there with:
+
+```
+gh release list --limit 3
+```
+
+which lists the latest releases and their tags. To put new builds on a release that already
+exists, use `gh release upload v1.2.9 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber`
+(`--clobber` replaces the files already attached).
+
 ### Making the v1.2.8 release
 
 ```

@@ -3494,7 +3494,7 @@ move; an odd crowd sound before the match; the opponent on the ball not named at
 Next:
 - andre: play a match and listen: the murmur rising near the goals, gasps at saves and near
   misses, nothing odd before the kick-off; look at Pick/View Teams (heads, stars, the moving
-  formation).
+  formation). Pick/View Teams: done (andre, 10 Dec).
 
 Then (andre: "yes to all those questions", and "create a new release"):
 - **Keeper tips on by default**, and now three kinds (OriginalKeeperActor; option
