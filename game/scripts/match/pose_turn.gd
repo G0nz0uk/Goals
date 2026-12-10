@@ -88,10 +88,65 @@ static func size() -> int:
 ## (owner, 29 Nov: "the keeper just dives with his feet and not hands ... it's the bottom
 ## keeper only ... doing things in reverse compared to the top keeper"). Directions 1 and 5,
 ## 3 and 7 swap: frame blocks 12 and 0, 4 and 8. Caught standing saves are 160 on.
-static func half_turned(raw: int) -> Array:
+static func half_turned(raw: int, kind := "") -> Array:
 	if _half.is_empty():
 		_build_half()
+	# v2 (andre, 10 Dec): low and high dives share their poses but not their anchors or ball
+	# places, so the turned frame is looked up in the dive's own table when it's known.
+	if kind != "":
+		var f := save_frame(kind, raw)
+		if not f.is_empty():
+			var t: Dictionary = _tables().get(kind, {})
+			var j := _half_index(kind, int(f[0]))
+			var anchors: Array = t.anchors
+			return [(int(t.poses[j]) + int(f[1])) & 65535, Vector2(float(anchors[j][0]), float(anchors[j][1]))]
 	return _half.get(raw, [raw, null])
+
+
+static var _save_frames := {}   # kind -> {raw pose: [frame index, added]}
+
+
+static func _tables() -> Dictionary:
+	return OriginalAssets.json("res://assets/original/keeper/animation.json").get("tables", {})
+
+
+## The frame of a save table (low_diving, high_diving, high_standing) a keeper's raw pose is,
+## as [index, 160 if it's the caught version of a standing save, else 0]; [] if none.
+static func save_frame(kind: String, raw: int) -> Array:
+	if not _save_frames.has(kind):
+		var m := {}
+		var t: Dictionary = _tables().get(kind, {})
+		var poses: Array = t.get("poses", [])
+		for i in poses.size():
+			if not m.has(int(poses[i])):
+				m[int(poses[i])] = [i, 0]
+			if kind == "high_standing" and not m.has((int(poses[i]) + 160) & 65535):
+				m[(int(poses[i]) + 160) & 65535] = [i, 160]
+		_save_frames[kind] = m
+	return _save_frames[kind].get(raw, [])
+
+
+## The frame drawn in the half with the ends changed for frame i of a save table.
+static func _half_index(kind: String, i: int) -> int:
+	if kind == "high_standing":
+		return ((i / 3 + 4) % 8) * 3 + i % 3
+	var block := i / 4 * 4
+	var swapped: int = {0: 12, 12: 0, 4: 8, 8: 4}.get(block, block)
+	return swapped + i % 4
+
+
+## Where a caught ball shows, from the keeper's feet on the screen, for the save frame drawn
+## (andre, 10 Dec: "when the keeper dives and saves the ball shows at the keeper's feet instead
+## of his hands"): the original's own ball place for that frame ($11e90/$120fa/$1220a), so
+## the ball stays in his hands with the ends changed. null if the pose isn't a save frame.
+static func save_ball(kind: String, raw: int, ends_swapped: bool) -> Variant:
+	var f := save_frame(kind, raw)
+	if f.is_empty():
+		return null
+	var t: Dictionary = _tables().get(kind, {})
+	var j := _half_index(kind, int(f[0])) if ends_swapped else int(f[0])
+	var b: Array = t.ball_offsets[j]
+	return Vector2(float(b[0]), float(b[1]))
 
 
 static func _build_half() -> void:

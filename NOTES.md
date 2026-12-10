@@ -3592,6 +3592,33 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Tests: 1015 checks pass.
   - andre to listen: the effects' speed against the original, and the Stadium crowd.
 
+## 10 December (evening): andre's notes after playing 1.2.8 (for 1.2.9)
+
+- **Keeper's ball at his feet after a diving save:** with the ends changed, _held_ball drew a
+  caught ball at its place on the pitch, turned with the pitch, so the original's "up to his
+  hands" offset (-5 to -20 px) pointed down. Also PoseTurn.half_turned took the turned frame's
+  anchor from low_diving for high dives too (they share poses). Now PoseTurn.save_frame/
+  save_ball/half_turned(raw, kind) use the save's own table (the draw entry carries "save":
+  save_kind) and the ball offset of the frame actually drawn. Screenshots: top keeper first half
+  and bottom keeper second half, ball at the hands end of the lying sprite (keeper.iff 652/658).
+  Check "keeper's caught ball with the ends changed".
+- **Crowd sounds cut off** (save cheer): stadium cheers and applause (cheersv2, nearclap) now
+  loop, hold SWELL_HOLD 1.2 s and fade over SWELL_FADE 2.8 s; songs and the horn fade over their
+  last END_FADE 1.5 s (crowd_atmosphere._fade_tick). v2's figures.
+- **"I got fouled and one of the opposition just ran off with it":** the original's referee
+  only gives a foul when random % 100 < his threshold ($180d6), from the disk's referee table:
+  50 (D.Allison) to 95 (J.Worrall, R.Milford); otherwise play goes on and the loose ball is
+  anyone's. So this is probably the original's behaviour. Asked andre: was "FOUL" shown? Does he
+  want an option (e.g. the referee sees every foul, or the side fouled keeps the ball)?
+- **Kick-off pass:** probe (MatchFlow + simulation, Aberdeen): the taker (9) at (457,697), the
+  man beside him (7) at (432,708). Stick left, up-left or centred: pass to 7, who gets it 10
+  updates later, also with the stick held on after the kick. Right: passes to 2 behind-right
+  (nobody to the right). Up: the long ball. Not reproduced; asked andre which way he pushes and
+  what the ball does. Note: a team-mate closer than 16 px is never chosen.
+- **"People watching the crowd don't look right":** asked andre (the police and stewards facing
+  the crowd, v2_touchline.gd?) for a screenshot.
+- Tests: 1016 checks pass. Release notes started: docs/release-notes-v1.2.9.md.
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

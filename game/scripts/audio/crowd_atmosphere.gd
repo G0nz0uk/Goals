@@ -38,6 +38,12 @@ const CHANTS := ["chant4", "chant7", "chant10"]
 ## loops drift apart; nearclap's rate is in no record, so 8287 Hz is assumed.
 const STADIUM_BED := [["cheersv2", 8050.0, 0], ["nearclap", 8287.0, 5000], ["cheersv2", 8500.0, 9000]]
 const SINGS := ["chant4", "chant7"]
+## Stadium: cheers and applause are looped, held SWELL_HOLD s, then fade over SWELL_FADE s;
+## other one-shots fade over their last END_FADE s (at most a third of them). v2's figures.
+const SWELLS := ["cheersv2", "nearclap"]
+const SWELL_HOLD := 1.2
+const SWELL_FADE := 2.8
+const END_FADE := 1.5
 const DRUMS := ["bongo1", "bongo3"]
 ## The field (world pixels): goals at the top and bottom; a chance is the ball within DANGER of
 ## a goal line and the goal's width (plus a margin) of its centre.
@@ -74,6 +80,7 @@ var chant := 0.0
 var _singing := 0                         # updates left of the current chant
 var _sing_more := 0                       # stadium: songs still to come after a home goal
 var _after_post := -1                     # stadium: updates until the cheer after the post
+var _fades := {}                          # stadium: AudioStreamPlayer -> its fade (_one_shot)
 
 ## ---- The original's crowd (match/crowd_style "original") ----
 ## As each half begins ($13fcc, from the match loop $1054c: before the walk-out, and not again
@@ -174,13 +181,42 @@ func _next_chant() -> int:
 
 
 func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float) -> void:
-	var s := _stream(sample, rate)
+	var stadium := _style == "stadium"
+	var loop := stadium and sample in SWELLS
+	var s := _stream(sample, rate, loop)
 	if s == null or p == null:
 		return
 	SoundBank.played["crowd:" + sample] = SoundBank.played.get("crowd:" + sample, 0) + 1
 	p.stream = s
 	p.volume_db = linear_to_db(volume)
 	p.play()
+	_fades.erase(p)
+	if stadium:
+		# Stadium (andre, 10 Dec: "a small cheer, but it cuts off abruptly, crowd sounds should
+		# fade away"): a cheer or applause loops, holds, then dies away; a song or the horn
+		# fades over its last part instead of stopping dead.
+		var hold := SWELL_HOLD
+		var fade := SWELL_FADE
+		if not loop:
+			var length := s.get_length()
+			fade = minf(END_FADE, length / 3.0)
+			hold = length - fade
+		_fades[p] = {"volume": volume, "hold": int(hold * TICKS), "fade": maxi(int(fade * TICKS), 1), "t": 0}
+
+
+## Stadium: one update of each fading sound (see _one_shot).
+func _fade_tick() -> void:
+	for p in _fades.keys():
+		var f: Dictionary = _fades[p]
+		f.t += 1
+		if f.t <= f.hold:
+			continue
+		var left := 1.0 - float(f.t - f.hold) / float(f.fade)
+		if left <= 0.0:
+			(p as AudioStreamPlayer).stop()
+			_fades.erase(p)
+		else:
+			(p as AudioStreamPlayer).volume_db = linear_to_db(float(f.volume) * left)
 
 
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
@@ -292,6 +328,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	if not in_play and state != MatchFlow.State.GOAL:
 		_level = move_toward(_level, 0.25, 0.004)
 	_drum_tick()
+	if stadium:
+		_fade_tick()
 	level = _level
 	for k in 2:
 		if state != MatchFlow.State.GOAL:

@@ -1360,6 +1360,13 @@ func _init() -> void:
 		"match lengths and speed options from master.dex")
 	var anim := OriginalAssets.keeper_animation()
 	_check(anim.tables.high_standing.poses.size() == 24 and anim.carry_offsets.running.size() == 56, "keeper animation tables from master.dex")
+	# A ball caught in a high dive, ends changed: the turned frame's own place, up at his hands
+	# (andre, 10 Dec: it showed at his feet), and the high dive's own anchor.
+	var hd: Array = anim.tables.high_diving.poses
+	var caught_at = PoseTurn.save_ball("high_diving", int(hd[5]), true)
+	var turned_hd: Array = PoseTurn.half_turned(int(hd[5]), "high_diving")
+	_check(caught_at is Vector2 and caught_at.y < -10.0 and turned_hd[1] == Vector2(anim.tables.high_diving.anchors[9][0], anim.tables.high_diving.anchors[9][1]),
+		"keeper's caught ball with the ends changed: at his hands %s, high dive anchor %s" % [caught_at, turned_hd[1]])
 	_finish(t0)
 
 

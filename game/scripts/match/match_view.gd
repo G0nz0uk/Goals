@@ -1679,6 +1679,7 @@ func _snapshot() -> void:
 		if actor == model.opposing_keeper.movement or actor == model.v2_keeper.movement:
 			var keeper: OriginalKeeperActor = model.opposing_keeper if actor == model.opposing_keeper.movement else model.v2_keeper
 			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location,
+				"save": String(keeper.save_kind) if keeper.mode in ["save", "recovery"] else "",
 				"kside": 1 if keeper == model.opposing_keeper else 0, "who": Vector2i(1 if keeper == model.opposing_keeper else 0, 0)}
 			continue
 		var enemy := enemy_movements.find(actor) >= 0
@@ -1861,7 +1862,7 @@ var _ends_swapped := false
 
 ## A pose for this view: turned two directions (a quarter) for the horizontal view, four for
 ## the second half's change of ends. [raw pose, anchor or null].
-func _view_pose(raw: int) -> Array:
+func _view_pose(raw: int, save_kind := "") -> Array:
 	var turns := (1 if horizontal else 0) + (2 if _ends_swapped else 0)
 	var anchor: Variant = null
 	for i in turns:
@@ -1870,7 +1871,7 @@ func _view_pose(raw: int) -> Array:
 		if t[1] != null:
 			anchor = t[1]
 	if _ends_swapped:
-		var h: Array = PoseTurn.half_turned(raw)
+		var h: Array = PoseTurn.half_turned(raw, save_kind)
 		if int(h[0]) != raw:
 			raw = h[0]
 			anchor = h[1]
@@ -1988,7 +1989,10 @@ func _held_ball() -> Array:
 		var m: OriginalKeeperLocomotion = k.movement
 		var at: Vector2 = m.position_pixels()
 		if k.mode in ["save", "recovery"]:
-			return [at, Vector2(model.ball) - at]   # caught in a dive: as the animation has it
+			# Caught in a save: the ball where the original puts it for the frame drawn (before,
+			# its place on the pitch, turned with the pitch: below his feet; andre, 10 Dec).
+			var off = PoseTurn.save_ball(String(k.save_kind), k.pose, _ends_swapped)
+			return [at, off if off != null else Vector2(model.ball) - at]
 		var d: int = (m.direction + 2 * turns) & 7
 		var offset: Array = m.carry_offsets.standing[d] if (m.speed_fixed >> 16) == 0 else m.carry_offsets.running[d * 7 + (m.phase >> 8)]
 		return [at, Vector2(float(offset[0]), float(offset[1]))]
@@ -2025,7 +2029,7 @@ var keeper_colours: Array = []
 func _sprite(e: Dictionary) -> Array:
 	var raw: int = e.raw
 	var anchor: Vector2 = e.anchor
-	var turned := _view_pose(raw)
+	var turned := _view_pose(raw, String(e.get("save", "")))
 	raw = turned[0]
 	if turned[1] != null:
 		anchor = turned[1]
