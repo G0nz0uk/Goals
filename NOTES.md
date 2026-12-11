@@ -3688,6 +3688,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   are simplified to plain shapes. Painted at 360x240 and halved smoothly, 1.8 ms each, cached.
   tests/flag_sheet.gd draws them all on one picture to check by eye; tests/intl_demo.gd writes a
   part-played tournament for screenshots (--screen=intl_table --intl-file=...).
+- **1.2.10 built** (11 Dec): version 1.2.10, both builds made (tools/export.ps1, the exe's smoke
+  OK), release commands in docs/GITHUB.md; andre to release and test on the Steam Deck (the new
+  crowd sound's cost there, the International screens at 1280x800).
 - Tests: 1019 checks pass; MENU FLOW 188 (new: International in the modern style, choosing
   England by typing, the hub's knockout and SKIP; the three screens in both styles).
 
