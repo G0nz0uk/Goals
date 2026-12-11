@@ -290,6 +290,35 @@ func _init() -> void:
 				pf.after_tick(pm)
 		ko_to.append(pm.passing_target)
 	_check(ko_to[0] < 0 and ko_to[1] >= 0, "kick-off pass: off, a loose tap (target %d); on, passed to team-mate %d" % ko_to)
+	# The kick-off's tap, let go once play has started, isn't a tap for the receiver to shoot
+	# with (andre, 11 Dec: "the player you pass to immediately kicks the ball").
+	var kr_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	kr_m.v2_release_fire = true
+	kr_m.v2_tap_buffer_on = true
+	var kr_f := MatchFlow.new(0)
+	kr_f.kickoff_aim_held = true
+	kr_f.kickoff_pass = true
+	kr_f.start(kr_m, 1)
+	var kr_press := -1
+	var kr_struck := -1
+	var kr_kicks := 0
+	for t in 200:
+		if kr_press < 0 and kr_f.state == MatchFlow.State.KICK_OFF and kr_f.controls_active() and t > 30:
+			kr_press = t
+		var kr_fire := kr_press >= 0 and t - kr_press < 4
+		kr_f.input_direction = 6 if kr_struck < 0 else -1
+		kr_f.input_fire = kr_fire
+		var kr_before := kr_m.last_kick_frame
+		if kr_f.before_tick(kr_m):
+			kr_m.tick(Vector2.ZERO, kr_fire)
+		kr_f.after_tick(kr_m)
+		if kr_struck < 0 and kr_f.state == MatchFlow.State.PLAY:
+			kr_struck = t
+		elif kr_struck >= 0 and kr_m.last_kick_frame != kr_before:
+			kr_kicks += 1
+		if kr_struck >= 0 and t - kr_struck > 40:
+			break
+	_check(kr_struck >= 0 and kr_kicks == 0 and kr_m.has_ball, "kick-off pass: the receiver keeps the ball (%d kicks after the pass)" % kr_kicks)
 	# The kick-off press doesn't slide when let go (owner, 7 Dec: "when i kick off and press fire
 	# the player slid tackles for miles").
 	var ko_sm: GoalSimulation = load("res://scripts/simulation.gd").new(true)
@@ -754,6 +783,44 @@ func _init() -> void:
 		wl_ticks += 1
 	_check(wall0[0] == 5 and wall1[0] == 7 and depth1 == depth0 - 10 and wl.state != MatchFlow.State.FREE_KICK and wl_ticks > 300,
 		"human wall: %d players then %d, depth %d then %d, kick after %d updates" % [wall0[0], wall1[0], depth0, depth1, wl_ticks])
+	# v2 option free_kick_distance (andre, 11 Dec: "no 10 yards or delay to take kick"): the
+	# human's free kick at halfway waits with the other side 10 yards back, then he has the ball
+	# and they stay back until it is played; at the computer's, the human's players move back.
+	for fk_team in [0, 1]:
+		var fd_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		fd_sim.opponents_enabled = true
+		var fd := MatchFlow.new(0)
+		fd.free_kick_distance = true
+		fd.start(fd_sim, 1)
+		fd.state = MatchFlow.State.PLAY
+		var fd_spot := Vector2(456, 700)
+		var crowders: Array = fd._side_movers(fd_sim, 1 - fk_team)
+		for c in 3:
+			crowders[c + 1].fixed_position = Vector2i((fd_spot + Vector2(20 + c * 15, 10)) * 65536.0)
+		fd._restart = {"kind": "free_kick", "team": fk_team, "spot": fd_spot}
+		fd._start_free_kick(fd_sim)
+		var fd_near := func() -> float:
+			var d := 9999.0
+			for i in crowders.size():
+				d = minf(d, (crowders[i] as OriginalLocomotion).position_pixels().distance_to(fd_sim.ball))
+			return d
+		var fd_first: float = fd_near.call()
+		var fd_ticks := 0
+		while fd.state == MatchFlow.State.FREE_KICK and fd_ticks < 400:
+			if fd.before_tick(fd_sim):
+				fd_sim.tick(Vector2.ZERO, false)
+			fd.after_tick(fd_sim)
+			fd_ticks += 1
+		var fd_after := 9999.0
+		if fk_team == 0:
+			for t in 30:
+				if fd.before_tick(fd_sim):
+					fd_sim.tick(Vector2.ZERO, false)
+				fd.after_tick(fd_sim)
+				fd_after = minf(fd_after, fd_near.call())
+		_check(fd_first >= MatchFlow.TEN_YARDS - 1 and fd.state == MatchFlow.State.PLAY and fd_ticks >= (MatchFlow.FK_PAUSE if fk_team == 0 else 25)
+			and (fk_team == 1 or (fd_sim.has_ball and fd_after >= MatchFlow.TEN_YARDS - 1)),
+			"free kick 10 yards (side %d): nearest opponent %.0f px, taken after %d updates, then %.0f px" % [fk_team, fd_first, fd_ticks, fd_after])
 	# A computer penalty at the human's goal: after the kick his keeper waits for the stick
 	# ($19202): up-right is a high dive to the right.
 	var pk_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)

@@ -140,8 +140,9 @@ const REFEREE_KIT := Color8(0x14, 0x14, 0x14)   # v2's pick: black shirt and sho
 const REFEREE_SHIRTS := [Color8(0x14, 0x14, 0x14), Color8(0xf2, 0xe2, 0x2e), Color8(0x3c, 0xc8, 0xe8),
 	Color8(0xb4, 0xf0, 0x28), Color8(0xf2, 0x78, 0x1e), Color8(0xd8, 0x5a, 0xc8)]
 const REFEREE_CLASH := 0.45   # RGB distance under which two colours clash (v2's figure)
-const POLICE_UNIFORM := Color8(0x1a, 0x1e, 0x2e)   # v2's pick: a dark navy tunic and trousers
-const STEWARD_TOP := Color8(0xff, 0x88, 0x11)      # v2's pick: a steward's hi-vis orange
+const POLICE_UNIFORM := Color8(0x1a, 0x1e, 0x2e)   # v2's pick: dark navy trousers
+const POLICE_COAT := Color8(0xdd, 0xee, 0x22)      # v2's pick: a police hi-vis yellow coat
+const STEWARD_TOP := Color8(0xff, 0x88, 0x11)      # v2's pick: a steward's hi-vis orange coat
 const SUIT := Color8(0x22, 0x24, 0x2c)             # v2's pick: the managers' and coaches' suits
 var _dugouts = preload("res://scripts/match/v2_dugouts.gd").new()
 var _dugouts_on := false
@@ -229,6 +230,8 @@ func _ready() -> void:
 		if arg.begins_with("--replay-at="): replay_test_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--look-at="): _look_at = Vector2(float(arg.get_slice("=", 1).get_slice(",", 0)), float(arg.get_slice(",", 1)))
 		if arg.begins_with("--zoom="): zoom = clampf(float(arg.get_slice("=", 1)), 0.5, 4.0)
+		if arg.begins_with("--intl-file="): Tournament.CURRENT = arg.substr(12)   # screenshots: a test tournament
+		if arg.begins_with("--intl-match="): OriginalAssets.intl_match = int(arg.get_slice("=", 1))
 		if arg.begins_with("--motion-log="): motion_log_path = arg.get_slice("=", 1)
 	for key in ["s1a", "s1b", "s2a", "s2b", "ball", "shadow"]:
 		tex[key] = OriginalAssets.texture("res://assets/original/%s.png" % key)
@@ -258,6 +261,7 @@ func _ready() -> void:
 	_setup_pitch_wear()
 	_setup_ground()
 	V2Crowd.fan_scale = clampf(float(Settings.get_value("match", "crowd_size")), 0.5, 2.0)
+	V2Crowd.flags = V2Crowd.FLAG_TOURNAMENT if OriginalAssets.intl_match >= 0 else V2Crowd.FLAG
 	for arg in OS.get_cmdline_user_args():  # screenshots: --crowd-size=1.2
 		if arg.begins_with("--crowd-size="): V2Crowd.fan_scale = float(arg.get_slice("=", 1))
 	_load_pitch()
@@ -275,8 +279,8 @@ func _ready() -> void:
 	if _touchline_on:
 		var big: bool = _ground != null and _ground.attendance >= 1.0
 		_touchline.setup(big, hash(flow.names_fallback(0) + flow.names_fallback(1)) if flow else 1, _ground != null and _ground.kind != 0)
-		var police := Kits.player_sheet(OriginalBinary.file("s1a.iff"), POLICE_UNIFORM, POLICE_UNIFORM)
-		var steward := Kits.player_sheet(OriginalBinary.file("s1a.iff"), STEWARD_TOP, POLICE_UNIFORM)
+		var police: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), POLICE_COAT, POLICE_UNIFORM)
+		var steward: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), STEWARD_TOP, POLICE_UNIFORM)
 		if police and steward:
 			tex["policea"] = ImageTexture.create_from_image(police)
 			tex["stewarda"] = ImageTexture.create_from_image(steward)
@@ -349,6 +353,12 @@ func _ready() -> void:
 	# human side away).
 	crowd_sound.home_side = OriginalAssets.home_side()
 	add_child(crowd_sound)
+	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
+		if arg.begins_with("--record-audio="):
+			_record_path = arg.get_slice("=", 1)
+			_recorder = AudioEffectRecord.new()
+			AudioServer.add_bus_effect(0, _recorder)
+			_recorder.set_recording_active(true)
 	# Toss: from the match screen, else random; --toss=0/1 fixes the winner, and scripted runs default to the
 	# computer winning (so the human side kicks off) to keep tests repeatable.
 	var toss := 1 if smoke_frames > 0 else OriginalAssets.toss_winner
@@ -369,6 +379,7 @@ func _ready() -> void:
 	model.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
 	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))
 	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
+	flow.free_kick_distance = bool(Settings.get_value("match", "free_kick_distance")) and not original_look
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
@@ -419,6 +430,8 @@ func _ready() -> void:
 	if OriginalAssets.intl_match >= 0:  # International: knockout matches go to extra time then penalties
 		var tour := Tournament.load_from()
 		flow.extra = 2 if tour and OriginalAssets.intl_match < tour.fixtures.size() and tour.is_knockout(OriginalAssets.intl_match) else 0
+		if tour and OriginalAssets.intl_match < tour.fixtures.size():
+			flow.occasion = tour.occasion(OriginalAssets.intl_match)
 	if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the tie's rule (C26Career.match_extra)
 		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
 		flow.extra = int(setup.extra)
@@ -439,6 +452,14 @@ func _ready() -> void:
 	if Lan.active():
 		flow.names = ["PLAYER 1", "PLAYER 2"]   # LAN friendly: the host is player 1, the other computer player 2
 		flow.player2 = true
+	# v2 option match/team_names (andre, 11 Dec: "when the ball goes out don't say player 1, say
+	# the team's name"): the messages name the teams ("THROW-IN TO ABERDEEN", "GOAL! - ABERDEEN").
+	# The original says PLAYER 1 and COMPUTER; scripted test matches keep its words.
+	if Settings.get_value("match", "team_names") and not original_look and smoke_frames == 0:
+		for side in 2:
+			var named := OriginalAssets.side_team(side)
+			if named and String(named.name).strip_edges() != "":
+				flow.names[side] = String(named.name).strip_edges().to_upper()
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -999,6 +1020,12 @@ func _physics_step() -> void:
 		if motion_log_path != "":
 			var f := FileAccess.open(motion_log_path, FileAccess.WRITE)
 			f.store_string(JSON.stringify(motion_log))
+		if _recorder:
+			_recorder.set_recording_active(false)
+			var rec := _recorder.get_recording()
+			if rec:
+				rec.save_to_wav(_record_path)
+				print("recorded %.1f s of sound to %s" % [rec.get_length(), _record_path])
 		get_tree().quit()
 
 
@@ -1180,6 +1207,8 @@ var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the sta
 var _crowd_bands: Array = []           # per stand band {viewport, material, texture, rect}
 var _crowd_built := false
 var _look_at := Vector2.INF
+var _recorder: AudioEffectRecord = null
+var _record_path := ""
 var _goals = null                      # v2 goals (v2_goal.gd); null with the original look
 var _flags = null                      # v2 corner flags (v2_flags.gd); the same
 var _flag_wind := Vector2.ZERO
@@ -1297,6 +1326,8 @@ func _build_crowd() -> Array:
 			continue
 		# The away fans get a stretch of the first stand, towards one corner.
 		var away_end := Vector2(0.7, 0.92) if r == bands[0] else Vector2.ZERO
+		if OriginalAssets.intl_match >= 0:
+			away_end = Vector2(0.5, 1.0)   # a tournament: each nation's fans along half of each stand
 		var shadow := Rect2i()
 		var roof: int = roofs[bi]
 		if roof > 0:
@@ -1347,6 +1378,8 @@ func _setup_ground() -> void:
 	if forced == "" and (choice == "original" or smoke_frames > 0):
 		return
 	_ground = preload("res://scripts/match/v2_ground.gd").new()
+	if forced == "" and OriginalAssets.intl_match >= 0:
+		forced = "stadium"   # a tournament: a full stadium (andre, 11 Dec: "WC and Euro presentation needs ramping up")
 	match forced:
 		"original": _ground = null
 		"stadium": _ground.by_club(0)

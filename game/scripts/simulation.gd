@@ -753,6 +753,20 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 ## attacks is the aimed shot $14cfa (at the side the keeper leaves open, lift from the distance,
 ## no aftertouch); elsewhere the ordinary kick with 25 updates of aftertouch ($1afb0).
 ## Unverified: the target's fraction words (D1/D2 high words on entry), taken as 0.
+## v2 (andre, 11 Dec: "kick off: you can pass but the player you pass to immediately kicks the
+## ball"): the human's press has been used by a set piece (MatchFlow: the kick-off, a corner, a
+## throw-in, a free or goal kick). The simulation doesn't run while the set piece is taken, so
+## the press looked fresh when play started and letting go of it was a tap, which the tap buffer
+## kept until the pass reached the receiver, who shot with it. Now it counts as held from before
+## (as fire held before the ball comes near, $1ad32): held on, it still traps the ball; let go,
+## it is no tap.
+func use_press() -> void:
+	was_fire = true
+	v2_tap_wait = 0
+	v2_fire_hold = 20000
+	v2_slide.consume_press()
+
+
 func v2_tap_shot() -> void:
 	var at := Vector2i(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16)
 	if (Vector2i(456, 0) - at).length_squared() >= 11664:

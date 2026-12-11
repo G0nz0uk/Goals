@@ -40,7 +40,14 @@ var attendance := 0
 ## any, fire on the figures goes on to a second page, each side's players with their ratings
 ## (the man of the match starred), and fire there goes on.
 var ratings: Array = []
+## v2 (andre, 11 Dec: "if you click on one it shows even more stats"): on the ratings page a
+## player is chosen with the pointer (or, in the modern style, the stick: -1 is CONTINUE) and
+## page 2 shows his figures (MatchFlow.player_stats); fire there goes back.
 var _page := 0
+var _sel := -1
+var _hover_row := -1
+var _row_hits: Array = []     # [Rect2, rating entry] as drawn
+var _detail: Dictionary = {}
 var _words := PackedStringArray()
 var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
@@ -76,6 +83,9 @@ func _word(i: int, fallback: String) -> String:
 func draw_screen() -> void:
 	if _page == 1:
 		_draw_ratings()
+		return
+	if _page == 2:
+		_draw_detail()
 		return
 	panel(Rect2(30, 31, 273, 190), GREY)
 	_raised(TITLE, GREY)
@@ -139,13 +149,41 @@ func _raised(r: Rect2, fill_colour: Color) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var over := CONTINUE_B.grow(2).has_point(to_amiga(event.position))
-		if over != _hover:
+		var at := to_amiga(event.position)
+		var over := CONTINUE_B.grow(2).has_point(at)
+		var row := _row_at(at) if _page == 1 else -1
+		if over != _hover or row != _hover_row:
 			_hover = over
+			_hover_row = row
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if CONTINUE_B.grow(2).has_point(to_amiga(event.position)):
+		var at := to_amiga(event.position)
+		if _page == 2:
+			_back()
+		elif _page == 1 and _row_at(at) >= 0:
+			_open(_row_hits[_row_at(at)][1])
+		elif CONTINUE_B.grow(2).has_point(at):
 			_next()
+
+
+func _row_at(at: Vector2) -> int:
+	for i in _row_hits.size():
+		if (_row_hits[i][0] as Rect2).grow(0.5).has_point(at):
+			return i
+	return -1
+
+
+func _open(entry: Dictionary) -> void:
+	_detail = entry
+	_page = 2
+	_age = 0.0
+	queue_redraw()
+
+
+func _back() -> void:
+	_page = 1
+	_age = 0.0
+	queue_redraw()
 
 
 ## Fire goes on wherever the pointer is: CONTINUE is the only choice. (andre, 8 Dec: "on the match
@@ -156,7 +194,7 @@ var _age := 0.0
 
 
 func fire_anywhere() -> bool:
-	return true
+	return _page == 0 or modern()
 
 
 func _process(delta: float) -> void:
@@ -168,22 +206,67 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 	if not is_visible_in_tree() or _age < 0.3:
 		return
+	if _page == 1 and modern() and not event.is_echo():
+		# The modern style: the stick picks a player (up and down the side, left and right across).
+		var step := Vector2i.ZERO
+		for a in [["ui_up", Vector2i(0, -1)], ["ui_down", Vector2i(0, 1)], ["ui_left", Vector2i(-1, 0)], ["ui_right", Vector2i(1, 0)]]:
+			if event.is_action_pressed(a[0]):
+				step = a[1]
+		if step != Vector2i.ZERO:
+			_move_sel(step)
+			get_viewport().set_input_as_handled()
+			return
+	var back := event.is_action_pressed("ui_cancel") and not event.is_echo()
 	var go := false
-	if (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel")) and not event.is_echo():
+	if event.is_action_pressed("ui_accept") and not event.is_echo():
 		go = true
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_K:
 		go = true
-	elif event is InputEventJoypadButton and event.pressed:
+	elif event is InputEventJoypadButton and event.pressed and not event.is_action("ui_up") and not event.is_action("ui_down") \
+			and not event.is_action("ui_left") and not event.is_action("ui_right"):
 		go = true
-	if go:
+	if _page == 2 and (go or back):
+		get_viewport().set_input_as_handled()
+		_back()
+	elif _page == 1 and not modern() and go:
+		return   # the pointer's click (AmigaScreen._click) chooses
+	elif _page == 1 and go and _sel >= 0 and _sel < _row_hits.size():
+		get_viewport().set_input_as_handled()
+		_open(_row_hits[_sel][1])
+	elif go or back:
 		get_viewport().set_input_as_handled()
 		_next()
+
+
+## The modern style's choice on the ratings page: -1 CONTINUE, else a row of _row_hits.
+func _move_sel(step: Vector2i) -> void:
+	var sides := [[], []]
+	for i in _row_hits.size():
+		sides[int(_row_hits[i][1].side)].append(i)
+	if _sel < 0:
+		if step.y < 0 or step.x != 0:
+			var side := 1 if step.x > 0 else 0
+			if not sides[side].is_empty():
+				_sel = sides[side][-1] if step.y < 0 else sides[side][0]
+	else:
+		var side := int(_row_hits[_sel][1].side)
+		var at: int = sides[side].find(_sel)
+		if step.x != 0:
+			var other: Array = sides[1 - side]
+			if not other.is_empty() and (step.x > 0) == (side == 0):
+				_sel = other[mini(at, other.size() - 1)]
+		elif at + step.y < 0 or at + step.y >= sides[side].size():
+			_sel = -1
+		else:
+			_sel = sides[side][at + step.y]
+	queue_redraw()
 
 
 ## CONTINUE: the ratings page after the figures, then on.
 func _next() -> void:
 	if _page == 0 and not ratings.is_empty():
 		_page = 1
+		_sel = -1
 		_age = 0.0
 		queue_redraw()
 		return
@@ -193,8 +276,9 @@ func _next() -> void:
 func _draw_ratings() -> void:
 	panel(Rect2(30, 31, 273, 190), GREY)
 	_raised(TITLE, GREY)
-	label(TITLE, "PLAYER RATINGS", GoalFont.Style.SMALL_SILVER)
+	label(TITLE, "PLAYER RATINGS - CHOOSE ONE", GoalFont.Style.SMALL_SILVER)
 	var best: Dictionary = ratings[0]
+	_row_hits.clear()
 	for side in 2:
 		if _kits[side]:
 			draw_texture(_kits[side], KIT_AT[side])
@@ -205,14 +289,19 @@ func _draw_ratings() -> void:
 		for i in mini(rows.size(), 14):
 			var r: Dictionary = rows[i]
 			var y := 72.0 + i * 8.5
-			_inset(Rect2(x, y, 111, 7), BLACK)
+			var hit := Rect2(x, y, 111, 7)
+			_row_hits.append([hit, r])
+			var chosen := (_row_hits.size() - 1 == _sel) if modern() else (_row_hits.size() - 1 == _hover_row)
+			_inset(hit, FIELD if chosen else BLACK)
+			if chosen and modern():
+				ModernStyle.box(self, hit.grow(1.5), Color(0, 0, 0, 0), 2.0, ModernStyle.ACCENT, 1.0)
 			var starred: bool = r == best
 			label(Rect2(x + 2, y, 84, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
 			var v := float(r.rating)
 			var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
 			label(Rect2(x + 86, y, 24, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint, true)
-	button(CONTINUE_B, false, FIELD.lightened(0.15))
-	if modern():
+	button(CONTINUE_B, false, FIELD.lightened(0.15) if (_sel < 0 if modern() else _hover) else FIELD)
+	if modern() and _sel < 0:
 		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
 	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
 	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
@@ -226,3 +315,49 @@ func focus_rect() -> Rect2:
 ## The modern style: no ball; CONTINUE is highlighted instead.
 func pad_pointer() -> bool:
 	return not modern()
+
+
+## Page 2: one player's figures (MatchFlow.player_ratings entries; v2's own counting).
+func _draw_detail() -> void:
+	var r := _detail
+	var side := int(r.get("side", 0))
+	panel(Rect2(30, 31, 273, 190), GREY)
+	_raised(TITLE, GREY)
+	label(TITLE, String(r.get("name", "")), GoalFont.Style.SMALL_SILVER)
+	if _kits[side]:
+		draw_texture(_kits[side], KIT_AT[0])
+	_inset(NAME_BOX[0], BLACK)
+	label(NAME_BOX[0], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
+	_inset(SCORE_BOX[0].merge(SCORE_BOX[1]), BLACK)
+	var v := float(r.get("rating", 0.0))
+	var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
+	label(SCORE_BOX[0].merge(SCORE_BOX[1]), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint)
+	if not ratings.is_empty() and ratings[0] == r:
+		_inset(NAME_BOX[1], BLACK)
+		label(NAME_BOX[1], "MAN OF THE MATCH", GoalFont.Style.SMALL_ORANGE)
+	var on_ball := int(r.get("on_ball", 0)) / 50
+	var passes := int(r.get("passes", 0))
+	var ok := int(r.get("passes_ok", 0))
+	var rows := [
+		["GOALS", str(int(r.get("goals", 0))) + (" (%d OG)" % int(r.own_goals) if int(r.get("own_goals", 0)) > 0 else "")],
+		["TIME ON THE BALL", "%d:%02d" % [on_ball / 60, on_ball % 60]],
+		["TIMES ON THE BALL", str(int(r.get("touches", 0)))],
+		["PASSES COMPLETED", "%d OF %d" % [ok, passes]],
+		["PASSES COMPLETED, PER CENT", str(roundi(100.0 * ok / passes)) if passes > 0 else "-"],
+		["SHOTS", str(int(r.get("shots", 0)))],
+		["WON THE BALL", str(int(r.get("won", 0)))],
+		["LOST THE BALL", str(int(r.get("lost", 0)))],
+	]
+	if bool(r.get("keeper", false)):
+		rows.append(["SAVES", str(int(r.get("saves", 0)))])
+	_raised(Rect2(34, 78, 266, rows.size() * 11 + 4), GREY)
+	for i in rows.size():
+		var y := 81.0 + i * 11.0
+		label(Rect2(40, y, 150, 8), rows[i][0], GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+		_inset(Rect2(196, y, 100, 7), BLACK)
+		label(Rect2(196, y, 100, 8), rows[i][1], GoalFont.Style.SMALL_SILVER)
+	button(CONTINUE_B, false, FIELD.lightened(0.15))
+	if modern():
+		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
+	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
+	label(CONTINUE_B, "BACK", GoalFont.Style.BIG_ORANGE)

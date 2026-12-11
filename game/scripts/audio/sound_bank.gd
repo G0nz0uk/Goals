@@ -46,6 +46,20 @@ var _effects := []
 func _ready() -> void:
 	_ready_voices()
 	_effects = effects()
+	_limit_master()
+
+
+## v2 (11 Dec: a recording of a match peaked at full scale for seconds at a time after a goal,
+## the roar's two channels at full volume with the crowd): a limiter on the master bus keeps the
+## mix just under full scale instead of clipping. v2's figures.
+static func _limit_master() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	lim.pre_gain_db = -1.5
+	AudioServer.add_bus_effect(0, lim)
 
 
 ## Decodes all effect records. Returns [] if master.dex is unavailable.

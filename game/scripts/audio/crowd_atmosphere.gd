@@ -36,7 +36,14 @@ const CHANTS := ["chant4", "chant7", "chant10"]
 ## the post or bar, applause after a save or near miss, the horn after a home goal. The bed runs
 ## at the rate the original gives cheersv2 (period 428, 8287 Hz), a little either side so the
 ## loops drift apart; nearclap's rate is in no record, so 8287 Hz is assumed.
-const STADIUM_BED := [["cheersv2", 8050.0, 0], ["nearclap", 8287.0, 5000], ["cheersv2", 8500.0, 9000]]
+## 11 Dec (andre: "a high pitch echo noise that is constantly going on and crowd is on a loop ...
+## keeper save sounds are wrong and stop abruptly ... the crowd need to get noisier when you get
+## near the goal"): the Stadium crowd's bed is now made as it goes (crowd_noise.gd: a roar and
+## grains of cheering and applause, nothing looped); the original's murmur (bongo3 looped every
+## 0.4 s) and random crowd sounds (chant7 looped every 1.3 s) are left out of it, and saves and
+## near misses get the crowd's "oooh" (chant10) and applause instead of the original's whistles.
+## The songs (each sample once, faded), the horn and the goal roar stay.
+const STADIUM_BED := []
 const SINGS := ["chant4", "chant7"]
 ## Stadium: cheers and applause are looped, held SWELL_HOLD s, then fade over SWELL_FADE s;
 ## other one-shots fade over their last END_FADE s (at most a third of them). v2's figures.
@@ -81,6 +88,9 @@ var _singing := 0                         # updates left of the current chant
 var _sing_more := 0                       # stadium: songs still to come after a home goal
 var _after_post := -1                     # stadium: updates until the cheer after the post
 var _fades := {}                          # stadium: AudioStreamPlayer -> its fade (_one_shot)
+var _noise = null                         # stadium: crowd_noise.gd
+var _clap_after := -1                     # stadium: updates until the applause after an "oooh"
+var _clap_amount := 0.0
 
 ## ---- The original's crowd (match/crowd_style "original") ----
 ## As each half begins ($13fcc, from the match loop $1054c: before the walk-out, and not again
@@ -126,13 +136,17 @@ func _ready() -> void:
 	if _style != "v2":
 		if bank:
 			for k in 2:
-				_murmur.append(bank.voice(k))   # channels 0 and 1: left and right
+				if _style != "stadium":
+					_murmur.append(bank.voice(k))   # channels 0 and 1: left and right
 			for k in 6:
 				_pool.append(bank.voice(k))
 			_ambient = bank.voice(2)   # $1406c: channel 2
 		_murmur_in = [-2, -2]
 		if _style != "stadium":
 			return
+		_noise = preload("res://scripts/audio/crowd_noise.gd").new()
+		add_child(_noise)
+		_noise.pause(true)   # silent until the kick-off
 	for b in (STADIUM_BED if _style == "stadium" else BED):
 		var p := AudioStreamPlayer.new()
 		var s := _stream(b[0], b[1], true)
@@ -255,6 +269,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	_level = move_toward(_level, target, 0.02 if target > _level else 0.006)
 	if in_play:
 		_peak = maxf(_peak, _level)
+	if _noise:
+		_noise.level = _level
 	for i in _bed.size():
 		var gain := (0.06 + 0.42 * _level) if stadium else (0.05 + 0.3 * _level)
 		if i == 1:
@@ -267,6 +283,9 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		var home_scored: bool = score[home_side] != _last_score[home_side]
 		_last_score = score.duplicate()
 		joy[0 if home_scored else 1] = 1.0
+		if _noise:
+			_noise.cheer(1.0 if home_scored else 0.35, 5.0 if home_scored else 1.5, 6.0)
+			_noise.clap(0.8 if home_scored else 0.3, 4.0, 5.0)
 		if home_scored:
 			_one_shot(_shout, "horn5", 11745.0, 0.6)
 			_after_goal = int(3.0 * TICKS)
@@ -281,19 +300,26 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 					_level = maxf(_level, 0.9)
 					_after_post = int(0.8 * TICKS)
 				"near_miss":
-					_level = maxf(_level, 0.75)
-					_one_shot(_clap, "nearclap", 8287.0, 0.5)
+					_level = maxf(_level, 0.8)
+					_oooh(0.55)
 		if _after_post > 0:
 			_after_post -= 1
 			if _after_post == 0:
 				_cheer(0.55)
-				_one_shot(_clap, "nearclap", 8287.0, 0.55)
+				_applause(0.55)
+		if _clap_after > 0:
+			_clap_after -= 1
+			if _clap_after == 0 and _noise:
+				_noise.clap(_clap_amount, 1.5, 3.5)
 	# A save: the cheering swells, with applause.
 	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
 		_last_saves = int(saves[0]) + int(saves[1])
 		_level = maxf(_level, 0.8)
-		_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
-		_cheer(0.5)
+		if _noise:
+			_oooh(0.65)
+		else:
+			_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
+			_cheer(0.5)
 	if _after_goal > 0:
 		_after_goal -= 1
 		if _after_goal == 0:
@@ -308,14 +334,17 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		match state:
 			MatchFlow.State.KICK_OFF:
 				_level = maxf(_level, 0.65)
-				_one_shot(_clap, "nearclap", RATE, 0.75 if not stadium else 0.5)
+				if _noise:
+					_noise.pause(false)
+					_noise.cheer(0.4, 0.8, 2.5)
+				_applause(0.75 if not stadium else 0.5)
 				if not stadium:
 					_cheer(0.55)
 			MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME:
-				_one_shot(_clap, "nearclap", RATE, 0.5)
+				_applause(0.6 if _noise else 0.5)
 			MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK:
 				if _peak > 0.6:
-					_one_shot(_clap, "nearclap", 7400.0, 0.35 + 0.3 * _peak)
+					_applause(0.35 + 0.3 * _peak)
 		if state != MatchFlow.State.PLAY:
 			_peak = 0.0
 		_last_state = state
@@ -339,8 +368,28 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	chant = move_toward(chant, 1.0 if _singing > 0 else 0.0, 0.05)
 
 
+## Applause: the stadium crowd's generator, else the sample once.
+func _applause(volume: float) -> void:
+	if _noise:
+		_noise.clap(volume, 1.5, 3.5)
+	else:
+		_one_shot(_clap, "nearclap", RATE, volume)
+
+
+## Stadium: a save or a near miss: the crowd's "oooh" (chant10, the original's own), the cheering
+## up with it, then applause as it dies away.
+func _oooh(volume: float) -> void:
+	_noise.shot("chant10", volume)
+	_noise.cheer(0.35, 0.6, 2.0)
+	_clap_after = int(0.9 * TICKS)
+	_clap_amount = volume
+
+
 ## A cheer: the cheering sample once, on top of the bed (unless a chant or the horn is on).
 func _cheer(volume: float) -> void:
+	if _noise:
+		_noise.cheer(volume, 1.2, 3.0)
+		return
 	if _shout and not _shout.playing:
 		_one_shot(_shout, "cheersv2", RATE * _rng.randf_range(0.97, 1.05), volume)
 
@@ -405,6 +454,8 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 		_last_score = score.duplicate()
 		joy[0 if home_scored else 1] = 1.0
 	for e in events:
+		if _noise:
+			break   # stadium: tick() reacts (the "oooh" and applause, not the whistles)
 		match String(e[0]):
 			"save": _react(33, 34)
 			"near_miss": _react(35, 36) if bool(e[1]) else _react(33, 34)
@@ -412,7 +463,9 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 	_odd = not _odd
 	if _started and _odd:
 		# A random crowd sound now and then (on its own player; one at a time).
-		if in_play and _rng.randi() % 1800 < 30 and _ambient and not _ambient.on:
+		# Not in the Stadium crowd: the effects loop their sample (chant7's 1.3 s for up to 6 s), which
+		# was heard as the crowd on a loop (11 Dec recording); its generator does this job there.
+		if in_play and _noise == null and _rng.randi() % 1800 < 30 and _ambient and not _ambient.on:
 			var fx: int = AMBIENT[_rng.randi() % AMBIENT.size()]
 			if bank.play_voice(_ambient, fx) and fx in [3, 4]:
 				_singing = int(5.0 * TICKS)
@@ -465,6 +518,8 @@ func pause(on: bool) -> void:
 			bank.pause_voice(v, on)
 	for p in _bed:
 		p.stream_paused = on or not _started
+	if _noise:
+		_noise.pause(on or not _started)
 	for p in [_shout, _drum, _clap]:
 		if p:
 			(p as AudioStreamPlayer).stream_paused = on

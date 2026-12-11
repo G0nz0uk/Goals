@@ -33,6 +33,8 @@ const NEUTRAL := [Color8(0xee, 0xee, 0xee), Color8(0xaa, 0xaa, 0xaa), Color8(0x5
 const HOME_COLOURS := 80     # % of the home sections in the home team's colours
 const AWAY_COLOURS := 90     # % of the away section in the away team's
 const FLAG := 3              # % of team-coloured fans with a flag
+const FLAG_TOURNAMENT := 12  # at the World Cup and the Euros (v2, 11 Dec)
+static var flags := FLAG
 const SCARF := 14            # % with a scarf (held up while the home end sings, and after goals)
 const HAT := 8               # % in a bobble hat
 const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the crowd with hats or caps")
@@ -138,7 +140,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 				shirt = NEUTRAL[(hs >> 10) % NEUTRAL.size()]
 			var bits := 2 | (4 if section == 1 else 0)
 			if colours:
-				if (hs >> 4) % 100 < FLAG:
+				if (hs >> 4) % 100 < flags:
 					bits |= 8
 				elif (hs >> 3) % 100 < SCARF:
 					bits |= 16

@@ -207,6 +207,18 @@ func stage_name(i: int) -> String:
 	return STAGE_NAMES.get(String(f.stage), String(f.stage).to_upper())
 
 
+## The match as the walk-out announces it: "WORLD CUP GROUP C", "EUROS QUARTER-FINAL" ...
+func occasion(i: int) -> String:
+	var short := "EUROS" if name.begins_with("EUROPEAN") else name
+	var f: Dictionary = fixtures[i]
+	var stage := String(f.stage)
+	if stage == "group":
+		return "%s GROUP %s" % [short, GROUP_LETTERS[int(f.group)]]
+	var one := {"r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINAL", "sf": "SEMI-FINAL",
+		"third": "THIRD-PLACE MATCH", "final": "FINAL"}
+	return "%s %s" % [short, one.get(stage, stage.to_upper())]
+
+
 func fixture_text(i: int) -> String:
 	var f: Dictionary = fixtures[i]
 	return "%s V %s (%s)" % [team_name(f.home).to_upper(), team_name(f.away).to_upper(), stage_name(i)]

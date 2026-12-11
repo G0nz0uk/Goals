@@ -3619,6 +3619,78 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   the crowd, v2_touchline.gd?) for a screenshot.
 - Tests: 1016 checks pass. Release notes started: docs/release-notes-v1.2.9.md.
 
+## 11 December: andre's list after 1.2.9 (for 1.2.10)
+
+- **Kick-off pass, the receiver kicked it at once:** reproduced (tests/ko_pass_probe.gd). The
+  simulation doesn't run during the kick-off, so the press that took it looked fresh when play
+  started; letting go was a tap, and the tap buffer (V2_TAP_BUFFER, 12 updates) shot with it as
+  the pass reached the receiver (10 updates later). Now GoalSimulation.use_press() marks a press
+  used by a human set piece (kick-off, corner, throw-in, free and goal kicks) as held from before
+  ($1ad32's rule): held on, it still traps; let go, it is no tap. run_tests checks the receiver
+  keeps the ball.
+- **Fouls: 10 yards and a pause** (v2 option match/free_kick_distance, on; Options > Rules):
+  the side not taking a free kick is moved out to 105 px (the ten-yard wall option's scale) and
+  held; the human's indirect free kick waits 55 updates with the taker at the ball, then the
+  other side is kept back until the ball moves (or 250 updates). Before: the human had the ball
+  at his feet at once with nobody moved, and the human's players stayed put at the computer's
+  free kicks. 2 checks.
+- **Team names in the messages** (option match/team_names, on; Options > Screen): "THROW-IN TO
+  ABERDEEN", "GOAL! - ABERDEEN" (MatchFlow.names from the teams). Scripted tests keep PLAYER 1.
+- **Keepers always dark green:** that is the original (one green, keeper.iff); v2's "varied"
+  keeper kits (29 Nov) is now the default.
+- **People by the stands looked like players:** they were the player sprite with a coloured
+  shirt (short sleeves, shorts, socks). V2Touchline.coat_sheet() makes a long-sleeved hi-vis coat
+  (police yellow, stewards orange, a reflective band) over full-length dark trousers, from the
+  sheet's indices (rule in its comment, checked by eye; tests/sheet_dump.gd prints the indices).
+  They now patrol slowly (0.3 px an update, up to 110 px either way of their place).
+- **Crowd too small next to the players:** at crowd size 1.0 a fan's head is about two thirds
+  of a player's; 1.4 matches it (screenshots); 1.4 is now the default (Options > Looks).
+- **Ratings: time on the ball and passes**, and **each player's figures at full time:**
+  MatchFlow.player_stats counts, in open play, time on the ball, passes and passes completed,
+  shots (kicks towards goal from within 420 px at 5 px an update or more), the ball won and lost;
+  the rating uses them (weights in player_ratings). On the ratings page a player is chosen (the
+  pointer, or the stick in the modern style) for a page of his figures. tests/ratings_probe.gd
+  prints a computer v computer match's.
+- **Sound** (recorded and analysed: match.tscn -- --record-audio=<wav>, tools/analyse_sound.py):
+  - the "high pitch echo" and "crowd on a loop": the original's murmur (effects 21/22) loops
+    bongo3, a 0.4 s drum sample, all match, up to full volume near goal (a 108 Hz tone in 51 of
+    61 half-second windows, 87% of the energy; the loudness repeating every 0.37-0.53 s at
+    correlation 0.9); v2's Stadium bed looped cheersv2's 2.4 s; the original's random crowd
+    sounds loop chant7's 1.3 s for up to 6 s; and the mix clipped for seconds (the goal roar).
+  - The Stadium crowd (default) now has a generator (audio/crowd_noise.gd): a noise roar in a
+    crowd's band, brighter and louder as the excitement rises (4x the loudness at full), grains
+    of cheersv2 and nearclap from random places at varied speeds, swells that rise and die away.
+    No murmur, no random looped sounds; saves and near misses: the "oooh" (chant10) then
+    applause, not the original's whistles. Songs, drums, horn and the goal roar stay. A hard
+    limiter on the master bus (SoundBank._limit_master). The recording after: no steady tone,
+    no repetition (best correlation 0.06-0.09), no clipping. "Original" and "v2" crowds unchanged.
+  - Cost: 3-6% of a desktop core (tests/crowd_noise_probe.gd); to check on the Steam Deck.
+  - andre suggested real recorded crowd samples: possible as v2's own files if they are free to
+    use (CC0); not done, andre to say if wanted.
+- **World Cup and Euros:** a start: a full stadium (unless Options has the original ground),
+  each nation's fans along half of each stand, four times the flags (12%), and the walk-out
+  announces the match first ("WORLD CUP GROUP A", "EUROS QUARTER-FINAL", Tournament.occasion).
+  andre then said (11 Dec): he meant the menus: "the presentation area when you go into
+  International ... it's awful presentation, no team ratings, kits, flags, it just all a bit
+  flat and boring".
+- **International screens, modern style** (ui/modern/modern_intl.gd; the original style keeps
+  its lists): the menu shows the World Cup and the Euros as cards (a trophy drawn by v2, the
+  format, the eight favourites' flags and ratings) and the tournament in progress (your flag,
+  the next match). Choosing a nation: cards (flag, name, confederation, rating) sorted strongest
+  first, tabs (in the tournament, all, each confederation), typing searches, and a panel for the
+  nation in focus (big flag, rating, home and away kits, its best players, PLAY AS ...). The
+  hub: your flag, the next match as flag v flag with ratings, the groups as twelve (six) cards
+  with flags and the places going through marked, or the knockout as a bracket from both sides
+  to the final (third place under it); the champions get a banner with how the final went.
+  Arrows move to the nearest choice; fire, Escape, PgUp/PgDn as elsewhere.
+- **Flags** (ui/nation_flags.gd): all 211 nations, v2's own simple drawings from short recipes
+  (stripes, crosses, discs, stars, crescents, the Union Flag ...): coats of arms and fine detail
+  are simplified to plain shapes. Painted at 360x240 and halved smoothly, 1.8 ms each, cached.
+  tests/flag_sheet.gd draws them all on one picture to check by eye; tests/intl_demo.gd writes a
+  part-played tournament for screenshots (--screen=intl_table --intl-file=...).
+- Tests: 1019 checks pass; MENU FLOW 188 (new: International in the modern style, choosing
+  England by typing, the hub's knockout and SKIP; the three screens in both styles).
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

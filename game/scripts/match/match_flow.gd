@@ -125,6 +125,24 @@ var penalty_pause := false
 ## Off: the original's behaviour. v2 rule; the original's own handling of this case is untraced.
 const THROW_RETAKE := 50
 var throw_retake := false
+## v2 option match/free_kick_distance (andre, 11 Dec: "Fouls: no 10 yards or delay to take
+## kick"). v2's free kicks away from goal (the original's $1ce3a body for a human isn't traced)
+## gave the human the ball at his feet at once with nobody moved back, and left the human's
+## players wherever they stood for the computer's. With this on: at every free kick the side
+## not taking it is moved out to TEN_YARDS from the ball (the wall excepted) and held there;
+## the human's indirect free kick waits FK_PAUSE updates with the taker at the ball (the
+## computer's already wait 55 + 25), and after it the other side is kept TEN_YARDS away until
+## the ball is played (it moves 3 px) or FK_GUARD updates pass. Off: as before. v2's rule and
+## figures; TEN_YARDS is the scale of the ten-yard wall option (144 px about 14 yards).
+var free_kick_distance := false
+## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
+## walk-out shows it first ("WORLD CUP FINAL", Tournament.occasion); "" for none.
+var occasion := ""
+const OCCASION_TICKS := 75        # updates the occasion shows before the names (while they walk out)
+const TEN_YARDS := 105
+const FK_PAUSE := 55
+const FK_GUARD := 250
+var _fk_guard := {}                # {spot, team, ticks} while the other side is kept back
 var _thrown := {}                  # the last throw-in, until the ball comes onto the pitch
 var _penalty_keeper := {}
 const DirectActor = preload("res://scripts/original_free_kick_direct_actor.gd")
@@ -1028,11 +1046,16 @@ func after_tick(model: GoalSimulation) -> void:
 	if not _penalty_keeper.is_empty():
 		_penalty_keeper_tick(model)
 	if state != State.PLAY:
+		_stats_stop()
 		return
 	if "foul" in events:
+		_fk_guard = {}
 		_foul(model)
 		return
+	if not _fk_guard.is_empty():
+		_guard_free_kick(model)
 	_track_toucher(model)
+	_track_stats(model)
 	_track_saves(model, events)
 	if not _thrown.is_empty():
 		_thrown.ticks += 1
@@ -1175,6 +1198,8 @@ func _return_to_places(model: GoalSimulation, after_goal := false) -> void:
 func _start_walk_out(model: GoalSimulation) -> void:
 	state = State.WALK_OUT
 	message = "%s V %s" % names
+	if occasion != "":
+		message = occasion   # the names come after (_walk_out_tick)
 	_dead_ball(model, Vector2(456, 696))
 	model.clear_ai_slides()
 	_init_walk_targets(model)
@@ -1209,6 +1234,8 @@ var _walk_targets := {}
 
 func _walk_out_tick(model: GoalSimulation) -> void:
 	_walk.ticks += 1
+	if occasion != "" and int(_walk.ticks) == OCCASION_TICKS and _walk.phase == "in" and not _walk.get("after_goal", false):
+		message = "%s V %s" % names
 	if _walk.get("after_goal", false):
 		model.ball_motion.tick()  # the dropped ball bounces on the centre spot
 	var settled := true
@@ -1453,6 +1480,99 @@ func _track_toucher(model: GoalSimulation) -> void:
 		touch_counts[key] = int(touch_counts.get(key, 0)) + 1
 
 
+# ---- v2: each player's figures (andre, 11 Dec: "ratings to include time on ball and successful
+# passes"; "at the end of the match ... if you click on one it shows even more stats") ----
+# Not in the original. Counted from what the match flow sees, in open play only:
+#   on_ball: updates he had the ball (the side's owner within 16 px of it, or a keeper holding it);
+#   passes: passes he played (the human's pass, the computer's "pass" event); passes_ok: those
+#     the next player to touch the ball was a team-mate (a pass followed by a stoppage counts as
+#     not completed);
+#   shots: kicks that aren't passes, from within SHOT_RANGE px of the goal he attacks, the ball
+#     leaving at SHOT_SPEED or more towards that goal (one a player in 15 updates);
+#   won: times he took the ball off the other side without them having kicked it away
+#     (tackles, blocks, picking up a loose dribble); lost: the times it was taken off him.
+# v2's own definitions and figures.
+const SHOT_RANGE := 420
+const SHOT_SPEED := 5.0      # px an update: a shot leaves faster than this (a dribble touch doesn't)
+var _last_shot := {}
+var player_stats := {}       # "side|NAME" -> {on_ball, passes, passes_ok, shots, won, lost}
+var _release := {}           # the last pass or kick: {key, kind}
+var _stat_prev := [-1, -1]   # who had last touched the ball, as last_toucher
+
+
+func _stat(key: String) -> Dictionary:
+	if not player_stats.has(key):
+		player_stats[key] = {"on_ball": 0, "passes": 0, "passes_ok": 0, "shots": 0, "won": 0, "lost": 0}
+	return player_stats[key]
+
+
+func _stat_key(who: Array) -> String:
+	return "%d|%s" % [int(who[0]), _player_name(int(who[0]), int(who[1]))]
+
+
+## Play stopped (out, a foul, a goal): a pass in flight wasn't completed.
+func _stats_stop() -> void:
+	if _release.get("kind", "") == "pass":
+		_stat(_release.key).passes += 1
+	_release = {}
+	_stat_prev = [-1, -1]
+
+
+func _track_stats(model: GoalSimulation) -> void:
+	# Who has the ball now.
+	var owner := []
+	if model.v2_keeper.holds_ball():
+		owner = [0, 0]
+	elif model.opposition_keeper_holds():
+		owner = [1, 0]
+	elif model.has_ball or model.trapped:
+		owner = [0, model.controlled_index + 1]
+	elif model.home_cpu != null and model.home_cpu.owner > 0 and model.players[model.home_cpu.owner - 1].position_pixels().distance_to(model.ball) <= 16.0:
+		owner = [0, model.home_cpu.owner]
+	elif model.opponents.owner > 0 and model.opponents.actors[model.opponents.owner - 1].movement.position_pixels().distance_to(model.ball) <= 16.0:
+		owner = [1, model.opponents.owner]
+	if not owner.is_empty():
+		_stat(_stat_key(owner)).on_ball += 1
+	# Passes and kicks this update.
+	var released := []
+	if model.last_kick_frame == model.frame and int(_stat_prev[0]) == 0 and model.home_cpu == null:
+		released.append([[0, model.controlled_index + 1], "pass" if model.pass_kind == "original_recipient" else "kick"])
+	for side in 2:
+		for e in (model.home_events if side == 0 else model.opponent_events):
+			if e.kind in ["pass", "kick"] and int(e.get("player", 0)) > 0:
+				released.append([[side, int(e.player)], String(e.kind)])
+	for r in released:
+		var who: Array = r[0]
+		var kind: String = r[1]
+		if kind == "kick":
+			var mover: OriginalLocomotion = _side_movers(model, int(who[0]))[int(who[1]) - 1]
+			var v := Vector2(model.ball_motion.velocity_fixed) / 65536.0
+			var goal_way := -1.0 if _goal_y(int(who[0])) == 0 else 1.0
+			var shot_key := _stat_key(who)
+			if absf(mover.position_pixels().y - _goal_y(int(who[0]))) <= SHOT_RANGE and v.length() >= SHOT_SPEED and v.y * goal_way > 0.0 \
+					and not (_last_shot.get("key", "") == shot_key and model.frame - int(_last_shot.get("frame", -100)) < 15):
+				_stat(shot_key).shots += 1
+				_last_shot = {"key": shot_key, "frame": model.frame}
+		if _release.get("kind", "") == "pass" and _release.key != _stat_key(who):
+			_stat(_release.key).passes += 1   # an earlier pass that never reached anyone counted
+		_release = {"key": _stat_key(who), "kind": kind}
+	# The ball from one player to another.
+	if int(last_toucher[0]) >= 0 and int(last_toucher[1]) >= 0 and last_toucher != _stat_prev:
+		if int(_stat_prev[0]) >= 0:
+			var from_key := _stat_key(_stat_prev)
+			var to_key := _stat_key(last_toucher)
+			if _release.get("key", "") == from_key:
+				if _release.kind == "pass":
+					_stat(from_key).passes += 1
+					if int(last_toucher[0]) == int(_stat_prev[0]):
+						_stat(from_key).passes_ok += 1
+				_release = {}
+			elif int(last_toucher[0]) != int(_stat_prev[0]):
+				_stat(to_key).won += 1
+				_stat(from_key).lost += 1
+		_stat_prev = last_toucher.duplicate()
+
+
 # ---- v2: player ratings and the man of the match (owner, 6 Dec) ----
 # Not in the original, which rates no one. v2's own measure, from what the match flow sees:
 # 6.0, +0.05 for each time the player came on the ball (up to 40), +1.0 a goal, -0.5 an own
@@ -1487,7 +1607,14 @@ func player_ratings() -> Array:
 				scored += 1
 			else:
 				own += 1
-		var rating := 6.0 + minf(float(touch_counts.get(key, 0)), 40.0) * 0.05 + scored - own * 0.5
+		var st: Dictionary = player_stats.get(key, {"on_ball": 0, "passes": 0, "passes_ok": 0, "shots": 0, "won": 0, "lost": 0})
+		var rating := 6.0 + minf(float(touch_counts.get(key, 0)), 40.0) * 0.02 + scored - own * 0.5
+		# 11 Dec: time on the ball (up to +0.6 for a minute of play), completed passes (+0.08
+		# each, up to +1.2) and misplaced ones (-0.08 each), shots (+0.1), the ball won (+0.1) and
+		# lost (-0.05). v2's weights.
+		rating += minf(float(st.on_ball) / 50.0, 60.0) * 0.01
+		rating += minf(float(st.passes_ok) * 0.08, 1.2) - float(int(st.passes) - int(st.passes_ok)) * 0.08
+		rating += float(st.shots) * 0.1 + float(st.won) * 0.1 - float(st.lost) * 0.05
 		var diff: int = goals90[side] - goals90[1 - side]
 		rating += 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
 		var names: Array = player_names[side]
@@ -1495,7 +1622,10 @@ func player_ratings() -> Array:
 			var against: int = goals90[1 - side]
 			rating += 1.0 if against == 0 else -0.25 * against
 			rating += 0.25 * int(saves[side])
-		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored})
+		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored,
+			"own_goals": own, "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball), "passes": int(st.passes),
+			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
+			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
 	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
 	return out
 
@@ -1680,8 +1810,11 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 	model.last_kick_frame = model.frame
 	if kicking_team == 0:
 		# The press that took the kick-off is used up: let go, it isn't a tap for a slide (owner,
-		# 7 Dec: "when i kick off and press fire the player slid tackles for miles").
-		model.v2_slide.consume_press()
+		# 7 Dec: "when i kick off and press fire the player slid tackles for miles") or a shot.
+		if _ko_actor.controlled:
+			model.use_press()
+		else:
+			model.v2_slide.consume_press()
 		last_toucher = [0, _ko_index + 1]
 		model.player_contact_cooldowns[_ko_index] = 10
 		model.contact_cooldown = 10
@@ -1906,6 +2039,8 @@ func _corner_kick(model: GoalSimulation, selection: Vector3i) -> void:
 		model.aftertouch.remaining = 25
 		model.aftertouch.shot_direction = 6 if (model.ball_motion.velocity_fixed.x >> 16) < 0 else 2
 		model.aftertouch.cutoff = 0
+		if not scripted:
+			model.use_press()
 		model.player_contact_cooldowns[_corner.index] = 10
 		model.contact_cooldown = 10
 		model.last_touch_side = 1
@@ -1973,6 +2108,8 @@ func _end_set_piece(model: GoalSimulation, team: int) -> void:
 	model.v2_slide.referee_busy = 0
 	model.last_touch_side = 1 if team == 0 else 0
 	model.last_kick_frame = model.frame
+	if team == 0 and not scripted:
+		model.use_press()
 	_pins.clear()
 	_set_piece = {}
 	_aim = null
@@ -2233,12 +2370,21 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	var goal_y := _goal_y(team)
 	var direct := SetPieces.direct_free_kick(foul, goal_y)
 	var human := human_side(team) and (direct or team == 0)   # player 2's indirect free kicks: the computer's pass
-	if not direct and human:
+	if not direct and human and not free_kick_distance:
 		_do_restart(model)
 		return
 	state = State.FREE_KICK
 	message = ""
 	_dead_ball(model, Vector2(foul))
+	if not direct and human:
+		# free_kick_distance: the taker waits at the ball, the other side 10 yards back.
+		_push_back(model, 1 - team, Vector2(foul), [])
+		var waiting: OriginalLocomotion = _side_movers(model, team)[_taker(model, team, Vector2(foul))]
+		var back := (Vector2(456, 696) - Vector2(foul)).normalized() * 10.0
+		_place(waiting, Vector2i((Vector2(foul) - back).round()), posmod(roundi(atan2(back.x, -back.y) / (PI / 4.0)), 8))
+		_set_piece = {"kind": "free_kick_wait", "team": team, "timer": FK_PAUSE, "wall": {}, "aim": null}
+		sounds.append([3, 6])
+		return
 	var idx := _taker(model, team, Vector2(foul))
 	var wall_input := {}
 	if direct:
@@ -2258,9 +2404,13 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		var params := SetPieces.wall_parameters(defenders == 0 and not scripted, model.shooting)
 		var wall := SetPieces.wall(foul, goal_y, wall_depth(int(params.depth)), int(params.count), wall_rows)
 		var movers := _side_movers(model, defenders)
+		var in_wall := []
 		for row in wall.targets:
 			var m: OriginalLocomotion = movers[int(row.index)]
 			_place(m, row.target, int(Formation.word_bearing(row.target, foul).direction))
+			in_wall.append(int(row.index))
+		if free_kick_distance:
+			_push_back(model, defenders, Vector2(foul), in_wall)
 		if defenders == 0 and not scripted:
 			# Where each defender stands when not in the wall (team state 10), for rebuilds.
 			var home_cells := []
@@ -2284,10 +2434,48 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	if team == 0:
 		model.controlled_index = idx
 		model.movement = taker
+	if free_kick_distance and not direct:
+		_push_back(model, 1 - team, Vector2(foul), [])
 	_set_piece = {"kind": "free_kick", "team": team, "index": idx, "movement": taker, "direct": direct,
 		"human": human, "timer": 55, "aim": null, "held": 20000, "was_fire": false, "ticks": 0,
 		"ai_wait": FreeKickAIWait.new(), "ai_shot": FreeKickAIShot.new(), "wall": wall_input}
 	sounds.append([3, 6])
+
+
+## free_kick_distance: the players of `side` nearer the ball than TEN_YARDS (except those in
+## `skip`, the wall) move straight out to TEN_YARDS, kept on the pitch, and are held there.
+func _push_back(model: GoalSimulation, side: int, ball: Vector2, skip: Array) -> void:
+	var movers := _side_movers(model, side)
+	for i in movers.size():
+		if i in skip or sent_off(side).has(i + 1):
+			continue
+		var m: OriginalLocomotion = movers[i]
+		var off: Vector2 = m.position_pixels() - ball
+		if off.length() >= TEN_YARDS:
+			continue
+		var away := off.normalized() if off.length() > 0.5 else (Vector2(456, 696) - ball).normalized()
+		var to := (ball + away * TEN_YARDS).clamp(Vector2(6, 6), Vector2(906, 1386))
+		var facing := posmod(roundi(atan2(-away.x, away.y) / (PI / 4.0)), 8)
+		_place(m, Vector2i(to.round()), facing)
+
+
+## free_kick_distance, after the human's indirect free kick: the other side kept TEN_YARDS from
+## the ball until it is played.
+func _guard_free_kick(model: GoalSimulation) -> void:
+	_fk_guard.ticks = int(_fk_guard.ticks) + 1
+	var spot: Vector2 = _fk_guard.spot
+	if model.ball.distance_to(spot) > 3.0 or int(_fk_guard.ticks) > FK_GUARD:
+		_fk_guard = {}
+		return
+	var side := 1 - int(_fk_guard.team)
+	var movers := _side_movers(model, side)
+	for i in movers.size():
+		var m: OriginalLocomotion = movers[i]
+		var off: Vector2 = m.position_pixels() - spot
+		if off.length() < TEN_YARDS and not sent_off(side).has(i + 1):
+			var away := off.normalized() if off.length() > 0.5 else (Vector2(456, 696) - spot).normalized()
+			m.fixed_position = Vector2i(((spot + away * TEN_YARDS).clamp(Vector2(6, 6), Vector2(906, 1386)) * 65536.0).round())
+			m.speed_fixed = 0
 
 
 ## $1d61e: one update of the human's wall setting; the wall is rebuilt when it changes.
@@ -2341,6 +2529,17 @@ func wall_setting() -> Array:
 func _free_kick_tick(model: GoalSimulation) -> void:
 	_hold_pins()
 	var sp := _set_piece
+	if sp.get("kind", "") == "free_kick_wait":
+		sp.timer -= 1
+		if int(sp.timer) <= 0:
+			var fk_team: int = sp.team
+			_set_piece = {}
+			_pins.clear()
+			_do_restart(model)
+			_fk_guard = {"spot": Vector2(_restart.spot), "team": fk_team, "ticks": 0}
+			if fk_team == 0:
+				model.use_press()
+		return
 	var m: OriginalLocomotion = sp.movement
 	var team: int = sp.team
 	sp.ticks += 1

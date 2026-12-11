@@ -29,6 +29,7 @@ func _ready() -> void:
 	Career.PATH = DIR + "/career.json"
 	C26Career.DIR = DIR + "/career26"
 	ReplayStore.DIR = DIR + "/replays"
+	Tournament.CURRENT = DIR + "/intl_current.json"
 	if not GameData.ready_to_play():
 		print("MENU FLOW: skipped (no game files imported)")
 		get_tree().quit(0)
@@ -150,16 +151,59 @@ func _run() -> void:
 	await _replays()
 	await _options()
 	await _modern_match_screen()
+	await _international()
 	# Every screen in both menu styles, with the saves made above behind them.
 	for style in ["modern", "original"]:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
 				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
-				"c26_history", "match_screen"]:
+				"c26_history", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
 	Settings.set_value("display", "menu_style", "modern")
+
+
+## International in the modern style (andre, 11 Dec): the menu's cards, choosing a nation by
+## typing its name, the tournament's hub (groups, knockout, quick results).
+func _international() -> void:
+	var menu := await _show("intl")
+	_check(menu.get_script() == main.ModernIntl and menu.view == "menu" and menu._focus == "world", "International opens on the modern cards, WORLD CUP in focus")
+	_action(menu, "ui_right")
+	_check(menu._focus == "euro", "right moves to the Euros (%s)" % menu._focus)
+	_action(menu, "ui_left")
+	_action(menu, "ui_accept")
+	await _frames(2)
+	var pick: Control = main._screen
+	_check(main._current == "intl_pick" and pick.view == "pick" and pick._list.size() == 48, "fire: the World Cup's 48 nations to choose from (%d)" % pick._list.size())
+	_check(pick._list.all(func(n): return NationFlags.has_design(n.name)), "every nation in it has a flag")
+	var first := ModernIntl_rating(pick, 0)
+	_check(first >= ModernIntl_rating(pick, pick._list.size() - 1), "the strongest first")
+	for c in "england":
+		_key(pick, KEY_NONE, c.unicode_at(0))
+	_check(pick._list.size() == 1 and pick._list[0].name == "England", "typing \"england\" finds England (%d)" % pick._list.size())
+	_action(pick, "ui_accept")
+	await _frames(2)
+	var t := Tournament.load_from()
+	var hub: Control = main._screen
+	_check(t != null and t.kind == "world" and t.teams.any(func(x): return bool(x.human) and x.name == "England"), "choosing England starts the World Cup with England")
+	_check(main._current == "intl_table" and hub.view == "hub" and hub.hub_view == "groups", "then the hub, on the groups")
+	hub.chosen.emit("view:knockout")
+	await _frames(2)
+	_check(main._screen.hub_view == "knockout", "KNOCKOUT shows the bracket")
+	main._screen.chosen.emit("skip")
+	await _frames(2)
+	t = Tournament.load_from()
+	_check(t.fixtures.filter(func(f): return f.played).size() > 0, "SKIP plays quick results up to England's match")
+	_clear_intl()
+
+
+func ModernIntl_rating(pick: Control, i: int) -> int:
+	return main.ModernIntl.rating(String(pick._list[i].spec))
+
+
+func _clear_intl() -> void:
+	DirAccess.remove_absolute(Tournament.CURRENT)
 
 
 ## The match screen in the modern style: a wide layout over the original screen's logic; keys

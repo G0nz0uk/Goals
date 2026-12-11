@@ -14,6 +14,7 @@ const LeagueTable := preload("res://scripts/ui/amiga/league_table.gd")
 const CareerHub := preload("res://scripts/ui/amiga/career_hub.gd")
 const C26List := preload("res://scripts/ui/amiga/c26_list.gd")
 const ModernList := preload("res://scripts/ui/modern/modern_list.gd")
+const ModernIntl := preload("res://scripts/ui/modern/modern_intl.gd")
 const ModernMainMenu := preload("res://scripts/ui/modern/modern_main_menu.gd")
 const ModernTeamPicker := preload("res://scripts/ui/modern/modern_team_picker.gd")
 const ModernSingleMatch := preload("res://scripts/ui/modern/modern_single_match.gd")
@@ -904,6 +905,15 @@ var _intl_note := ""
 func _intl_menu() -> Control:
 	C26Bundled.import_if_needed()   # the national teams come with the bundled squads
 	var t := Tournament.load_from()
+	var missing: bool = Tournament.eligible("world").size() < 48
+	if _modern():
+		var screen = ModernIntl.new()
+		screen.view = "menu"
+		screen.tournament = t
+		screen.note = _intl_note if _intl_note != "" else ("The national teams aren't imported: choose your OpenSWOS file on the 2026/27 menu" if missing else "")
+		_intl_note = ""
+		screen.chosen.connect(_intl_menu_choice)
+		return screen
 	var list = _c26_list()
 	list.title = "INTERNATIONAL"
 	list.rows = [{"text": "WORLD CUP", "heading": true},
@@ -916,32 +926,57 @@ func _intl_menu() -> Control:
 		var next := t.next_index()
 		list.rows.append({"text": "IN PROGRESS", "heading": true})
 		list.rows.append({"text": "%s: %s" % [t.name, ("CHAMPIONS " + t.team_name(t.champion()).to_upper()) if t.completed() else ("NEXT " + t.fixture_text(next) if next >= 0 else "")], "mine": true})
-	var missing: bool = Tournament.eligible("world").size() < 48
 	list.footer = [_intl_note if _intl_note != "" else ("THE NATIONAL TEAMS AREN'T IMPORTED: CHOOSE YOUR OPENSWOS FILE ON THE 2026/27 MENU" if missing
 		else "CHOOSE A TOURNAMENT, THEN YOUR NATION"), "KNOCKOUT MATCHES GO TO EXTRA TIME AND PENALTIES"]
 	_intl_note = ""
 	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
-	list.chosen.connect(func(id: String):
-		if id == "world" or id == "euro":
-			if Tournament.eligible(id).size() < int(Tournament.KINDS[id].teams):
-				_intl_note = "NOT ENOUGH NATIONAL TEAMS: IMPORT YOUR OPENSWOS FILE FIRST"
-				_show("intl")
-				return
-			_intl_kind = id
-			_show("intl_pick")
-		elif id == "continue":
-			_intl_view = ""
-			_show("intl_table")
-		else:
-			_show("title"))
+	list.chosen.connect(_intl_menu_choice)
 	return list
+
+
+func _intl_menu_choice(id: String) -> void:
+	if id == "world" or id == "euro":
+		if Tournament.eligible(id).size() < int(Tournament.KINDS[id].teams):
+			_intl_note = "NOT ENOUGH NATIONAL TEAMS: IMPORT YOUR OPENSWOS FILE FIRST"
+			_show("intl")
+			return
+		_intl_kind = id
+		_show("intl_pick")
+	elif id == "continue":
+		_intl_view = ""
+		_show("intl_table")
+	else:
+		_show("title")
+
+
+## Starts the tournament with your nation (spec; "" to watch).
+func _intl_start(kind: String, spec: String) -> void:
+	var t := Tournament.create(kind, spec)
+	if not t.save():
+		_intl_note = "NOT SAVED: THE FILE COULDN'T BE WRITTEN"
+		_show("intl")
+		return
+	_intl_view = ""
+	_show("intl_table")
 
 
 ## Choosing your nation: the tournament's teams first, then every other nation it may have (one
 ## of those takes the place of the weakest team of its confederation); or none, to watch.
 func _intl_pick() -> Control:
-	var list = _c26_list()
 	var kind := _intl_kind
+	if _modern():
+		var screen = ModernIntl.new()
+		screen.view = "pick"
+		screen.kind = kind
+		screen.chosen.connect(func(id: String):
+			if id.begins_with("nation:"):
+				_intl_start(kind, id.substr(7))
+			elif id == "watch":
+				_intl_start(kind, "")
+			else:
+				_show("intl"))
+		return screen
+	var list = _c26_list()
 	list.title = "%s: CHOOSE YOUR NATION" % Tournament.KINDS[kind].name
 	var field := Tournament.default_field(kind)
 	var specs := [""]
@@ -964,13 +999,7 @@ func _intl_pick() -> Control:
 	list.row_chosen.connect(func(r: int):
 		if r < 0 or r >= specs.size() or specs[r] == "-":
 			return
-		var t := Tournament.create(kind, String(specs[r]))
-		if not t.save():
-			_intl_note = "NOT SAVED: THE FILE COULDN'T BE WRITTEN"
-			_show("intl")
-			return
-		_intl_view = ""
-		_show("intl_table"))
+		_intl_start(kind, String(specs[r])))
 	list.chosen.connect(func(_id): _show("intl"))
 	return list
 
@@ -987,6 +1016,20 @@ func _intl_table() -> Control:
 	var next := t.next_index()
 	var knockout_on := t.fixtures.any(func(f): return String(f.stage) != "group")
 	var view := _intl_view if _intl_view != "" else ("knockout" if knockout_on else "groups")
+	if _modern():
+		var screen = ModernIntl.new()
+		screen.view = "hub"
+		screen.tournament = t
+		screen.hub_view = view
+		screen.note = _intl_note
+		_intl_note = ""
+		screen.chosen.connect(func(id: String):
+			if id.begins_with("view:"):
+				_intl_view = id.substr(5)
+				_show("intl_table")
+			else:
+				_intl_table_action(t, id, view))
+		return screen
 	var mine := 0
 	if view == "groups":
 		list.table = true
@@ -1038,43 +1081,46 @@ func _intl_table() -> Control:
 	if next >= 0:
 		list.top_buttons = [["play", "PLAY" if t.human_in(next) else "PLAY (QUICK)"], ["skip", "SKIP"]]
 	list.buttons = [["view", "KNOCKOUT" if view == "groups" else "GROUPS"], ["stats", "STATS"], ["exit", "EXIT"]]
-	list.chosen.connect(func(id: String):
-		match id:
-			"play":
-				var at := t.next_index()
-				if at >= 0 and t.human_in(at):
-					_play_intl_match(t, at)
-					return
-				if at >= 0:
-					var r := t.quick(at, RandomNumberGenerator.new())
-					t.record(at, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
-					t.save()
-				_intl_view = ""
-			"skip":
-				# Quick results up to your nation's next match (or the end).
-				var guard := 0
-				while guard < 300:
-					guard += 1
-					var a := t.next_index()
-					if a < 0 or (t.human_in(a) and guard > 1):
-						break
-					var r := t.quick(a, RandomNumberGenerator.new())
-					t.record(a, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
-				t.save()
-				_intl_view = ""
-			"view":
-				_intl_view = "knockout" if view == "groups" else "groups"
-			"stats":
-				_comp_stats_of = "intl"
-				_comp_stats_view = 0
-				_show("comp_stats")
-				return
-			_:
-				_show("intl")
-				return
-		_show("intl_table"))
+	list.chosen.connect(func(id: String): _intl_table_action(t, id, view))
 	list.ready.connect(func(): list.show_row(mine))
 	return list
+
+
+func _intl_table_action(t: Tournament, id: String, view: String) -> void:
+	match id:
+		"play":
+			var at := t.next_index()
+			if at >= 0 and t.human_in(at):
+				_play_intl_match(t, at)
+				return
+			if at >= 0:
+				var r := t.quick(at, RandomNumberGenerator.new())
+				t.record(at, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+				t.save()
+			_intl_view = ""
+		"skip":
+			# Quick results up to your nation's next match (or the end).
+			var guard := 0
+			while guard < 300:
+				guard += 1
+				var a := t.next_index()
+				if a < 0 or (t.human_in(a) and guard > 1):
+					break
+				var r := t.quick(a, RandomNumberGenerator.new())
+				t.record(a, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+			t.save()
+			_intl_view = ""
+		"view":
+			_intl_view = "knockout" if view == "groups" else "groups"
+		"stats":
+			_comp_stats_of = "intl"
+			_comp_stats_view = 0
+			_show("comp_stats")
+			return
+		_:
+			_show("intl")
+			return
+	_show("intl_table")
 
 
 ## Your nation's match: your nation is side 0; knockout matches go to extra time and penalties

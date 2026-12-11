@@ -112,6 +112,7 @@ func _ready() -> void:
 	_choice(screen, "Half/full-time backdrop", PackedStringArray(["Black (original)", "Dark", "See-through", "Light"]),
 		maxi(0, alphas.find(snappedf(float(Settings.get_value("match", "overlay_alpha")), 0.01))),
 		func(i): Settings.set_value("match", "overlay_alpha", alphas[i]))
+	_check(screen, "Team names in the messages (THROW-IN TO ABERDEEN; the original says PLAYER 1 and COMPUTER)", "match", "team_names")
 	_check(screen, "Shirt number under your player (v2, after the Mega Drive version)", "match", "player_marker")
 	_check(screen, "Show frames per second", "match", "show_fps")
 
@@ -127,7 +128,7 @@ func _ready() -> void:
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
 	_check(looks, "Pitch marks (a little mud where keepers dive and players slide, for the rest of the match)", "match", "pitch_marks")
 	var crowd_sizes := [0.85, 1.0, 1.2, 1.4]
-	_choice(looks, "Crowd size against the players", PackedStringArray(["Smaller", "As now", "Bigger", "Biggest"]),
+	_choice(looks, "Crowd size against the players", PackedStringArray(["Smaller", "Small (before 1.2.10)", "Bigger", "As big as the players (default)"]),
 		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
 	_check(looks, "Police and stewards by the crowd", "match", "touchline_people")
@@ -185,6 +186,7 @@ func _ready() -> void:
 		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
 		func(i): Settings.set_value("match", "career_level", i))
 	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
+	_check(rules, "Free kicks: the other side stands 10 yards back, and your free kick waits a moment with the taker at the ball (off: v2 1.2.9, play on at once)", "match", "free_kick_distance")
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")

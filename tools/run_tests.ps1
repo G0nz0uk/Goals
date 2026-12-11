@@ -46,8 +46,9 @@ if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[
 # the original's effects (kick, whistle, ball bounce, the goal roar) from master.dex's records and
 # the disks' samples, and v2's crowd (the bed, applause).
 $sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
-# The crowd (8 Dec): the original's murmurs (bongo3) under play; run with the default crowd.
-$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd:bongo3') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
+# The crowd: the default Stadium crowd's generator under play (11 Dec; before, the original's
+# murmurs, bongo3, which loop every 0.4 s: andre heard them as a constant high-pitched echo).
+$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd bed:generator') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
