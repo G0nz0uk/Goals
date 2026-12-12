@@ -51,8 +51,10 @@ func _init() -> void:
 		"every goal has the scorer's name and a minute (%s)" % [first.goals])
 	check(first.ratings.size() >= 22 and first.ratings.all(func(r): return float(r.rating) >= 3.0 and float(r.rating) <= 10.0),
 		"every player gets a rating from 3 to 10 (%d rated)" % first.ratings.size())
-	check(not first.motm.is_empty() and String(first.motm.name) == String(first.ratings[0].name),
-		"the man of the match is the best rated: %s (%.1f)" % [first.motm.get("name", "?"), float(first.motm.get("rating", 0))])
+	check(not first.motm.is_empty() and first.ratings.filter(func(r): return r.motm).size() == 1 \
+		and String(first.motm.name) == String(first.ratings.filter(func(r): return r.motm)[0].name) \
+		and (first.score[0] == first.score[1] or int(first.motm.side) == (0 if first.score[0] > first.score[1] else 1) or float(first.motm.rating) >= float(first.ratings.filter(func(r): return int(r.side) == (0 if first.score[0] > first.score[1] else 1))[0].rating) + 1.0),
+		"the man of the match is the winners' best rated unless a loser was a point better: %s (%.1f)" % [first.motm.get("name", "?"), float(first.motm.get("rating", 0))])
 	# The match report's saves and shots on goal (owner, 7 Dec: they showed "-"), and cards from the start.
 	var rep: Dictionary = first.report
 	check(rep.has("saves") and rep.has("shots") and rep.saves[0] + rep.saves[1] > 0 and rep.shots[0] >= rep.saves[1] and rep.shots[1] >= rep.saves[0] and rep.has("yellow_cards") and rep.has("injuries"),

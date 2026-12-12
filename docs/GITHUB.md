@@ -258,6 +258,22 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.11 release
+
+This time the work isn't committed yet, so first save it in one commit (`git add -A` takes
+every changed and new file; check the list `git status` shows first), then the same as 1.2.10
+below, with the new number:
+
+```
+git status
+git add -A
+git commit -m "1.2.11: remembered tactics and line-ups, passes in the player figures, MOTM, keeper shadow"
+git push
+git tag -a v1.2.11 -m "Goals! 1.2.11"
+git push origin v1.2.11
+gh release create v1.2.11 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.11" --notes-file docs/release-notes-v1.2.11.md --prerelease
+```
+
 ### Making the v1.2.10 release
 
 The same as 1.2.9 below, with the new number:

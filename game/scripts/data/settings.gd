@@ -42,6 +42,9 @@ const DEFAULTS := {
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
 		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "free_kick_distance": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
+		# v2 (andre, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
+		# team spec (OriginalAssets.save_lineup); the Single Match screen's J/C for each side.
+		"lineups": {}, "controllers": ["J", "C"],
 		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,

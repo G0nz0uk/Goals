@@ -145,34 +145,81 @@ static func match_team_copy(side: int) -> TeamFile.Team:
 		var t := side_team(side)
 		if t == null:
 			return null
-		var c := TeamFile.Team.new()
-		c.name = t.name
-		c.manager = t.manager
-		c.index_name = t.index_name
-		c.default_tactic = t.default_tactic
-		c.kit = t.kit.duplicate()
-		for p in t.players:
-			var q := TeamFile.Player.new()
-			q.name = p.name
-			q.position = p.position
-			q.shirt = p.shirt
-			q.role = p.role
-			q.skills = p.skills.duplicate()
-			q.pad = p.pad
-			q.look = p.look.duplicate()
-			q.price = p.price
-			q.overall = p.overall
-			q.born = p.born
-			q.value_set = p.value_set
-			q.nation = p.nation
-			c.players.append(q)
-		match_team[side] = c
+		if match_team[side] == null:   # side_team may have made it (a remembered line-up)
+			match_team[side] = _copy_team(t)
 	return match_team[side]
 
 
-## The match copy changed: drop data built from the old tactic or line-up.
-static func match_team_changed() -> void:
+static func _copy_team(t: TeamFile.Team) -> TeamFile.Team:
+	var c := TeamFile.Team.new()
+	c.name = t.name
+	c.manager = t.manager
+	c.index_name = t.index_name
+	c.default_tactic = t.default_tactic
+	c.kit = t.kit.duplicate()
+	for p in t.players:
+		var q := TeamFile.Player.new()
+		q.name = p.name
+		q.position = p.position
+		q.shirt = p.shirt
+		q.role = p.role
+		q.skills = p.skills.duplicate()
+		q.pad = p.pad
+		q.look = p.look.duplicate()
+		q.price = p.price
+		q.overall = p.overall
+		q.born = p.born
+		q.value_set = p.value_set
+		q.nation = p.nation
+		c.players.append(q)
+	return c
+
+
+## The match copy changed: drop data built from the old tactic or line-up. side: the side
+## changed on PICK/VIEW TEAMS, whose choice is remembered (remember_lineups).
+static func match_team_changed(side := -1) -> void:
 	_cache.clear()
+	if side >= 0:
+		save_lineup(side)
+
+
+## v2 (andre, 12 Dec: "remember the last game's selected team and tactics and not reset every
+## time"): the tactic and line-up chosen for a team on PICK/VIEW TEAMS are kept (Settings
+## match/lineups, by team spec: {tactic, players [[name, shirt, role], ...]}) and used the next
+## time that team plays, in any match that picks it from a team list. Not the 2026/27 career's
+## teams (their squads are the career's own). A saved line-up whose players no longer match the
+## team (the team edited, a new squad imported) is ignored. The team files are unchanged.
+## Off unless the menus turn it on (main.gd), so tests and computer runs use the team files.
+static var remember_lineups := false
+
+
+static func save_lineup(side: int) -> void:
+	var spec := side_spec(side)
+	if not remember_lineups or match_team[side] == null or spec.begins_with("c26:"):
+		return
+	var t: TeamFile.Team = match_team[side]
+	var all: Dictionary = (Settings.get_value("match", "lineups") as Dictionary).duplicate(true)
+	all[spec] = {"tactic": t.default_tactic, "players": t.players.map(func(p): return [p.name, p.shirt, p.role])}
+	Settings.set_value("match", "lineups", all)
+
+
+## The team with its remembered line-up applied (a copy), or null if there's none that fits.
+static func _remembered(spec: String, t: TeamFile.Team) -> TeamFile.Team:
+	if not remember_lineups or spec.begins_with("c26:"):
+		return null
+	var saved: Dictionary = (Settings.get_value("match", "lineups") as Dictionary).get(spec, {})
+	var rows: Array = saved.get("players", [])
+	if rows.size() != t.players.size():
+		return null
+	for i in rows.size():
+		if not rows[i] is Array or (rows[i] as Array).size() < 3 or String(rows[i][0]) != t.players[i].name:
+			return null
+	var c := _copy_team(t)
+	c.default_tactic = clampi(int(saved.get("tactic", t.default_tactic)), 0, 3)
+	for i in rows.size():
+		c.players[i].shirt = int(rows[i][1])
+		c.players[i].role = int(rows[i][2])
+	return c
 
 
 static func side_spec(side: int) -> String:
@@ -195,6 +242,11 @@ static func side_team(side: int) -> TeamFile.Team:
 		var fallback := DEFAULT_HOME if side == 0 else DEFAULT_AWAY
 		push_warning("Team %s not found; using %s" % [spec, fallback])
 		t = _find_team(fallback)
+	elif t != null:
+		var kept := _remembered(spec, t)
+		if kept != null:
+			match_team[side] = kept
+			return kept
 	return t
 
 

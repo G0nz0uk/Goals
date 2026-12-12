@@ -1420,6 +1420,30 @@ func _init() -> void:
 	Settings.set_value("match", "zoom", 1.5)
 	Settings.reload()
 	_check(Settings.get_value("keys", "fire") == [KEY_J] and is_equal_approx(float(Settings.get_value("match", "zoom")), 1.5), "settings saved and reloaded")
+	# v2 (andre, 12 Dec): a tactic and line-up chosen on PICK/VIEW TEAMS is remembered for the
+	# team's next match; the team file is untouched; a line-up that no longer fits is ignored.
+	OriginalAssets.remember_lineups = true
+	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
+	var pick := OriginalAssets.match_team_copy(0)
+	var file_tactic: int = Teams.find("european.tms:Aberdeen").default_tactic
+	pick.default_tactic = (file_tactic + 1) % 4
+	var s0 := pick.players[0].shirt
+	pick.players[0].shirt = pick.players[1].shirt
+	pick.players[1].shirt = s0
+	OriginalAssets.match_team_changed(0)
+	Settings.reload()
+	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
+	var next_match := OriginalAssets.side_team(0)
+	var kept := next_match != null and next_match.default_tactic == (file_tactic + 1) % 4 and next_match.players[1].shirt == s0 \
+		and Teams.find("european.tms:Aberdeen").default_tactic == file_tactic and OriginalAssets.match_team_copy(0) == next_match \
+		and OriginalAssets.side_team(1).default_tactic == Teams.find("english.tms:Arsenal").default_tactic
+	var bad: Dictionary = Settings.get_value("match", "lineups").duplicate(true)
+	bad["european.tms:Aberdeen"].players[0][0] = "NOBODY"
+	Settings.set_value("match", "lineups", bad)
+	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
+	_check(kept and OriginalAssets.side_team(0).default_tactic == file_tactic, "a team's tactic and line-up are remembered for its next match; one that no longer fits is ignored")
+	OriginalAssets.remember_lineups = false
+	OriginalAssets.select_teams(real_selected[0], real_selected[1])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real_settings
 	Settings.reload()

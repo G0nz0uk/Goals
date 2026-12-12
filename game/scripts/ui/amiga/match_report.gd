@@ -278,6 +278,9 @@ func _draw_ratings() -> void:
 	_raised(TITLE, GREY)
 	label(TITLE, "PLAYER RATINGS - CHOOSE ONE", GoalFont.Style.SMALL_SILVER)
 	var best: Dictionary = ratings[0]
+	for r in ratings:
+		if bool(r.get("motm", false)):
+			best = r
 	_row_hits.clear()
 	for side in 2:
 		if _kits[side]:
@@ -332,7 +335,7 @@ func _draw_detail() -> void:
 	var v := float(r.get("rating", 0.0))
 	var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
 	label(SCORE_BOX[0].merge(SCORE_BOX[1]), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint)
-	if not ratings.is_empty() and ratings[0] == r:
+	if bool(r.get("motm", false)):
 		_inset(NAME_BOX[1], BLACK)
 		label(NAME_BOX[1], "MAN OF THE MATCH", GoalFont.Style.SMALL_ORANGE)
 	var on_ball := int(r.get("on_ball", 0)) / 50

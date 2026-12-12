@@ -1484,20 +1484,27 @@ func _track_toucher(model: GoalSimulation) -> void:
 # passes"; "at the end of the match ... if you click on one it shows even more stats") ----
 # Not in the original. Counted from what the match flow sees, in open play only:
 #   on_ball: updates he had the ball (the side's owner within 16 px of it, or a keeper holding it);
-#   passes: passes he played (the human's pass, the computer's "pass" event); passes_ok: those
-#     the next player to touch the ball was a team-mate (a pass followed by a stoppage counts as
-#     not completed);
+#   passes: passes he played: the human's pass, the computer's "pass" event, and any kick that
+#     isn't a shot (in Goal! a tap towards a team-mate is how most passes are played); passes_ok:
+#     those where the next player to touch the ball was a team-mate (a pass followed by a
+#     stoppage counts as not completed);
 #   shots: kicks that aren't passes, from within SHOT_RANGE px of the goal he attacks, the ball
 #     leaving at SHOT_SPEED or more towards that goal (one a player in 15 updates);
 #   won: times he took the ball off the other side without them having kicked it away
-#     (tackles, blocks, picking up a loose dribble); lost: the times it was taken off him.
+#     (tackles, blocks, picking up a loose dribble) and his side still had it WON_HOLD updates
+#     later; lost: the times it was taken off him.
+# A touch is the side's player on the ball (within 16 px), a touch, kick, pass or header event,
+# a keeper's touch, or a slide's: not the computer side's "owner", which moves to the receiver
+# as soon as a pass is played (12 Dec: every computer pass counted as completed).
 # v2's own definitions and figures.
 const SHOT_RANGE := 420
 const SHOT_SPEED := 5.0      # px an update: a shot leaves faster than this (a dribble touch doesn't)
 var _last_shot := {}
 var player_stats := {}       # "side|NAME" -> {on_ball, passes, passes_ok, shots, won, lost}
-var _release := {}           # the last pass or kick: {key, kind}
-var _stat_prev := [-1, -1]   # who had last touched the ball, as last_toucher
+var _release := {}           # the last pass or shot played and not yet ended: {key, side, shot}
+var _stat_prev := [-1, -1]   # who touched the ball last, as these figures see it
+var _contest := {}           # the ball just taken by the other side: {who, from, frame}
+const WON_HOLD := 10         # updates the other side must keep it for it to count as won
 
 
 func _stat(key: String) -> Dictionary:
@@ -1510,12 +1517,21 @@ func _stat_key(who: Array) -> String:
 	return "%d|%s" % [int(who[0]), _player_name(int(who[0]), int(who[1]))]
 
 
+## The pass in flight ended: to = who touched the ball next ([] for a stoppage).
+func _pass_end(to: Array) -> void:
+	if not _release.is_empty() and not bool(_release.get("shot", false)):
+		var st := _stat(String(_release.key))
+		st.passes += 1
+		if not to.is_empty() and int(to[0]) == int(_release.side) and _stat_key(to) != String(_release.key):
+			st.passes_ok += 1
+	_release = {}
+
+
 ## Play stopped (out, a foul, a goal): a pass in flight wasn't completed.
 func _stats_stop() -> void:
-	if _release.get("kind", "") == "pass":
-		_stat(_release.key).passes += 1
-	_release = {}
+	_pass_end([])
 	_stat_prev = [-1, -1]
+	_contest = {}
 
 
 func _track_stats(model: GoalSimulation) -> void:
@@ -1533,44 +1549,64 @@ func _track_stats(model: GoalSimulation) -> void:
 		owner = [1, model.opponents.owner]
 	if not owner.is_empty():
 		_stat(_stat_key(owner)).on_ball += 1
-	# Passes and kicks this update.
-	var released := []
-	if model.last_kick_frame == model.frame and int(_stat_prev[0]) == 0 and model.home_cpu == null:
-		released.append([[0, model.controlled_index + 1], "pass" if model.pass_kind == "original_recipient" else "kick"])
+	# This update's touches in order: [who, release] (release: "pass", "kick" or "").
+	var touches := []
+	if not owner.is_empty():
+		touches.append([owner, ""])
+	if "contact" in model.keeper_events or "clearance" in model.keeper_events or "caught" in model.keeper_events:
+		touches.append([[1, 0], ""])
+	if "contact" in model.v2_home_keeper_events or "clearance" in model.v2_home_keeper_events or "caught" in model.v2_home_keeper_events:
+		touches.append([[0, 0], ""])
+	if (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched:
+		touches.append([[0, model.players.find(model.v2_slide.movement) + 1], ""])
 	for side in 2:
 		for e in (model.home_events if side == 0 else model.opponent_events):
-			if e.kind in ["pass", "kick"] and int(e.get("player", 0)) > 0:
-				released.append([[side, int(e.player)], String(e.kind)])
-	for r in released:
-		var who: Array = r[0]
-		var kind: String = r[1]
+			if e.kind in ["contact", "acquired", "kick", "pass", "header"] and int(e.get("player", 0)) > 0:
+				touches.append([[side, int(e.player)], String(e.kind) if e.kind in ["pass", "kick"] else ""])
+	# The human's kick or pass (the simulation's frame has already moved on by one).
+	if model.home_cpu == null and model.last_kick_frame == model.frame - 1 and model.last_touch_side == 1 \
+			and model.pass_kind in ["original_recipient", "shot", "chip"] and not ("clearance" in model.v2_home_keeper_events):
+		touches.append([[0, model.controlled_index + 1], "pass" if model.pass_kind == "original_recipient" else "kick"])
+	# One touch an update counts (the last, as last_toucher), and any pass or kick released.
+	var counted := []
+	for i in touches.size():
+		if String(touches[i][1]) != "" or i == touches.size() - 1:
+			counted.append(touches[i])
+	for t in counted:
+		var who: Array = t[0]
+		var kind: String = t[1]
+		if who != _stat_prev:
+			if int(_stat_prev[0]) >= 0:
+				if not _release.is_empty() and String(_release.key) == _stat_key(_stat_prev):
+					_pass_end(who)
+				elif int(who[0]) != int(_stat_prev[0]):
+					if not _contest.is_empty() and int(_contest.from[0]) == int(who[0]):
+						_contest = {}   # straight back to the side that had it: nothing won
+					else:
+						_contest = {"who": who.duplicate(), "from": _stat_prev.duplicate(), "frame": model.frame}
+			_stat_prev = who.duplicate()
+		if kind == "":
+			continue
+		var key := _stat_key(who)
 		if kind == "kick":
 			var mover: OriginalLocomotion = _side_movers(model, int(who[0]))[int(who[1]) - 1]
 			var v := Vector2(model.ball_motion.velocity_fixed) / 65536.0
 			var goal_way := -1.0 if _goal_y(int(who[0])) == 0 else 1.0
-			var shot_key := _stat_key(who)
-			if absf(mover.position_pixels().y - _goal_y(int(who[0]))) <= SHOT_RANGE and v.length() >= SHOT_SPEED and v.y * goal_way > 0.0 \
-					and not (_last_shot.get("key", "") == shot_key and model.frame - int(_last_shot.get("frame", -100)) < 15):
-				_stat(shot_key).shots += 1
-				_last_shot = {"key": shot_key, "frame": model.frame}
-		if _release.get("kind", "") == "pass" and _release.key != _stat_key(who):
-			_stat(_release.key).passes += 1   # an earlier pass that never reached anyone counted
-		_release = {"key": _stat_key(who), "kind": kind}
-	# The ball from one player to another.
-	if int(last_toucher[0]) >= 0 and int(last_toucher[1]) >= 0 and last_toucher != _stat_prev:
-		if int(_stat_prev[0]) >= 0:
-			var from_key := _stat_key(_stat_prev)
-			var to_key := _stat_key(last_toucher)
-			if _release.get("key", "") == from_key:
-				if _release.kind == "pass":
-					_stat(from_key).passes += 1
-					if int(last_toucher[0]) == int(_stat_prev[0]):
-						_stat(from_key).passes_ok += 1
-				_release = {}
-			elif int(last_toucher[0]) != int(_stat_prev[0]):
-				_stat(to_key).won += 1
-				_stat(from_key).lost += 1
-		_stat_prev = last_toucher.duplicate()
+			if absf(mover.position_pixels().y - _goal_y(int(who[0]))) <= SHOT_RANGE and v.length() >= SHOT_SPEED and v.y * goal_way > 0.0:
+				if not (_last_shot.get("key", "") == key and model.frame - int(_last_shot.get("frame", -100)) < 15):
+					_stat(key).shots += 1
+					_last_shot = {"key": key, "frame": model.frame}
+				_release = {"key": key, "side": int(who[0]), "shot": true}
+				continue
+		# A pass, or a kick that isn't a shot. (The same player playing it again before anyone
+		# else touched it: the first one isn't counted.)
+		_release = {"key": key, "side": int(who[0])}
+	# The ball won: still with the side that took it WON_HOLD updates later.
+	if not _contest.is_empty() and model.frame - int(_contest.frame) >= WON_HOLD:
+		if int(_stat_prev[0]) == int(_contest.who[0]):
+			_stat(_stat_key(_contest.who)).won += 1
+			_stat(_stat_key(_contest.from)).lost += 1
+		_contest = {}
 
 
 # ---- v2: player ratings and the man of the match (owner, 6 Dec) ----
@@ -1627,6 +1663,9 @@ func player_ratings() -> Array:
 			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
 			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
 	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
+	var best := _motm_index(out)
+	for i in out.size():
+		out[i].motm = i == best
 	return out
 
 
@@ -1652,9 +1691,28 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 
 
 ## The man of the match, {side, name, rating}, or {} before anyone has played.
+## v2 (andre, 12 Dec: "MOTM awards usually always go to a player on the winning team"): the best
+## rated player on the winning side (a shoot-out's winners too), unless someone on the losing
+## side was rated MOTM_LOSER_MARGIN or more above him; a draw: the best rated. v2's own rule.
+const MOTM_LOSER_MARGIN := 1.0
+
 func man_of_the_match() -> Dictionary:
 	var r := player_ratings()
-	return r[0] if not r.is_empty() else {}
+	var i := _motm_index(r)
+	return r[i] if i >= 0 else {}
+
+
+## The man of the match's place in player_ratings' list (best first), or -1.
+func _motm_index(r: Array) -> int:
+	if r.is_empty():
+		return -1
+	if int(score[0]) == int(score[1]):
+		return 0
+	var winners := 0 if int(score[0]) > int(score[1]) else 1
+	for i in r.size():
+		if int(r[i].side) == winners:
+			return 0 if float(r[0].rating) >= float(r[i].rating) + MOTM_LOSER_MARGIN else i
+	return 0
 
 
 ## Each side's scorers as the match report lists them: "NAME(goals)", two to a line, in the

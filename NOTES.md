@@ -3694,6 +3694,51 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - Tests: 1019 checks pass; MENU FLOW 188 (new: International in the modern style, choosing
   England by typing, the hub's knockout and SKIP; the three screens in both styles).
 
+## 12 December: andre's list after 1.2.10
+
+- **Passes in the player figures** ("passing player stats not working"): two faults in
+  MatchFlow._track_stats. (1) The human side's passes and kicks were never counted: the check
+  was last_kick_frame == frame, but the simulation adds one to frame at the end of its update.
+  (2) Every computer pass counted as completed: the computer team's owner moves to the receiver
+  as soon as the pass is played, and that counted as the receiver's touch. Now a touch is the
+  player on the ball (within 16 px), a touch/kick/pass/header event, a keeper's or a slide's;
+  any kick that isn't a shot counts as a pass (in Goal! a tap to a team-mate is the usual pass);
+  a pass played on first time ends the one before (completed if the same side); a ball counts
+  as won only if the side that took it still has it 10 updates later (a loose ball bouncing
+  between a keeper and a forward counted every bounce); a shot the keeper catches isn't the
+  shooter losing the ball. New tests/human_pass_probe.gd (scripted human; in run_tests.ps1).
+- **Man of the match** ("usually always goes to a player on the winning team"): the winners'
+  best rated player (a shoot-out's winners too) unless a loser was rated 1.0 or more above him;
+  a draw: the best rated (MatchFlow._motm_index, MOTM_LOSER_MARGIN). The ratings list marks
+  him (motm), and the report's star and MAN OF THE MATCH follow it. The career's made-up
+  results (C26Career.pick_motm) already weight the winners 2x and the losers 0.3x.
+- **Tactics and line-ups remembered** ("remember the last game's selected team and tactics and
+  not reset every time"): PICK/VIEW TEAMS changed a copy for that match only. Now each team's
+  choice is kept (Settings match/lineups, by team spec) and used the next time that team plays
+  in any match picked from a team list (Single Match, League, Cup, International); not the
+  2026/27 career's squads (the career's own). A saved line-up whose players no longer match the
+  team (edited, new squad) is ignored. The team files are unchanged. Off in tests
+  (OriginalAssets.remember_lineups, turned on by main.gd). The Single Match screen's J/C for
+  each side is remembered too (match/controllers). The Single Match teams were already kept.
+- **Keeper kit shadow bleed** (a coloured keeper top): V2KeeperKits.recolour worked in 16 x 24
+  cells, so a dive 32 px wide was split in two (shirt left green, shadow coloured at the join),
+  and the column rule looked all the way down (shadow under a diving body coloured when a hand
+  or boot was lower). Now cells the keeper's body (black or skin) runs across are one pose, and
+  the column rule stops at a gap. Checked by eye on every pose in pink (a scratch dump). Small
+  leftovers: a line of shadow under a few crouching poses, a 1 px strip beside the outline in a
+  few standing ones (kit and shadow are one colour on the disk, so the split is a guess).
+- **Crowd size:** the default has been "Biggest" (1.4) since 1.2.10; a value chosen before in
+  Options > Looks stays.
+- **Recorded crowd sound:** andre offered to find crowd recordings. Told: CC0 (or CC-BY with a
+  credit), files of v2's own in the repo with a list of sources and licences; waiting for them.
+- Tests: 1020 checks pass (new: remembered line-ups); human passes probe; MENU FLOW 188; all
+  others pass. run_tests.ps1 now fails if run_tests.gd doesn't load (a parse error used to
+  print nothing and still pass).
+- **1.2.11 built** (12 Dec): version 1.2.11, both builds made (tools/export.ps1, the exe's smoke
+  OK), release notes docs/release-notes-v1.2.11.md, commands in docs/GITHUB.md (commit first:
+  not committed). andre to try in a match: the passes and MOTM on the ratings page, a tactic
+  change kept for the next match, a coloured keeper diving.
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

@@ -10,8 +10,9 @@ extends AmigaScreen
 ##    and DONE.
 ## Strings come from text.eng (SquadOptions, EditPlayer, MatchState).
 ##
-## Changes apply to this match only (OriginalAssets.match_team): the team files and the
-## player's edits are untouched.
+## Changes apply to this match's copy (OriginalAssets.match_team): the team files and the
+## player's edits are untouched. v2 (andre, 12 Dec): the choice is remembered for the team's next
+## match (OriginalAssets.remember_lineups).
 ## Unverified (not clear at 4 frames a second): how the original swaps players (v2: click one
 ## player, then another, to swap shirts and roles), how PLAYER STATISTICS opens (v2: click a
 ## name on the squad list; on PICK PLAYERS right-click or the pad's Y), the formation picture's points (v2: the middle of each role's
@@ -325,7 +326,7 @@ func _pick(i: int) -> void:
 		_selected.shirt = shirt
 		_selected.role = role
 		_selected = null
-		OriginalAssets.match_team_changed()
+		OriginalAssets.match_team_changed(side)
 		_refresh()
 	queue_redraw()
 
@@ -553,7 +554,7 @@ func _press(id: String) -> void:
 			var i := TACTIC_ORDER.find(team.default_tactic)
 			i = posmod(i + (1 if id == "tactic_r" else -1), TACTIC_ORDER.size())
 			team.default_tactic = TACTIC_ORDER[i]
-			OriginalAssets.match_team_changed()
+			OriginalAssets.match_team_changed(side)
 			_refresh()
 		_ when id.begins_with("sq"):
 			_open_stats(_squad[int(id.substr(2))])

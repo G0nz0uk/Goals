@@ -45,6 +45,7 @@ func _ready() -> void:
 	if OriginalAssets.pitch_surface == "random":  # Options: RANDOM picks one per match
 		OriginalAssets.pitch_surface = "norm"
 	OriginalAssets.match_length_option = int(Settings.get_value("match", "length"))
+	OriginalAssets.remember_lineups = true   # tactics and line-ups kept from match to match (12 Dec)
 	if OriginalAssets.selected == ["", ""]:
 		OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
 	if GameData.ready_to_play():
@@ -481,9 +482,15 @@ func _single_match() -> Control:
 			Settings.set_value("match", key, spec)
 	screen.teams = [Settings.get_value("match", "home"), Settings.get_value("match", "away")]
 	screen.speeds = Settings.get_value("match", "speeds").duplicate()
+	var jc: Array = Settings.get_value("match", "controllers")
+	if jc.size() == 2 and jc.all(func(x): return x in ["J", "C"]):
+		screen.controllers = jc.duplicate()
+		if "names" in screen:
+			screen.names = ["PLAYER 1" if jc[0] == "J" else "COMPUTER 1", "PLAYER 2" if jc[1] == "J" else "COMPUTER"]
 	screen.quit.connect(func(): _show("title"))
 	screen.pick_team.connect(func(side: int):
 		Settings.set_value("match", "speeds", screen.speeds)
+		Settings.set_value("match", "controllers", screen.controllers.duplicate())
 		var picker := _team_picker()
 		picker.setup(screen.teams[side], "Single match: the %s team" % ("home" if side == 0 else "away") if _modern() else "SINGLE MATCH")
 		picker.cancelled.connect(func(): _show("single"))
@@ -493,6 +500,7 @@ func _single_match() -> Control:
 		_replace(picker))
 	screen.play.connect(func():
 		Settings.set_value("match", "speeds", screen.speeds)
+		Settings.set_value("match", "controllers", screen.controllers.duplicate())
 		var table := MatchFlow.speeds()
 		for side in 2:
 			OriginalAssets.side_speed[side] = int(table[screen.speeds[side]]) if table.size() == 5 else 250

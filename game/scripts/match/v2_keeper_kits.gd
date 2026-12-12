@@ -70,44 +70,73 @@ static func _clashes(c: Color, others: Array) -> bool:
 ## The keeper sheet with the original green replaced on the kit only. The original draws the
 ## keeper's kit in the shadow colour (index 7, #004400, the outfield sheets' shadow), so kit and
 ## shadow are one colour on the disk (owner, 7 Dec: "something wrong with the keepers shadow": a
-## pink keeper had a pink shadow). The shadow falls down and to the right, so in each 16 x 24 pose
-## a green pixel is kit when it has black or skin to its right on its row (the row's edge taken
-## with the rows up to two above and below, for rows of shirt alone) or below it in its column
-## (shorts, legs, boots); the rest is shadow and keeps the original green. v2's rule, checked by eye
-## on every pose of keeper.iff (7 Dec).
+## pink keeper had a pink shadow). The shadow falls down and to the right, so in each pose a green
+## pixel is kit when it has black or skin to its right on its row (the row's edge taken with the
+## rows up to two above and below, for rows of shirt alone) or below it in its column (shorts,
+## legs, boots); the rest is shadow and keeps the original green.
+## v2's rule, checked by eye on every pose of keeper.iff (7 Dec).
+## 12 Dec (andre: "when a keeper has a coloured top other than the default green there is some
+## shadow bleed"): a pose 32 px wide (the dives) is one pose, not two 16 px cells (cells the
+## keeper's body runs across are taken together), and the column rule stops at a gap, so shadow
+## lying apart from the body isn't coloured because a hand or boot is lower down.
+
 static func recolour(img: Image, colour: Color) -> Image:
 	var out := img.duplicate()
 	out.convert(Image.FORMAT_RGBA8)
 	var src := out.duplicate()
+	var cols: int = src.get_width() / 16
 	for cy in src.get_height() / 24:
-		for cx in src.get_width() / 16:
-			var x0: int = cx * 16
-			var y0: int = cy * 24
-			var lasts := []
-			for y in range(y0, y0 + 24):
-				var last := -1
-				for x in range(x0, x0 + 16):
-					if _detail(src.get_pixel(x, y)):
-						last = x
-				lasts.append(last)
-			var bottoms := []
-			for x in range(x0, x0 + 16):
-				var low := -1
-				for y in range(y0, y0 + 24):
-					if _detail(src.get_pixel(x, y)):
-						low = y
-				bottoms.append(low)
-			for y in range(y0, y0 + 24):
-				var i: int = y - y0
-				var edge: int = lasts[i]
-				for k in [1, 2]:
-					if i - k >= 0 and i + k < 24:
-						edge = maxi(edge, mini(int(lasts[i - k]), int(lasts[i + k])))
-				for x in range(x0, x0 + 16):
-					var p: Color = src.get_pixel(x, y)
-					if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and (x < edge or y < int(bottoms[x - x0])):
-						out.set_pixel(x, y, Color(colour, p.a))
+		var y0: int = cy * 24
+		var cx := 0
+		while cx < cols:
+			var span := 1
+			while cx + span < cols and _joined(src, (cx + span) * 16, y0):
+				span += 1
+			_recolour_pose(src, out, cx * 16, y0, span * 16, colour)
+			cx += span
 	return out
+
+
+## The keeper himself (black or skin) runs across the cell edge at x (the last column of one cell
+## and the first of the next, on the same row): one pose 32 px wide. (Kit or shadow touching
+## isn't enough: a pose's shadow can touch the next pose.)
+static func _joined(src: Image, x: int, y0: int) -> bool:
+	for y in range(y0, y0 + 24):
+		if _detail(src.get_pixel(x - 1, y)) and _detail(src.get_pixel(x, y)):
+			return true
+	return false
+
+
+static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, colour: Color) -> void:
+	var lasts := []
+	for y in range(y0, y0 + 24):
+		var last := -1
+		for x in range(x0, x0 + w):
+			if _detail(src.get_pixel(x, y)):
+				last = x
+		lasts.append(last)
+	for y in range(y0, y0 + 24):
+		var i: int = y - y0
+		var edge: int = lasts[i]
+		for k in [1, 2]:
+			if i - k >= 0 and i + k < 24:
+				edge = maxi(edge, mini(int(lasts[i - k]), int(lasts[i + k])))
+		for x in range(x0, x0 + w):
+			var p: Color = src.get_pixel(x, y)
+			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and (x < edge or _detail_below(src, x, y, y0 + 24)):
+				out.set_pixel(x, y, Color(colour, p.a))
+
+
+## Black or skin under (x, y) in its column, reached through kit-or-shadow green only (a gap
+## means what is below is another piece).
+static func _detail_below(src: Image, x: int, y: int, bottom: int) -> bool:
+	for yy in range(y + 1, bottom):
+		var p := src.get_pixel(x, yy)
+		if _detail(p):
+			return true
+		if p.a == 0.0:
+			return false
+	return false
 
 
 ## Black or skin: the keeper himself, not his kit or shadow.

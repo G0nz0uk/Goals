@@ -9,8 +9,11 @@ $game = Join-Path $PSScriptRoot '..\game'
 & $Godot --headless --path $game --import | Out-Null
 $userArgs = @($Source)
 if (Test-Path $V1Assets) { $userArgs += $V1Assets }
-& $Godot --headless --path $game --quit-after 2000 --script res://tests/run_tests.gd -- @userArgs
+$main = & $Godot --headless --path $game --quit-after 2000 --script res://tests/run_tests.gd -- @userArgs 2>&1 | Out-String
 $code = $LASTEXITCODE
+Write-Output $main
+# A script that doesn't load (a parse error) prints no checks and still exits 0 (12 Dec).
+if ($main -match 'SCRIPT ERROR|Failed to load script') { Write-Output 'FAIL run_tests.gd did not run'; $code = 1 }
 
 # Release builds leave asserts out, so an assert must only check, never do the work (8 Dec: the
 # computer's free kick pass was inside one and never happened in the game).
@@ -89,6 +92,10 @@ else { Write-Output (([regex]::Match($world, 'WORLD: .*')).Value) }
 # side by the original computer team code; both sides play, the same teams give the same match.
 $cvc = & $Godot --headless --path $game --quit-after 9000000 --script res://tests/cvc_probe.gd 2>&1 | Out-String
 if ($cvc -match 'SCRIPT ERROR' -or $cvc -notmatch 'CVC: \d+ checks, 0 failures') { Write-Output "FAIL computer v computer:`n$cvc"; $code = 1 } else { Write-Output 'computer v computer: full time, both sides play, repeatable' }
+# The human side's passes in the player figures (tests/human_pass_probe.gd; andre, 12 Dec): a
+# scripted human's kicks are counted as passes, some completed.
+$hpass = & $Godot --headless --path $game --quit-after 900000 --script res://tests/human_pass_probe.gd 2>&1 | Out-String
+if ($hpass -match 'SCRIPT ERROR' -or $hpass -notmatch 'HUMAN PASS: (\d+ checks, 0 failures|teams not found)') { Write-Output "FAIL human passes:`n$hpass"; $code = 1 } else { Write-Output 'human passes: counted, some completed' }
 # Corners with the original taker's walk back and run-up (tests/corner_probe.gd; option
 # match/corner_runup): back behind the flag, 37 updates' wait, run-up, kick; off as before.
 $corner = & $Godot --headless --path $game --quit-after 900000 --script res://tests/corner_probe.gd 2>&1 | Out-String
