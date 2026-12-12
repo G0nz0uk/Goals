@@ -238,6 +238,7 @@ func opposition_keeper_holds() -> bool:
 ## (KEEPER_REACH, squared pixels; the original's 144) and computer passes go a little astray
 ## (PASS_ERROR degrees either way, and a little long or short; long kicks too). Options match/tuning. v2 figures.
 const KEEPER_REACH := 324
+var v2_reach_override := 0   # v2: >0 replaces the keepers' save reach (MatchFlow: shoot-out kicks)
 const PASS_ERROR := 30
 var v2_tuning := false
 ## v2 option match/skill_effects (andre, 8 Dec: "should feel like you are playing with an 85+
@@ -289,6 +290,8 @@ static func misplace(ball: OriginalBallMotion, degrees: int, random: OriginalSho
 
 func _apply_tuning() -> void:
 	var reach := KEEPER_REACH if v2_tuning else 144
+	if v2_reach_override > 0:
+		reach = v2_reach_override
 	opposing_keeper.save_reach = reach
 	v2_keeper.save_reach = reach
 	var error := PASS_ERROR if v2_tuning else 0
@@ -1031,6 +1034,16 @@ func integer_ball_distance_squared() -> int:
 ## A ball in a keeper's hands is carried, not in play at the lines: a keeper standing on his
 ## line holds it at y 0-1, which would otherwise give a corner, goal kick or goal after a
 ## catch (owner playtest 25 Nov). Assumed from the footage, where saves give no restart.
+## v2: one update of the ball alone (the shoot-out's pause after a kick, MatchFlow: andre, 12 Dec,
+## "it would only go in a few pixels and not hit the net"): it flies on into the net, or on out
+## of play, as in a match; nobody else moves.
+func v2_ball_only_tick() -> void:
+	var previous_position := ball_motion.position_fixed
+	var previous_velocity := ball_motion.velocity_fixed
+	ball_motion.tick()
+	if v2_goal_frame:
+		_v2_goal_frame(previous_position, previous_velocity)
+
 func _v2_goal_frame(previous_position: Vector2i, previous_velocity: Vector2i) -> bool:
 	if opposing_keeper.holds_ball() or v2_keeper.holds_ball():
 		return true

@@ -407,6 +407,7 @@ func _ready() -> void:
 		flow.squads[side] = t.players.duplicate() if t else []
 		flow.on_pitch[side] = t.lineup().duplicate() if t else []
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
+	flow.injury_subs = bool(Settings.get_value("match", "injury_subs"))  # v2 option (Rules)
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
 	flow.corner_walk = bool(Settings.get_value("match", "corner_walk"))
 	flow.fatigue_rate = MatchFlow.TIRING_STRONGER if str(Settings.get_value("match", "tiring")) == "stronger" else 1
@@ -693,8 +694,19 @@ var perf_seconds := 0.0
 var _perf := {}
 
 
+## F4's readout (andre, 12 Dec: "when there is a corner or throw in the fps goes down"): what a
+## frame costs, smoothed: the match update, the drawing, the crowd's sound.
+var _cost_sim := 0.0
+var _cost_draw := 0.0
+var _draw_t0 := 0
+
 func _physics_process(_delta: float) -> void:
 	if perf_seconds <= 0.0 or _perf.is_empty():
+		if Settings.get_value("match", "show_fps"):
+			var t := Time.get_ticks_usec()
+			_physics_step()
+			_cost_sim = lerpf(_cost_sim, (Time.get_ticks_usec() - t) / 1000.0, 0.1)
+			return
 		_physics_step()
 		return
 	var t0 := Time.get_ticks_usec()
@@ -1712,9 +1724,11 @@ func _snapshot() -> void:
 		_shades[id] = flow.tunnel_shade(actor)
 		if actor == model.opposing_keeper.movement or actor == model.v2_keeper.movement:
 			var keeper: OriginalKeeperActor = model.opposing_keeper if actor == model.opposing_keeper.movement else model.v2_keeper
+			# The shoot-out's away kicks: the keeper in the one goal is the home side's (MatchFlow.shootout_swap).
+			var kside := (1 if keeper == model.opposing_keeper else 0) ^ (1 if flow and flow.shootout_swap else 0)
 			list[id] = {"raw": keeper.pose, "keeper": true, "anchor": Vector2(keeper.anchor), "at": location,
 				"save": String(keeper.save_kind) if keeper.mode in ["save", "recovery"] else "",
-				"kside": 1 if keeper == model.opposing_keeper else 0, "who": Vector2i(1 if keeper == model.opposing_keeper else 0, 0)}
+				"kside": kside, "who": Vector2i(kside, 0)}
 			continue
 		var enemy := enemy_movements.find(actor) >= 0
 		var anchor := Vector2(8, 21)
@@ -2361,6 +2375,7 @@ func _stop_replay() -> void:
 
 
 func _draw() -> void:
+	_draw_t0 = Time.get_ticks_usec()
 	if perf_seconds <= 0.0 or _perf.is_empty():
 		_draw_frame()
 		return
@@ -2630,6 +2645,9 @@ func _draw_hud() -> void:
 		corner_y += 10.0 * k
 	if Settings.get_value("match", "show_fps"):
 		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
+		_cost_draw = lerpf(_cost_draw, (Time.get_ticks_usec() - _draw_t0) / 1000.0, 0.1)
+		var costs := "PLAY %.1f  DRAW %.1f  CROWD %.1f MS" % [_cost_sim, _cost_draw, (preload("res://scripts/audio/crowd_noise.gd").cost_ms as float)]
+		draw_string(small, Vector2(0, corner_y + 18.0 * k), costs, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
 	if _sub_open:
 		_draw_sub_panel(size, k)
 	if flow and flow.penalty_keeper_waiting():

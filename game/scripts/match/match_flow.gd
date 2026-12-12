@@ -216,6 +216,7 @@ var _short_break := false
 ## keeper holds it, or SHOOTOUT_WAIT updates pass; the next follows SHOOTOUT_PAUSE later. Each
 ## team shoots at the goal it attacks (which end the original uses isn't traced).
 const SHOOTOUT_KICKS := 5
+const SHOOTOUT_REACH := 144   # the original's keeper reach (squared px), for shoot-out kicks
 const SHOOTOUT_WAIT := 150
 const SHOOTOUT_PAUSE := 75
 var _shootout := {}
@@ -292,6 +293,14 @@ var player_names: Array = [[], []]
 const SUBS_ALLOWED := 3
 const BENCH := 5
 const SUB_WAIT := 100      # updates "X IS INJURED" shows before the substitute comes on
+## v2 option match/injury_subs (andre, 12 Dec: "when a player gets injured the team doesn't sub him
+## off, normally you see the walk or hobble off the pitch and a new player from the squad comes
+## on"): a hurt player (the original's minor injury, who plays on slower) is replaced too, and
+## either kind first hobbles off to the nearest touchline (at his injured speed, WALK_OFF_MAX
+## updates at most); the substitute comes on there and runs to his place when play restarts.
+## Off: the original's (serious injuries only, swapped where he lies).
+var injury_subs := false
+const WALK_OFF_MAX := 300
 var substitutions := false
 var squads: Array = [[], []]
 var on_pitch: Array = [[], []]
@@ -707,6 +716,8 @@ func _foul_tick(model: GoalSimulation) -> void:
 					card_log.append({"side": fs, "name": fouler_name, "minute": goal_minute({"half": half, "elapsed": period_length() - int(clock.elapsed_counter)}), "red": true})
 	if ev.minor_injuries + ev.serious_injuries > injuries:
 		var victim := int(_foul_state.victim)
+		if injury_subs and ev.mode == "restart" and substitutions and subs_left(team) > 0 and not bench(team).is_empty() and victim > 0:
+			ev.mode = "injury_pending"   # a hurt player is replaced too (v2)
 		message = "%s %s" % [_player_name(team, victim), "IS HURT" if ev.serious_injuries == int(discipline.serious[team]) else "IS INJURED"]
 		injury_log.append({"side": team, "name": _player_name(team, victim), "serious": ev.serious_injuries != int(discipline.serious[team])})
 		discipline.speeds[team][victim] = ev.victim_maximum_speed
@@ -718,6 +729,19 @@ func _foul_tick(model: GoalSimulation) -> void:
 		if int(_foul_state.sub_wait) < SUB_WAIT:
 			return
 		var victim := int(_foul_state.victim)
+		var vm: OriginalLocomotion = _foul_state.get("victim_mover")
+		if injury_subs and vm != null and int(_foul_state.sub_wait) < SUB_WAIT + WALK_OFF_MAX:
+			var here := Vector2i(vm.fixed_position.x >> 16, vm.fixed_position.y >> 16)
+			if not _foul_state.has("exit"):
+				_foul_state["exit"] = Vector2i(-12 if here.x < 456 else 924, here.y)
+				message = "%s GOES OFF INJURED" % _player_name(team, victim)
+				message_timer = 0
+			var delta: Vector2i = _foul_state.exit - here
+			if delta.length() > 3.0:
+				var step := _places_step(vm, delta)
+				vm.tick_direction(step.y, step.x)
+				return
+			vm.speed_fixed = 0
 		var choice = pick_substitute(team, victim)
 		if choice != null:
 			substitute(model, team, victim, choice)
@@ -1071,6 +1095,8 @@ func after_tick(model: GoalSimulation) -> void:
 		possession[1] += 1
 	if "goal" in events:
 		var side := 0 if int(model.v2_boundary.status) == 3 else 1
+		if in_shootout():
+			side = int(_shootout.team)   # one goal for both sides' kicks
 		score[side] += 1
 		kicking_team = 1 - side  # the side that conceded kicks off
 		_init_walk_targets(model)  # everyone heads back to these during the goal (_goal_return)
@@ -2663,6 +2689,12 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 ## area; the human's keeper makes the save picked with the stick after the kick ($19202,
 ## PenaltyKeeper), the computer's faces it with his normal routine; the taker is the nearest
 ## player.
+## v2 (andre, 12 Dec: "they should use one goal for the penalty shootout and not both"): every
+## kick at the goal the home side attacked (PENALTY_SPOTS[0], opposing_keeper's). For the away
+## side's kicks that keeper plays the home keeper (shootout_swap): his skill and speed, his kit
+## (MatchView), the human's choice of save; a goal counts for the side kicking.
+var shootout_swap := false
+
 func _begin_shootout(model: GoalSimulation) -> void:
 	_shootout = {"round": 1, "team": 0, "next": [0, 0], "wait": 0, "dead": 0}
 	_shootout_kick(model)
@@ -2678,8 +2710,13 @@ func _shootout_kick(model: GoalSimulation) -> void:
 	_shootout.next[team] = c
 	_shootout.wait = 0
 	_shootout.dead = 0
-	_restart = {"kind": "shootout", "team": team, "spot": PENALTY_SPOTS[team]}
-	model.ball = PENALTY_SPOTS[team]
+	shootout_swap = team == 1
+	model.keeper_attributes(model.opposing_keeper, 0 if shootout_swap else 1)
+	# v2 (12 Dec): the original's save reach (144) for shoot-out kicks. v2 tuning's wider reach
+	# (GoalSimulation.KEEPER_REACH, for open play) saved nearly every penalty: 1 goal in 18 kicks.
+	model.v2_reach_override = SHOOTOUT_REACH
+	_restart = {"kind": "shootout", "team": team, "spot": PENALTY_SPOTS[0]}
+	model.ball = PENALTY_SPOTS[0]
 	_start_penalty(model, c - 1)
 	message = "PENALTY %d %s" % [int(_shootout.round), names[team]]
 	message_timer = 0
@@ -2690,15 +2727,25 @@ func _shootout_tick(model: GoalSimulation) -> bool:
 	if state == State.PLAY:
 		_shootout.wait = int(_shootout.wait) + 1
 		var held := model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()
-		if not held and int(_shootout.wait) < SHOOTOUT_WAIT:
+		# v2 (12 Dec): a kick saved or blocked back out past the spot is over too (it used to play
+		# on, both teams chasing it, for up to SHOOTOUT_WAIT).
+		var back_out := int(_shootout.wait) > 10 and model.ball.y > PENALTY_SPOTS[0].y + 24.0
+		if not held and not back_out and int(_shootout.wait) < SHOOTOUT_WAIT:
 			return true
 		state = State.OUT  # the kick is over; wait, then the next
 		_timer = SHOOTOUT_PAUSE
+		if "--log-shootout" in OS.get_cmdline_user_args():
+			print("SHOOTOUT kick team %d: ball (%d,%d) h %d, held %s, wait %d" % [int(_shootout.team), model.ball.x, model.ball.y, model.ball_motion.height_fixed >> 16, held, int(_shootout.wait)])
 	_shootout.dead = int(_shootout.dead) + 1
 	if int(_shootout.dead) < SHOOTOUT_PAUSE:
+		if not (model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()):
+			model.v2_ball_only_tick()   # v2: on into the net (or out of play), not frozen on the line
 		return false
 	if shootout_decided(absi(int(score[0]) - int(score[1])), int(_shootout.round), int(_shootout.team) == 0):
 		_shootout = {}
+		shootout_swap = false
+		model.keeper_attributes(model.opposing_keeper, 1)
+		model.v2_reach_override = 0
 		state = State.FULL_TIME
 		message = "FULL TIME"
 		finished = true
@@ -2725,7 +2772,7 @@ func in_shootout() -> bool:
 
 func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 	var team := int(_restart.team)
-	var side := _pitch_side(team)
+	var side := _pitch_side(0 if in_shootout() else team)   # the shoot-out: all at one goal
 	state = State.PENALTY
 	message = "PENALTY"
 	_dead_ball(model, Vector2(model.ball))
@@ -2743,7 +2790,15 @@ func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 			if target.x >= 180 and target.x <= 732 and (target.y < 236 if top else target.y > 1156):
 				target.y = 236 if top else 1156   # v2: outside the area and its arc
 			_place(movers[i], target, 0 if top else 4)
-	var keeper: OriginalKeeperActor = model.opposing_keeper if team == 0 else model.v2_keeper
+	var keeper: OriginalKeeperActor = model.opposing_keeper if top else model.v2_keeper
+	# v2 (12 Dec): a free ball again. A keeper who caught the last shoot-out kick never throws it
+	# out, so its integration stayed frozen ($9bf8, gravity 0) and the next kick, struck, didn't
+	# move: a miss every time a kick followed a catch.
+	model.ball_motion.gravity = 0x0d84
+	for k in [model.opposing_keeper, model.v2_keeper]:
+		if k.holds_ball():
+			k.mode = "normal_entry"
+			k.save_caught = false
 	keeper.mode = "normal_entry"
 	keeper.save_caught = false
 	keeper.movement.fixed_position = Vector2i(456, 6 if top else 1386) * 65536
@@ -2788,6 +2843,8 @@ func _penalty_tick(model: GoalSimulation) -> void:
 	actor.tick_action(model.ball_motion, m, model.aftertouch, model.shooting, p_fire, int(sp.held), _dir_of(team), d.length_squared())
 	actor.animate(m)
 	if actor.struck:
+		if "--log-shootout" in OS.get_cmdline_user_args():
+			print("PENALTY struck: team %d after %d updates" % [team, int(sp.ticks)])
 		if team == 0:
 			model.player_contact_cooldowns[int(sp.index)] = actor.cooldown
 			model.contact_cooldown = actor.cooldown
@@ -2798,14 +2855,18 @@ func _penalty_tick(model: GoalSimulation) -> void:
 		sounds.append([3, 28])
 		_end_set_piece(model, team)
 		if team == 1 and not scripted:
-			# The human faces the kick: the original hands his keeper the $19202 choice.
-			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.v2_keeper, "team": 0}
-			model.v2_keeper.mode = PENALTY_WAIT
+			# The human faces the kick: the original hands his keeper the $19202 choice (in the
+			# shoot-out, the keeper in the one goal, playing the human's).
+			var k: OriginalKeeperActor = model.opposing_keeper if shootout_swap else model.v2_keeper
+			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": k, "team": 0}
+			k.mode = PENALTY_WAIT
 		elif team == 0 and human_side(1):
 			# Player 2 faces player 1's penalty in the away goal.
 			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.opposing_keeper, "team": 1}
 			model.opposing_keeper.mode = PENALTY_WAIT
 	elif int(sp.ticks) > SET_PIECE_LIMIT:
+		if "--log-shootout" in OS.get_cmdline_user_args():
+			print("PENALTY not taken: team %d actor mode %s, taker (%d,%d) dir %d, ball (%d,%d) d2 %d" % [team, actor.mode, m.fixed_position.x >> 16, m.fixed_position.y >> 16, m.direction, model.ball.x, model.ball.y, d.length_squared()])
 		_set_piece = {}
 		_do_restart(model)
 

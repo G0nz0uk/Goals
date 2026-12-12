@@ -13,7 +13,7 @@ extends Control
 ##    meets at the final.
 ## Flags are NationFlags' (v2's drawings). chosen(id) carries the choice; main.gd acts on it:
 ## menu "world", "euro", "continue", "exit"; pick "nation:<spec>", "watch", "back";
-## hub "play", "skip", "stats", "exit", "view:groups", "view:knockout".
+## hub "play", "skip", "stats", "exit", "view:groups", "view:knockout", "view:results".
 ## Mouse, keys and pad: the arrows move the focus to the nearest choice that way; fire chooses;
 ## Escape (B) goes back; on "pick" typing searches and Page Up / Page Down (L1 / R1) change tab.
 
@@ -511,16 +511,16 @@ func _draw_hub() -> void:
 		tx = m + 100 * _u
 	ModernStyle.text(self, Rect2(tx, 26 * _u, size.x * 0.5, 44 * _u), "%s%s" % [_kind_name(t.kind), (": " + t.team_name(mine)) if mine >= 0 else ""], 34 * _u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, 68 * _u, size.x * 0.5, 22 * _u), stage, 17 * _u, ModernStyle.DIM, 0)
-	# GROUPS / KNOCKOUT.
+	# GROUPS / KNOCKOUT / RESULTS (results: main.gd's list of every match with its scorers).
 	var tw := 150 * _u
-	for k in 2:
-		var v: String = ["groups", "knockout"][k]
-		var r := Rect2(size.x - m - (2 - k) * (tw + 8 * _u) + 8 * _u, 40 * _u, tw, 42 * _u)
+	for k in 3:
+		var v: String = ["groups", "knockout", "results"][k]
+		var r := Rect2(size.x - m - (3 - k) * (tw + 8 * _u) + 8 * _u, 40 * _u, tw, 42 * _u)
 		var on := hub_view == v
 		_hotspot("view:" + v, r)
 		ModernStyle.box(self, r, ModernStyle.ACCENT if on else (ModernStyle.BUTTON_HOVER if _lit("view:" + v) else ModernStyle.BUTTON), r.size.y / 2.0,
 			Color(1, 1, 1, 0.5) if _lit("view:" + v) and not on else Color(0, 0, 0, 0), 1.5 * _u)
-		ModernStyle.text(self, r, "GROUPS" if k == 0 else "KNOCKOUT", 16 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
+		ModernStyle.text(self, r, v.to_upper(), 16 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
 	var banner := Rect2(m, 108 * _u, size.x - 2 * m, 112 * _u)
 	_banner(banner)
 	var area := Rect2(m, banner.end.y + 14 * _u, size.x - 2 * m, size.y - 96 * _u - banner.end.y - 20 * _u)
@@ -536,6 +536,10 @@ func _draw_hub() -> void:
 		_button("play", Rect2(size.x - m - 240 * _u, y, 240 * _u, 48 * _u), "PLAY" if mine_next else "PLAY (QUICK)", true)
 		_button("skip", Rect2(size.x - m - 496 * _u, y, 240 * _u, 48 * _u), "SKIP TO MY MATCH" if mine >= 0 else "SKIP")
 	var info := note if note != "" else (("Last: " + t.last_result) if t.last_result != "" else "")
+	if note == "" and not t.last_details.is_empty():
+		var scorers := MatchDetails.line({"goals": t.last_details.get("goals", [])})
+		if scorers != "":
+			info += "  ·  " + scorers
 	ModernStyle.text(self, Rect2(m + 432 * _u, y, size.x - 2 * m - 432 * _u - (512 * _u if next >= 0 else 0.0), 48 * _u), info, 15 * _u,
 		ModernStyle.ACCENT if note != "" else ModernStyle.DIM, 1)
 

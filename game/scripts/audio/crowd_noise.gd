@@ -51,6 +51,7 @@ var _lp1 := [0.0, 0.0]
 var _lp2 := [0.0, 0.0]
 var paused := false
 var last_block := PackedVector2Array()   # tests: the last block made
+static var cost_ms := 0.0       # time making the sound, ms a frame (smoothed; the match's F4 readout)
 
 
 func _ready() -> void:
@@ -111,11 +112,13 @@ func pause(on: bool) -> void:
 func _process(delta: float) -> void:
 	if _playback == null or paused:
 		return
+	var t0 := Time.get_ticks_usec()
 	var frames := _playback.get_frames_available()
 	while frames > 0:
 		var n := mini(frames, 256)
 		_block(n)
 		frames -= n
+	cost_ms = lerpf(cost_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
 
 
 func _env(s: Dictionary, dt: float) -> float:
@@ -160,39 +163,67 @@ func _block(n: int) -> void:
 		_spawn("nearclap", 1, 0.20 + 0.20 * clap_amt)
 	var out := PackedVector2Array()
 	out.resize(n)
-	for i in n:
-		var side := [0.0, 0.0]
-		for c in 2:
+	var roar_gain := roar * 4.0
+	var chan := [PackedFloat32Array(), PackedFloat32Array()]
+	for c in 2:
+		var o: PackedFloat32Array = chan[c]
+		o.resize(n)
+		# Each channel's filters in locals for the sample loop (12 Dec: the arrays' reads were
+		# most of the roar's cost), written back after.
+		var pk: Array = _pk[c]
+		var p0: float = pk[0]
+		var p1: float = pk[1]
+		var p2: float = pk[2]
+		var hp: float = _hp[c]
+		var hp_in: float = _hp_in[c]
+		var lp1: float = _lp1[c]
+		var lp2: float = _lp2[c]
+		for i in n:
 			# Pink-ish noise (three poles, after Paul Kellet's economy filter).
 			var w := _rng.randf() * 2.0 - 1.0
-			var pk: Array = _pk[c]
-			pk[0] = 0.99765 * pk[0] + w * 0.0990460
-			pk[1] = 0.96300 * pk[1] + w * 0.2965164
-			pk[2] = 0.57000 * pk[2] + w * 1.0526913
-			var pink: float = (pk[0] + pk[1] + pk[2] + w * 0.1848) * 0.2
+			p0 = 0.99765 * p0 + w * 0.0990460
+			p1 = 0.96300 * p1 + w * 0.2965164
+			p2 = 0.57000 * p2 + w * 1.0526913
+			var pink := (p0 + p1 + p2 + w * 0.1848) * 0.2
 			# High-pass (one pole), then two low-pass stages.
-			var hp: float = a_hp * (_hp[c] + pink - _hp_in[c])
-			_hp_in[c] = pink
-			_hp[c] = hp
-			_lp1[c] += a_lp * (hp - _lp1[c])
-			_lp2[c] += a_lp * (_lp1[c] - _lp2[c])
-			side[c] = _lp2[c] * roar * 4.0
-		out[i] = Vector2(side[0], side[1])
+			hp = a_hp * (hp + pink - hp_in)
+			hp_in = pink
+			lp1 += a_lp * (hp - lp1)
+			lp2 += a_lp * (lp1 - lp2)
+			o[i] = lp2 * roar_gain
+		chan[c] = o
+		_pk[c] = [p0, p1, p2]
+		_hp[c] = hp
+		_hp_in[c] = hp_in
+		_lp1[c] = lp1
+		_lp2[c] = lp2
+	var ch_l: PackedFloat32Array = chan[0]
+	var ch_r: PackedFloat32Array = chan[1]
+	for i in n:
+		out[i] = Vector2(ch_l[i], ch_r[i])
 	# Grains and one-shots, added over the block (a sample at a time).
 	for g in _grains:
 		var src: PackedFloat32Array = _sources[g.src]
 		var size := src.size()
 		var pan: float = g.pan
-		for i in n:
-			if g.age >= g.len:
-				break
-			var x: float = g.age / g.len
-			var env := 0.5 - 0.5 * cos(TAU * x)
-			var p := int(g.pos)
-			var v := src[p % size] * env * float(g.gain) * volume
-			out[i] += Vector2(v * (1.0 - pan), v * (1.0 + pan))
-			g.pos += g.step
-			g.age += 1.0
+		# Locals, not the grain's dictionary, inside the sample loop (12 Dec: with all ten grains,
+		# at a corner or throw-in, the loop was most of the crowd's cost).
+		var age: float = g.age
+		var pos: float = g.pos
+		var length: float = g.len
+		var step: float = g.step
+		var gain := float(g.gain) * volume
+		var left := gain * (1.0 - pan)
+		var right := gain * (1.0 + pan)
+		var w := TAU / length
+		var stop := mini(n, ceili(length - age))
+		for i in stop:
+			var e := (0.5 - 0.5 * cos(w * age)) * src[int(pos) % size]
+			out[i] += Vector2(e * left, e * right)
+			pos += step
+			age += 1.0
+		g.age = age
+		g.pos = pos
 	_grains = _grains.filter(func(g): return g.age < g.len)
 	for s in _shots:
 		var src: PackedFloat32Array = _sources[s.src]

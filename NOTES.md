@@ -3781,6 +3781,54 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   in docs/GITHUB.md. Both builds carry the 13 crowd clips. ZapSplat credit (their licence): the
   title screen (only when the clips are in), README Credits, the release notes. Not committed.
 
+## 12 December (night): andre's list after the Euros and the World Cup
+
+- **Favourites / ratings** (andre: only European teams, "portugal have a score of 90, this is not
+  realistic"; pasted FIFA's ranking of 25 Nov 2026, all 211). data/club_reference.json
+  fifa_ranking (the game's names: Turkey, Rep. of Ireland, Taiwan ...). ClubStrength.targets now
+  sets national teams too: rating 90 for Spain's 2004 points, a point less per 30 points
+  (Uruguay 78, Qatar 70, New Zealand 66), all the way even with the player file (NATIONS_BLEND 1;
+  clubs keep ELO_BLEND 0.5). No division ceiling for nations (_cap: it held Asia's best to Asia's
+  average). Ratings shown now match the targets within a point; the favourites: Spain 90,
+  Argentina 89, France and England 88, then Portugal, Brazil, Morocco, Belgium, Netherlands 83.
+  Pots, the Euros' field and quick results follow (League._strength is from the skills).
+- **Tournament scores and scorers:** a RESULTS view (hub tab and the list's buttons): every match
+  played, by group and round, as result cards (score, scorers and minutes, cards, MOTM). The
+  hub's "Last:" line also names the scorers.
+- **Shoot-out** (andre: "terrible", both goals, ball missing, "only go in a few pixels and not hit
+  the net"). Found and fixed:
+  - one goal: every kick at PENALTY_SPOTS[0]; for the away side's kicks the keeper there plays the
+    home keeper (MatchFlow.shootout_swap: his keeping and speed, his kit in the view, the human's
+    save choice); a goal counts for the side kicking;
+  - the pause after a kick ran nothing, so the ball froze on the line: now the ball alone runs on
+    (GoalSimulation.v2_ball_only_tick), into the net or out;
+  - a keeper's catch leaves the ball frozen ($9bf8, gravity 0) until he throws it out, which he
+    never did in a shoot-out: the next kick, struck, didn't move (a miss). _start_penalty frees
+    the ball (gravity) and any keeper holding it. (This hit match penalties after a catch too.)
+  - v2 tuning's keeper reach (324) saved nearly every penalty: shoot-out kicks use the original's
+    144 (GoalSimulation.v2_reach_override; _apply_tuning runs every update);
+  - a kick back out past the spot ends that kick (it played on up to 150 updates).
+  The test's shoot-out went from 1 goal in 18 kicks to the computer scoring 3 of 4. The camera no
+  longer crosses the pitch between kicks (likely the missing ball). --log-shootout prints each kick.
+- **Frame rate at corners and throw-ins** (andre: "I think it's the crowd"): not reproduced here
+  (whole frame about 1 ms, the stands' drawing 0.01 ms, camera at a corner too). The crowd
+  generator's sample loops were the one cost that grows at set pieces (the applause swell, ten
+  grains): locals instead of dictionaries and arrays in the loops, same sound: calm 0.51 to
+  0.20 ms a frame, full swell 1.69 to 0.51 ms. F4's readout now has a second line: PLAY, DRAW and
+  CROWD ms (smoothed). andre to press F4 at a corner and say what it shows.
+- **Injuries** (andre: no substitution, "normally you see the walk or hobble off"): the original
+  only replaces a seriously injured player ("IS INJURED", swapped where he lies); "IS HURT" plays
+  on slower. New v2 option match/injury_subs (Options > Rules, on): a hurt player is replaced
+  too, and either kind hobbles off to the nearest touchline first (his injured speed, 300
+  updates at most, "X GOES OFF INJURED"); the substitute comes on there. Main tests: a check.
+- **Still running from the kick-off:** with close_down on, straight runs from the centre (seeds
+  1-6) were all stopped (0 of 6). This PC has no settings.cfg and its last tournament save is
+  6 Dec, so andre played elsewhere (the Deck?): to ask which build, and whether Options > Rules
+  shows "Defenders step out" ticked (it is in 1.2.12, not 1.2.11).
+- Tests: 1021 checks; shoot-out, lob, run through, MENU FLOW 188, WORLD 17 and the rest pass.
+- **1.2.13 built and committed** (andre: "commit and release to github"): version 1.2.13,
+  docs/release-notes-v1.2.13.md, commands in docs/GITHUB.md. Not pushed (andre pushes).
+
 ## Next (for 8 December)
 
 - andre to try: a career abroad (Career > New career > a country), the Import Data page.

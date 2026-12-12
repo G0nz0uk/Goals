@@ -759,6 +759,32 @@ func _init() -> void:
 	_check(gate == MatchFlow.SUBS_ALLOWED and inj.player_names[0][9] == "P15" and inj.subs_left(0) == MatchFlow.SUBS_ALLOWED - 1
 		and inj.state == MatchFlow.State.FREE_KICK and inj_wait >= MatchFlow.SUB_WAIT,
 		"injured player substituted (gate %d): %s on after %d updates, then the free kick" % [gate, inj.player_names[0][9], inj_wait])
+	# v2 option injury_subs (12 Dec): a hurt player too, and he hobbles off to the nearest touchline
+	# first; the substitute comes on there.
+	var hob_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var hob := MatchFlow.new(0)
+	hob.scripted = true
+	hob.start(hob_sim, 1)
+	hob.substitutions = true
+	hob.injury_subs = true
+	hob.squads[0] = squad
+	hob.on_pitch[0] = squad.slice(0, 11)
+	hob.player_names[0] = squad.slice(0, 11).map(func(pl): return pl.name)
+	hob.state = MatchFlow.State.PLAY
+	hob_sim.v2_slide.foul = {"fouler_side": 1, "fouler": 3, "victim": 9, "position": Vector2i(456, 700), "direction": 0}
+	hob_sim.v2_events.append("foul")
+	hob.after_tick(hob_sim)
+	hob._foul_state.event.mode = "injury_pending"
+	var hob_mover: OriginalLocomotion = hob._foul_state.victim_mover
+	var hob_x := -1
+	var hob_wait := 0
+	while hob.state == MatchFlow.State.FOUL and hob_wait < 800:
+		hob.before_tick(hob_sim)
+		if hob.player_names[0][9] == "P15" and hob_x < 0:
+			hob_x = hob_mover.fixed_position.x >> 16
+		hob_wait += 1
+	_check(hob.player_names[0][9] == "P15" and (hob_x <= -9 or hob_x >= 921) and hob.state == MatchFlow.State.FREE_KICK and hob_wait > MatchFlow.SUB_WAIT + 20,
+		"injured player hobbles off (at x %d) before %s comes on, after %d updates, then the free kick" % [hob_x, hob.player_names[0][9], hob_wait])
 	# The human's free-kick wall ($1d61e): left/right sets the players (a new push each), up
 	# moves it nearer the ball (v2: the way the stick goes), 300 updates, then the kick.
 	var wl_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)

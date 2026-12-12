@@ -35,6 +35,8 @@ func _init() -> void:
 	var closest := 9999.0
 	var chasers := {}
 	var deepest := 9999.0
+	var from_centre := 0
+	var centre_through := 0
 	while f.state != MatchFlow.State.FULL_TIME and n < 60000:
 		var dir := Vector2.ZERO
 		var to_ball := m.ball - m.player
@@ -68,6 +70,9 @@ func _init() -> void:
 					runs += 1
 					var reached: bool = deepest < 200
 					if reached: through += 1
+					if absf(start_y - 696.0) < 80.0:
+						from_centre += 1
+						if reached: centre_through += 1
 					print("run y %4d -> %4d (deepest on the ball, central %4d)  %s  closest defender %3d px, %d within 60 px, by %s" % [start_y, end_y, deepest, "REACHED GOAL AREA" if reached else "stopped", closest, chasers.size(), str(m.opponent_events.map(func(e): return e.kind))])
 		f.input_direction = -1
 		f.input_fire = false
@@ -76,4 +81,5 @@ func _init() -> void:
 		f.after_tick(m)
 		n += 1
 	print("RUN THROUGH: %d long runs, %d reached the goal area, score %s" % [runs, through, f.score])
+	print("FROM THE CENTRE: %d runs, %d reached the goal area" % [from_centre, centre_through])
 	quit()

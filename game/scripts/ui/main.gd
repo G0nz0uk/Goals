@@ -1031,7 +1031,9 @@ func _intl_table() -> Control:
 	var next := t.next_index()
 	var knockout_on := t.fixtures.any(func(f): return String(f.stage) != "group")
 	var view := _intl_view if _intl_view != "" else ("knockout" if knockout_on else "groups")
-	if _modern():
+	# "results" (andre, 12 Dec: "you can't see the scores in the menu easily or who scored"): every
+	# match so far as result cards (score, scorers and minutes, cards, MOTM), for both styles.
+	if _modern() and view != "results":
 		var screen = ModernIntl.new()
 		screen.view = "hub"
 		screen.tournament = t
@@ -1046,7 +1048,24 @@ func _intl_table() -> Control:
 				_intl_table_action(t, id, view))
 		return screen
 	var mine := 0
-	if view == "groups":
+	if view == "results":
+		var heading := ""
+		for i in t.fixtures.size():
+			var f: Dictionary = t.fixtures[i]
+			if not bool(f.played):
+				continue
+			var h: String = ("GROUP " + Tournament.GROUP_LETTERS[int(f.group)]) if String(f.stage) == "group" else Tournament.STAGE_NAMES.get(String(f.stage), String(f.stage).to_upper())
+			if h != heading:
+				heading = h
+				list.rows.append({"text": h, "heading": true})
+			var human := t.human_in(i)
+			if human:
+				mine = list.rows.size()
+			list.rows.append_array(MatchDetails.card_rows(t.team_name(f.home), t.team_name(f.away), int(f.hg), int(f.ag), true,
+				_time_note(bool(f.et), f.pens), f.get("details", {}), human))
+		if list.rows.is_empty():
+			list.rows = [{"text": "NO MATCHES PLAYED YET"}]
+	elif view == "groups":
 		list.table = true
 		var thirds := t.best_thirds()
 		for g in t.groups.size():
@@ -1084,7 +1103,7 @@ func _intl_table() -> Control:
 				list.rows.append({"text": "%s V %s" % [t.team_name(f.home).to_upper(), t.team_name(f.away).to_upper()], "mine": human})
 		if list.rows.is_empty():
 			list.rows = [{"text": "THE KNOCKOUT ROUNDS ARE DRAWN WHEN THE GROUPS ARE OVER"}]
-	list.title = "%s: %s" % [t.name, "GROUPS" if view == "groups" else "KNOCKOUT"]
+	list.title = "%s: %s" % [t.name, view.to_upper()]
 	var next_text := ""
 	if t.completed():
 		next_text = "%s ARE THE CHAMPIONS" % t.team_name(t.champion()).to_upper()
@@ -1095,7 +1114,7 @@ func _intl_table() -> Control:
 	_intl_note = ""
 	if next >= 0:
 		list.top_buttons = [["play", "PLAY" if t.human_in(next) else "PLAY (QUICK)"], ["skip", "SKIP"]]
-	list.buttons = [["view", "KNOCKOUT" if view == "groups" else "GROUPS"], ["stats", "STATS"], ["exit", "EXIT"]]
+	list.buttons = ["groups", "knockout", "results"].filter(func(v): return v != view).map(func(v): return ["view:" + v, String(v).to_upper()]) + [["stats", "STATS"], ["exit", "EXIT"]]
 	list.chosen.connect(func(id: String): _intl_table_action(t, id, view))
 	list.ready.connect(func(): list.show_row(mine))
 	return list
@@ -1127,6 +1146,8 @@ func _intl_table_action(t: Tournament, id: String, view: String) -> void:
 			_intl_view = ""
 		"view":
 			_intl_view = "knockout" if view == "groups" else "groups"
+		"view:groups", "view:knockout", "view:results":
+			_intl_view = id.substr(5)
 		"stats":
 			_comp_stats_of = "intl"
 			_comp_stats_view = 0

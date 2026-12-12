@@ -237,7 +237,12 @@ static func _spread_for(today: Array, dm: float, m: float) -> float:
 ##  - leagues with reference points: fitted to them (their median kept);
 ##  - europe_elo's clubs: rating ELO_RATING[0] for ELO[0] up to ELO_RATING[1] for ELO[1];
 ##  - every other club in a 2026/27 club list: rating OTHERS_MAX at most;
-##  - otherwise their own skills. National teams are left as they are.
+##  - otherwise their own skills.
+## National teams (andre, 12 Dec: "Portugal have a score of 90, this is not realistic", the World
+## Cup's favourites all European): every nation in fifa_ranking (all 211, 25 Nov 2026) gets
+## FIFA_RATING for FIFA_TOP points (Spain's) and a point less per FIFA_PER_POINT points; a nation
+## not in it keeps its own. With the player file too (NATIONS_BLEND, all the way: andre wants the
+## ranking's order; the file still sets who is best in each squad).
 ## Every player's skills are scaled by one factor per club (clamped 0-200). fastest's players
 ## then get their pace (TOP_PACE for the fastest, a point less per 0.1 km/h) and the rest of
 ## that list is held below them; the other skills are scaled again to keep the target.
@@ -247,6 +252,10 @@ const ELO := [1853.0, 2043.0]
 const ELO_RATING := [85.0, 96.0]
 const OTHERS_MAX := 84.0
 const ELO_BLEND := 0.5           # with the player file: how far ClubElo moves its clubs (owner, 6 Dec: "that top 10 looks good")
+const FIFA_TOP := 2004.0       # the 1st's points (Spain, 25 Nov 2026)
+const FIFA_RATING := 90.0
+const NATIONS_BLEND := 1.0
+const FIFA_PER_POINT := 30.0   # ranking points per rating point: Uruguay (1644) 78, Qatar (1409) 70
 const TOP_PACE := 36.21          # km/h given pace 200
 const TOP_PACE_VALUE := 200
 
@@ -284,6 +293,15 @@ static func _mean_for(rating: float) -> float:
 static func targets(title: String, teams: Array, file_used := false) -> Dictionary:
 	var out := {}
 	if title.contains(" Nations"):
+		var ranked: Dictionary = refs().get("fifa_ranking", {}).get("points", {})
+		if ranked.is_empty():
+			return out
+		for i in teams.size():
+			var pts := _target(ranked, teams[i].name)
+			if pts <= 0.0:
+				continue
+			var want := _mean_for(clampf(FIFA_RATING - (FIFA_TOP - pts) / FIFA_PER_POINT, 1.0, 99.0))
+			out[i] = lerpf(skills_mean(teams[i]), want, NATIONS_BLEND) if file_used else want
 		return out
 	if file_used:
 		# The player file sets the players: ClubElo only pulls its clubs ELO_BLEND of the way to
@@ -338,7 +356,7 @@ static func adjust(title: String, teams: Array) -> void:
 		_scale(teams[i], float(want[i]), range(8))
 	var named := _stars(teams)
 	_fastest(title, teams, file_used, want)
-	_cap(teams, named, want)
+	_cap(teams, named, want, title.contains(" Nations"))
 
 
 ## player_ratings (owner, 6 Dec: his lists of the world's best players, their market values, Harry
@@ -404,11 +422,15 @@ static func ease_down(rating: float, ceiling: float) -> float:
 	return start + SOFT * (1.0 - exp(-(rating - start) / SOFT))
 
 
-static func _cap(teams: Array, named: Dictionary, want: Dictionary) -> void:
-	var division := 0.0
-	for t in teams:
-		division += PlayerRating.team_overall(t)
-	division /= maxf(teams.size(), 1)
+## nations: a confederation's list is no division, so no division ceiling (12 Dec: it held
+## Iran, Japan and the rest of Asia's best down to Asia's average).
+static func _cap(teams: Array, named: Dictionary, want: Dictionary, nations := false) -> void:
+	var division := 99.0
+	if not nations:
+		division = 0.0
+		for t in teams:
+			division += PlayerRating.team_overall(t)
+		division /= maxf(teams.size(), 1)
 	for i in teams.size():
 		var t: TeamFile.Team = teams[i]
 		# Putting the eleven back on its target lifts the capped players again: a few rounds,
