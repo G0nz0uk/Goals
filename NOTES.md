@@ -3760,6 +3760,21 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   OK), release notes docs/release-notes-v1.2.11.md, commands in docs/GITHUB.md (commit first:
   not committed). andre to try in a match: the passes and MOTM on the ratings page, a tactic
   change kept for the next match, a coloured keeper diving.
+- Committed (12 Dec, andre asked): 1.2.11 by andre (50e29fb); the recorded crowd and the foul
+  boos (ee3f48f). Not pushed.
+- **Defenders step out** (andre: "from kickoff I can run in a straight line to the keeper and
+  shoot, no midfielder or defender tries to block me"). Found (tests/run_through_probe.gd: a
+  human who only runs straight at goal): in the original only the player nearest the ball
+  chases it ($1a7ae); once the runner is past him, that is the man behind, at the same top speed,
+  40-70 px back all the way, and the rest keep the tactic's shape (the back line holds until
+  he is at the box). That is the original's logic as ported, not a bug. New v2 option
+  match/close_down (Options > Rules, on by default; OutfieldTeam.close_down): the nearest player
+  goal-side of the ball (8 px or more nearer his goal, within 220 px) also takes the primary
+  pursuit, so he steps out; the original's contact, steal, slide and level gate decide the rest.
+  Both computer teams (also the home side in computer v computer). Measured, seeds 1-8, straight
+  runs reaching 200 px from goal centrally with the ball: original 18 of 41, stepping out 2 of
+  31. The lob test runs with --no-close-down (a defender meeting the kicker cut its lob off).
+  run_tests.ps1: the probe at seed 2 both ways. andre to try: does it feel right, too hard?
 
 ## Next (for 8 December)
 

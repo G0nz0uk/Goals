@@ -38,6 +38,7 @@ var v2_keeper := KeeperActor.new(1)
 var v2_nearest_control := false
 const NEAREST_MARGIN := 12
 var v2_dribble := false # v2: original owner dribble $1ac52/$1af68 (off unless the match view enables it)
+var v2_close_down := false # v2 option match/close_down: a goal-side defender steps out to the man on the ball (OutfieldTeam.close_down)
 var v2_dribble_frame := -2
 var v2_dribble_direction := -1
 ## v2 (owner, 26 Nov: receiving with fire held felt off): the original decides on fire RELEASE
@@ -585,6 +586,7 @@ func _tick_home_computer() -> void:
 	var home_keeper_xy := Vector2i(v2_keeper.movement.fixed_position.x >> 16, v2_keeper.movement.fixed_position.y >> 16)
 	v2_home_slide.enabled = v2_ai_slide.enabled
 	v2_home_slide.before(self)
+	home_cpu.close_down = v2_close_down
 	home_cpu.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": v2_keeper.holds_ball(),
 		"keeper_position": home_keeper_xy, "enemy_keeper_x": opposing_keeper.movement.fixed_position.x >> 16,
 		"opponents": other, "opponent_owner": away_owner >= 0 or opposition_keeper_holds(), "opponent_index": away_owner,
@@ -690,6 +692,7 @@ func _update_opponents_v_computer() -> void:
 	var own_owner := home_cpu.owner if home_cpu.owner > 0 else -1
 	v2_ai_slide.before(self)
 	opponents.human = player2
+	opponents.close_down = v2_close_down
 	opponents.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": opposing_keeper.holds_ball(),
 		"keeper_position": Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16),
 		"enemy_keeper_x": v2_keeper.movement.fixed_position.x >> 16, "opponents": other, "opponent_owner": own_owner >= 0 or v2_keeper.holds_ball(),
@@ -828,6 +831,7 @@ func update_opponents() -> void:
 	var own_owner := controlled_index+1 if has_ball else passing_target+1 if passing_target >= 0 else -1
 	v2_ai_slide.before(self)
 	opponents.human = player2
+	opponents.close_down = v2_close_down
 	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
 		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),
 		"enemy_keeper_x":456,"opponents":other,"opponent_owner":own_owner >= 0,"opponent_index":own_owner,

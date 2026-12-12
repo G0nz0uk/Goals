@@ -42,7 +42,8 @@ if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! - PLAYER 1 after \d+ 
     Write-Output "FAIL full match:`n$full"; $code = 1
 } else { Write-Output 'full match: goal; half and full time after 3001 updates (original strict deadline)' }
 # Lob button (andre, 8 Dec): the highest lob, asked with the stick held forward, still rises high.
-$lob = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=300 --test-lob=200 --log-lob 2>&1 | Out-String
+# --no-close-down: with defenders stepping out (12 Dec) one meets the kicker and cuts the lob off.
+$lob = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=300 --test-lob=200 --log-lob --no-close-down 2>&1 | Out-String
 $lobTop = [regex]::Match($lob, 'LOB top (\d+) px')
 if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[1].Value -lt 60) { Write-Output "FAIL lob:`n$lob"; $code = 1 } else { Write-Output "lob: the highest rose to $($lobTop.Groups[1].Value) px" }
 # Sound (owner, 5 Dec: "full testing of ... sound"): in that match every kind of sound was started:
@@ -53,6 +54,14 @@ $sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
 # murmurs, bongo3, which loop every 0.4 s: andre heard them as a constant high-pitched echo).
 $missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd bed:generator') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
+# Defenders step out (option close_down, andre 12 Dec: "I can run in a straight line to the keeper"):
+# a runner who only goes straight at goal gets through less often than as the original plays.
+$runOrig = & $Godot --headless --path $game --script res://tests/run_through_probe.gd -- --original --seed=2 2>&1 | Out-String
+$runNew = & $Godot --headless --path $game --script res://tests/run_through_probe.gd -- --seed=2 2>&1 | Out-String
+$ro = [regex]::Match($runOrig, 'RUN THROUGH: (\d+) long runs, (\d+) reached')
+$rn = [regex]::Match($runNew, 'RUN THROUGH: (\d+) long runs, (\d+) reached')
+if (-not $ro.Success -or -not $rn.Success -or [int]$rn.Groups[2].Value -ge [int]$ro.Groups[2].Value) { Write-Output "FAIL run through:`n$runOrig`n$runNew"; $code = 1 }
+else { Write-Output "run through: straight runs reaching goal, original $($ro.Groups[2].Value) of $($ro.Groups[1].Value), defenders stepping out $($rn.Groups[2].Value) of $($rn.Groups[1].Value)" }
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
 $out = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=400 --test-out=120 2>&1 | Out-String

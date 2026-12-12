@@ -55,6 +55,7 @@ const DEFAULTS := {
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
 		# post for a corner (OriginalKeeperActor.tip_chance). Off: the original's saves.
 		"keeper_tips": true,   # on by default from 8 Dec (andre)
+		"close_down": true,    # v2 (12 Dec, andre): a goal-side defender steps out to the man on the ball
 		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,

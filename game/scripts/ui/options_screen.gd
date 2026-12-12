@@ -190,6 +190,7 @@ func _ready() -> void:
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
 	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
+	_check(rules, "Defenders step out to meet the man on the ball (in the original only the player nearest the ball chases it)", "match", "close_down")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
 	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long as the original's)", "match", "added_time")
 	_check(rules, "Short kick-off passes to the team-mate beside you (the original taps it square, loose, and keeps you on the taker)", "match", "kickoff_pass")

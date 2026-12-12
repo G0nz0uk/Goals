@@ -20,6 +20,7 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	m.v2_home_keeper = true
 	m.v2_ai_slide.enabled = true
 	m.v2_dribble = true
+	m.v2_close_down = bool(Settings.get_value("match", "close_down"))
 	m.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)

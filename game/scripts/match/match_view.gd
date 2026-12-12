@@ -375,6 +375,7 @@ func _ready() -> void:
 	model.v2_slide.enabled = true
 	model.v2_ai_slide.enabled = true  # computer slides (v2_ai_slide.gd)
 	model.v2_dribble = true  # the original owner dribble ($1ac52/$1af68)
+	model.v2_close_down = bool(Settings.get_value("match", "close_down")) and not "--no-close-down" in OS.get_cmdline_user_args()  # v2 option (Rules); tests: --no-close-down
 	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	model.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
 	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))

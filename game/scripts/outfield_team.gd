@@ -18,6 +18,19 @@ var pass_error := 0   # v2 (GoalSimulation.v2_tuning): degrees a pass can go ast
 var pass_errors: Array = []   # v2 (GoalSimulation.v2_skill_effects): the same for each player, from his passing
 var skill_effects := false    # v2: GoalSimulation.v2_skill_effects (shooting counts more)
 var difficulty := 25 # Captured chip-wet A5-$2db6.
+## v2 option match/close_down (andre, 12 Dec: "from kickoff I can run in a straight line to the
+## keeper and shoot, no midfielder or defender tries to block me"). In the original only the
+## player nearest the ball chases it ($1a7ae); when that is the man the runner has just passed,
+## he chases from behind at the same top speed and never catches up, while the rest keep the
+## tactic's shape. With this on, the nearest player goal-side of the ball (nearer his own goal
+## than the ball and within CLOSE_RANGE) also takes the primary pursuit, so he steps out to meet
+## the man on the ball; the original's own rules (contact, steal, slide, the level's chase gate)
+## then decide what happens. Off: as the original.
+var close_down := false
+const CLOSE_RANGE := 220   # px from the ball
+const CLOSE_GOAL_SIDE := 8 # px nearer his own goal than the ball, at least
+var closer := -1           # this update's goal-side player (1-based), -1 none (tests)
+var closer_route := ""     # the route he took this update (tests)
 var sample: Dictionary
 var roles: Array
 var events: Array = []
@@ -79,6 +92,28 @@ func _formation(actor: OriginalOutfieldActor, index: int, ball: OriginalBallMoti
 	actor.quadrant = int(state.quadrant)
 	return int(state.moved_count)
 
+## v2 (close_down): the outfield player, not the nearest to the ball (he chases already), nearest
+## the ball among those at least CLOSE_GOAL_SIDE px nearer their own goal than it and within
+## CLOSE_RANGE; -1 if none. From the records at the start of the update.
+func _goal_side(own: Array, ball: Vector2i) -> int:
+	var own_goal_y := 0 if side == 0 else 1391
+	var best := CLOSE_RANGE * CLOSE_RANGE
+	var pick := -1
+	for index in range(1, 11):
+		if index == nearest or index == controlled:
+			continue
+		var actor: OriginalOutfieldActor = actors[index-1]
+		if actor.action_state() != 0 or actor.mode != "normal":
+			continue
+		var p := actor._position()
+		if absi(p.y - own_goal_y) > absi(ball.y - own_goal_y) - CLOSE_GOAL_SIDE:
+			continue
+		var d := (p - ball).length_squared()
+		if d < best:
+			best = d
+			pick = index
+	return pick
+
 func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAftertouch, context: Dictionary) -> void:
 	events.clear()
 	deferred.clear()
@@ -96,6 +131,9 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 		controlled = owner if owner > 0 else nearest
 		fire_edge = bool(human.get("fire",false)) and not _fire_was
 		_fire_was = bool(human.get("fire",false))
+	closer = -1
+	if close_down and bool(context.opponent_owner):
+		closer = _goal_side(own, ball_xy)
 	for index in range(1,11):
 		var actor: OriginalOutfieldActor = actors[index-1]
 		if actor.cooldown > 0: actor.cooldown -= 1
@@ -118,6 +156,8 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 		if actor.mode == "normal" and actor.interruption.mode == "normal" and not actor.header.active:
 			var selected := Decision.dispatch(own,index,ball_xy,ball.height_fixed>>16,owner,bool(context.opponent_owner),nearest,int(context.clock)%25,int(metrics.direction),int(metrics.speed_word),0)
 			var route: String = selected.route
+			if index == closer and route in ["formation","secondary_pursuit"]:
+				route = "primary_pursuit"
 			if route == "primary_pursuit":
 				var enemy: Dictionary = {}
 				if int(context.opponent_index) >= 0: enemy = context.opponents[int(context.opponent_index)]
@@ -142,6 +182,7 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 						actor.timer = int(result.actor.timer)
 						actor.mode = "control_wait"
 						skip_action = true
+			if index == closer: closer_route = route
 			match route:
 				"acquire", "steal":
 					actor.acquire(env)
