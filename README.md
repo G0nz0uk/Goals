@@ -166,6 +166,14 @@ changes the fire button.
 each. The host plays the home side with its Single Match teams, and its screen shows its
 address; on the other computer type that address and press Join. Both need the same version.
 
+## Credits
+
+- Written by Claude (Anthropic's AI) using Claude Code: a fan-made, unofficial port of Goal!
+  (Amiga, 1993).
+- Crowd recordings in the builds: sound effects obtained from ZapSplat (https://www.zapsplat.com).
+  Their licence doesn't allow sharing the sound files themselves, so they are only inside the
+  builds, not in this repository; built from source, the game uses its own generated crowd.
+
 ## For developers
 
 Open `game/project.godot` in Godot 4.7 and press F5, or build with

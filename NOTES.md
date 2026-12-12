@@ -3775,6 +3775,11 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   runs reaching 200 px from goal centrally with the ball: original 18 of 41, stepping out 2 of
   31. The lob test runs with --no-close-down (a defender meeting the kicker cut its lob off).
   run_tests.ps1: the probe at seed 2 both ways. andre to try: does it feel right, too hard?
+- **1.2.12 built** (12 Dec): andre had pushed 1.2.11 and its tag, but no release page was made
+  (gh release create didn't run), and the tag is before the crowd and defending. So 1.2.12 has
+  everything: version, docs/release-notes-v1.2.12.md (lists the 1.2.11 changes too), commands
+  in docs/GITHUB.md. Both builds carry the 13 crowd clips. ZapSplat credit (their licence): the
+  title screen (only when the clips are in), README Credits, the release notes. Not committed.
 
 ## Next (for 8 December)
 

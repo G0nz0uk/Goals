@@ -291,6 +291,13 @@ func _title() -> Control:
 	sub.text = "A fan-made port of Goal! (Amiga, 1993), written by Claude"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
+	# The recorded crowd's licence asks for this credit (ZapSplat Standard licence, free account).
+	if ResourceLoader.exists("res://audio/crowd/bed_1.ogg"):
+		var credit := Label.new()
+		credit.text = "Crowd recordings: ZapSplat (zapsplat.com)"
+		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		credit.modulate = Color(1, 1, 1, 0.6)
+		box.add_child(credit)
 	for item in [["Play match", func(): _show("teams")],
 			["Replays", func(): _show("replays")],
 			["LAN friendly", func(): _show("lan")],

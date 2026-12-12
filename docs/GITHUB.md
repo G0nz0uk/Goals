@@ -258,6 +258,25 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.12 release
+
+1.2.11 was tagged and pushed, but its last step (`gh release create`) never ran, so there is no
+1.2.11 release page; 1.2.12 includes everything. Save the version change in a commit, send it,
+then name it and make the release, as before:
+
+```
+git status
+git add -A
+git commit -m "1.2.12: version, release notes, ZapSplat credit"
+git push
+git tag -a v1.2.12 -m "Goals! 1.2.12"
+git push origin v1.2.12
+gh release create v1.2.12 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.12" --notes-file docs/release-notes-v1.2.12.md --prerelease
+```
+
+To check a release page was made: `gh release list` shows the newest releases; if 1.2.12 isn't
+at the top, the last command failed (its message says why).
+
 ### Making the v1.2.11 release
 
 This time the work isn't committed yet, so first save it in one commit (`git add -A` takes
