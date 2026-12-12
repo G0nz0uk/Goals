@@ -91,6 +91,14 @@ var _fades := {}                          # stadium: AudioStreamPlayer -> its fa
 var _noise = null                         # stadium: crowd_noise.gd
 var _clap_after := -1                     # stadium: updates until the applause after an "oooh"
 var _clap_amount := 0.0
+## Stadium: real crowd recordings blended over the generator (recorded_crowd.gd; andre, 12 Dec),
+## when the build has them; null otherwise. With them the generator plays at REC_NOISE, and the
+## disks' sounds stay in the mix (andre: "keep the v1 ones blended in"): the songs alternate with
+## the recorded ones (REC_SONGS of them recorded), the disks' "oooh" (chant10) under the recorded
+## one, and a foul brings the original's whistles (effects 33 and 34) with any recorded booing.
+var _rec = null
+const REC_NOISE := 0.7
+const REC_SONGS := 0.5
 
 ## ---- The original's crowd (match/crowd_style "original") ----
 ## As each half begins ($13fcc, from the match loop $1054c: before the walk-out, and not again
@@ -147,6 +155,13 @@ func _ready() -> void:
 		_noise = preload("res://scripts/audio/crowd_noise.gd").new()
 		add_child(_noise)
 		_noise.pause(true)   # silent until the kick-off
+		var rec = preload("res://scripts/audio/recorded_crowd.gd").new()
+		if rec.load_clips():
+			_rec = rec
+			add_child(_rec)
+			_noise.volume = REC_NOISE
+		else:
+			rec.free()
 	for b in (STADIUM_BED if _style == "stadium" else BED):
 		var p := AudioStreamPlayer.new()
 		var s := _stream(b[0], b[1], true)
@@ -271,6 +286,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		_peak = maxf(_peak, _level)
 	if _noise:
 		_noise.level = _level
+	if _rec:
+		_rec.level = _level
 	for i in _bed.size():
 		var gain := (0.06 + 0.42 * _level) if stadium else (0.05 + 0.3 * _level)
 		if i == 1:
@@ -286,6 +303,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		if _noise:
 			_noise.cheer(1.0 if home_scored else 0.35, 5.0 if home_scored else 1.5, 6.0)
 			_noise.clap(0.8 if home_scored else 0.3, 4.0, 5.0)
+		if _rec and home_scored:
+			_rec.shot("goal", 1.0)
 		if home_scored:
 			_one_shot(_shout, "horn5", 11745.0, 0.6)
 			_after_goal = int(3.0 * TICKS)
@@ -302,6 +321,13 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				"near_miss":
 					_level = maxf(_level, 0.8)
 					_oooh(0.55)
+				"foul":
+					# The home crowd boos a foul on its side; the away fans' whistles are fainter.
+					var on_home := int(e[1]) != home_side
+					_level = maxf(_level, 0.75 if on_home else 0.5)   # a roar of anger under the boos
+					_react(33, 34) if on_home else _react(33, -1)
+					if _rec:
+						_rec.shot("boo", 0.8 if on_home else 0.3)
 		if _after_post > 0:
 			_after_post -= 1
 			if _after_post == 0:
@@ -310,7 +336,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		if _clap_after > 0:
 			_clap_after -= 1
 			if _clap_after == 0 and _noise:
-				_noise.clap(_clap_amount, 1.5, 3.5)
+				_applause(_clap_amount)
 	# A save: the cheering swells, with applause.
 	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
 		_last_saves = int(saves[0]) + int(saves[1])
@@ -325,7 +351,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		if _after_goal == 0:
 			_chant()
 	# Stadium: after a home goal the singing goes on (two more songs, one after another).
-	if stadium and _sing_more > 0 and _after_goal <= 0 and _shout and not _shout.playing:
+	if stadium and _sing_more > 0 and _after_goal <= 0 and _shout and not _shout.playing and _singing <= 0:
 		_sing_more -= 1
 		_chant()
 	# Changes of state: applause at kick-offs and the ends of the halves; a near miss (the ball
@@ -337,6 +363,8 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				if _noise:
 					_noise.pause(false)
 					_noise.cheer(0.4, 0.8, 2.5)
+				if _rec:
+					_rec.pause(false)
 				_applause(0.75 if not stadium else 0.5)
 				if not stadium:
 					_cheer(0.55)
@@ -370,7 +398,10 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 
 ## Applause: the stadium crowd's generator, else the sample once.
 func _applause(volume: float) -> void:
-	if _noise:
+	if _rec and _rec.has("applause"):
+		_rec.shot("applause", volume)
+		_noise.clap(volume * 0.5, 1.5, 3.5)
+	elif _noise:
 		_noise.clap(volume, 1.5, 3.5)
 	else:
 		_one_shot(_clap, "nearclap", RATE, volume)
@@ -379,7 +410,11 @@ func _applause(volume: float) -> void:
 ## Stadium: a save or a near miss: the crowd's "oooh" (chant10, the original's own), the cheering
 ## up with it, then applause as it dies away.
 func _oooh(volume: float) -> void:
-	_noise.shot("chant10", volume)
+	if _rec and _rec.has("oooh"):
+		_rec.shot("oooh", volume * 1.2)
+		_noise.shot("chant10", volume * 0.5)
+	else:
+		_noise.shot("chant10", volume)
 	_noise.cheer(0.35, 0.6, 2.0)
 	_clap_after = int(0.9 * TICKS)
 	_clap_amount = volume
@@ -387,6 +422,8 @@ func _oooh(volume: float) -> void:
 
 ## A cheer: the cheering sample once, on top of the bed (unless a chant or the horn is on).
 func _cheer(volume: float) -> void:
+	if _rec and _rec.has("cheer"):
+		_rec.shot("cheer", volume)
 	if _noise:
 		_noise.cheer(volume, 1.2, 3.0)
 		return
@@ -396,12 +433,20 @@ func _cheer(volume: float) -> void:
 
 func _chant() -> void:
 	_chant_in = _next_chant()
+	if _rec and _singing > 0:
+		return   # a song is still going
 	if _shout and _shout.playing:
 		return
 	_singing = int(5.0 * TICKS)
 	if _style == "stadium":
 		# Songs only (chant10 is the "oooh"), at the original's rate for them; louder with the swell.
 		_singing = int(8.0 * TICKS)
+		if _rec and _rec.has("chant") and _rng.randf() < REC_SONGS:
+			# The recorded songs instead of the disks' (one at a time; the drums stay off).
+			var length: float = _rec.shot("chant", 0.45 + 0.35 * _level)
+			if length > 0.0:
+				_singing = int(length * TICKS)
+				return
 		_one_shot(_shout, SINGS[_rng.randi() % SINGS.size()], RATE * _rng.randf_range(0.98, 1.02), 0.4 + 0.3 * _level)
 		if _rng.randf() < 0.4:
 			_beats = 24
@@ -500,6 +545,8 @@ func _react(a: int, b: int) -> void:
 	if bank == null:
 		return
 	for fx in [a, b]:
+		if fx < 0:
+			continue
 		var free = null
 		for p in _pool:
 			if not p.on:
@@ -520,6 +567,8 @@ func pause(on: bool) -> void:
 		p.stream_paused = on or not _started
 	if _noise:
 		_noise.pause(on or not _started)
+	if _rec:
+		_rec.pause(on or not _started)
 	for p in [_shout, _drum, _clap]:
 		if p:
 			(p as AudioStreamPlayer).stream_paused = on

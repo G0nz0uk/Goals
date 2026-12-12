@@ -33,3 +33,8 @@ game/data/football/
 
 # Claude Code worktrees (temporary working copies)
 .claude/worktrees/
+
+# Recorded crowd sounds (ZapSplat and others): bundled in the owner's builds only, never
+# committed (their licences don't allow sharing the raw files)
+crowd sounds/
+game/audio/crowd/

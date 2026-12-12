@@ -636,6 +636,7 @@ func _foul(model: GoalSimulation) -> void:
 	var fouler := int(f.get("fouler", 1))
 	var victim := int(f.get("victim", 1))
 	model.clear_ai_slides()
+	crowd_events.append(["foul", fouler_side])   # v2: the crowd boos and whistles (presentation only)
 	_init_discipline(model)
 	var d := discipline
 	var multipliers: Array = [int(referee[1]), int(referee[2]), int(referee[3])] if referee.size() == 4 else [0, 0, 0]

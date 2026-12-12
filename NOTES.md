@@ -3729,8 +3729,30 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   few standing ones (kit and shadow are one colour on the disk, so the split is a guess).
 - **Crowd size:** the default has been "Biggest" (1.4) since 1.2.10; a value chosen before in
   Options > Looks stays.
-- **Recorded crowd sound:** andre offered to find crowd recordings. Told: CC0 (or CC-BY with a
-  credit), files of v2's own in the repo with a list of sources and licences; waiting for them.
+- **Recorded crowd sound:** andre found four ZapSplat MP3s ("crowd sounds/", 48 kHz stereo,
+  54-105 s). Kept out of git (.gitignore: "crowd sounds/", game/audio/crowd/): bundled in his
+  builds only, like the 2026/27 pack. ZapSplat's Standard licence (8 May 2026, andre pasted it):
+  games allowed; free accounts must credit "ZapSplat" wherever reasonably possible (credits,
+  README, release notes); never share or redistribute the sounds themselves (so never in the
+  public repo; inside the built game is fine). The game must work without them (others building
+  from the repo won't have them): the generator stays as the fallback. ffmpeg installed (winget Gyan.FFmpeg). Loudness mapped; 16 candidate clips cut to
+  "crowd sounds/clips/" (list and times in CUTS.txt) for andre to listen to and pick.
+- **Recorded crowd in the Stadium crowd** (audio/recorded_crowd.gd, from crowd_atmosphere.gd):
+  clips in game/audio/crowd/ (never committed; in andre's builds; the exports' all_resources
+  takes them), loaded if there; without them the crowd is as before. The bed: Leipzig's first
+  20 s (andre: "good for the normal background ambience"), the only bed, on two players, each
+  part from a random place, crossed over 2.5 s at equal power; louder with the excitement, dips
+  under a goal, cheer or song. The build-up (Chelsea 46.5-59 s) fades in above level 0.45 (the
+  roar of an attack). One-shots fade in (0.15 s) and out (1 s); a second of the same kind fades
+  the first out. Home goal: goal_1 over the disks' roar and horn. Saves and near misses: a
+  recorded "oooh" with the disks' chant10 at half under it, then recorded applause with the
+  generator's. Songs: half recorded, half the disks'. A foul (new crowd event "foul" from
+  MatchFlow._foul): the original's whistles (33 and 34; one for a home foul), the roar up, and
+  boo_n.ogg if there is one (none yet: andre to find a booing recording). The generator stays
+  under at 0.7. A 2.5-minute recording: no clipping (peak -0.5 dB, the limiter), no sudden
+  drops; preview in "crowd sounds/preview_test_match.mp3".
+- andre said he removed some clips and renamed one, but "crowd sounds/clips/" was unchanged
+  when checked (12 Dec): to ask which.
 - Tests: 1020 checks pass (new: remembered line-ups); human passes probe; MENU FLOW 188; all
   others pass. run_tests.ps1 now fails if run_tests.gd doesn't load (a parse error used to
   print nothing and still pass).
