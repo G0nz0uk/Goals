@@ -1,0 +1,155 @@
+class_name C26Europe
+extends RefCounted
+## v2 (andre, 13 Dec: "add the Champions League and other European competitions to the career
+## mode. Top 4 teams for example in the league go into the Champions League the following
+## season; if you start a career this needs to all be pre-populated though, so pick the top
+## teams"). Three competitions each season, as cups of the season (C26Season.s.cups, so the
+## draws, two-legged ties, aggregate, extra time and penalties, results, scorers and the cup
+## screens are the cups' own):
+##  - CHAMPIONS LEAGUE (id "UCL"): the career's top division's first 4;
+##  - EUROPA LEAGUE ("UEL"): the next 2; CONFERENCE LEAGUE ("UECL"): the next 1 (more if the
+##    rules give more European places);
+## filled to 32 clubs each with the strongest first-division clubs of the other countries in
+## the OpenSWOS world file (C26World; at most PER_COUNTRY from one country in a competition).
+## The career's own places: by last season's table (C26Career.next_season's "european"); the
+## first season by squad strength (C26Career.start). Rounds: Round of 32, Round of 16,
+## quarter-finals and semi-finals over two legs (aggregate, then extra time and penalties in the
+## second leg; no away goals, as UEFA since 2021), the final one match at a neutral ground.
+## All assumed (v2's): the real competitions have a league phase of 36 clubs and qualifying
+## rounds; the days (CALENDAR) are spread over the league's 46 days; prize money PRIZES.
+## Foreign clubs' strengths are their squads' (C26Squads.strength) scaled as the English clubs'
+## are (the median of strength / squad figure over the career's clubs with squads).
+
+const COMPS := [["UCL", "CHAMPIONS LEAGUE", 4], ["UEL", "EUROPA LEAGUE", 2], ["UECL", "CONFERENCE LEAGUE", 1]]
+const SIZE := 32
+const PER_COUNTRY := 4
+const ROUNDS := ["Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Final"]
+const CALENDAR := {"UCL": [7, 17, 27, 36, 48], "UEL": [8, 18, 28, 37, 47], "UECL": [9, 19, 29, 38, 47]}
+## Winner, runner-up, each beaten semi-finalist (v2's figures, in the career's money).
+const PRIZES := {"UCL": [80000000, 40000000, 15000000], "UEL": [25000000, 12000000, 5000000], "UECL": [10000000, 5000000, 2000000]}
+
+static var _squads := {}      # foreign club id -> squad (C26Squads' shape), loaded once
+static var _names := {}       # foreign club id -> name
+static var _country := {}     # foreign club id -> country
+static var _loaded := false
+
+
+## Whether the world file is there to fill the competitions.
+static func available() -> bool:
+	return not C26World.countries().is_empty()
+
+
+static func is_foreign(id: String) -> bool:
+	_load()
+	return _squads.has(id)
+
+
+static func squad(id: String) -> Dictionary:
+	_load()
+	return _squads.get(id, {})
+
+
+## Every first-division club of every country in the world file (not the career's own country).
+static func _load() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	for c in C26World.countries():
+		var pack := C26World.pack_for(String(c.name))
+		if pack.is_empty() or pack.divisions.is_empty():
+			continue
+		var top_name: String = pack.divisions[0].name
+		var sq := C26World.squads(String(pack.id))
+		for t in pack.teams:
+			if String(t.division) == top_name and sq.has(t.id):
+				_squads[String(t.id)] = sq[t.id]
+				_names[String(t.id)] = String(t.name)
+				_country[String(t.id)] = String(c.name)
+
+
+## Adds the season's European competitions to the career's season (after C26Season.create).
+static func add(c: C26Career) -> void:
+	if not available() or c.season == null:
+		return
+	_load()
+	var s: Dictionary = c.season.s
+	var own: Array = s.get("european", [])
+	var own_country := ""
+	if c.pack_id.begins_with(C26World.PREFIX):
+		for id in _country:
+			if String(id).begins_with(c.pack_id + "_"):
+				own_country = String(_country[id])
+				break
+	var ratio := _ratio(c)
+	var pool := []
+	for id in _squads:
+		if _country[id] == own_country or s.divisions.any(func(d): return d.teams.has(id)):
+			continue
+		pool.append([id, C26Squads.strength(_squads[id]) * ratio])
+	pool.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
+	var taken := {}
+	var k := 0
+	for ci in COMPS.size():
+		var comp: Array = COMPS[ci]
+		var n_own: int = comp[2] if ci < COMPS.size() - 1 else maxi(own.size() - k, 0)
+		var mine: Array = own.slice(k, k + n_own)
+		k += n_own
+		var per := {}
+		var entrants: Array = mine.duplicate()
+		for p in pool:
+			if entrants.size() >= SIZE:
+				break
+			var id: String = p[0]
+			if taken.has(id) or int(per.get(_country[id], 0)) >= PER_COUNTRY:
+				continue
+			taken[id] = true
+			per[_country[id]] = int(per.get(_country[id], 0)) + 1
+			entrants.append(id)
+			c.clubs[id] = {"name": _names[id], "placeholder": false, "squad": true, "foreign": true, "country": _country[id]}
+			c.strength[id] = float(p[1])
+		if entrants.size() < SIZE:
+			continue   # not enough clubs in the world file
+		var days: Array = CALENDAR[comp[0]]
+		var rounds := []
+		for i in ROUNDS.size():
+			var final := i == ROUNDS.size() - 1
+			rounds.append({"name": ROUNDS[i], "day": int(days[i]), "legs": 1 if final else 2, "neutral": final,
+				"settle": "extra_time_penalties" if final else "aggregate_extra_time_penalties",
+				"entrants": entrants if i == 0 else [], "ties": [], "drawn": false, "size": SIZE >> i, "byes": []})
+		s.cups[comp[0]] = {"name": comp[1], "rounds": rounds, "winner": "", "europe": true}
+		for r in rounds:
+			s.last_day = maxi(int(s.last_day), int(r.day) + (3 if int(r.legs) == 2 else 0))
+
+
+## The career's strength per squad figure (median over its clubs with squads), 1 if none.
+static func _ratio(c: C26Career) -> float:
+	var rs := []
+	for id in c.strength_base:
+		var b: Array = c.strength_base[id]
+		if float(b[0]) > 0.0:
+			rs.append(float(b[1]) / float(b[0]))
+	if rs.is_empty():
+		return 1.0
+	rs.sort()
+	return float(rs[rs.size() / 2])
+
+
+## Prize money for the European competitions: {club id: money}.
+static func prizes(cups: Dictionary) -> Dictionary:
+	var out := {}
+	for id in PRIZES:
+		if not cups.has(id) or cups[id].rounds.size() < 2:
+			continue
+		var rounds: Array = cups[id].rounds
+		var final_tie: Dictionary = rounds[-1].ties[0] if not rounds[-1].ties.is_empty() else {}
+		var w := String(final_tie.get("winner", ""))
+		if w == "":
+			continue
+		out[w] = int(out.get(w, 0)) + int(PRIZES[id][0])
+		var loser := String(final_tie.b if w == final_tie.a else final_tie.a)
+		out[loser] = int(out.get(loser, 0)) + int(PRIZES[id][1])
+		for t in rounds[-2].ties:
+			var beaten := String(t.b if t.winner == t.a else t.a)
+			if String(t.winner) != "":
+				out[beaten] = int(out.get(beaten, 0)) + int(PRIZES[id][2])
+	return out

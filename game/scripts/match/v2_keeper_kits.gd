@@ -79,6 +79,7 @@ static func _clashes(c: Color, others: Array) -> bool:
 ## shadow bleed"): a pose 32 px wide (the dives) is one pose, not two 16 px cells (cells the
 ## keeper's body runs across are taken together), and the column rule stops at a gap, so shadow
 ## lying apart from the body isn't coloured because a hand or boot is lower down.
+## 13 Dec: the row rule stops at a gap too (_unbroken_to).
 
 static func recolour(img: Image, colour: Color) -> Image:
 	var out := img.duplicate()
@@ -123,8 +124,39 @@ static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, col
 				edge = maxi(edge, mini(int(lasts[i - k]), int(lasts[i + k])))
 		for x in range(x0, x0 + w):
 			var p: Color = src.get_pixel(x, y)
-			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and (x < edge or _detail_below(src, x, y, y0 + 24)):
+			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and ((x < edge and (_unbroken_to(src, x, y, edge) or _kit_above(src, out, x, y, x0, w, y0)))
+					or _detail_below(src, x, y, y0 + 24)):
 				out.set_pixel(x, y, Color(colour, p.a))
+
+
+## No gap (a clear pixel) on the row between x and the body's edge, or the body itself is met
+## first. 13 Dec (andre: the colour bleeds again on some dives): in a flat dive a boot or hand far
+## to the right put the edge past a strip of shadow lying apart from the body below the arm.
+static func _unbroken_to(src: Image, x: int, y: int, edge: int) -> bool:
+	for xx in range(x + 1, edge):
+		var p := src.get_pixel(xx, y)
+		if p.a == 0.0:
+			return false
+		if _detail(p):
+			return true
+	return true
+
+
+## Kit already coloured just above (x, y) (up or up-right; not up-left, whose shadow could fall
+## here: a sock beside the gap between the legs): a sleeve or shirt part cut
+## off from the body's edge by a gap on its row (a raised arm) is still kit. Shadow falls down
+## and to the right, so it lies under the body (black or skin), not under kit.
+static func _kit_above(src: Image, out: Image, x: int, y: int, x0: int, w: int, y0: int) -> bool:
+	if y <= y0:
+		return false
+	for dx in [0, 1]:
+		var xx: int = x + dx
+		if xx < x0 or xx >= x0 + w:
+			continue
+		var p := src.get_pixel(xx, y - 1)
+		if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and not out.get_pixel(xx, y - 1).is_equal_approx(p):
+			return true
+	return false
 
 
 ## Black or skin under (x, y) in its column, reached through kit-or-shadow green only (a gap

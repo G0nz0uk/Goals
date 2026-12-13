@@ -63,7 +63,8 @@ func _layout() -> void:
 	var bar_h := 64 * _u
 	var bottom := size.y - 40 * _u - bar_h - (24 * _u * footer.size() if not footer.is_empty() else 0.0)
 	_card = Rect2(x, top, w, bottom - top - 16 * _u)
-	_row_h = 34 * _u
+	# Result cards get taller rows and bigger text (andre, 13 Dec: World Cup scores "too small").
+	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 34) * _u
 	_faces = []
 	var all: Array = []
 	for b in top_buttons:
@@ -108,6 +109,8 @@ func _draw() -> void:
 		var hy := _card.position.y + 8 * _u
 		for c in COLS.size():
 			ModernStyle.text(self, Rect2(cols[c].x, hy, cols[c].y, _row_h), COLS[c], 15 * _u, ModernStyle.DIM, 0 if c == 1 else 1)
+		if _form_width() > 0:
+			ModernStyle.text(self, Rect2(cols[8].x + cols[8].y, hy, _form_width(), _row_h), "FORM", 15 * _u, ModernStyle.DIM, 1)
 	var n := visible_rows()
 	for i in mini(n, rows.size() - scroll):
 		var k := i + scroll
@@ -134,6 +137,8 @@ func _draw() -> void:
 					draw_rect(Rect2(r.position.x, r.position.y + 5 * _u, 4 * _u, r.size.y - 10 * _u), ModernStyle.ZONES[row.zone])
 				var bold := c == 8
 				ModernStyle.text(self, cell, _nice(str(row.cells[c]), false) if c == 1 else str(row.cells[c]), (19 if bold else 18) * _u, ModernStyle.TEXT if c == 1 or bold else ModernStyle.DIM if c == 0 else ModernStyle.TEXT, 0 if c == 1 else 1)
+			if row.has("form"):
+				_draw_form(row.form, Rect2(cols[8].x + cols[8].y, r.position.y, _form_width(), r.size.y))
 		elif row.has("rank"):  # a players' table: position, name, team, number
 			var rk: Array = row.rank
 			var inn := r.grow_individual(-12 * _u, 0, -12 * _u, 0)
@@ -190,23 +195,23 @@ func _draw_card_row(row: Dictionary, r: Rect2) -> void:
 	var d: Dictionary = m.details
 	match String(row.card):
 		"score":
-			var big := 20 * _u
+			var big := 25 * _u
 			ModernStyle.text(self, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 16 * _u, h), C26Teams.nice_name(String(m.home)), big, ModernStyle.TEXT, 2)
 			ModernStyle.text(self, Rect2(cx + mid, y, r.end.x - cx - mid - 16 * _u, h), C26Teams.nice_name(String(m.away)), big, ModernStyle.TEXT, 0)
 			if bool(m.played):
-				ModernStyle.text(self, Rect2(cx - mid + 8 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.hg), 28 * _u, ModernStyle.TEXT, 2)
+				ModernStyle.text(self, Rect2(cx - mid + 8 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.hg), 36 * _u, ModernStyle.TEXT, 2)
 				draw_rect(Rect2(cx - 1 * _u, y + 6 * _u, 2 * _u, h - 10 * _u), ModernStyle.DIM)
-				ModernStyle.text(self, Rect2(cx + 10 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.ag), 28 * _u, ModernStyle.TEXT, 0)
+				ModernStyle.text(self, Rect2(cx + 10 * _u, y - 2 * _u, mid - 18 * _u, h + 4 * _u), str(m.ag), 36 * _u, ModernStyle.TEXT, 0)
 			else:
 				ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), "v", 18 * _u, ModernStyle.DIM, 1)
 		"goals":
-			ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), String(m.note), 15 * _u, ModernStyle.ACCENT, 1)
-			ModernStyle.text(self, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 24 * _u, h), MatchDetails.side_goals(d, 0), 16 * _u, ModernStyle.TEXT, 2)
-			ModernStyle.text(self, Rect2(cx + mid + 8 * _u, y, r.end.x - cx - mid - 24 * _u, h), MatchDetails.side_goals(d, 1), 16 * _u, ModernStyle.TEXT, 0)
+			ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), String(m.note), 17 * _u, ModernStyle.ACCENT, 1)
+			ModernStyle.text(self, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 24 * _u, h), MatchDetails.side_goals(d, 0), 19 * _u, ModernStyle.TEXT, 2)
+			ModernStyle.text(self, Rect2(cx + mid + 8 * _u, y, r.end.x - cx - mid - 24 * _u, h), MatchDetails.side_goals(d, 1), 19 * _u, ModernStyle.TEXT, 0)
 		"cards":
 			var motm: Array = d.get("motm", [])
 			if not motm.is_empty():
-				ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), "MOTM " + C26View.scorer_name(String(motm[1])), 14 * _u, ModernStyle.DIM, 1)
+				ModernStyle.text(self, Rect2(cx - mid, y, mid * 2, h), "MOTM " + C26View.scorer_name(String(motm[1])), 16 * _u, ModernStyle.DIM, 1)
 			for side in 2:
 				var items := (d.get("cards", []) as Array).filter(func(c): return int(c[0]) == side)
 				_draw_bookings(items, side, Rect2(r.position.x + 16 * _u, y, cx - mid - r.position.x - 24 * _u, h) if side == 0
@@ -217,7 +222,7 @@ func _draw_card_row(row: Dictionary, r: Rect2) -> void:
 ## against the right edge of its half, the away side's from the left of its own.
 func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
 	var f := ModernStyle.font()
-	var px := int(15 * _u)
+	var px := int(17 * _u)
 	var pieces := []
 	var total := 0.0
 	for c in items:
@@ -232,7 +237,7 @@ func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
 			break   # no room for more
 		var card := Rect2(x, area.get_center().y - 7 * _u, 10 * _u, 14 * _u)
 		ModernStyle.box(self, card, Color8(0xe0, 0x3c, 0x3c) if pc[1] else Color8(0xf5, 0xd0, 0x2a), 2 * _u)
-		ModernStyle.text(self, Rect2(x + 16 * _u, area.position.y, float(pc[2]) - 16 * _u + 2 * _u, area.size.y), String(pc[0]), 15 * _u, ModernStyle.DIM, 0)
+		ModernStyle.text(self, Rect2(x + 16 * _u, area.position.y, float(pc[2]) - 16 * _u + 2 * _u, area.size.y), String(pc[0]), 17 * _u, ModernStyle.DIM, 0)
 		x += float(pc[2]) + 16 * _u
 
 
@@ -275,11 +280,30 @@ static func _nice(s: String, caps: bool) -> String:
 ## Column x and width for the table.
 func _columns(inner: Rect2) -> Array:
 	var narrow := 52 * _u
-	var team := inner.size.x - narrow * 8
+	var team := inner.size.x - narrow * 8 - _form_width()
 	var out := [Vector2(inner.position.x, narrow), Vector2(inner.position.x + narrow, team)]
 	for c in 7:
 		out.append(Vector2(inner.position.x + narrow + team + c * narrow, narrow))
 	return out
+
+
+## v2 (andre, 13 Dec, as the BBC's table): the last five results after the points, oldest first,
+## each a small box: W green, D grey, L red. Only for tables whose rows carry "form".
+const FORM_COLOURS := {"W": Color8(0x1e, 0x8c, 0x2a), "D": Color8(0x6a, 0x6a, 0x6a), "L": Color8(0xd8, 0x2a, 0x4a)}
+
+
+func _form_width() -> float:
+	return 170 * _u if table and rows.any(func(r): return r is Dictionary and r.has("form")) else 0.0
+
+
+func _draw_form(form: Array, area: Rect2) -> void:
+	var box := minf(24 * _u, area.size.y - 6 * _u)
+	var gap := 5 * _u
+	var x := area.position.x + (area.size.x - (box + gap) * C26Table.FORM + gap) / 2.0
+	for i in form.size():
+		var b := Rect2(x + i * (box + gap), area.get_center().y - box / 2.0, box, box)
+		ModernStyle.box(self, b, FORM_COLOURS.get(String(form[i]), ModernStyle.DIM), 3 * _u)
+		ModernStyle.text(self, b, String(form[i]), 14 * _u, Color.WHITE, 1)
 
 
 func scroll_by(d: int) -> void:

@@ -227,6 +227,7 @@ var score := [0, 0]
 var names := ["PLAYER 1", "COMPUTER"]
 var toss_winner := 0
 var message_timer := 0           # >0: message clears after this many ticks of play
+var _sticky_message := false     # the message names a substitution: restarts keep it
 ## The original's Replays option ("auto" default): the match view replays each goal when
 ## replay_due is set, from goal_frame - REPLAY_BEFORE to goal_frame + REPLAY_AFTER.
 var auto_replay := true
@@ -584,6 +585,17 @@ func _count_message() -> void:
 		message_timer -= 1
 		if message_timer == 0:
 			message = ""
+			_sticky_message = false
+
+
+## A restart clears the message, unless it says who came on (andre, 13 Dec: an injured computer
+## player went off and "came back on": the "X ON FOR Y" message was wiped at once by the free
+## kick, so the substitute looked like the same man). It then stays for its own message_timer.
+func _clear_message() -> void:
+	if _sticky_message and message_timer > 0 and message.begins_with("SUB: "):
+		return
+	_sticky_message = false
+	message = ""
 
 
 ## One update of the match clock; true when the period ended (half or full time begins).
@@ -743,8 +755,11 @@ func _foul_tick(model: GoalSimulation) -> void:
 				return
 			vm.speed_fixed = 0
 		var choice = pick_substitute(team, victim)
-		if choice != null:
-			substitute(model, team, victim, choice)
+		if choice != null and substitute(model, team, victim, choice) and injury_subs and vm != null and _foul_state.has("exit"):
+			# v2: the substitute comes on from the halfway line on that touchline, not where the
+			# injured player went off (that looked like him coming back).
+			var ex: Vector2i = _foul_state.exit
+			_place(vm, Vector2i(ex.x, 696), 2 if ex.x < 456 else 6)
 		ev._finish_restart()
 	if ev.mode == "restart":
 		_finish_foul(model)
@@ -985,8 +1000,9 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 		discipline.resilience[side][slot] = int(incoming.skills[2]) >> 1
 		discipline.pressure[side][slot] = 0
 		discipline.points[side][slot] = 0
-	message = "%s ON FOR %s" % [player_names[side][slot], String(off.name).to_upper() if off else "?"]
+	message = "SUB: %s ON FOR %s" % [player_names[side][slot], String(off.name).to_upper() if off else "?"]
 	message_timer = 150
+	_sticky_message = true
 	return true
 
 
@@ -1998,7 +2014,7 @@ func _clear_boundary(model: GoalSimulation) -> void:
 ## computer kicks at once with its plan. v2 keeps its own kick bookkeeping (_corner_kick).
 func _start_corner(model: GoalSimulation) -> void:
 	state = State.CORNER
-	message = ""
+	_clear_message()
 	var team: int = int(_restart.team)
 	var left: bool = _restart.spot.x < 456
 	var top: bool = _restart.spot.y < 696
@@ -2208,7 +2224,7 @@ func _end_set_piece(model: GoalSimulation, team: int) -> void:
 ## 25 updates of aftertouch. The other players are placed on their cells, not walked.
 func _start_goal_kick(model: GoalSimulation) -> void:
 	state = State.GOAL_KICK
-	message = ""
+	_clear_message()
 	var team := int(_restart.team)
 	var exit: Vector2i = _restart.get("exit", Vector2i(_restart.spot))
 	var exit_x := -1 if exit.x < 456 else 913
@@ -2266,7 +2282,7 @@ func _goal_kick_tick(model: GoalSimulation) -> void:
 ## support test uses the player's own x distance where the original reuses the scheduler's.
 func _start_throw_in(model: GoalSimulation) -> void:
 	state = State.THROW_IN
-	message = ""
+	_clear_message()
 	var team := int(_restart.team)
 	var left: bool = _restart.spot.x < 456
 	var exit_y := clampi(int(_restart.get("exit", Vector2i(_restart.spot)).y), 0, 1391)
@@ -2459,7 +2475,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		_do_restart(model)
 		return
 	state = State.FREE_KICK
-	message = ""
+	_clear_message()
 	_dead_ball(model, Vector2(foul))
 	if not direct and human:
 		# free_kick_distance: the taker waits at the ball, the other side 10 yards back.
@@ -2913,7 +2929,7 @@ func _do_restart(model: GoalSimulation) -> void:
 	model.ball_motion.wind_fixed = wind  # $9e3c after the set piece
 	model.v2_slide.referee_busy = 0
 	state = State.PLAY
-	message = ""
+	_clear_message()
 	message_timer = 0
 	var spot: Vector2 = _restart.spot
 	var inward := (Vector2(456, 696) - spot).normalized()

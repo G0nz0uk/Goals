@@ -40,6 +40,9 @@ var rng := RandomNumberGenerator.new()
 var budget := 0
 var squads := {}
 var transfers: Array = []
+var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
+var records: Dictionary = {}          # v2 (13 Dec): the career's records (C26Stats)
+var talks: Dictionary = {}     # v2 (13 Dec): turned-down bids this window, "season|window|club|player" -> count
 ## v2 (owner, 5 Dec): every other club's budget (C26Market.budget_of), and injured players:
 ## club id -> {player name -> matches still to miss} (see _on_result).
 var budgets := {}
@@ -128,6 +131,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng)
 	c.season.on_result = c._on_result
 	c._pack = pack
+	C26Europe.add(c)   # v2 (13 Dec): the Champions League, Europa League and Conference League
 	if club_id != "":
 		c.budget = C26Market.starting_budget(c)
 	return c
@@ -336,6 +340,7 @@ func next_season() -> Dictionary:
 		var top := top_scorers(comp, 1)
 		if not top.is_empty():
 			entry.scorers[comp] = top[0]
+	C26Stats.season_end(self, entry)   # v2: awards, players' seasons, records (13 Dec)
 	history.append(entry)
 	injuries = {}   # the summer heals everyone
 	# Moves between neighbouring divisions; the bottom division's relegated join the feeder
@@ -366,6 +371,7 @@ func next_season() -> Dictionary:
 	year += 1
 	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
 	season.on_result = _on_result
+	C26Europe.add(self)   # this season's European places from last season's table
 	return entry
 
 
@@ -457,6 +463,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	if motm.is_empty():
 		motm = pick_motm(elevens, events, hg, ag, r)
 	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
+	C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec)
 	return {"goals": events, "motm": motm, "cards": cards}
 
 
@@ -726,7 +733,7 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "squads": squads, "transfers": transfers,
+		"budget": budget, "squads": squads, "transfers": transfers, "talks": talks, "player_history": player_history, "records": records,
 		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "market_done": market_done,
 		"offers": offers, "refused": refused}
 
@@ -753,6 +760,9 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c._pack = d.get("pack", {})
 	c.squads = d.get("squads", {})
 	c.transfers = d.get("transfers", [])
+	c.talks = d.get("talks", {})
+	c.player_history = d.get("player_history", {})
+	c.records = d.get("records", {})
 	c.strength_base = d.get("strength_base", {})
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.

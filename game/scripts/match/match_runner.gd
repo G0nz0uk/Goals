@@ -13,7 +13,10 @@ const LIMIT := 400000   # updates: a stuck match gives up (finished false)
 
 
 ## player2 (v2, tests): called with the update number, gives the away side's {dir, fire} (GoalSimulation.player2).
-static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable()) -> Dictionary:
+## levels: [home, away] computer levels 0-2 (novice, average, ace; tests: ace v novice), else the
+## Options level for both; watch: called after every update with (model, flow) (tests);
+## like_match: the Options' skill effects, team levels and keeper tips too, as MatchView sets them.
+static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable(), levels := [], watch := Callable(), like_match := false) -> Dictionary:
 	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	m.v2_seed = seed
 	m.v2_goal_frame = true
@@ -23,6 +26,11 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	m.v2_close_down = bool(Settings.get_value("match", "close_down"))
 	m.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
+	if like_match:
+		m.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
+		m.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
+		m.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))
+		OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
 	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)
 	f.scripted = true
 	f.extra = extra
@@ -38,6 +46,9 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 		f.on_pitch[side] = t.lineup().duplicate() if t else []
 	f.start(m, seed & 1)
 	m.set_home_computer(true)
+	if levels.size() == 2:
+		m.home_cpu.difficulty = clampi(int(levels[0]), 0, 2) * 25
+		m.opponents.difficulty = clampi(int(levels[1]), 0, 2) * 25
 	var out := {"possession": [0, 0], "touches": [0, 0], "kicks": [0, 0], "home_up": 0}
 	var n := 0
 	while f.state != MatchFlow.State.FULL_TIME and n < LIMIT:
@@ -59,6 +70,8 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 				out.possession[1] += 1
 		else:
 			f.after_tick(m)
+		if watch.is_valid():
+			watch.call(m, f)
 		n += 1
 	out.score = f.score.duplicate()
 	out.finished = f.state == MatchFlow.State.FULL_TIME

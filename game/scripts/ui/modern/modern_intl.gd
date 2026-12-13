@@ -521,7 +521,7 @@ func _draw_hub() -> void:
 		ModernStyle.box(self, r, ModernStyle.ACCENT if on else (ModernStyle.BUTTON_HOVER if _lit("view:" + v) else ModernStyle.BUTTON), r.size.y / 2.0,
 			Color(1, 1, 1, 0.5) if _lit("view:" + v) and not on else Color(0, 0, 0, 0), 1.5 * _u)
 		ModernStyle.text(self, r, v.to_upper(), 16 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
-	var banner := Rect2(m, 108 * _u, size.x - 2 * m, 112 * _u)
+	var banner := Rect2(m, 108 * _u, size.x - 2 * m, 132 * _u)
 	_banner(banner)
 	var area := Rect2(m, banner.end.y + 14 * _u, size.x - 2 * m, size.y - 96 * _u - banner.end.y - 20 * _u)
 	if hub_view == "groups":
@@ -535,8 +535,10 @@ func _draw_hub() -> void:
 		var mine_next := t.human_in(next)
 		_button("play", Rect2(size.x - m - 240 * _u, y, 240 * _u, 48 * _u), "PLAY" if mine_next else "PLAY (QUICK)", true)
 		_button("skip", Rect2(size.x - m - 496 * _u, y, 240 * _u, 48 * _u), "SKIP TO MY MATCH" if mine >= 0 else "SKIP")
-	var info := note if note != "" else (("Last: " + t.last_result) if t.last_result != "" else "")
-	if note == "" and not t.last_details.is_empty():
+	# The small "Last:" line only for a save from before the banner showed it (no last_index).
+	var old_line := t.last_index < 0 and t.last_result != ""
+	var info := note if note != "" else (("Last: " + t.last_result) if old_line else "")
+	if note == "" and old_line and not t.last_details.is_empty():
 		var scorers := MatchDetails.line({"goals": t.last_details.get("goals", [])})
 		if scorers != "":
 			info += "  ·  " + scorers
@@ -570,21 +572,72 @@ func _banner(r: Rect2) -> void:
 		return
 	if next < 0:
 		return
+	# v2 (andre, 13 Dec: "you can't see the match scores ... show the scorers"): the match just
+	# played on the left, large, with both sides' scorers; the next match on the right.
+	var last := t.last_index
+	if last >= 0 and last < t.fixtures.size() and bool(t.fixtures[last].played):
+		var half := r.size.x / 2.0
+		_last_match(Rect2(r.position.x, r.position.y, half, r.size.y), last)
+		draw_rect(Rect2(r.position.x + half - 1 * _u, r.position.y + 14 * _u, 2 * _u, r.size.y - 28 * _u), Color(1, 1, 1, 0.25))
+		_next_match(Rect2(r.position.x + half, r.position.y, half, r.size.y), next, true)
+	else:
+		_next_match(r, next, false)
+
+
+## The next match: flags and names either side of "v" (compact: in half the banner).
+func _next_match(r: Rect2, next: int, compact: bool) -> void:
+	var t := tournament
+	var mid := r.get_center()
 	var f: Dictionary = t.fixtures[next]
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 8 * _u, r.size.x, 22 * _u),
 		("YOUR NEXT MATCH" if t.human_in(next) else "NEXT MATCH") + "  ·  " + _stage_text(t, next).to_upper(), 14 * _u, Color(1, 1, 1, 0.75), 1)
-	var fw := 96 * _u
-	var fh := 64 * _u
+	var fw := (72 if compact else 96) * _u
+	var fh := (48 if compact else 64) * _u
+	var gap := (40 if compact else 70) * _u
+	var name_w := minf(400 * _u, r.size.x / 2.0 - gap - fw - 30 * _u)
 	var fy := mid.y - fh / 2 + 10 * _u
 	for side in 2:
 		var ti: int = f.home if side == 0 else f.away
 		var human := bool(t.teams[ti].human)
-		var fr := Rect2(mid.x - 70 * _u - fw, fy, fw, fh) if side == 0 else Rect2(mid.x + 70 * _u, fy, fw, fh)
+		var fr := Rect2(mid.x - gap - fw, fy, fw, fh) if side == 0 else Rect2(mid.x + gap, fy, fw, fh)
 		_flag(flag(t.team_name(ti), String(t.teams[ti].spec)), fr)
-		var nr := Rect2(fr.position.x - 420 * _u, fy - 4 * _u, 400 * _u, 42 * _u) if side == 0 else Rect2(fr.end.x + 20 * _u, fy - 4 * _u, 400 * _u, 42 * _u)
-		ModernStyle.text(self, nr, t.team_name(ti), 30 * _u, ModernStyle.ACCENT if human else Color.WHITE, 2 if side == 0 else 0)
-		_rating_tag(Rect2(nr.end.x - 48 * _u if side == 0 else nr.position.x, fy + 40 * _u, 48 * _u, 22 * _u), rating(String(t.teams[ti].spec)))
-	ModernStyle.text(self, Rect2(mid.x - 50 * _u, fy, 100 * _u, fh), "v", 30 * _u, Color(1, 1, 1, 0.85), 1)
+		var nr := Rect2(fr.position.x - 14 * _u - name_w, fy - 4 * _u, name_w, fh * 0.65) if side == 0 else Rect2(fr.end.x + 14 * _u, fy - 4 * _u, name_w, fh * 0.65)
+		ModernStyle.text(self, nr, t.team_name(ti), (24 if compact else 30) * _u, ModernStyle.ACCENT if human else Color.WHITE, 2 if side == 0 else 0)
+		_rating_tag(Rect2(nr.end.x - 48 * _u if side == 0 else nr.position.x, fy + fh * 0.62, 48 * _u, 22 * _u), rating(String(t.teams[ti].spec)))
+	ModernStyle.text(self, Rect2(mid.x - gap, fy, gap * 2, fh), "v", (24 if compact else 30) * _u, Color(1, 1, 1, 0.85), 1)
+
+
+## The match just played: flags, names and a large score, the time note (AET, penalties)
+## under the score and each side's scorers and minutes under its name.
+func _last_match(r: Rect2, i: int) -> void:
+	var t := tournament
+	var mid := r.get_center()
+	var f: Dictionary = t.fixtures[i]
+	var d: Dictionary = f.get("details", {})
+	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 8 * _u, r.size.x, 22 * _u),
+		("YOUR LAST MATCH" if t.human_in(i) else "LAST RESULT") + "  ·  " + _stage_text(t, i).to_upper(), 14 * _u, TROPHY_GOLD, 1)
+	var fw := 60 * _u
+	var fh := 40 * _u
+	var gap := 58 * _u
+	var fy := r.position.y + 36 * _u
+	var name_w := r.size.x / 2.0 - gap - fw - 30 * _u
+	for side in 2:
+		var ti: int = f.home if side == 0 else f.away
+		var human := bool(t.teams[ti].human)
+		var fr := Rect2(mid.x - gap - fw, fy, fw, fh) if side == 0 else Rect2(mid.x + gap, fy, fw, fh)
+		_flag(flag(t.team_name(ti), String(t.teams[ti].spec)), fr)
+		var nr := Rect2(fr.position.x - 12 * _u - name_w, fy, name_w, fh) if side == 0 else Rect2(fr.end.x + 12 * _u, fy, name_w, fh)
+		ModernStyle.text(self, nr, t.team_name(ti), 22 * _u, ModernStyle.ACCENT if human else Color.WHITE, 2 if side == 0 else 0)
+		var goals := MatchDetails.side_goals(d, side)
+		var gr := Rect2(r.position.x + 14 * _u, fy + fh + 6 * _u, mid.x - gap - r.position.x - 22 * _u, 24 * _u) if side == 0 \
+			else Rect2(mid.x + gap + 8 * _u, fy + fh + 6 * _u, r.end.x - mid.x - gap - 22 * _u, 24 * _u)
+		ModernStyle.text(self, gr, goals, 16 * _u, Color(1, 1, 1, 0.9), 2 if side == 0 else 0)
+	ModernStyle.text(self, Rect2(mid.x - gap, fy - 6 * _u, gap * 2, fh + 12 * _u), "%d - %d" % [int(f.hg), int(f.ag)], 36 * _u, Color.WHITE, 1)
+	var note := "AET" if bool(f.et) else ""
+	if (f.pens as Array).size() == 2:
+		note = "%d-%d PENS" % [int(f.pens[0]), int(f.pens[1])]
+	if note != "":
+		ModernStyle.text(self, Rect2(mid.x - gap, fy + fh + 6 * _u, gap * 2, 24 * _u), note, 14 * _u, TROPHY_GOLD, 1)
 
 
 func _groups(area: Rect2) -> void:

@@ -268,7 +268,10 @@ static func window_text(day: int) -> String:
 static func squad(c: C26Career, id: String) -> Dictionary:
 	if c.squads.has(id):
 		return c.squads[id]
-	return _pack_squads(c).get(id, {})
+	var sq: Dictionary = _pack_squads(c).get(id, {})
+	if sq.is_empty() and bool(c.clubs.get(id, {}).get("foreign", false)):
+		return C26Europe.squad(id)   # a club from abroad in a European competition
+	return sq
 
 
 static var _pack_cache := {}
@@ -286,8 +289,11 @@ static func all_squads(c: C26Career) -> Dictionary:
 	var out := _pack_squads(c).duplicate()
 	for id in c.squads:
 		out[id] = c.squads[id]
-	for id in c.injuries.keys() + c.suspensions.keys():
-		if out.has(id):
+	for id in c.clubs:   # clubs from abroad in this season's European competitions
+		if bool(c.clubs[id].get("foreign", false)) and not out.has(id):
+			out[id] = squad(c, id)
+	for id in out.keys():
+		if id != c.club or c.injuries.has(id) or c.suspensions.has(id):
 			out[id] = match_squad(c, id)
 	return out
 
@@ -297,6 +303,8 @@ static func all_squads(c: C26Career) -> Dictionary:
 static func match_squad(c: C26Career, id: String) -> Dictionary:
 	var sq := squad(c, id)
 	var out: Dictionary = c.unavailable(id)   # injured and suspended (7 Dec)
+	if id != c.club and not sq.is_empty():
+		return best_eleven(sq, out)   # computer clubs pick their best (13 Dec)
 	if out.is_empty() or sq.is_empty():
 		return sq
 	sq = sq.duplicate(true)
@@ -323,6 +331,86 @@ static func match_squad(c: C26Career, id: String) -> Dictionary:
 			p.role = int(q.role)
 			q.shirt = shirt
 			q.role = role
+	return sq
+
+
+## A computer club's team for a match (andre, 13 Dec: "the higher rated players play the matches
+## unless injured and need to play in their correct position"): each starting slot keeps its
+## position (keeper, defender, midfielder, forward: the slot's player in the squad as given), and
+## each position's slots go to the best available players of that position by PlayerRating
+## (out: injured and suspended). A starter still among the best keeps his own slot; the others
+## swap shirt and role with the players coming in. A position short of players takes the best
+## of the rest. A copy: the club's squad isn't changed. v2's rule.
+static func best_eleven(sq: Dictionary, out: Dictionary) -> Dictionary:
+	sq = sq.duplicate(true)
+	var players: Array = sq.players
+	var slots := []          # indices of the starters, by shirt 1-11
+	for i in players.size():
+		if int(players[i].shirt) >= 1 and int(players[i].shirt) <= 11:
+			slots.append(i)
+	if slots.size() != 11:
+		return sq
+	var rating := {}
+	for i in players.size():
+		rating[i] = PlayerRating.of_dict(players[i]) if not out.has(String(players[i].name)) else -1
+	var chosen := {}         # slot index (into slots) -> player index
+	var used := {}
+	for pos in [0, 1, 2, 3]:
+		var want := []       # slots of this position
+		for k in slots.size():
+			if int(players[slots[k]].position) == pos:
+				want.append(k)
+		var pool := []
+		for i in players.size():
+			if int(players[i].position) == pos and int(rating[i]) >= 0:
+				pool.append(i)
+		pool.sort_custom(func(a, b): return int(rating[a]) > int(rating[b]) or (int(rating[a]) == int(rating[b]) and a < b))
+		var best: Array = pool.slice(0, want.size())
+		var free := []
+		for k in want:   # starters among the best keep their slots
+			if best.has(slots[k]):
+				chosen[k] = slots[k]
+				used[slots[k]] = true
+			else:
+				free.append(k)
+		for i in best:
+			if not used.has(i) and not free.is_empty():
+				chosen[free.pop_front()] = i
+				used[i] = true
+	# Slots still empty (a position short of fit players): the best of the rest.
+	for k in slots.size():
+		if chosen.has(k):
+			continue
+		var pick := -1
+		for i in players.size():
+			if not used.has(i) and int(rating[i]) >= 0 and (pick < 0 or int(rating[i]) > int(rating[pick])) and (int(players[i].position) == 0) == (int(players[slots[k]].position) == 0):
+				pick = i
+		if pick < 0:
+			pick = slots[k]  # nobody fit: he plays
+		chosen[k] = pick
+		used[pick] = true
+	# Swap shirts and roles: each slot's new player takes it; a starter left out takes the
+	# shirt of one of the players who came in.
+	var freed := []   # [shirt, role] of the incoming players' old places
+	for k in slots.size():
+		var i: int = chosen[k]
+		if int(players[i].shirt) > 11:   # came in from the bench
+			freed.append([int(players[i].shirt), int(players[i].role)])
+	var shirts := []
+	for k in slots.size():
+		shirts.append([int(players[slots[k]].shirt), int(players[slots[k]].role)])
+	var left_out := []
+	for k in slots.size():
+		if not used.has(slots[k]):
+			left_out.append(slots[k])
+	for k in slots.size():
+		var i: int = chosen[k]
+		players[i].shirt = shirts[k][0]
+		players[i].role = shirts[k][1]
+	for n in left_out.size():
+		var i: int = left_out[n]
+		players[i].shirt = int(freed[n][0]) if n < freed.size() else 40 + n
+		players[i].role = int(freed[n][1]) if n < freed.size() else 0
 	return sq
 
 
@@ -407,14 +495,62 @@ static func minimum(c: C26Career, club: String, index: int, ask: int) -> int:
 
 ## A bid for a player. {ok, error, fee, name, wanted}: ok when the club took it (the player is
 ## bought), else error says why and wanted is the price they'd take (0: not for sale).
+## v2 (andre, 13 Dec): "you can't keep bidding, as the team, agent or player will get annoyed":
+## after PATIENCE turned-down bids for a player in a window the club won't talk about him again
+## until the next window; and "the 2 clubs might agree on the sale, but the player might not agree
+## on wages or something else": once the fee is agreed the player decides (player_says).
 static func bid(c: C26Career, club: String, index: int, fee: int) -> Dictionary:
 	var st := stance(c, club, index)
 	if not st.for_sale:
 		return {"ok": false, "error": st.reason, "wanted": 0}
+	var p: Dictionary = squad(c, club).players[index]
+	var key := _talk_key(c, club, String(p.name))
+	if int(c.talks.get(key, 0)) >= PATIENCE:
+		return {"ok": false, "error": "%s HAVE BROKEN OFF TALKS ABOUT %s UNTIL THE NEXT WINDOW" % [c.name_of(club), String(p.name).to_upper()], "wanted": 0}
 	var least := minimum(c, club, index, int(st.asking))
 	if fee < least:
-		return {"ok": false, "error": "BID OF %s TURNED DOWN: THEY WANT %s" % [money(fee), money(int(st.asking))], "wanted": int(st.asking)}
+		c.talks[key] = int(c.talks.get(key, 0)) + 1
+		var left := PATIENCE - int(c.talks[key])
+		var warn := "" if left > 1 else ("  (THEIR PATIENCE IS RUNNING OUT)" if left == 1 else "  (TALKS BROKEN OFF)")
+		return {"ok": false, "error": "BID OF %s TURNED DOWN: THEY WANT %s%s" % [money(fee), money(int(st.asking)), warn], "wanted": int(st.asking)}
+	var no := player_says(c, club, p)
+	if no != "":
+		return {"ok": false, "error": "FEE AGREED, BUT " + no, "wanted": 0}
 	return buy(c, club, index, fee)
+
+
+const PATIENCE := 3
+
+
+static func _talk_key(c: C26Career, club: String, player: String) -> String:
+	var day := int(c.season.s.day)
+	return "%s|%d|%s|%s" % [c.season.s.label, 0 if day < int(WINDOWS[1][0]) else 1, club, player]
+
+
+static func _tier_of(c: C26Career, id: String) -> int:
+	for d in c.season.s.divisions:
+		if d.teams.has(id):
+			return int(d.tier) if int(d.tier) > 0 else 1 + c.season.s.divisions.find(d)
+	return 9
+
+
+## Whether the player agrees to join the player's club once the fee is agreed: "" yes, else why
+## not. A good player (rated 80+) won't drop down a division, nor go to a club much weaker
+## than his own (strength under 85% of it), a star (85+) not under 95%; otherwise one in eight
+## can't agree personal terms. Fixed for the player, the club he'd join and the season (asking
+## again doesn't change his mind). v2's rule and figures.
+static func player_says(c: C26Career, club: String, p: Dictionary) -> String:
+	var rating := PlayerRating.of_dict(p)
+	var name := String(p.name).to_upper()
+	var mine := float(c.strength.get(c.club, 0.0))
+	var theirs := float(c.strength.get(club, 0.0))
+	if rating >= 80 and _tier_of(c, c.club) > _tier_of(c, club):
+		return "%s WON'T DROP DOWN A DIVISION" % name
+	if theirs > 0.0 and mine < theirs * (0.95 if rating >= 85 else 0.85) and rating >= 75:
+		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
+	if (hash("terms:%s:%s:%s" % [c.club, String(p.name), c.season.s.label]) & 0x7fffffff) % 8 == 0:
+		return "%s COULDN'T AGREE PERSONAL TERMS (WAGES)" % name
+	return ""
 
 
 ## Computer clubs trading among themselves (v2; owner's list, 5 Dec: "computer clubs buying and
@@ -680,7 +816,7 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 ## Cup prize money (v2 figures, millions): FA Cup winner 5, runner-up 2.5, losing semi-finalists
 ## 1; EFL Cup 2, 1, 0.5. {club id -> amount}.
 static func cup_prize(cups: Dictionary) -> Dictionary:
-	var out := {}
+	var out := C26Europe.prizes(cups)   # v2: the European competitions (13 Dec)
 	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000], "CUP": [5000000, 2500000, 1000000]}   # CUP: another country's (C26World)
 	for id in prizes:
 		if not cups.has(id) or cups[id].rounds.is_empty():

@@ -134,7 +134,44 @@ var _half_on := false                     # the murmurs are going (this half)
 var _orig_state := -1                     # the state the original's crowd last saw
 
 
+## v2 (andre, 13 Dec: "small stadiums and teams ... the crowd sounds smaller and not as noisy as
+## there are less people in the crowd. Currently a World Cup final is as loud and noisy as a
+## League 2 game"): the crowd's size, 1 a full big ground (the ground picture's attendance: big
+## clubs 1, middle 0.7, small 0.5; internationals CROWD_INTERNATIONAL), set by MatchView. Every
+## player of the stadium crowd (the recordings, the generator, the bed and one-shots) goes
+## through the "Crowd" bus at size_db(crowd_size), and songs come less often in a small crowd.
+## The disks' own effects (SoundBank voices: the roar and horn at a goal) are left as they are.
+## v2's figures, by ear.
+var crowd_size := 1.0
+const CROWD_BUS := "Crowd"
+const CROWD_INTERNATIONAL := 1.2
+
+
+## Decibels for a crowd size: 0 for a full big ground, about -4 for a middle one, -8 for a small
+## one, up to +2 for a big international.
+static func size_db(size: float) -> float:
+	return clampf(26.0 * log(maxf(size, 0.05)) / log(10.0), -14.0, 2.0)
+
+
+func _crowd_bus() -> void:
+	var i := AudioServer.get_bus_index(CROWD_BUS)
+	if i < 0:
+		AudioServer.add_bus()
+		i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, CROWD_BUS)
+		AudioServer.set_bus_send(i, "Master")
+	AudioServer.set_bus_volume_db(i, size_db(crowd_size))
+
+
+func _route(n: Node) -> void:
+	for c in n.get_children():
+		if c is AudioStreamPlayer and (c as AudioStreamPlayer).bus != CROWD_BUS:
+			(c as AudioStreamPlayer).bus = CROWD_BUS
+		_route(c)
+
+
 func _ready() -> void:
+	_crowd_bus()
 	_on = bool(Settings.get_value("match", "crowd"))
 	_style = str(Settings.get_value("match", "crowd_style"))
 	_rng.randomize()
@@ -205,7 +242,7 @@ func _stream(sample: String, rate: float, loop := false) -> AudioStreamWAV:
 
 func _next_chant() -> int:
 	if _style == "stadium":
-		return int(_rng.randf_range(25.0, 50.0) * TICKS)
+		return int(_rng.randf_range(25.0, 50.0) * TICKS / clampf(crowd_size, 0.4, 1.2))
 	return int(_rng.randf_range(35.0, 70.0) * TICKS)
 
 
@@ -251,6 +288,8 @@ func _fade_tick() -> void:
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
+	if Engine.get_physics_frames() % 25 == 0:
+		_route(self)   # players made since (one-shots, recordings) go through the crowd bus
 	if _style == "original":
 		_tick_original(ball, state, score, events, kicker_side)
 		return
@@ -332,11 +371,11 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 			_after_post -= 1
 			if _after_post == 0:
 				_cheer(0.55)
-				_applause(0.55)
+				_applause(0.55, SHOT_APPLAUSE)
 		if _clap_after > 0:
 			_clap_after -= 1
 			if _clap_after == 0 and _noise:
-				_applause(_clap_amount)
+				_applause(_clap_amount, SHOT_APPLAUSE)
 	# A save: the cheering swells, with applause.
 	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
 		_last_saves = int(saves[0]) + int(saves[1])
@@ -396,10 +435,16 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	chant = move_toward(chant, 1.0 if _singing > 0 else 0.0, 0.05)
 
 
-## Applause: the stadium crowd's generator, else the sample once.
-func _applause(volume: float) -> void:
+## Applause: the stadium crowd's generator, else the sample once. number: which recorded clip
+## (applause_1 after a save, a near miss or the post: andre, 12 Dec, "great for shots on target or
+## close shots or keeper saves"). The rest: any applause clip (applause_2 was "more of a booing",
+## andre: now boo_1, the fouls').
+const SHOT_APPLAUSE := 1
+const OTHER_APPLAUSE := 0
+
+func _applause(volume: float, number := OTHER_APPLAUSE) -> void:
 	if _rec and _rec.has("applause"):
-		_rec.shot("applause", volume)
+		_rec.shot("applause", volume, number)
 		_noise.clap(volume * 0.5, 1.5, 3.5)
 	elif _noise:
 		_noise.clap(volume, 1.5, 3.5)

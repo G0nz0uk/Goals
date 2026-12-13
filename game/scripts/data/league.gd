@@ -193,11 +193,11 @@ static func _goals(mean: float, rng: RandomNumberGenerator) -> int:
 	return k
 
 
-## Table rows: {team, name, p, w, d, l, gf, ga, pts}, best first.
+## Table rows: {team, name, p, w, d, l, gf, ga, pts, form}, best first (form: C26Table.rows).
 func table() -> Array:
 	var rows := []
 	for i in teams.size():
-		rows.append({"team": i, "name": team_name(i), "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0})
+		rows.append({"team": i, "name": team_name(i), "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0, "form": []})
 	for f in fixtures:
 		if not f.played:
 			continue
@@ -209,6 +209,8 @@ func table() -> Array:
 		h.ga += f.away_goals
 		a.gf += f.away_goals
 		a.ga += f.home_goals
+		h.form.append("W" if f.home_goals > f.away_goals else ("D" if f.home_goals == f.away_goals else "L"))
+		a.form.append("W" if f.away_goals > f.home_goals else ("D" if f.home_goals == f.away_goals else "L"))
 		if f.home_goals > f.away_goals:
 			h.w += 1
 			a.l += 1
@@ -222,6 +224,8 @@ func table() -> Array:
 			a.d += 1
 			h.pts += 1
 			a.pts += 1
+	for r in rows:
+		r.form = r.form.slice(-C26Table.FORM)
 	rows.sort_custom(func(x, y):
 		if x.pts != y.pts: return x.pts > y.pts
 		if x.gf - x.ga != y.gf - y.ga: return x.gf - x.ga > y.gf - y.ga

@@ -8,17 +8,23 @@ extends RefCounted
 ## the order the teams were given in, so the table is always the same for the same results.
 
 
-## Rows best first: {team, p, w, d, l, gf, ga, gd, pts}. teams: ids in their fallback order;
+## Rows best first: {team, p, w, d, l, gf, ga, gd, pts, form}; form: the last FORM results, oldest
+## first ("W", "D", "L"; andre, 13 Dec, as the BBC's table). teams: ids in their fallback order;
 ## results: [{home, away, hg, ag}] (played matches only); points: [win, draw, loss].
+const FORM := 5
+
+
 static func rows(teams: Array, results: Array, points: Array, order: Array) -> Array:
 	var by := {}
 	for t in teams:
-		by[t] = {"team": t, "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "gd": 0, "pts": 0}
+		by[t] = {"team": t, "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "gd": 0, "pts": 0, "form": []}
 	for r in results:
 		if not by.has(r.home) or not by.has(r.away):
 			continue
 		_add(by[r.home], int(r.hg), int(r.ag), points)
 		_add(by[r.away], int(r.ag), int(r.hg), points)
+	for t in by:
+		by[t].form = by[t].form.slice(-FORM)
 	var ranked := _rank(teams.duplicate(), 0, by, results, points, order)
 	return ranked.map(func(t): return by[t])
 
@@ -37,6 +43,7 @@ static func _add(row: Dictionary, f: int, a: int, points: Array) -> void:
 	else:
 		row.l += 1
 		row.pts += int(points[2])
+	row.form.append("W" if f > a else ("D" if f == a else "L"))
 
 
 static func _rank(group: Array, k: int, by: Dictionary, results: Array, points: Array, order: Array) -> Array:

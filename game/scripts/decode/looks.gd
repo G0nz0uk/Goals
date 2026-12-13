@@ -125,6 +125,17 @@ static func ponytail(player_name: String) -> bool:
 	return (("tail:" + player_name).hash() & 0x7fffffff) % 25 == 0
 
 
+## Whether he has a ponytail: `look`'s "tail" if set; else no for a player whose looks were
+## given (any of skin, hair, eyes: a data file or CSV, where an empty ponytail cell means none;
+## andre, 13 Dec: Bellingham got one by his name); else ponytail(player_name).
+static func has_tail(look: Dictionary, player_name: String) -> bool:
+	if look.has("tail"):
+		return bool(look.tail)
+	if look.has("skin") or look.has("hair") or look.has("eyes"):
+		return false
+	return ponytail(player_name)
+
+
 ## Blinking: eyes shut for BLINK updates (about 0.15 s, a real blink; 4 was too quick to
 ## notice) every 150-249 updates, each player at his own time.
 const BLINK := 8

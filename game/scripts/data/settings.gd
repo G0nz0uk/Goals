@@ -41,7 +41,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "free_kick_distance": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "star_control": true, "free_kick_distance": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
 		# v2 (andre, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
 		# team spec (OriginalAssets.save_lineup); the Single Match screen's J/C for each side.
 		"lineups": {}, "controllers": ["J", "C"],
@@ -109,7 +109,7 @@ const DEFAULTS := {
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},
-	"sound": {"volume": 0.8, "stereo": 70},
+	"sound": {"volume": 0.8, "stereo": 70, "menu_music": true},
 	"net": {"lan_address": ""},   # v2 LAN friendly: the last host address typed
 	# Extra keys on top of v1's built-in WASD / arrows and K / Space.
 	"keys": {"up": [], "down": [], "left": [], "right": [], "fire": []},

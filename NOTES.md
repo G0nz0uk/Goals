@@ -3826,6 +3826,199 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   6 Dec, so andre played elsewhere (the Deck?): to ask which build, and whether Options > Rules
   shows "Defenders step out" ticked (it is in 1.2.12, not 1.2.11).
 - Tests: 1021 checks; shoot-out, lob, run through, MENU FLOW 188, WORLD 17 and the rest pass.
+- **13 Dec: finish the next release with this list** (andre). His aim for the crowd: the recordings
+  blended with each other and with the original's own sounds for the atmosphere, and each clip
+  used at the right moment by what it really is ("using the correctly named ones at the right time
+  is critical"): check every clip's name against what it sounds like and where it plays. andre may
+  find more recordings.
+- **For 13 Dec (andre):** (1) a "particular chap singing that is annoying and repetitive" in the
+  crowd: andre to say which clip and roughly when (bed_1 most likely: the 20 s background plays all
+  match on two players); then cut it out or pick another stretch of Leipzig. (2) New recording
+  "crowd sounds/sport_soccer_match_stadium_crowd_chant_cheer_001.mp3" (ZapSplat, as the others):
+  map its loudness, cut candidate clips for andre to hear, add the ones he keeps.
+  (3) World Cup and Euros, PLAY (QUICK) (andre): "you can't see the match scores, they are too
+  small and you need to show the scorers". The only result on the hub is the small "Last:" line
+  at the bottom (ModernIntl._draw_hub, 15 px). To do: show the result just played large (flags,
+  score, both sides' scorers and minutes), e.g. in the banner until the next match, and bigger
+  text on the RESULTS view's cards.
+  (4) chant_4 stays out (andre: "don't use chant_4"; it never was in game/audio/crowd).
+  (5) applause_2 is "more of a booing" (andre): copied to game/audio/crowd/boo_1.ogg (imported;
+  fouls play it: a foul on the home side 0.8, by it 0.3); other applause now any applause clip
+  (OTHER_APPLAUSE 0); applause_2 deleted from game/audio/crowd.
+  (7) Keeper colour bleed again (andre), only when he dives one way (the other looks fine): check
+  V2KeeperKits.recolour on the mirrored dive (the 32 px pose cells joined by _joined; the flip may
+  put the body edge in the other cell), with pink dumps of both directions (scratchpad kp/).
+  (8) Jude Bellingham has a ponytail but andre's CSV doesn't say so: an empty ponytail cell erases
+  look.tail (TeamCsv), and then Looks.ponytail(name) gives one player in 25 a ponytail by his name's
+  hash. To do: a player whose looks come from andre's file/CSV gets no ponytail unless it says yes
+  (an empty cell = no for him); the random one only for players with no looks given.
+  (6) The annoying singer was oooh_2 (Chelsea 28.5-35 s; andre found it): deleted; the old oooh_3
+  (Chelsea 12-18 s) is now oooh_2 (clips load by number and stop at a gap). Done (12 Dec).
+- applause_1 (andre: "great for shots on target or close shots or keeper saves"): now always the
+  one after a save, a near miss or the post (RecordedCrowd.shot number); applause_2 at kick-offs,
+  the breaks and restarts. Not committed (after 1.2.13; goes in the next version).
+- **Added to the list, 13 Dec (andre):**
+  (9) Crowd size by ground: small clubs get smaller stands (v2_ground.gd already does small /
+  middle / big by V2Pitch.level(), with "Grounds" in Options) and the crowd SOUND should follow:
+  fewer people, quieter and thinner. Now a World Cup final sounds as loud as a League Two game.
+  To do: crowd volume, how many layers and how big the reactions are, from the ground's level,
+  with finals and big international matches at the top.
+  (10) Career mode, a big piece of work (all v2's own rules; not in the original), in parts:
+  a. The World Cup and Euros menus' screens (hub, results, tables) for the career's competitions.
+  b. Stats around the leagues: top scorers, best average match rating (who's in form), the
+     transfers made, and other leagues' tables and results through the season.
+  c. Player and manager of the month and of the season; club and career records.
+  d. Manager stats page: clubs managed, played/won/drawn/lost, win %, players bought and sold,
+     awards.
+  e. Player history: clubs, fees he was sold for, his stats at each club.
+  f. Transfers made more real (C26Market has the windows, bids, stars and clubs that won't sell):
+     - a player picks his club: a star at a top club (Real Madrid) won't drop to a small one
+       (Crewe), by reputation and division;
+     - the clubs can agree a fee and the player still turn it down (wages, playing time, ...);
+     - bidding again and again annoys the club, agent or player: they stop talking for a while;
+     - a player can ask to leave while his club won't sell (the computer's players and yours);
+     - buying only in the two windows (already so); loans as well: August to January or August
+       to May;
+     - a wish list (shortlist) to keep an eye on the players you want.
+  Suggested order: a and b first (screens over data the career already has), then d/e (needs
+  stats kept per player and manager), then c, then f.
+- **Done 13 Dec (not committed):**
+  - (8) Ponytails: Looks.has_tail(look, name): the look's "tail" if set; no for a player whose
+    looks were given (skin, hair or eyes: andre's file or CSV); the name's 1-in-25 only for players
+    with no looks. The match view is the only place ponytails are decided. Test added.
+  - (2) New recording cut: 6 candidates in "crowd sounds/clips/new_001/" (CUTS.txt there):
+    fading_cheer, burst, lumpy, rise_and_roar, rise_only, murmur (named by loudness shape, not
+    yet heard). andre to listen and say which to keep and what each is.
+  - (3) World Cup / Euros hub: the banner shows the match just played (flags, 36 px score, each
+    side's scorers and minutes, AET/pens) beside the next match; Tournament.last_index (saved;
+    older saves keep the small "Last:" line). Result cards (all result lists: league, cup,
+    career, international) taller (rows 42) with bigger text (names 25, score 36, scorers 19).
+    Screenshot switch --intl-view=groups/knockout/results.
+  - (7) Keeper colour bleed on flat dives: the row rule ("body to the right") reached past a
+    gap, so a strip of shadow under the arm took the kit colour because a boot or hand was
+    further right on the row. Now it stops at a gap (_unbroken_to), unless coloured kit is just
+    above or up-right (_kit_above: a raised arm's sleeve). Checked by eye on every pose of both
+    sheets (pink dumps): the dives' shadows are clean in both directions, and the shadow between
+    the legs of the side-on crouches and under the knees went back to dark. Left as before: the
+    crouches facing the camera still have a little kit colour between the legs where the
+    shorts' shadow touches a leg. Test updated (a solid shirt row; the dive strip; the sleeve).
+  - 1022 checks; MENU FLOW 188, WORLD 17 pass.
+- Next: (9) crowd sound by ground size; then the career list (10).
+- **andre's list, 13 Dec (he is out for 3 hours: carry on without questions):**
+  (11) A computer player was injured and went off, then came back on: couldn't tell if it was a
+  new player. (12) Change tactics during a match and at half time. (13) Teams play their best
+  players (unless injured) in their right positions. (14) Free kicks on the edge of the box near
+  goal are too zoomed out. (15) League tables (career and league): form, the last 5 results as
+  W/D/L boxes after the points (as the BBC's table). (16) Star players should control better,
+  the ball kept closer when dribbling, easier to turn with it. (17) Odd goals where the ball
+  doesn't go in and hit the net: play long games, ace v novice, and look. (18) Play matches
+  between all sorts of teams: are the scores realistic? (19) Temporary relaxing menu music
+  until andre finds some.
+  (20) European competitions in the career (andre, 13 Dec): Champions League and the others;
+  the top 4 (for example) go into the Champions League the next season; a new career starts
+  with them already filled (pick the top teams). Promotion, relegation and play-offs already
+  work (C26Career; rules european_places: the top 7 now only skip early EFL Cup rounds).
+- **Done 13 Dec while andre was out (not committed):**
+  - (11) Injured computer player "came back on": the substitution message was wiped at once by
+    the free kick (_start_free_kick's message = ""), and the substitute appeared where the injured
+    man had walked off. Now "SUB: X ON FOR Y" stays its 150 updates (restarts use
+    _clear_message, which keeps a SUB: message), and with injury_subs the substitute comes on
+    from the halfway line on that touchline.
+  - (15) Form in league tables: League.table() and C26Table.rows() give "form" (the last 5 results,
+    oldest first); the modern table draws a FORM column of W/D/L boxes (green/grey/red) after
+    PTS, for the League and the career tables (the Amiga-style screens unchanged).
+  - (14) Free kicks near goal: Scale: Auto zooms out only to 0.8 (FREE_KICK_NEAR_ZOOM) for a free
+    kick within shooting range (OriginalSetPieces.direct_free_kick), 0.5 as before elsewhere.
+    Presentation only.
+  - (13) Computer clubs' line-ups (career): C26Market.best_eleven: each starting slot keeps its
+    position (G/D/M/F) and goes to the best fit player of that position by PlayerRating;
+    starters among the best keep their slots; a short position takes the best of the rest.
+    For every club but yours, every match (match_squad/all_squads); your team stays your pick
+    (injured still swapped). Test added. Not for the League/Cup with disk teams (the original's
+    shirts 1-11 start there).
+  - (17) Odd goals: tests/goal_probe.gd plays whole computer v computer matches (strong v weak,
+    ace v novice, MatchRunner gains levels, watch and like_match) and follows the ball around
+    every goal. Found: the original's crossbar rule ($after_impact "bar") gives a goal whenever
+    the ball comes down off the bar, even when the bounce sends it back onto the pitch (it then
+    plays on during the celebration): 1 goal in 72. New option Rules > "Off the bar" (match/
+    bar_rebound, on): such a ball is a rebound, play on (GoalSimulation.v2_bar_rebound, in
+    _v2_goal_frame; simulation.gd edited directly: tools/sync_rewrites.py's GOAL_FRAME_FUNC was
+    already behind it). After: 75 goals in 18 full matches, none odd. Not found: anything else;
+    andre's odd goals may have come from this (to see if they still happen).
+  - (18) Scores: tests/score_probe.gd plays a career season of quick results: Premier League
+    2.76 goals a match, home 45% draw 23% away 32% (real about 2.75, 45/25/30), Championship
+    2.70, League One 2.58, League Two 2.66: realistic. 1-0 is too common (21% v about 10%) and
+    0-0 a little rare (5% v 7-8%): left (the original's quick result). Played computer v computer
+    matches (goal_probe, default length): about 4.2 goals a match, more than real football;
+    ace beats novice, strong beats weak (Blackburn won 6-0 and 4-0 at Middlesbrough). Left as the
+    original's play.
+  - (19) Menu music: audio/menu_music.gd (MenuMusic, a child of main.gd, so not in matches):
+    v2's own slow loop of four pad chords (Fmaj7 Em7 Dm7 Cmaj7, 8 s each, 4 s crossfades) and
+    quiet pentatonic bells, from a 1 s tone sample and a bell strike made at start, played by
+    AudioStreamPlayers at each note's pitch. Option Sound > "Menu music" (sound/menu_music, on).
+    Not heard here (no sound device on this PC): andre to listen. (A first try rendering the
+    whole loop in GDScript took over 5 minutes: dropped.)
+  - (9) Crowd sound by ground size: CrowdAtmosphere.crowd_size (MatchView: the home club's
+    V2Pitch.level as the ground picture's attendance, 1 / 0.7 / 0.5; internationals 1.2). The
+    stadium crowd's players (recordings, generator, bed, one-shots) go through a "Crowd" bus at
+    size_db (0, about -4, -8 dB, +2 for internationals), and songs come less often in a small
+    crowd. The disks' own effects (SoundBank voices) unchanged. By ear: andre to judge.
+  - (12) Tactics in a match: the substitution panel (U, or Start/L3 on a pad) shows "TACTIC < 4-4-2 >":
+    stick left/right changes it at once (MatchView._set_tactic: the tactic file's roles into
+    model.formation.roles, and the team's remembered tactic). It opens at half time too
+    (SUB_STATES has HALF_TIME), and with no substitutes left (tactics only; fire closes it).
+    Not in LAN games. Not seen in a screenshot (the switches don't catch the paused panel).
+  - (16) Star control (option Rules > "Star players ...", match/star_control, on): the human
+    side's players rated 85+ (GoalSimulation.v2_stars, by slot, updated on substitutions) touch
+    the ball on at 1.125 x speed (1.25), drawn back twice as firmly (0x1000), lower bounce, run
+    on only to 6 px (8), and turn with the ball through 90 degrees (45). v2's figures, by feel.
+  - Tests 1023 checks pass; v1 equivalence PASS.
+  - (20) European competitions: career26/c26_europe.gd (C26Europe.add after every
+    C26Season.create, start and next_season). CHAMPIONS LEAGUE (UCL) top 4 of the top division,
+    EUROPA LEAGUE (UEL) next 2, CONFERENCE LEAGUE (UECL) the rest of european_places (England 7:
+    1); first season by strength, then by the final table (C26Career's existing "european").
+    Each filled to 32 with the strongest first-division clubs of the other countries in the
+    world file (at most 4 a country per competition); they join c.clubs ("foreign": true,
+    country) and c.strength (squad figure x the career's median strength ratio); their squads
+    from C26World.squads (C26Market.squad falls back to C26Europe.squad; all_squads includes
+    them). Season cups, so draws, two legs (aggregate, then extra time and penalties; no away
+    goals), neutral one-match final, scorers, the cup screens and top scorers are the cups' own.
+    Days (CALENDAR) 7/17/27/36 + 3 for the second legs, finals 47-48. Prize money (PRIZES)
+    through C26Market.cup_prize. All assumed: the real ones have a 36-club league phase and
+    qualifying. A career saved before gets Europe from its next season. tests/score_probe.gd
+    prints each competition's English clubs and final (two seasons: e.g. 2027/28 Liverpool
+    1-0 Juventus in the final, Brentford won the Conference League).
+    Not done: the World Cup-style hub screens for them (10a); English clubs can meet in the
+    first round (no country protection in the draw).
+  - (10f, part) Transfers: C26Market.bid: after PATIENCE (3) turned-down bids for a player in a
+    window the club breaks off talks about him until the next window (C26Career.talks, saved;
+    the second refusal warns "their patience is running out"). Once the fee is agreed the
+    player decides (player_says): 80+ won't drop down a division; 75+ won't go to a club under
+    85% of his club's strength (85+: 95%); else 1 in 8 can't agree personal terms (wages); fixed
+    for the player, club and season. Test added (1024 checks).
+  - (10b-e) Career stats: career26/c26_stats.gd (C26Stats). Every result rates both elevens
+    (rating(): 6.0 + (overall-75)x0.04, win +0.5 / loss -0.5, +1 a goal, +1 MOTM, clean
+    sheet keeper +0.8 / defender +0.5, 3+ conceded -0.5, yellow -0.3, red -1.5, luck +-0.6;
+    3.0-10.0; v2's own) into season.s.pstats (apps, goals, rating total, MOTM, division,
+    per month, last 5). The hub's SCORERS button became STATS: IN FORM (last 5 average, 3+
+    matches), BEST THIS SEASON (season average, 40% of the rounds played), MONTHLY AWARDS
+    (player of the month: best average with 2+ league matches; manager of the month: most
+    points a match, 2+ matches), SEASON AWARDS (player of the season: best average, 40% of
+    the league; manager of the season: the champions'), RECORDS (biggest league win, most
+    top-division points, most goals in a season, best season's average; the career's and this
+    season's), MANAGER (played, W/D/L, win %, goals, bought/sold with fees, clubs, each
+    season, trophies and awards); TOP SCORERS and DEALS from there. The player screen shows
+    his seasons (club, matches, goals, average) and transfers with fees
+    (C26Career.player_history, records: saved). Months: the league's days split August-May.
+    tests/stats_probe.gd plays seasons and prints the pages (about 2 s a season; a save 750 KB
+    after a season). main.gd --c26-slot= and --c26-stats= for screenshots.
+- **Still to do from andre's lists:** (10a) World Cup/Euros-style screens for the career's
+  competitions; (10f) loans, a wish list, players asking to leave; crowd: (2) andre to hear the 6 new clips.
+- andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
+  star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.14 built and committed** (andre, 13 Dec: "please commit and release on github"):
+  version 1.2.14, docs/release-notes-v1.2.14.md, the commands in docs/GITHUB.md. Not pushed
+  (andre pushes). 1025 checks, menu flow 188, world 17, v1 equivalence PASS.
 - **1.2.13 built and committed** (andre: "commit and release to github"): version 1.2.13,
   docs/release-notes-v1.2.13.md, commands in docs/GITHUB.md. Not pushed (andre pushes).
 

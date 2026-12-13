@@ -415,13 +415,22 @@ func _init() -> void:
 	# One pose: a shirt pixel with black to its right, a shadow pixel beyond (7 Dec: the shadow
 	# was recoloured with the kit).
 	var kk_img := Image.create(16, 24, false, Image.FORMAT_RGBA8)
-	kk_img.set_pixel(2, 5, V2KeeperKits.ORIGINAL_GREEN)
+	for x in range(2, 6):
+		kk_img.set_pixel(x, 5, V2KeeperKits.ORIGINAL_GREEN)
 	kk_img.set_pixel(6, 5, Color.BLACK)
-	kk_img.set_pixel(10, 5, V2KeeperKits.ORIGINAL_GREEN)
+	kk_img.set_pixel(7, 5, V2KeeperKits.ORIGINAL_GREEN)
+	# 13 Dec (andre: bleed on one dive): a strip of shadow on its own (a gap after it) with a boot
+	# far to its right on the row stays dark; a sleeve under coloured kit, cut off by a gap, is kit.
+	for x in range(2, 5):
+		kk_img.set_pixel(x, 9, V2KeeperKits.ORIGINAL_GREEN)
+	kk_img.set_pixel(12, 9, Color.BLACK)
+	kk_img.set_pixel(3, 6, V2KeeperKits.ORIGINAL_GREEN)   # under the shirt at (3, 5), gap before the body
+	kk_img.set_pixel(6, 6, Color.BLACK)
 	var kk_out := V2KeeperKits.recolour(kk_img, Color.RED)
 	_check(kk_ok and kk_out.get_pixel(2, 5).is_equal_approx(Color.RED) and kk_out.get_pixel(6, 5) == Color.BLACK
-		and kk_out.get_pixel(10, 5).is_equal_approx(V2KeeperKits.ORIGINAL_GREEN),
-		"keeper kits: no clash with either kit or the other keeper; the kit recoloured, the shadow left dark")
+		and kk_out.get_pixel(7, 5).is_equal_approx(V2KeeperKits.ORIGINAL_GREEN)
+		and kk_out.get_pixel(3, 9).is_equal_approx(V2KeeperKits.ORIGINAL_GREEN) and kk_out.get_pixel(3, 6).is_equal_approx(Color.RED),
+		"keeper kits: no clash with either kit or the other keeper; the kit recoloured, the shadow left dark (a dive's strip too)")
 	# Options SINGLE MATCH extra time: at full time, level, two periods of a third of the half's
 	# length, ends and kick-off changing each; then full time (penalties are the next step).
 	var et_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
@@ -1698,6 +1707,7 @@ func _test_career26_play(pack: Dictionary) -> void:
 		and hist[0].text == "2026/27" and hist.size() > 10 and nxt.size() == 5 and in_order and C26View.ordinal(22) == "22ND" and C26View.ordinal(12) == "12TH",
 		"career26 play: views (competitions %s, history %d rows)" % [comps, hist.size()])
 	_test_career26_market(pack)
+	_test_career26_stats()
 	DirAccess.remove_absolute(C26Career.DIR.path_join("run_tests.json"))
 	C26Career.slot = before
 
@@ -1769,6 +1779,34 @@ func _test_team_edits() -> void:
 	_check(again.players[2].look == {"hair": 4, "tail": true} and set_look == Vector4i(picked.x, 4, picked.z, picked.w)
 		and Looks.clean({"skin": 99, "eyes": "blue", "tail": 1}) == {"skin": Looks.SKINS.size() - 1},
 		"player looks: stored in the edits, override the name's pick, bad values limited or dropped")
+	var tailed := ""
+	for i in 500:
+		if Looks.ponytail("P%d" % i):
+			tailed = "P%d" % i
+			break
+	_check(tailed != "" and Looks.has_tail({}, tailed) and not Looks.has_tail({"hair": 1}, tailed)
+		and Looks.has_tail({"hair": 1, "tail": true}, tailed) and not Looks.has_tail({"tail": false}, tailed),
+		"ponytail: by the name only for a player with no looks given (andre, 13 Dec)")
+	# Computer clubs play their best players in their positions (andre, 13 Dec).
+	var xi_players := []
+	var xi_pos := [0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]
+	for k in 11:
+		xi_players.append({"name": "S%d" % (k + 1), "position": xi_pos[k], "shirt": k + 1, "role": k + 1, "overall": 60, "skills": []})
+	xi_players.append({"name": "STAR", "position": 3, "shirt": 12, "role": 0, "overall": 85, "skills": []})
+	xi_players.append({"name": "WEAK", "position": 1, "shirt": 13, "role": 0, "overall": 50, "skills": []})
+	xi_players.append({"name": "GK2", "position": 0, "shirt": 14, "role": 1, "overall": 70, "skills": []})
+	var xi_sq := {"players": xi_players}
+	var shirt_of := func(sq: Dictionary, n: String) -> int:
+		for p in sq.players:
+			if p.name == n:
+				return int(p.shirt)
+		return -1
+	var xi_a := C26Market.best_eleven(xi_sq, {})
+	var xi_b := C26Market.best_eleven(xi_sq, {"STAR": 2})
+	_check(shirt_of.call(xi_a, "STAR") == 11 and shirt_of.call(xi_a, "S11") > 11 and shirt_of.call(xi_a, "S10") == 10
+		and shirt_of.call(xi_a, "GK2") == 1 and shirt_of.call(xi_a, "S1") > 11 and shirt_of.call(xi_a, "WEAK") == 13
+		and shirt_of.call(xi_b, "STAR") == 12 and shirt_of.call(xi_b, "S11") == 11 and int(xi_sq.players[11].shirt) == 12,
+		"computer line-ups: the best fit players in their positions, the squad itself unchanged")
 	again.players[0].shirt = 2
 	_check(Teams.validate(again).size() > 0 and Teams.validate(orig).is_empty(), "squad validation flags a duplicate shirt")
 	var exported := TeamFile.decode(TeamFile.encode(Teams.load_file("english.tms")))
@@ -1879,6 +1917,31 @@ func _test_attributes() -> void:
 
 
 
+## Match ratings (C26Stats, andre 13 Dec): a scorer in a win rates above a team-mate, a keeper
+## with a clean sheet above one who let in three, a red card costs; 3.0-10.0.
+func _test_career26_stats() -> void:
+	var r := RandomNumberGenerator.new()
+	var fwd := {"name": "A", "position": 3, "skills": [150, 150, 150, 150, 150, 150, 150, 150]}
+	var mate := {"name": "B", "position": 3, "skills": [150, 150, 150, 150, 150, 150, 150, 150]}
+	var gk := {"name": "K", "position": 0, "skills": [150, 150, 150, 150, 150, 150, 150, 150]}
+	var goals := [[0, "A", 10, 0, false], [0, "A", 50, 0, false]]
+	var lo := 100
+	var hi := 0
+	var ok := true
+	for k in 50:
+		r.seed = k
+		var a := C26Stats.rating(fwd, 0, 2, 0, goals, [], [0, "A"], r)
+		var b := C26Stats.rating(mate, 0, 2, 0, goals, [], [], r)
+		var clean := C26Stats.rating(gk, 0, 2, 0, goals, [], [], r)
+		var leaky := C26Stats.rating(gk, 1, 3, 0, [], [], [], r)
+		var sent := C26Stats.rating(mate, 1, 3, 0, [], [[1, "B", 60, true]], [], r)
+		ok = ok and a > b + 15 and clean > leaky and sent < 55
+		lo = mini(lo, mini(a, mini(b, mini(clean, mini(leaky, sent)))))
+		hi = maxi(hi, maxi(a, maxi(b, clean)))
+	_check(ok and lo >= 30 and hi <= 100 and C26Stats.avg_text(76) == "7.6",
+		"career26 stats: match ratings (%s to %s)" % [C26Stats.avg_text(lo), C26Stats.avg_text(hi)])
+
+
 ## The transfer market (C26Market, v2) on made-up squads.
 func _test_career26_market(pack: Dictionary) -> void:
 	var c := C26Career.start(pack, "t1_00", 9)
@@ -1906,6 +1969,12 @@ func _test_career26_market(pack: Dictionary) -> void:
 	var swapped: bool = int(mine[18].shirt) == 10 and int(mine[9].shirt) == 19
 	var s := C26Market.sell(c, 0)
 	var after: int = C26Market.squad(c, "t1_00").players.size()
+	# Bids turned down three times: the club breaks off talks for the window (andre, 13 Dec).
+	var low := [C26Market.bid(c, "t1_02", 14, 1000), C26Market.bid(c, "t1_02", 14, 1000), C26Market.bid(c, "t1_02", 14, 1000)]
+	var fourth := C26Market.bid(c, "t1_02", 14, 1000000000)
+	_check(low.all(func(b): return not b.ok) and not fourth.ok and String(fourth.error).contains("BROKEN OFF")
+		and String(low[1].error).contains("PATIENCE"),
+		"career26 market: three low bids and the club stops talking (%s)" % fourth.error)
 	c.season.s.day = 10
 	var shut := C26Market.buy(c, "t1_01", 0)
 	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"

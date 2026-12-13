@@ -40,6 +40,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(queue_redraw)
 	Settings.apply()
+	add_child(MenuMusic.new())   # v2: temporary menu music (Options > Sound)
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
 	if OriginalAssets.pitch_surface == "random":  # Options: RANDOM picks one per match
@@ -57,8 +58,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--intl-file="):  # tests and screenshots: a tournament file of their own
 			Tournament.CURRENT = a.substr(12)
+		if a.begins_with("--intl-view="):  # screenshots: groups, knockout or results
+			_intl_view = a.substr(12)
 		if a.begins_with("--screen="):
 			start = a.substr(9)
+		if a.begins_with("--c26-slot="):  # tests and screenshots: a career save of their own
+			C26Career.slot = a.substr(11)
+		if a.begins_with("--c26-stats="):  # screenshots: the stats view shown
+			_c26_stats_view = int(a.substr(12))
 		if a.begins_with("--c26-country="):  # screenshots: the club choice in another country
 			_c26_country = a.substr(14)
 		if a.begins_with("--c26-club="):
@@ -1222,7 +1229,7 @@ func _modern_league_table(l: League, club: String) -> Control:
 		var r: Dictionary = rows[i]
 		var team: Dictionary = l.teams[r.team]
 		var own: bool = team.spec == club if club != "" else bool(team.human)
-		list.rows.append({"cells": [i + 1, String(team.name), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": own})
+		list.rows.append({"cells": [i + 1, String(team.name), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": own, "form": r.form})
 		if own:
 			mine = i
 	var next := l.next_index()
@@ -1709,6 +1716,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_clubview(c)
 		"c26_scorers":
 			return _c26_scorers(c)
+		"c26_stats":
+			return _c26_stats(c)
 		"c26_deals":
 			return _c26_deals(c)
 		"c26_history":
@@ -2022,7 +2031,7 @@ func _c26_hub(c: C26Career) -> Control:
 	else:
 		hub.top_buttons = [["play", "PLAY MATCH"], ["quick", "QUICK RESULT"]]
 	hub.buttons = [["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["table", "TABLES"], ["cups", "CUPS"], ["results", "RESULTS"],
-		["scorers", "SCORERS"], ["history", "HISTORY"], ["exit", "EXIT"]]
+		["stats", "STATS"], ["history", "HISTORY"], ["exit", "EXIT"]]
 	hub.chosen.connect(func(id: String):
 		match id:
 			"play":
@@ -2051,9 +2060,9 @@ func _c26_hub(c: C26Career) -> Control:
 			"history":
 				_show("c26_history")
 				return
-			"scorers":
-				_c26_scorer_comp = maxi(c.division_index(), 0)
-				_show("c26_scorers")
+			"stats":
+				_c26_stats_div = maxi(c.division_index(), 0)
+				_show("c26_stats")
 				return
 			"squad", "transfers":
 				_c26_sel = -1
@@ -2083,7 +2092,7 @@ func _c26_table(c: C26Career) -> Control:
 	for i in tb.size():
 		var r: Dictionary = tb[i]
 		var zone := "up" if i + 1 in d.up else ("playoff" if i + 1 in d.playoff else ("down" if i + 1 in d.down else ""))
-		list.rows.append({"cells": [i + 1, c.name_of(r.team), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": r.team == c.club, "zone": zone})
+		list.rows.append({"cells": [i + 1, c.name_of(r.team), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": r.team == c.club, "zone": zone, "form": r.form})
 		if r.team == c.club:
 			mine = i
 	list.footer = ["GREEN UP, GOLD PLAY-OFFS, RED DOWN"]
@@ -2283,6 +2292,9 @@ var _c26_view := {}        # the player shown: {club, index, back}
 var _c26_bid := 0          # the bid on the player screen
 var _c26_club_shown := ""  # the club shown on the club screen
 var _c26_scorer_comp := 0         # top scorers: the competition shown
+var _c26_stats_view := 0          # stats: the view shown (_C26_STATS_VIEWS)
+var _c26_stats_div := 0           # stats: the division shown
+const _C26_STATS_VIEWS := ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS", "SEASON AWARDS", "RECORDS", "MANAGER"]
 
 
 ## The search button and its typing (C26List / ModernList typing): the screen is drawn again
@@ -2478,6 +2490,7 @@ func _c26_player(c: C26Career) -> Control:
 	var ban := c.suspended_for(club, String(p.name))
 	list.rows.append({"text": "GOALS THIS SEASON %d%s%s" % [goals, ("  ·  INJURED, OUT FOR %d MATCH%s" % [out, "" if out == 1 else "ES"]) if out > 0 else "",
 		("  ·  SUSPENDED FOR %d MATCH%s" % [ban, "" if ban == 1 else "ES"]) if ban > 0 else ""]})
+	list.rows.append_array(C26Stats.player_rows(c, club, String(p.name)))   # v2: his seasons and moves (13 Dec)
 	list.rows.append({"text": "SKILLS", "heading": true})
 	var names := ["PACE", "STAMINA", "RESILIENCE", "AGGRESSION", "PASSING", "SHOOTING", "TACKLING", "KEEPING"]
 	var sk: Array = p.get("skills", [])
@@ -2619,6 +2632,67 @@ func _c26_deals(c: C26Career) -> Control:
 	list.buttons = [["back", "TRANSFERS"], ["exit", "EXIT"]]
 	list.chosen.connect(func(id: String):
 		_show("c26_transfers" if id == "back" else "c26"))
+	return list
+
+
+## v2 (andre, 13 Dec): the career's stats (C26Stats): who's in form (best average match
+## rating), the monthly and season awards, records, and your record as manager.
+func _c26_stats(c: C26Career) -> Control:
+	var list = _c26_list()
+	var s := c.season.s
+	_c26_stats_view = posmod(_c26_stats_view, _C26_STATS_VIEWS.size())
+	_c26_stats_div = posmod(_c26_stats_div, s.divisions.size())
+	var view: String = _C26_STATS_VIEWS[_c26_stats_view]
+	var dname := String(s.divisions[_c26_stats_div].name)
+	var by_div := view in ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS"]
+	list.title = "%s%s" % [view, (": " + dname.to_upper()) if by_div else ""]
+	match view:
+		"IN FORM":
+			var top := C26Stats.form(c, dname, 30, C26Stats.FORM_APPS, true)
+			for i in top.size():
+				var e: Dictionary = top[i]
+				list.rows.append({"text": "%d  %s  %s  LAST %d: %s  ·  SEASON %s, %d MATCHES, %d GOAL%s%s" % [i + 1, e.name, c.name_of(e.club), C26Stats.RECENT,
+					C26Stats.avg_text(int(e.recent)), C26Stats.avg_text(int(e.avg)), int(e.apps), int(e.goals), "" if int(e.goals) == 1 else "S",
+					("  ·  MAN OF THE MATCH %d" % int(e.motm)) if int(e.motm) > 0 else ""], "mine": e.club == c.club})
+			if top.is_empty():
+				list.rows.append({"text": "PLAYERS SHOW HERE AFTER %d MATCHES" % C26Stats.FORM_APPS})
+		"BEST THIS SEASON":
+			var need := maxi(roundi(s.divisions[_c26_stats_div].rounds.filter(func(r): return r.matches.any(func(x): return bool(x.get("played", false)))).size() * C26Stats.MIN_SHARE), C26Stats.FORM_APPS)
+			var best := C26Stats.form(c, dname, 30, need)
+			for i in best.size():
+				var e: Dictionary = best[i]
+				list.rows.append({"text": "%d  %s  %s  AVERAGE %s  ·  %d MATCHES, %d GOAL%s%s" % [i + 1, e.name, c.name_of(e.club), C26Stats.avg_text(int(e.avg)),
+					int(e.apps), int(e.goals), "" if int(e.goals) == 1 else "S", ("  ·  MAN OF THE MATCH %d" % int(e.motm)) if int(e.motm) > 0 else ""], "mine": e.club == c.club})
+			if best.is_empty():
+				list.rows.append({"text": "NO MATCHES YET"})
+		"MONTHLY AWARDS":
+			list.rows = C26Stats.month_rows(c, _c26_stats_div)
+		"SEASON AWARDS":
+			list.rows = C26Stats.season_award_rows(c)
+		"RECORDS":
+			list.rows = C26Stats.records_rows(c)
+		"MANAGER":
+			list.rows = C26Stats.manager_rows(c)
+	list.footer = ["AVERAGE MATCH RATING (OUT OF 10) OVER HIS LAST %d MATCHES" % C26Stats.RECENT] if view == "IN FORM" else []
+	list.top_buttons = [["view", "OTHER VIEW"]] + ([["div", "OTHER DIVISION"]] if by_div else []) + [["scorers", "TOP SCORERS"], ["deals", "DEALS"]]
+	list.buttons = [["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		match id:
+			"view":
+				_c26_stats_view += 1
+			"div":
+				_c26_stats_div += 1
+			"scorers":
+				_c26_scorer_comp = maxi(c.division_index(), 0)
+				_show("c26_scorers")
+				return
+			"deals":
+				_show("c26_deals")
+				return
+			_:
+				_show("c26")
+				return
+		_show("c26_stats"))
 	return list
 
 

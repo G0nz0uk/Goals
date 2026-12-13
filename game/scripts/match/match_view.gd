@@ -116,6 +116,8 @@ var _sub_step := 0
 var _sub_cursor := 0
 var _sub_off := 0
 var _sub_last_y := 0
+var _sub_last_x := 0
+var _tactic := -1          # v2: side 0's tactic now (TeamFile.TACTICS), changed on the panel
 var _sub_last_fire := true
 var _sub_tested := false
 var _subs_seen := 0       # MatchFlow.subs_log entries already applied to the looks
@@ -352,6 +354,9 @@ func _ready() -> void:
 	# The home supporters: the fixture's home side (a league or career match may have the
 	# human side away).
 	crowd_sound.home_side = OriginalAssets.home_side()
+	# The crowd's size from the home club's level (as the ground picture's), internationals big.
+	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
+		else [1.0, 0.7, 0.5][preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(crowd_sound.home_side))]
 	add_child(crowd_sound)
 	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
 		if arg.begins_with("--record-audio="):
@@ -382,6 +387,14 @@ func _ready() -> void:
 	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	flow.free_kick_distance = bool(Settings.get_value("match", "free_kick_distance")) and not original_look
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
+	model.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))  # v2 option (Rules)
+	model.v2_stars = []
+	if Settings.get_value("match", "star_control"):   # v2 option (Rules): stars' close control
+		var home_team := OriginalAssets.side_team(0)
+		if home_team:
+			var xi := home_team.lineup()
+			for i in range(1, 11):   # players[0] is slot 1 (slot 0 the keeper)
+				model.v2_stars.append(i < xi.size() and PlayerRating.of(xi[i]) >= 85)
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	model.v2_tap_buffer_on = Settings.get_value("match", "tap_buffer") != false  # v2 (8 Dec): a tap just before the ball is in reach still shoots
@@ -1688,7 +1701,21 @@ func auto_zoom_wanted() -> bool:
 func _auto_zoom(delta: float) -> void:
 	var out: bool = auto_zoom_wanted() and Settings.get_value("match", "auto_zoom") and not viewing
 	_auto_zoom_t = move_toward(_auto_zoom_t, 1.0 if out else 0.0, delta / AUTO_ZOOM_SECONDS)
-	auto_zoom = lerpf(1.0, 0.5, smoothstep(0.0, 1.0, _auto_zoom_t))
+	auto_zoom = lerpf(1.0, _auto_zoom_out(), smoothstep(0.0, 1.0, _auto_zoom_t))
+
+
+## How far Scale: Auto zooms out: the original's half scale, but a free kick close enough to
+## shoot from (OriginalSetPieces.direct_free_kick, the edge of the box) only to FREE_KICK_NEAR_ZOOM, so the
+## wall, the keeper and the goal stay big (andre, 13 Dec: "too zoomed out"; v2, presentation only).
+const FREE_KICK_NEAR_ZOOM := 0.8
+
+
+func _auto_zoom_out() -> float:
+	if flow and flow.state == MatchFlow.State.FREE_KICK and flow._restart.has("spot"):
+		var team := int(flow._restart.get("team", 0))
+		if OriginalSetPieces.direct_free_kick(Vector2i(flow._restart.spot), MatchFlow._goal_y(team)):
+			return FREE_KICK_NEAR_ZOOM
+	return 0.5
 
 
 ## One tick's draw list: id -> {at (world point), and either tex + src + off (ball, shadow) or
@@ -1700,6 +1727,8 @@ func _snapshot() -> void:
 		_subs_seen += 1
 		var slot := int(sub.slot)
 		var mover = null
+		if int(sub.side) == 0 and slot - 1 >= 0 and slot - 1 < model.v2_stars.size():
+			model.v2_stars[slot - 1] = PlayerRating.of(sub.on) >= 85   # the substitute's own control
 		if int(sub.side) == 0 and slot - 1 < model.players.size():
 			mover = model.players[slot - 1]
 		elif int(sub.side) == 1 and slot - 1 < model.opponents.actors.size():
@@ -1765,7 +1794,7 @@ func _snapshot() -> void:
 				var set_look: Dictionary = lineup[slot].look if slot < lineup.size() else {}
 				_looks[id] = Looks.with_set(Looks.look_for(who), set_look)
 				_queue_look("s2" if enemy else "s1", _looks[id])
-				_tails[id] = bool(set_look.get("tail", Looks.ponytail(who))) or "--ponytails" in OS.get_cmdline_user_args()  # screenshots: all
+				_tails[id] = Looks.has_tail(set_look, who) or "--ponytails" in OS.get_cmdline_user_args()  # screenshots: all
 			var look: Vector4i = _looks[id]
 			list[id]["look"] = Vector4i(look.x, look.y, look.z, 1 if Looks.blinking(look, Engine.get_physics_frames()) else 0)
 			if _tails.get(id, false):
@@ -2661,7 +2690,7 @@ func _draw_hud() -> void:
 
 
 const SUB_STATES := [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK, MatchFlow.State.THROW_IN,
-	MatchFlow.State.FREE_KICK, MatchFlow.State.KICK_OFF, MatchFlow.State.WALK_OUT, MatchFlow.State.GOAL]
+	MatchFlow.State.FREE_KICK, MatchFlow.State.KICK_OFF, MatchFlow.State.WALK_OUT, MatchFlow.State.GOAL, MatchFlow.State.HALF_TIME]
 
 
 var _sub_wanted := false
@@ -2671,18 +2700,14 @@ func _toggle_sub_panel() -> void:
 	if _sub_open:
 		_sub_open = false
 		return
-	if not flow.substitutions:
-		return
 	var why := ""
 	if Lan.active():
-		_toast = "NO SUBSTITUTIONS IN LAN GAMES YET"
+		_toast = "NO SUBSTITUTIONS OR TACTICS IN LAN GAMES YET"
 		_toast_time = 1.5
 		return
-	if flow.subs_left(0) == 0:
-		why = "NO SUBSTITUTES LEFT"
-	elif flow.bench(0).is_empty():
-		why = "NOBODY ON THE BENCH"
-	elif replaying:
+	# v2 (andre, 13 Dec: "I should be able to change tactics during a game and at half time"):
+	# the panel opens for the tactic even with no substitutions left.
+	if replaying:
 		# Booked during a replay: the panel opens when play is back at the stoppage.
 		_sub_wanted = true
 		why = "SUBSTITUTION AFTER THE REPLAY"
@@ -2703,8 +2728,37 @@ func _toggle_sub_panel() -> void:
 	_sub_last_y = 0
 
 
+## Substitutions can be made now (the option on, one left, someone on the bench).
+func _can_sub() -> bool:
+	return flow.substitutions and flow.subs_left(0) > 0 and not flow.bench(0).is_empty()
+
+
+## v2: side 0's tactic changed at a stoppage or half time: the new tactic file's roles for the
+## human side (and the remembered choice for the team, as PICK/VIEW TEAMS keeps it).
+func _set_tactic(i: int) -> void:
+	_tactic = posmod(i, TeamFile.TACTICS.size())
+	var roles := []
+	for r in TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[_tactic] + ".tac")):
+		var pts := []
+		for q in r:
+			pts.append([int(q.x), int(q.y)])
+		roles.append(pts)
+	if roles.size() < 11:
+		return
+	model.formation.roles = roles
+	if model.home_cpu != null:
+		model.home_cpu.roles = roles
+	var t := OriginalAssets.side_team(0)
+	if t:
+		t.default_tactic = _tactic
+	_toast = "TACTIC " + TeamFile.TACTICS[_tactic]
+	_toast_time = 1.5
+
+
 ## Slots 1-10 still on the pitch (step 0) or the bench (step 1).
 func _sub_choices() -> Array:
+	if not _can_sub():
+		return []
 	if _sub_step == 0:
 		var out := []
 		for slot in range(1, 11):
@@ -2720,7 +2774,16 @@ func _sub_input(direction: Vector2, fire: bool) -> void:
 	if y != 0 and y != _sub_last_y and not choices.is_empty():
 		_sub_cursor = posmod(_sub_cursor + y, choices.size())
 	_sub_last_y = y
-	if fire and not _sub_last_fire and not choices.is_empty():
+	var x := int(signf(direction.x)) if absf(direction.x) > 0.5 else 0
+	if x != 0 and x != _sub_last_x and _sub_step == 0:
+		if _tactic < 0:
+			var t := OriginalAssets.side_team(0)
+			_tactic = t.default_tactic if t else 2
+		_set_tactic(_tactic + x)
+	_sub_last_x = x
+	if fire and not _sub_last_fire and choices.is_empty():
+		_sub_open = false   # tactics only: fire closes it
+	elif fire and not _sub_last_fire and not choices.is_empty():
 		if _sub_step == 0:
 			_sub_off = int(choices[_sub_cursor])
 			_sub_step = 1
@@ -2734,7 +2797,12 @@ func _sub_input(direction: Vector2, fire: bool) -> void:
 func _draw_sub_panel(size: Vector2, k: float) -> void:
 	var small := GoalFont.get_font(GoalFont.Style.SMALL_SILVER)
 	var choices := _sub_choices()
-	var lines := ["SUBSTITUTION - %d LEFT" % flow.subs_left(0), "WHO GOES OFF?" if _sub_step == 0 else "WHO COMES ON FOR %s?" % flow._player_name(0, _sub_off), ""]
+	if _tactic < 0:
+		var t := OriginalAssets.side_team(0)
+		_tactic = t.default_tactic if t else 2
+	var head := "SUBSTITUTION - %d LEFT" % flow.subs_left(0) if _can_sub() else ("NO SUBSTITUTES LEFT" if flow.substitutions else "TACTICS")
+	var ask := ("WHO GOES OFF?" if _sub_step == 0 else "WHO COMES ON FOR %s?" % flow._player_name(0, _sub_off)) if _can_sub() else "FIRE: BACK TO THE GAME"
+	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TeamFile.TACTICS[_tactic] if _sub_step == 0 else ""]
 	for i in choices.size():
 		var p = flow.on_pitch[0][choices[i]] if _sub_step == 0 else choices[i]
 		var note := ""
@@ -2747,7 +2815,7 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 	var box := Rect2(Vector2(size.x / 2.0 - 120.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(240.0 * k, lines.size() * line_h + 12.0 * k))
 	draw_rect(box, Color(0, 0, 0, 0.75))
 	for i in lines.size():
-		var colour := Color(1, 0.85, 0.45) if i < 2 else (Color.WHITE if String(lines[i]).begins_with(">") else Color(0.8, 0.8, 0.8))
+		var colour := Color(1, 0.85, 0.45) if i < 3 else (Color.WHITE if String(lines[i]).begins_with(">") else Color(0.8, 0.8, 0.8))
 		draw_string(small, box.position + Vector2(8.0 * k, 6.0 * k + (i + 1) * line_h - 2.0 * k), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 16.0 * k, int(8 * k), colour)
 
 

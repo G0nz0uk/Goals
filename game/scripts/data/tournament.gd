@@ -53,6 +53,7 @@ var human_level := 2
 var draw_seed := 0
 var last_result := ""
 var last_details := {}
+var last_index := -1          # v2: the fixture last played (the hub shows it large); -1 none
 var stats := {}
 
 
@@ -143,6 +144,7 @@ func start(new_seed := 0) -> void:
 	groups = []
 	last_result = ""
 	last_details = {}
+	last_index = -1
 	stats = {}
 	var n_groups: int = KINDS[kind].groups
 	var order: Array = range(teams.size())
@@ -255,6 +257,7 @@ func record(i: int, hg: int, ag: int, et := false, pens := [], details := {}, ft
 		details = MatchDetails.made_up(String(teams[f.home].spec), String(teams[f.away].spec), hg, ag, ft, draw_seed + i)
 	f.details = details
 	last_details = details
+	last_index = i
 	MatchDetails.tally(stats, details, team_name(f.home), team_name(f.away))
 	last_result = "%s %d %s %d%s%s" % [team_name(f.home).to_upper(), hg, team_name(f.away).to_upper(), ag, " A.E.T." if et else "",
 		(" (PENS %d-%d)" % [int(pens[0]), int(pens[1])]) if pens.size() == 2 else ""]
@@ -405,7 +408,7 @@ func _group_of(team: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"kind": kind, "name": name, "teams": teams, "groups": groups, "fixtures": fixtures, "computer_level": computer_level,
-		"human_level": human_level, "seed": draw_seed, "last_result": last_result, "last_details": last_details, "stats": stats}
+		"human_level": human_level, "seed": draw_seed, "last_result": last_result, "last_details": last_details, "last_index": last_index, "stats": stats}
 
 
 static func from_dict(d: Dictionary) -> Tournament:
@@ -430,6 +433,7 @@ static func from_dict(d: Dictionary) -> Tournament:
 	t.draw_seed = int(d.get("seed", 0))
 	t.last_result = String(d.get("last_result", ""))
 	t.last_details = League._ints(d.get("last_details", {}))
+	t.last_index = int(d.get("last_index", -1))
 	t.stats = League._counts(d.get("stats", {}))
 	return t
 

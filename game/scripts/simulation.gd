@@ -1008,14 +1008,35 @@ func check_pass_reception() -> void:
 ## no stick traps the ball at the feet; while already on the ball with the stick unchanged, the
 ## player only runs until the ball is back within 8 px; the stick within one direction of the
 ## facing touches it ahead in the stick's direction; a sharper turn pulls it back to the feet.
+## v2 option match/star_control (andre, 13 Dec: "players with stars should feel like they control
+## better especially with dribbling, so the ball is kept very close to the player so you can turn
+## with it much easier"): a star (v2_stars[slot], rated 85 and over, set by the view for the human
+## side) touches the ball on at 1.125 x his speed (the original's 1.25), drawn back towards the
+## spot ahead of him twice as firmly and bouncing less; he runs on only until it is within 6 px
+## (8), and turns with it through 90 degrees (the original: 45, sharper turns stop it at the feet).
+## v2's figures, by feel.
+var v2_stars: Array = []
+
+func _v2_star_on_ball() -> bool:
+	return controlled_index < v2_stars.size() and bool(v2_stars[controlled_index])
+
+func _v2_star_touch(speed: int, direction: int) -> void:
+	var vector: Vector2i = BallControl.Movement.VECTORS[direction & 7]
+	ball_motion.velocity_fixed = BallControl.control_velocity(ball_motion.position_fixed, movement.fixed_position, vector, speed + (speed >> 3), 0x1000)
+	if (ball_motion.height_fixed >> 16) < 5:
+		ball_motion.vertical_velocity_fixed = 80 * mini(speed + 150, 350)
+
 func _v2_dribble_touch(input_direction: int) -> void:
 	var speed := movement.speed_fixed >> 16
 	var previous := v2_dribble_frame == frame - 1
 	v2_dribble_frame = frame
+	var star := _v2_star_on_ball()
 	if input_direction < 0:
 		BallControl.close_control(ball_motion, movement.fixed_position, speed, movement.direction)
-	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > 64:
+	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > (36 if star else 64):
 		pass
+	elif star and ((input_direction - movement.direction + 2) & 7) < 5:
+		_v2_star_touch(speed, input_direction)
 	elif ((input_direction - movement.direction + 1) & 7) < 3:
 		BallControl.running_touch(ball_motion, movement.fixed_position, speed, input_direction)
 	else:
@@ -1044,10 +1065,25 @@ func v2_ball_only_tick() -> void:
 	if v2_goal_frame:
 		_v2_goal_frame(previous_position, previous_velocity)
 
+## v2 option match/bar_rebound (andre, 13 Dec: "odd goals where the ball does not go in the goal
+## and hit the net"; found with tests/goal_probe.gd): the original's crossbar impact ($after_impact
+## "bar") gives a goal whenever the ball comes down off the bar, even when the bounce sends it back
+## onto the pitch, where it then plays on as the goal is celebrated. With this on, a goal off the bar
+## needs the ball still heading into the goal; one bouncing back out is a rebound, play on.
+var v2_bar_rebound := false
+
 func _v2_goal_frame(previous_position: Vector2i, previous_velocity: Vector2i) -> bool:
 	if opposing_keeper.holds_ball() or v2_keeper.holds_ball():
 		return true
+	var status_before := int(v2_boundary.get("status", 0))
 	v2_boundary = OriginalBallBoundaries.step(ball_motion, previous_position, previous_velocity, v2_boundary)
+	if v2_bar_rebound and status_before < 3 and "goal" in v2_boundary.events:
+		var top := (ball_motion.position_fixed.y >> 16) < 696
+		var outwards := ball_motion.velocity_fixed.y > 0 if top else ball_motion.velocity_fixed.y < 0
+		if outwards:
+			v2_boundary.status = 0
+			v2_boundary.events.erase("goal")
+			v2_boundary.events.append("rebound")
 	v2_events.append_array(v2_boundary.events)
 	for sound in v2_boundary.sounds:
 		v2_sounds.append([3, int(sound)])

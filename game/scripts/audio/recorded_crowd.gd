@@ -78,14 +78,15 @@ func _ready() -> void:
 
 
 ## A one-shot of `kind` at `gain` (0-1). Returns its length in seconds (0 if there's none).
-func shot(kind: String, gain: float) -> float:
+## number: that clip (kind_number.ogg) if there is one, else a random one of the kind.
+func shot(kind: String, gain: float, number := 0) -> float:
 	if not _clips.has(kind) or paused:
 		return 0.0
 	for s in _shots:
 		if s.kind == kind and float(s.out) < 0.0:
 			s.out = CUT_FADE
 	var list: Array = _clips[kind]
-	var stream: AudioStream = list[_rng.randi() % list.size()]
+	var stream: AudioStream = list[number - 1] if number >= 1 and number <= list.size() else list[_rng.randi() % list.size()]
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.volume_db = -80.0
