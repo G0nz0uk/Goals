@@ -323,6 +323,7 @@ var saves := [0, 0]
 ## centre). kick_at: where the ball was at the last change of who touched it (the original's
 ## A5-$1844, the place of the last kick).
 var crowd_events: Array = []
+var _falling := {}             # v2: each outfield player's fall animation last update (instance id -> bool)
 var last_fall_frame := -1000   # v2: the last tackle that knocked a player down (its cry and the crowd already went)
 var kick_at := Vector2(456, 696)
 var _save_open := [false, false]
@@ -1080,7 +1081,13 @@ func after_tick(model: GoalSimulation) -> void:
 	# the goal line, no net moved"; goal_probe.gd found it): the ball crosses the line in the same
 	# update as the keeper catches it, so it's in his hands on the line and the goal still counts.
 	# With the option on, a ball the keeper holds as it crosses is a save: no goal, play on.
-	if model.v2_bar_rebound and "goal" in events and (model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()):
+	# After 1.2.16 (andre: "my keeper saved the shot but it went in, ball was not there and the
+	# net didn't move"): the same for a keeper who touches it in that update (a parry back out:
+	# goal_probe.gd's "came back out" goals had the keeper's contact in the goal's update).
+	var keeper_touch := false
+	for k in ["contact", "caught", "clearance"]:
+		keeper_touch = keeper_touch or k in model.keeper_events or k in model.v2_home_keeper_events
+	if model.v2_bar_rebound and "goal" in events and (keeper_touch or model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()):
 		events.erase("goal")
 		events.append("held_on_line")
 		model.v2_boundary.status = 0
@@ -1091,6 +1098,23 @@ func after_tick(model: GoalSimulation) -> void:
 		if String(e).begins_with("fall:"):
 			sounds.append([1, 17 + model.frame % 2])
 			crowd_events.append(["foul", int(String(e).substr(5))])
+			last_fall_frame = model.frame
+	# The original's own tackles knock a player down through his fall animation (OriginalInterruption),
+	# not the v2 slides: the same cry and crowd reaction the moment one starts to fall (andre, 13 Dec,
+	# after 1.2.16: "we need to fix the foul sounds"). One a second at most (a slide's fall is both).
+	if state == State.PLAY:
+		var fell := -1
+		var teams := [model.player_actors, model.opponents.actors if model.opponents_enabled else []]
+		for side in 2:
+			for a in teams[side]:
+				var down: bool = a.interruption.animation == "fall"
+				var key: int = a.get_instance_id()
+				if down and not bool(_falling.get(key, false)) and fell < 0:
+					fell = 1 - side   # the other side made the tackle
+				_falling[key] = down
+		if fell >= 0 and model.frame - last_fall_frame > 50:
+			sounds.append([1, 17 + model.frame % 2])
+			crowd_events.append(["foul", fell])
 			last_fall_frame = model.frame
 	_hold_sent_off(model)
 	_keep_tired(model)
@@ -1161,6 +1185,12 @@ func after_tick(model: GoalSimulation) -> void:
 		if "end_line" in events and absf(model.ball.x - 456.0) < 84.0 and (model.ball_motion.height_fixed >> 16) < 56:
 			var line_y := 0.0 if model.ball.y < 696.0 else 1392.0
 			crowd_events.append(["near_miss", kick_at.distance_squared_to(Vector2(456.0, line_y)) < 20736.0])
+		elif "end_line" in events and absf(model.ball.x - 456.0) < 170.0 and (model.ball_motion.height_fixed >> 16) < 110 \
+				and model.frame - int(_last_shot.get("frame", -1000)) < 120:
+			# v2 (andre, 13 Dec: "I just missed the goal and the crowd did not play a sound at all"):
+			# a shot over the bar or a little wide, outside the original's near-miss window, gets
+			# a smaller "oooh" from the stadium and v2 crowds (the original style ignores it).
+			crowd_events.append(["wide"])
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
 		state = State.OUT
 		_timer = OUT_PAUSE
@@ -1657,6 +1687,7 @@ func _track_stats(model: GoalSimulation) -> void:
 				if not (_last_shot.get("key", "") == key and model.frame - int(_last_shot.get("frame", -100)) < 15):
 					_stat(key).shots += 1
 					_last_shot = {"key": key, "frame": model.frame}
+					crowd_events.append(["shot", int(who[0])])   # v2: the crowd rises as a shot goes in
 				_release = {"key": key, "side": int(who[0]), "shot": true}
 				continue
 		# A pass, or a kick that isn't a shot. (The same player playing it again before anyone
@@ -1806,6 +1837,15 @@ func scorers_text(side: int) -> String:
 
 ## The football minute of a goal (1-45 in the first half, 46-90 in the second), from the
 ## updates played in its half.
+## How far through normal time the match is, 0 at kick-off to 1 at full time (1 in extra time
+## and shoot-outs). For the crowd leaving a lost match (CrowdAtmosphere.leave).
+func progress() -> float:
+	if half > 2:
+		return 1.0
+	var done := 1.0 - float(clock.elapsed_counter) / maxf(float(period_length()), 1.0)
+	return clampf((float(half - 1) + clampf(done, 0.0, 1.0)) / 2.0, 0.0, 1.0)
+
+
 func goal_minute(g: Dictionary) -> int:
 	var h := clampi(int(g.get("half", 1)), 1, 4)
 	var length: int = PERIOD_SECONDS[h - 1] / 60
@@ -1997,7 +2037,7 @@ func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
 	m.fixed_position = at * 65536
 	m.speed_fixed = 0
 	m.direction = facing
-	_pins.append([m, m.fixed_position])
+	_pins.append([m, m.fixed_position, facing])
 
 
 ## Until the ball is played, everyone but the kicker stays on their kick-off cell.
@@ -2211,10 +2251,14 @@ func _dead_ball(model: GoalSimulation, at: Vector2) -> void:
 	_pins.clear()
 
 
+## v2 (andre, 13 Dec, a free kick: "the player wall ... they should be facing the kicker"): a
+## placed player keeps the facing he was given (the wall: towards the ball) while he waits.
 func _hold_pins() -> void:
 	for pin in _pins:
 		pin[0].fixed_position = pin[1]
 		pin[0].speed_fixed = 0
+		if pin.size() > 2:
+			pin[0].direction = int(pin[2])
 
 
 ## Back to play after a goal kick or throw-in: wind back on the ball ($9e3c), referee free.

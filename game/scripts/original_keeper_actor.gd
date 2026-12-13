@@ -119,6 +119,46 @@ func _drift() -> void:
 ## the option is on, so with it off every save is the original's. All the values are v2's
 ## choices. Static: keepers are made afresh at restarts.
 static var tip_chance := 0
+## v2 option match/keeper_rush (andre, 13 Dec: "make some keepers come off their line a bit to
+## meet the ball, better keepers might do this ... if it's a 1 on 1 ... the keeper might try and
+## get to the ball and run towards it"). The original's keeper stays on his line (home) until
+## the ball is in his box (close_play). With this on, in a one-on-one (an opponent has the ball
+## within RUSH_DEPTH of the goal line, plus up to RUSH_SKILL more for a better keeper (skill over
+## RUSH_FROM), within RUSH_WIDE of the goal's middle, and none of the keeper's own outfield
+## players is between the ball and the goal: within RUSH_COVER either side of the ball and nearer
+## the goal line), he runs at the ball (the pursuit the original uses in his box), and his box's
+## own play takes over as the ball comes in. No random numbers are drawn, so it changes nothing
+## else. All figures are v2's. First try (200 px, no defender test) brought keepers out 140 times
+## a match and let in more goals (keeper_rush_probe.gd).
+static var rush := false
+const RUSH_DEPTH := 170
+const RUSH_SKILL := 50
+const RUSH_FROM := 95      # keepers below this skill stay on their line (skill is the keeping skill / 2; english.tms 88-96, national.tms 85-97)
+const RUSH_START := 130    # px from the line: he only sets off to meet a run arriving here or further out
+var _rushing := false      # set off (_rush_at): carries on in closer while it stays a one-on-one
+const RUSH_WIDE := 130
+const RUSH_DIVE := 30      # px: he dives at the ball from this close
+const RUSH_COVER := 100   # second try: 70 still brought them out 110 times a match
+
+
+func _rush_at(ball_pixels: Vector2i, defenders: Array) -> bool:
+	_rushing = _rush_test(ball_pixels, defenders)
+	return _rushing
+
+
+func _rush_test(ball_pixels: Vector2i, defenders: Array) -> bool:
+	if skill < RUSH_FROM or absi(ball_pixels.x - 456) > RUSH_WIDE:
+		return false
+	var reach := RUSH_DEPTH + clampi((skill - RUSH_FROM) * 20, 0, RUSH_SKILL)
+	var from_line := ball_pixels.y if side == 0 else 1391 - ball_pixels.y
+	if from_line < 0 or from_line > reach or (from_line < RUSH_START and not _rushing):
+		return false
+	for d in defenders:
+		var dp: Vector2i = d
+		var d_line := dp.y if side == 0 else 1391 - dp.y
+		if d_line < from_line and absi(dp.x - ball_pixels.x) < RUSH_COVER:
+			return false   # a defender covers: no one-on-one
+	return true
 const TIP_SPEED := 4.0
 const TIP_WIDE := 20
 const TIP_PAST := [396, 516]     # outside the posts' frame (x 404-508, OriginalBallBoundaries)
@@ -386,9 +426,44 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 		crossing = int(decision.crossing)
 		decision_owner = bool(decision.owns_ball)
 		decision_receive_timer = int(decision.receive_timer)
-		match str(decision.route):
+		var route := str(decision.route)
+		var may_rush := rush and route in ["home", "projected_home"] and bool(context.get("opponent_owner",false))
+		if not may_rush:
+			_rushing = false
+		if may_rush and _rush_at(ball_pixels, context.get("defenders", [])) \
+				and (ball.velocity_fixed.y < 0 if side == 0 else ball.velocity_fixed.y > 0):   # the man running at goal
+			route = "rush"
+		match route:
 			"home": _home(ball)
 			"projected_home": _home(ball,true)
+			"rush":   # v2: off his line to meet the man running at goal (rush, _rush_at)
+				if not events.has("rush"):
+					events.append("rush")
+				# andre, 13 Dec: "if the keeper does come off his line he should try and dive or
+				# grab the ball". At the ball (the original's catch reach, 12 px): he grabs it
+				# (Kernel.catch_ball, as in his box); close to it, low: he dives at the man's
+				# feet across its path (the original's save, _start_save).
+				# andre, 13 Dec: "a keeper can't catch the ball out of his area as will be handball
+				# ... he should kick it out instead or up the field": outside his box he kicks it
+				# clear (the original's clearance, _clear) and never dives.
+				var low := (ball.height_fixed >> 16) <= 20 and cooldown == 0
+				var in_area := ball_pixels.x >= 192 and ball_pixels.x <= 720 and ((ball_pixels.y >= 0 and ball_pixels.y <= 156) if side == 0 else (ball_pixels.y >= 1116 and ball_pixels.y <= 1392))
+				if low and distance <= 144 and not in_area:
+					events.append("rush_clear")
+					_clear(ball,random)
+					ball.vertical_velocity_fixed >>= 1
+					mode = "backpass_wait"
+					timer = 11
+				elif low and distance <= 144:
+					if _try_catch(ball,random):
+						_holding_start(ball)
+					else:
+						desired_direction = BallControl.direction_sector(ball_pixels-_pixels())
+				elif low and in_area and distance <= RUSH_DIVE * RUSH_DIVE:
+					events.append("rush_dive")
+					_start_save(ball,metrics,context,random,distance)
+				else:
+					_use_motion(Pursuit.update(_pixels(),ball.position_fixed,ball.velocity_fixed,ball.height_fixed,distance,int(metrics.direction),int(metrics.speed_word),_motion_state()))
 			"crossing_target": _crossing_target(ball)
 			"dive": _start_save(ball,metrics,context,random,distance)
 			"close_play":

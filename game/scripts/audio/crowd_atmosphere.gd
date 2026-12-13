@@ -24,7 +24,7 @@ extends Node
 
 const RATE := 8287.0
 const BED := [["cheersv2", 7000.0, 0], ["nearclap", 6400.0, 5000], ["cheersv2", 7700.0, 9000]]
-const CHANTS := ["chant4", "chant7", "chant10"]
+const CHANTS := ["chant4", "chant7"]   # not chant10 (andre, 13 Dec: "don't use 13_chant10")
 ## ---- Stadium (match/crowd_style "stadium", the default from 1.2.9) ----
 ## andre, 10 Dec: "the crowd atmosphere and ambient need to be singing/cheering and get louder as
 ## the team attacks the opposition's goal, hit a post, keeper saves, goal scored". v2's own
@@ -145,6 +145,17 @@ var _orig_state := -1                     # the state the original's crowd last 
 ## The disks' own effects (SoundBank voices: the roar and horn at a goal) are left as they are.
 ## v2's figures, by ear.
 var crowd_size := 1.0
+## v2 (andre, 13 Dec: "if a team is doing bad in a game and it's 75% into the match show more
+## empty seats or the crowd leaving and it getting more quiet"): from LEAVE_FROM of the match, a
+## side losing by LEAVE_BY or more loses fans: LEAVE_PER of them for each goal behind past that,
+## trickling away; they don't come back if it gets closer. [home, away] shares gone, drawn as
+## empty seats (crowd.gdshader leave), and the crowd quieter as the home fans go. v2's figures.
+var leave := [0.0, 0.0]
+var progress := 0.0                 # MatchFlow.progress(), set by MatchView
+const LEAVE_FROM := 0.75
+const LEAVE_BY := 2
+const LEAVE_PER := 0.18
+const LEAVE_MOST := 0.55
 const CROWD_BUS := "Crowd"
 const CROWD_INTERNATIONAL := 1.2
 
@@ -289,7 +300,63 @@ func _fade_tick() -> void:
 
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
+## The disks' applause (nearclap) once, faded out (andre, 13 Dec, after hearing the disks' sounds:
+## "08_nearclap should be used for keeper saves and near misses and fade away better, but still
+## use the applause with this at the same time"): with the recorded applause, at full volume for
+## NEARCLAP_HOLD s, then down to nothing over the rest of the sample.
+const NEARCLAP_HOLD := 0.6
+var _nc: AudioStreamPlayer = null
+var _nc_age := -1.0
+var _nc_volume := 0.0
+var _nc_length := 1.0
+
+func _nearclap(volume: float) -> void:
+	var s := _stream("nearclap", 8287.0)
+	if s == null:
+		return
+	if _nc == null:
+		_nc = _player()
+	SoundBank.played["crowd:nearclap"] = SoundBank.played.get("crowd:nearclap", 0) + 1
+	_nc.stream = s
+	_nc_volume = volume
+	_nc_age = 0.0
+	_nc_length = maxf(s.get_length(), NEARCLAP_HOLD + 0.2)
+	_nc.volume_db = linear_to_db(volume)
+	_nc.play()
+
+
+func _nearclap_fade(delta: float) -> void:
+	if _nc == null or _nc_age < 0.0:
+		return
+	_nc_age += delta
+	var left := 1.0 - clampf((_nc_age - NEARCLAP_HOLD) / (_nc_length - NEARCLAP_HOLD), 0.0, 1.0)
+	_nc.volume_db = linear_to_db(maxf(_nc_volume * left * left, 0.0001))   # eased: a soft tail
+	if left <= 0.0:
+		_nc.stop()
+		_nc_age = -1.0
+
+
+func _leaving(score: Array) -> void:
+	if score.size() < 2:
+		return
+	var was: float = leave[0]
+	for k in 2:   # 0 the home fans, 1 the away fans
+		var own := int(score[home_side if k == 0 else 1 - home_side])
+		var other := int(score[1 - home_side if k == 0 else home_side])
+		var behind := other - own
+		if progress < LEAVE_FROM or behind < LEAVE_BY:
+			continue
+		var target := minf(LEAVE_PER * (behind - LEAVE_BY + 1) * clampf((progress - LEAVE_FROM) / (1.0 - LEAVE_FROM) + 0.3, 0.0, 1.0), LEAVE_MOST)
+		leave[k] = maxf(leave[k], move_toward(leave[k], target, 0.02 / TICKS))   # a trickle: 2% a second at most
+	if leave[0] != was and Engine.get_physics_frames() % 25 == 0:
+		var i := AudioServer.get_bus_index(CROWD_BUS)
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, size_db(crowd_size * (1.0 - leave[0])))
+
+
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
+	_nearclap_fade(1.0 / TICKS)
+	_leaving(score)
 	if Engine.get_physics_frames() % 25 == 0:
 		_route(self)   # players made since (one-shots, recordings) go through the crowd bus
 	if _style == "original":
@@ -347,7 +414,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		if _rec and home_scored:
 			_rec.shot("goal", 1.0)
 		if home_scored:
-			_one_shot(_shout, "horn5", 11745.0, 0.6)
+			# No horn (andre, 13 Dec, after hearing the disks' sounds: "don't use 10_horn5").
 			_after_goal = int(3.0 * TICKS)
 			_sing_more = 2 if stadium else 0
 		_peak = 0.0
@@ -362,6 +429,13 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				"near_miss":
 					_level = maxf(_level, 0.8)
 					_oooh(0.55)
+					_nearclap(0.6)
+				"wide":
+					_level = maxf(_level, 0.7)
+					_oooh(0.4)
+					_nearclap(0.45)
+				"shot":
+					_level = maxf(_level, 0.75)   # the crowd rises as the shot goes in (andre, 13 Dec)
 		if _after_post > 0:
 			_after_post -= 1
 			if _after_post == 0:
@@ -394,6 +468,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 					_oooh(0.65)
 					_clap_after = -1
 					_applause(0.65, SHOT_APPLAUSE)
+					_nearclap(0.7)
 				else:
 					_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
 					_cheer(0.5)
@@ -467,12 +542,11 @@ func _applause(volume: float, number := OTHER_APPLAUSE) -> void:
 ## Stadium: a save or a near miss: the crowd's "oooh" (chant10, the original's own), the cheering
 ## up with it, then applause as it dies away.
 func _oooh(volume: float) -> void:
+	# Not the disks' chant10 (andre, 13 Dec: "don't use 13_chant10"): the recorded "oooh" and a
+	# swell of cheering.
 	if _rec and _rec.has("oooh"):
 		_rec.shot("oooh", volume * 1.2)
-		_noise.shot("chant10", volume * 0.5)
-	else:
-		_noise.shot("chant10", volume)
-	_noise.cheer(0.35, 0.6, 2.0)
+	_noise.cheer(0.35 if _rec else volume * 0.6, 0.6, 2.0)
 	_clap_after = int(0.9 * TICKS)
 	_clap_amount = volume
 

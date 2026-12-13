@@ -1848,20 +1848,24 @@ func _c26_club() -> Control:
 				if String(l.file) in d.files:
 					n += (l.squads as Array).size()
 		countries.append([String(c.name), c.divisions.size(), n])
-	list.rows.append({"text": "COUNTRY", "heading": true})
+	var modern := _c26_cols(list, [{"title": "COUNTRY", "w": 3.0}, {"title": "LEAGUES", "px": 130, "align": 1}, {"title": "CLUBS", "px": 110, "align": 1}])
+	if not modern:
+		list.rows.append({"text": "COUNTRY", "heading": true})
 	for c in countries:
 		list.rows.append({"text": "%s  ·  %s  ·  %d CLUBS" % [String(c[0]).to_upper(), "1 LEAGUE" if int(c[1]) == 1 else "%d DIVISIONS" % int(c[1]), int(c[2])],
-			"mine": c[0] == _c26_country})
+			"mine": c[0] == _c26_country, "cells": [{"icon": NationFlags.texture(String(c[0])), "flag": true, "text": String(c[0]), "bold": true},
+				{"text": str(int(c[1])), "dim": true}, {"text": str(int(c[2])), "dim": true}]})
 	if C26World.countries().is_empty():
 		list.footer = ["OTHER COUNTRIES: IMPORT THE OPENSWOS SQUADS (IMPORT DATA)"]
 	list.selectable = true
 	list.buttons = [["exit", "EXIT"]]
 	list.chosen.connect(func(_id): _show("c26_menu"))
 	list.row_chosen.connect(func(i: int):
-		if i >= 1 and i - 1 < countries.size():
-			_c26_country = countries[i - 1][0]
+		i -= 0 if modern else 1
+		if i >= 0 and i < countries.size():
+			_c26_country = countries[i][0]
 			_c26_division = 0
-			_show("c26_club_list" if int(countries[i - 1][1]) == 1 else "c26_club_div"))
+			_show("c26_club_list" if int(countries[i][1]) == 1 else "c26_club_div"))
 	return list
 
 
@@ -1870,15 +1874,35 @@ func _c26_club_div() -> Control:
 	var pack := _c26_country_pack(_c26_country)
 	list.title = _c26_country.to_upper()
 	var shown: Array = pack.get("shown", [])
-	list.rows.append({"text": "DIVISION", "heading": true})
-	for d in shown:
-		list.rows.append({"text": "%s  ·  %d CLUBS" % [String(d.name).to_upper(), pack.teams.filter(func(t): return t.division == d.name).size()]})
+	var modern := _c26_cols(list, [{"title": "LEVEL", "px": 80, "align": 1}, {"title": "DIVISION", "w": 3.0}, {"title": "CLUBS", "px": 100, "align": 1},
+		{"title": "STRONGEST", "w": 2.0}])
+	if not modern:
+		list.rows.append({"text": "DIVISION", "heading": true})
+	var squads_d := C26Squads.load_squads(String(pack.get("id", "")))
+	for k in shown.size():
+		var d = shown[k]
+		var teams: Array = pack.teams.filter(func(t): return t.division == d.name)
+		var best := ""
+		var best_power := -1.0
+		for t in teams:
+			var pw := C26Squads.strength(squads_d[t.id]) if squads_d.has(t.id) else 0.0
+			if pw > best_power:
+				best_power = pw
+				best = String(t.id)
+		var best_name := ""
+		for t in teams:
+			if t.id == best:
+				best_name = String(t.name)
+		list.rows.append({"text": "%s  ·  %d CLUBS" % [String(d.name).to_upper(), teams.size()],
+			"cells": [{"text": str(k + 1), "dim": true}, {"text": String(d.name), "bold": true}, {"text": str(teams.size()), "dim": true},
+				{"icon": _c26_shirt(squads_d.get(best, {})), "text": best_name, "dim": true}]})
 	list.selectable = true
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(_id): _show("c26_club"))
 	list.row_chosen.connect(func(i: int):
-		if i >= 1 and i - 1 < shown.size():
-			_c26_division = i - 1
+		i -= 0 if modern else 1
+		if i >= 0 and i < shown.size():
+			_c26_division = i
 			_show("c26_club_list"))
 	return list
 
@@ -1904,26 +1928,52 @@ func _c26_club_list() -> Control:
 		power[id] = C26Squads.strength(squads[id]) if squads.has(id) else 0.0
 	ids.sort_custom(func(a, b): return power[a] > power[b] if power[a] != power[b] else names[a] < names[b])
 	list.title = "CHOOSE YOUR CLUB"
-	list.rows.append({"text": "%s  ·  STRONGEST FIRST" % dname.to_upper(), "heading": true})
+	var modern := _c26_cols(list, [{"title": "", "px": 44, "align": 1}, {"title": "CLUB", "w": 3.0}, {"title": "STRENGTH", "w": 2.0},
+		{"title": "SQUAD VALUE", "px": 140, "align": 2}, {"title": "BUDGET", "px": 120, "align": 2}])
+	if modern:
+		list.subtitle = "%s  ·  STRONGEST FIRST" % dname
+	else:
+		list.rows.append({"text": "%s  ·  STRONGEST FIRST" % dname.to_upper(), "heading": true})
+	var top_power := 0.0
+	var low_power := INF
+	for id in ids:
+		top_power = maxf(top_power, float(power[id]))
+		if float(power[id]) > 0.0:
+			low_power = minf(low_power, float(power[id]))
+	# The bars across the division's range (the weakest a fifth, the strongest full).
+	var share := func(pw: float) -> float: return 0.2 + 0.8 * (pw - low_power) / maxf(top_power - low_power, 0.001)
 	for k in ids.size():
 		var id: String = ids[k]
+		var real_name := names[id] as String
+		for t in pack.teams:
+			if t.id == id:
+				real_name = String(t.name)
 		if squads.has(id):
 			var value := C26Market.squad_value(squads[id])
-			list.rows.append({"text": "%d  %s  ·  SQUAD %s  ·  BUDGET %s" % [k + 1, names[id], C26Market.money(value), C26Market.money(int(value / 5000) * 1000)]})
+			list.rows.append({"text": "%d  %s  ·  SQUAD %s  ·  BUDGET %s" % [k + 1, names[id], C26Market.money(value), C26Market.money(int(value / 5000) * 1000)],
+				"cells": [{"text": str(k + 1), "dim": true}, {"icon": _c26_shirt(squads[id]), "text": real_name, "bold": true},
+					{"bar": share.call(float(power[id])), "colour": ModernList.rating_colour(int(62 + 26 * share.call(float(power[id]))))},
+					{"text": C26Market.money(value), "dim": true}, {"text": C26Market.money(int(value / 5000) * 1000)}]})
 		else:
-			list.rows.append({"text": "%d  %s  (NO SQUAD)" % [k + 1, names[id]]})
+			list.rows.append({"text": "%d  %s  (NO SQUAD)" % [k + 1, names[id]], "cells": [str(k + 1), real_name, "", {"text": "NO SQUAD", "dim": true}, ""]})
 	list.selectable = true
 	list.footer = ["CHOOSE A CLUB TO SEE ITS SQUAD AND BUDGET"]
 	list.buttons = ([["division", "OTHER DIVISION"]] if shown.size() > 1 else []) + [["exit", "BACK"]]
+	if modern and shown.size() > 1:
+		list.drops["division"] = {"options": shown.map(func(x): return String(x.name)), "current": _c26_division}
 	list.chosen.connect(func(id: String):
-		if id == "division":
+		if id.begins_with("division:"):
+			_c26_division = int(id.get_slice(":", 1))
+			_show("c26_club_list")
+		elif id == "division":
 			_c26_division += 1
 			_show("c26_club_list")
 		else:
 			_show("c26_club_div" if shown.size() > 1 else "c26_club"))
 	list.row_chosen.connect(func(i: int):
-		if i >= 1 and i - 1 < ids.size():
-			_c26_preview = ids[i - 1]
+		i -= 0 if modern else 1
+		if i >= 0 and i < ids.size():
+			_c26_preview = ids[i]
 			_show("c26_club_preview"))
 	return list
 
@@ -1942,12 +1992,23 @@ func _c26_club_preview() -> Control:
 			division = String(t.division).to_upper()
 	list.title = name
 	var value := C26Market.squad_value(sq) if not sq.is_empty() else 0
-	list.rows.append({"text": "%s  ·  BUDGET %s  ·  SQUAD VALUE %s" % [division, C26Market.money(int(value / 5000) * 1000), C26Market.money(value)], "heading": true})
+	# The eleven that would play (C26Market.best_eleven, as computer clubs pick; andre, 13 Dec:
+	# a 68 forward listed in Manchester City's eleven).
+	if not sq.is_empty():
+		sq = C26Market.best_eleven(sq, {})
+	var modern := _c26_cols(list, _C26_PLAYER_COLS)
+	if modern:
+		list.subtitle = "%s  ·  BUDGET %s  ·  SQUAD VALUE %s" % [division.capitalize(), C26Market.money(int(value / 5000) * 1000), C26Market.money(value)]
+	else:
+		list.rows.append({"text": "%s  ·  BUDGET %s  ·  SQUAD VALUE %s" % [division, C26Market.money(int(value / 5000) * 1000), C26Market.money(value)], "heading": true})
 	var players: Array = sq.get("players", [])
 	var order := range(players.size())
 	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
-	for i in order:
-		list.rows.append({"text": _c26_player_line(players[i])})
+	for n in order.size():
+		var i: int = order[n]
+		if modern and n == 11:
+			list.rows.append({"heading": true, "text": "SUBSTITUTES AND RESERVES", "cells": ["", "", "SUBSTITUTES AND RESERVES", "", ""]})
+		list.rows.append({"text": _c26_player_line(players[i]), "cells": _c26_player_cells(players[i])})
 	if players.is_empty():
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
 	list.buttons = [["take", "TAKE THE JOB"], ["exit", "BACK"]]
@@ -2092,7 +2153,10 @@ func _c26_hub(c: C26Career) -> Control:
 
 func _c26_table(c: C26Career) -> Control:
 	var s := c.season.s
-	_c26_division = posmod(_c26_division, s.divisions.size())
+	var abroad: Array = s.get("abroad", [])
+	_c26_division = posmod(_c26_division, s.divisions.size() + abroad.size())
+	if _c26_division >= s.divisions.size():
+		return _c26_abroad_table(c, _c26_division - s.divisions.size())
 	var d: Dictionary = s.divisions[_c26_division]
 	var list = _c26_list()
 	list.title = String(d.name).to_upper()
@@ -2107,13 +2171,50 @@ func _c26_table(c: C26Career) -> Control:
 			mine = i
 	list.footer = ["GREEN UP, GOLD PLAY-OFFS, RED DOWN"]
 	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	if list is ModernList:   # a drop-down of the divisions (andre, 13 Dec)
+		list.drops["division"] = {"options": _c26_table_names(s), "current": _c26_division}
 	list.ready.connect(func(): list.show_row(mine))
-	list.chosen.connect(func(id: String):
-		if id == "division":
-			_c26_division += 1
-			_show("c26_table")
-		else:
-			_show("c26"))
+	list.chosen.connect(_c26_table_chosen)
+	return list
+
+
+## The tables' drop-down: the career's divisions, then the leagues abroad (C26Europe.add_leagues).
+func _c26_table_names(s: Dictionary) -> Array:
+	var out: Array = s.divisions.map(func(x): return String(x.name))
+	for lg in s.get("abroad", []):
+		out.append("%s (%s)" % [String(lg.name), String(lg.country)] if not String(lg.name).begins_with(String(lg.country)) else String(lg.name))
+	return out
+
+
+func _c26_table_chosen(id: String) -> void:
+	if id.begins_with("division:"):
+		_c26_division = int(id.get_slice(":", 1))
+		_show("c26_table")
+	elif id == "division":
+		_c26_division += 1
+		_show("c26_table")
+	else:
+		_show("c26")
+
+
+## Another country's top league (andre, 13 Dec), played on quick results alongside the career.
+func _c26_abroad_table(c: C26Career, i: int) -> Control:
+	var s := c.season.s
+	var lg: Dictionary = s.abroad[i]
+	var list = _c26_list()
+	list.title = String(lg.name).to_upper()
+	list.table = true
+	var tb := c.season.abroad_table(i)
+	for k in tb.size():
+		var r: Dictionary = tb[k]
+		var europe := "up" if k < 4 else ""
+		list.rows.append({"cells": [k + 1, String(lg.names.get(r.team, r.team)).to_upper(), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts],
+			"mine": false, "zone": europe, "form": r.form})
+	list.footer = ["%s: QUICK RESULTS, GREEN THE TOP FOUR" % String(lg.country).to_upper()]
+	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	if list is ModernList:
+		list.drops["division"] = {"options": _c26_table_names(s), "current": _c26_division}
+	list.chosen.connect(_c26_table_chosen)
 	return list
 
 
@@ -2209,6 +2310,13 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
+	for k in 2:
+		var id: String = c.club if k == 0 else other
+		var why := {}
+		for name in c.unavailable(id):
+			var ban := c.suspended_for(id, String(name))
+			why[String(name).to_upper()] = ("SUSPENDED %d" % ban) if ban > 0 else ("INJURED %d" % c.injured_for(id, String(name)))
+		OriginalAssets.unavailable[k] = why
 	var screen := _match_screen()
 	if Settings.get_value("match", "career_pitches"):
 		# By the month and the country (7 Dec); the match screen still lets the player change it.
@@ -2250,6 +2358,30 @@ var _c26_div := 0         # transfers: division shown
 const _C26_POS := ["G", "D", "M", "F"]
 
 
+## v2 (andre, 13 Dec: "these menus are horrible"): the modern lists' columns (ModernList.columns);
+## the original style keeps its one-line rows.
+func _c26_cols(list, cols: Array) -> bool:
+	if list is ModernList:
+		list.columns = cols
+		return true
+	return false
+
+
+## A club's shirt for the lists (null without the disks' kit pictures).
+func _c26_shirt(sq: Dictionary) -> Texture2D:
+	return ModernStyle.kit_icon(C26Squads.to_team(sq)) if not sq.is_empty() else null
+
+
+const _C26_PLAYER_COLS := [{"title": "NO", "px": 44, "align": 1}, {"title": "POS", "px": 50, "align": 1}, {"title": "PLAYER", "w": 3.0},
+	{"title": "OVR", "px": 60, "align": 1}, {"title": "VALUE", "px": 110, "align": 2}]
+
+
+## A player's cells for _C26_PLAYER_COLS (then any extra cells).
+func _c26_player_cells(p: Dictionary, extra := []) -> Array:
+	return [{"text": str(int(p.shirt)) if int(p.shirt) <= 11 else "-", "dim": true}, {"pos": _C26_POS[clampi(int(p.position), 0, 3)]},
+		{"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)}, {"text": C26Market.money(C26Market.value(p)), "dim": true}] + extra
+
+
 func _c26_player_line(p: Dictionary, extra := "") -> String:
 	var rating := PlayerRating.of_dict(p)
 	return "%s  %s  %s  OVERALL %d  %s%s" % [str(int(p.shirt)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
@@ -2266,6 +2398,7 @@ func _c26_squad(c: C26Career) -> Control:
 	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
 	var map := []   # row -> player index (-1 headings)
 	list.title = "%s SQUAD" % c.name_of(c.club)
+	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "STATUS", "w": 1.6}])
 	list.rows.append({"text": "FIRST ELEVEN", "heading": true})
 	map.append(-1)
 	var subs_heading := false
@@ -2281,7 +2414,8 @@ func _c26_squad(c: C26Career) -> Control:
 			tags += "  ON LOAN"
 		if c.unhappy.has(String(players[i].name)):
 			tags += "  UNHAPPY"
-		list.rows.append({"text": _c26_player_line(players[i], tags), "mine": i == _c26_sel})
+		list.rows.append({"text": _c26_player_line(players[i], tags), "mine": i == _c26_sel,
+			"cells": _c26_player_cells(players[i], [{"text": tags.strip_edges().replace("  ", ", "), "colour": Color8(0xe0, 0x6f, 0x5f)}])})
 		map.append(i)
 	list.selectable = true
 	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(int(c.season.s.day))],
@@ -2377,8 +2511,18 @@ func _c26_transfers(c: C26Career) -> Control:
 		_c26_div = -1
 	var sale := C26Market.for_sale(c, _c26_pos, _c26_div, _c26_search, _c26_filter_values())
 	list.title = "TRANSFERS: %s" % ("ALL DIVISIONS" if _c26_div < 0 else String(divs[_c26_div].name).to_upper())
+	_c26_cols(list, [{"title": "POS", "px": 50, "align": 1}, {"title": "PLAYER", "w": 2.4}, {"title": "OVR", "px": 60, "align": 1},
+		{"title": "CLUB", "w": 2.2}, {"title": "VALUE", "px": 110, "align": 2}, {"title": "ASKING", "px": 120, "align": 2}])
+	var shirts := {}
 	for e in sale.slice(0, 400):
-		list.rows.append({"text": _c26_player_line(e.player, "  %s  ASKING %s" % [c.name_of(e.club), C26Market.money(e.asking)])})
+		var club_id := String(e.club)
+		if not shirts.has(club_id):
+			shirts[club_id] = _c26_shirt(C26Market.squad(c, club_id))
+		var p: Dictionary = e.player
+		list.rows.append({"text": _c26_player_line(e.player, "  %s  ASKING %s" % [c.name_of(e.club), C26Market.money(e.asking)]),
+			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
+				{"icon": shirts[club_id], "text": String(c.clubs.get(club_id, {}).get("name", club_id)), "dim": true},
+				{"text": C26Market.money(C26Market.value(p)), "dim": true}, {"text": C26Market.money(e.asking), "colour": ModernStyle.ACCENT if int(e.asking) <= c.budget else ModernStyle.TEXT}]})
 	if sale.is_empty():
 		list.rows.append({"text": "NOBODY FOUND"})
 	elif sale.size() > 400:
@@ -2391,12 +2535,23 @@ func _c26_transfers(c: C26Career) -> Control:
 		["division", "DIVISION: " + ("ALL" if _c26_div < 0 else str(_c26_div + 1))], ["search", _c26_search_label()],
 		["filters", "FILTERS (%d)" % active if active > 0 else "FILTERS"]]
 	list.buttons = [["clubs", "CLUBS"], ["wishlist", "WISH LIST (%d)" % c.wishlist.size()], ["squad", "YOUR SQUAD"], ["deals", "DEALS"], ["exit", "EXIT"]]
+	if list is ModernList:   # drop-downs (andre, 13 Dec)
+		list.drops["position"] = {"options": ["ALL POSITIONS", "GOALKEEPERS", "DEFENDERS", "MIDFIELDERS", "FORWARDS"], "current": _c26_pos + 1}
+		list.drops["division"] = {"options": ["ALL DIVISIONS"] + divs.map(func(x): return String(x.name)), "current": _c26_div + 1}
 	_c26_searching(list, "c26_transfers")
 	list.row_chosen.connect(func(r: int):
 		if r < sale.size() and r < 400:
 			_c26_open_player(c, sale[r].club, int(sale[r].index), "c26_transfers"))
 	list.chosen.connect(func(id: String):
 		_c26_note = ""
+		if id.begins_with("position:"):
+			_c26_pos = int(id.get_slice(":", 1)) - 1
+			_show("c26_transfers")
+			return
+		if id.begins_with("division:"):
+			_c26_div = int(id.get_slice(":", 1)) - 1
+			_show("c26_transfers")
+			return
 		match id:
 			"position":
 				_c26_pos = _c26_pos + 1 if _c26_pos < 3 else -1
@@ -2557,9 +2712,18 @@ func _c26_player(c: C26Career) -> Control:
 	list.rows.append_array(C26Stats.player_rows(c, club, String(p.name)))   # v2: his seasons and moves (13 Dec)
 	list.rows.append({"text": "SKILLS", "heading": true})
 	var names := ["PACE", "STAMINA", "RESILIENCE", "AGGRESSION", "PASSING", "SHOOTING", "TACKLING", "KEEPING"]
+	var keys := ["pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping"]
 	var sk: Array = p.get("skills", [])
+	# Modern style: each skill as a bar across its range in the career's players (C26Squads.RANGE),
+	# with no column titles, so the page's other lines stay as they are (andre, 13 Dec).
+	var bars := _c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 3.0}])
 	for k in mini(sk.size(), names.size()):
-		list.rows.append({"text": "%s  %d" % [names[k], int(sk[k])]})
+		if bars:
+			var r: Array = C26Squads.RANGE.get(keys[k], [0, 255])
+			var f := clampf((float(sk[k]) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
+			list.rows.append({"cells": [{"text": names[k], "dim": true}, {"bar": f, "text": str(int(sk[k])), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
+		else:
+			list.rows.append({"text": "%s  %d" % [names[k], int(sk[k])]})
 	if not mine:
 		list.rows.append({"text": "THE CLUB", "heading": true})
 		if st.for_sale:
@@ -2637,8 +2801,14 @@ func _c26_clubs(c: C26Career) -> Control:
 		for id in d.teams:
 			if search == "" or c.name_of(id).to_upper().contains(search):
 				ids.append([id, String(d.name)])
+	var cols := _c26_cols(list, [{"title": "CLUB", "w": 3.0}, {"title": "DIVISION", "w": 2.2}, {"title": "SQUAD VALUE", "px": 150, "align": 2},
+		{"title": "BUDGET", "px": 140, "align": 2}])
 	for e in ids:
 		var sq := C26Market.squad(c, e[0])
+		if cols:
+			list.rows.append({"cells": [{"text": c.name_of(e[0]), "icon": _c26_shirt(sq), "bold": true}, {"text": String(e[1]), "dim": true},
+				C26Market.money(C26Market.squad_value(sq)), C26Market.money(C26Market.budget_of(c, e[0]))], "mine": e[0] == c.club})
+			continue
 		list.rows.append({"text": "%s  ·  %s  ·  SQUAD %s  ·  BUDGET %s" % [c.name_of(e[0]), e[1].to_upper(),
 			C26Market.money(C26Market.squad_value(sq)), C26Market.money(C26Market.budget_of(c, e[0]))], "mine": e[0] == c.club})
 	if ids.is_empty():
@@ -2676,12 +2846,15 @@ func _c26_clubview(c: C26Career) -> Control:
 	var order := range(players.size())
 	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
 	list.title = c.name_of(id)
+	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "STATUS", "w": 1.4}])
 	var map := [-1]
 	list.rows.append({"text": "BUDGET %s  ·  SQUAD VALUE %s" % [C26Market.money(C26Market.budget_of(c, id)), C26Market.money(C26Market.squad_value(sq))], "heading": true})
 	for i in order:
 		var out := c.injured_for(id, String(players[i].name))
 		var ban := c.suspended_for(id, String(players[i].name))
-		list.rows.append({"text": _c26_player_line(players[i], (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else ""))})
+		var tags_c := (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else "")
+		list.rows.append({"text": _c26_player_line(players[i], tags_c),
+			"cells": _c26_player_cells(players[i], [{"text": tags_c.strip_edges().replace("  ", ", "), "colour": Color8(0xe0, 0x6f, 0x5f)}])})
 		map.append(i)
 	if players.is_empty():
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
@@ -2724,7 +2897,10 @@ func _c26_wishlist(c: C26Career) -> Control:
 			note = "AT YOUR CLUB"
 		elif C26Moves.wants_to_leave(c, at.club, p):
 			note += ", WANTS TO LEAVE"
-		list.rows.append({"text": _c26_player_line(p, "  %s  %s" % [c.name_of(at.club), note]), "mine": at.club == c.club})
+		list.rows.append({"text": _c26_player_line(p, "  %s  %s" % [c.name_of(at.club), note]), "mine": at.club == c.club,
+			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
+				{"icon": _c26_shirt(C26Market.squad(c, at.club)), "text": String(c.clubs.get(at.club, {}).get("name", at.club)), "dim": true},
+				{"text": note, "colour": ModernStyle.ACCENT if st.for_sale and at.club != c.club else ModernStyle.DIM}]})
 		found.append(at)
 	if c.wishlist.is_empty():
 		list.rows.append({"text": "NOBODY YET: CHOOSE WATCH ON A PLAYER'S PAGE"})
@@ -2744,7 +2920,17 @@ func _c26_deals(c: C26Career) -> Control:
 	list.title = "DEALS %s" % c.season.s.label
 	var deals := c.transfers.filter(func(t): return t.season == c.season.s.label)
 	deals.reverse()
+	var cols := _c26_cols(list, [{"title": "DAY", "px": 70, "align": 1}, {"title": "PLAYER", "w": 2.4}, {"title": "FROM", "w": 2.2},
+		{"title": "TO", "w": 2.2}, {"title": "FEE", "px": 140, "align": 2}])
 	for t in deals:
+		if cols:
+			var fee := int(t.get("fee", 0))
+			list.rows.append({"cells": [{"text": str(int(t.day)), "dim": true}, {"text": String(t.get("player", "")), "bold": true},
+				{"text": c.name_of(String(t.from)), "icon": _c26_shirt(C26Market.squad(c, String(t.from)))},
+				{"text": c.name_of(String(t.to)), "icon": _c26_shirt(C26Market.squad(c, String(t.to)))},
+				{"text": ("LOAN %s " % String(t.loan) if t.has("loan") else "") + (C26Market.money(fee) if fee > 0 else "FREE")}],
+				"mine": t.from == c.club or t.to == c.club})
+			continue
 		list.rows.append({"text": "DAY %d  %s" % [int(t.day), C26View.deal_line(c, t)], "mine": t.from == c.club or t.to == c.club})
 	if deals.is_empty():
 		list.rows.append({"text": "NO DEALS YET THIS SEASON"})
@@ -2766,11 +2952,21 @@ func _c26_stats(c: C26Career) -> Control:
 	var dname := String(s.divisions[_c26_stats_div].name)
 	var by_div := view in ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS"]
 	list.title = "%s%s" % [view, (": " + dname.to_upper()) if by_div else ""]
+	var cols := view in ["IN FORM", "BEST THIS SEASON"] and _c26_cols(list, [{"title": "", "px": 44, "align": 1}, {"title": "PLAYER", "w": 2.4},
+		{"title": "CLUB", "w": 2.4}, {"title": "LAST %d" % C26Stats.RECENT if view == "IN FORM" else "AVERAGE", "px": 110, "align": 1},
+		{"title": "SEASON" if view == "IN FORM" else "", "px": 100, "align": 1}, {"title": "MATCHES", "px": 100, "align": 1},
+		{"title": "GOALS", "px": 80, "align": 1}, {"title": "MOTM", "px": 80, "align": 1}])
 	match view:
 		"IN FORM":
 			var top := C26Stats.form(c, dname, 30, C26Stats.FORM_APPS, true)
 			for i in top.size():
 				var e: Dictionary = top[i]
+				if cols:
+					list.rows.append({"cells": [{"text": str(i + 1), "dim": true}, {"text": String(e.name), "bold": true},
+						{"text": c.name_of(e.club), "icon": _c26_shirt(C26Market.squad(c, e.club))}, _c26_avg_cell(int(e.recent)),
+						{"text": C26Stats.avg_text(int(e.avg)), "dim": true}, str(int(e.apps)), str(int(e.goals)), str(int(e.motm)) if int(e.motm) > 0 else ""],
+						"mine": e.club == c.club})
+					continue
 				list.rows.append({"text": "%d  %s  %s  LAST %d: %s  ·  SEASON %s, %d MATCHES, %d GOAL%s%s" % [i + 1, e.name, c.name_of(e.club), C26Stats.RECENT,
 					C26Stats.avg_text(int(e.recent)), C26Stats.avg_text(int(e.avg)), int(e.apps), int(e.goals), "" if int(e.goals) == 1 else "S",
 					("  ·  MAN OF THE MATCH %d" % int(e.motm)) if int(e.motm) > 0 else ""], "mine": e.club == c.club})
@@ -2781,6 +2977,11 @@ func _c26_stats(c: C26Career) -> Control:
 			var best := C26Stats.form(c, dname, 30, need)
 			for i in best.size():
 				var e: Dictionary = best[i]
+				if cols:
+					list.rows.append({"cells": [{"text": str(i + 1), "dim": true}, {"text": String(e.name), "bold": true},
+						{"text": c.name_of(e.club), "icon": _c26_shirt(C26Market.squad(c, e.club))}, _c26_avg_cell(int(e.avg)), "",
+						str(int(e.apps)), str(int(e.goals)), str(int(e.motm)) if int(e.motm) > 0 else ""], "mine": e.club == c.club})
+					continue
 				list.rows.append({"text": "%d  %s  %s  AVERAGE %s  ·  %d MATCHES, %d GOAL%s%s" % [i + 1, e.name, c.name_of(e.club), C26Stats.avg_text(int(e.avg)),
 					int(e.apps), int(e.goals), "" if int(e.goals) == 1 else "S", ("  ·  MAN OF THE MATCH %d" % int(e.motm)) if int(e.motm) > 0 else ""], "mine": e.club == c.club})
 			if best.is_empty():
@@ -2796,7 +2997,19 @@ func _c26_stats(c: C26Career) -> Control:
 	list.footer = ["AVERAGE MATCH RATING (OUT OF 10) OVER HIS LAST %d MATCHES" % C26Stats.RECENT] if view == "IN FORM" else []
 	list.top_buttons = [["view", "OTHER VIEW"]] + ([["div", "OTHER DIVISION"]] if by_div else []) + [["scorers", "TOP SCORERS"], ["deals", "DEALS"]]
 	list.buttons = [["exit", "EXIT"]]
+	if list is ModernList:   # drop-downs (andre, 13 Dec)
+		list.drops["view"] = {"options": _C26_STATS_VIEWS, "current": _c26_stats_view}
+		if by_div:
+			list.drops["div"] = {"options": s.divisions.map(func(x): return String(x.name)), "current": _c26_stats_div}
 	list.chosen.connect(func(id: String):
+		if id.begins_with("view:"):
+			_c26_stats_view = int(id.get_slice(":", 1))
+			_show("c26_stats")
+			return
+		if id.begins_with("div:"):
+			_c26_stats_div = int(id.get_slice(":", 1))
+			_show("c26_stats")
+			return
 		match id:
 			"view":
 				_c26_stats_view += 1
@@ -2816,6 +3029,11 @@ func _c26_stats(c: C26Career) -> Control:
 	return list
 
 
+## An average match rating (tenths) as a coloured box, on the overall's scale (6.0 = 60 ...).
+func _c26_avg_cell(tenths: int) -> Dictionary:
+	return {"text": C26Stats.avg_text(tenths), "bold": true, "colour": ModernList.rating_colour(50 + (tenths - 60) * 3)}
+
+
 func _c26_scorers(c: C26Career) -> Control:
 	var list = _c26_list()
 	var comps := []
@@ -2828,14 +3046,25 @@ func _c26_scorers(c: C26Career) -> Control:
 	var comp: String = comps[_c26_scorer_comp]
 	list.title = "TOP SCORERS: %s" % comp.to_upper()
 	var top := c.top_scorers(comp, 30)
+	var cols := _c26_cols(list, [{"title": "", "px": 44, "align": 1}, {"title": "PLAYER", "w": 2.6}, {"title": "CLUB", "w": 2.6}, {"title": "GOALS", "px": 100, "align": 1}])
 	for i in top.size():
-		list.rows.append({"text": "%d  %s  %s  %d" % [i + 1, top[i].name, c.name_of(top[i].club), int(top[i].goals)], "mine": top[i].club == c.club})
+		if cols:
+			list.rows.append({"cells": [{"text": str(i + 1), "dim": true}, {"text": String(top[i].name), "bold": true},
+				{"text": c.name_of(top[i].club), "icon": _c26_shirt(C26Market.squad(c, top[i].club))}, {"text": str(int(top[i].goals)), "bold": true}],
+				"mine": top[i].club == c.club})
+		else:
+			list.rows.append({"text": "%d  %s  %s  %d" % [i + 1, top[i].name, c.name_of(top[i].club), int(top[i].goals)], "mine": top[i].club == c.club})
 	if top.is_empty():
 		list.rows.append({"text": "NO GOALS YET"})
 	list.top_buttons = [["next", "OTHER COMPETITION"]]
 	list.buttons = [["exit", "EXIT"]]
+	if list is ModernList:
+		list.drops["next"] = {"options": comps, "current": _c26_scorer_comp}
 	list.chosen.connect(func(id: String):
-		if id == "next":
+		if id.begins_with("next:"):
+			_c26_scorer_comp = int(id.get_slice(":", 1))
+			_show("c26_scorers")
+		elif id == "next":
 			_c26_scorer_comp += 1
 			_show("c26_scorers")
 		else:

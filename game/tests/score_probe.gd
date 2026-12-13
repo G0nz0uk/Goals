@@ -62,5 +62,10 @@ func _init() -> void:
 			var leg: Dictionary = fin.legs[0] if not fin.is_empty() else {}
 			print("%s: %d clubs, ours %s; final %s" % [cup.name, first.size() + cup.rounds[0].get("byes", []).size(), str(own.map(func(t): return c.name_of(t))),
 				("%s %d-%d %s -> %s" % [c.name_of(leg.home), leg.hg, leg.ag, c.name_of(leg.away), c.name_of(fin.winner)]) if not leg.is_empty() else "not played"])
+		for li in c.season.s.get("abroad", []).size():
+			var lg: Dictionary = c.season.s.abroad[li]
+			var at := c.season.abroad_table(li)
+			print("%s: %s %dpts (%d played), %s %dpts, bottom %s %dpts" % [lg.name, lg.names[at[0].team], at[0].pts, at[0].p,
+				lg.names[at[1].team], at[1].pts, lg.names[at[-1].team], at[-1].pts])
 		c.next_season()
 	quit()

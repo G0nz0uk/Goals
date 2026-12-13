@@ -193,6 +193,8 @@ func _init() -> void:
 	_check(home_s.team == "Aberdeen" and away_s.team == "Arsenal"
 		and away_s.maximum_speeds[0] == TeamFile.max_speed(arsenal.lineup()[0].skills[0], 250),
 		"each side gets its own team's stats (Arsenal keeper speed %d)" % away_s.maximum_speeds[0])
+	var best_was = Settings.get_value("match", "best_eleven")
+	Settings.set_value("match", "best_eleven", false)   # the original's own line-ups and tactics
 	OriginalAssets.select_teams("english.tms:Leeds United", "english.tms:Wimbledon")
 	var home_t: Dictionary = OriginalAssets.json("res://assets/original/tactics/home-tactic.json")
 	var away_t: Dictionary = OriginalAssets.json("res://assets/original/tactics/away-tactic.json")
@@ -200,6 +202,20 @@ func _init() -> void:
 	var t532 := TacticFile.decode(OriginalBinary.file("5-3-2.tac"))
 	_check(home_t.roles[3][5] == [int(t424[3][5].x), int(t424[3][5].y)] and away_t.roles[3][5] == [int(t532[3][5].x), int(t532[3][5].y)],
 		"each side plays its team's default tactic (Leeds 4-2-4, Wimbledon 5-3-2)")
+	# v2 option match/best_eleven (BestLineup): the best keeper in goal, nobody on the bench
+	# better than a starter of his own line, and a tactic of the four.
+	Settings.set_value("match", "best_eleven", true)
+	OriginalAssets.select_teams("english.tms:Leeds United", "english.tms:Wimbledon")
+	var bl := OriginalAssets.side_team(0)
+	var bl_ok := bl != Teams.find("english.tms:Leeds United") and bl.default_tactic in range(4)
+	var bl_xi := bl.lineup()
+	for p in bl.players:
+		if p.shirt > 11:
+			for q in bl_xi:
+				if BestLineup.line_of(q) == BestLineup.line_of(p) and PlayerRating.of(p) > PlayerRating.of(q) + BestLineup.OUT_ONE:
+					bl_ok = false
+	_check(bl_ok and bl_xi.size() == 11 and bl_xi[0].position == 0, "best eleven: the best players start, in one of the four tactics (Leeds %s)" % TeamFile.TACTICS[bl.default_tactic])
+	Settings.set_value("match", "best_eleven", best_was)
 	OriginalAssets.select_teams("", "")
 	for style in 4:
 		var f := GoalFont.build(OriginalBinary.file("fonts.dat"), style)
@@ -1428,6 +1444,8 @@ func _init() -> void:
 	_check(received_gap[0] > 20.0 and received_gap[1] < 12.0,
 		"pass receiver keeps the ball (%.0f px with the original rule, %.0f px lab)" % [received_gap[1], received_gap[0]])
 	# PICK/VIEW TEAMS changes a copy of the team for this match only.
+	var best_before = Settings.get_value("match", "best_eleven")
+	Settings.set_value("match", "best_eleven", false)   # the team files' own line-ups here
 	var real_selected: Array = OriginalAssets.selected.duplicate()
 	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
 	var copy := OriginalAssets.match_team_copy(0)
@@ -1477,6 +1495,7 @@ func _init() -> void:
 	Settings.set_value("match", "lineups", bad)
 	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
 	_check(kept and OriginalAssets.side_team(0).default_tactic == file_tactic, "a team's tactic and line-up are remembered for its next match; one that no longer fits is ignored")
+	Settings.set_value("match", "best_eleven", best_before)
 	OriginalAssets.remember_lineups = false
 	OriginalAssets.select_teams(real_selected[0], real_selected[1])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))

@@ -17,6 +17,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	OriginalAssets.as_filed = true   # the team files' own elevens (BestLineup aside)
 	var args := OS.get_cmdline_user_args()
 	var home := args[0] if args.size() > 0 else "english.tms:Arsenal"
 	var away := args[1] if args.size() > 1 else "english.tms:Liverpool"

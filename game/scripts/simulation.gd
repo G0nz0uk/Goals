@@ -487,7 +487,8 @@ func tick(direction: Vector2, fire: bool) -> void:
 	keeper_events = []
 	if not practice_mode:
 		keeper_events = opposing_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
-			"last_touch_side":last_touch_side,"opponent_owner":has_ball,"keeper_clock_bias":keeper_bias},shooting)
+			"last_touch_side":last_touch_side,"opponent_owner":has_ball,"keeper_clock_bias":keeper_bias,
+			"defenders":_v2_defenders(opponents.actors.map(func(a): return a.movement)) if OriginalKeeperActor.rush else []},shooting)
 	if "contact" in keeper_events or "clearance" in keeper_events:
 		last_touch_side = 0
 		has_ball = false
@@ -503,7 +504,8 @@ func tick(direction: Vector2, fire: bool) -> void:
 	v2_home_keeper_events = []
 	if v2_home_keeper and not practice_mode:
 		var home_events: Array = v2_keeper.step(ball_motion,{"elapsed":frame-last_kick_frame,"aftertouch_remaining":aftertouch.remaining,
-			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0,"keeper_clock_bias":keeper_bias},shooting)
+			"last_touch_side":last_touch_side,"opponent_owner":opponents.owner >= 0,"keeper_clock_bias":keeper_bias,
+			"defenders":_v2_defenders(players) if OriginalKeeperActor.rush else []},shooting)
 		v2_home_keeper_events = home_events
 		if "contact" in home_events or "clearance" in home_events or "caught" in home_events:
 			last_touch_side = 1
@@ -1015,14 +1017,26 @@ func check_pass_reception() -> void:
 ## spot ahead of him twice as firmly and bouncing less; he runs on only until it is within 6 px
 ## (8), and turns with it through 90 degrees (the original: 45, sharper turns stop it at the feet).
 ## v2's figures, by feel.
+## Grades (andre, 13 Dec: "85+, 87 better, 90 and 90+ even better"): v2_stars[slot] is 0 (under
+## 85), 1 (85-86), 2 (87-89) or 3 (90 and over), star_grade(). The higher the grade, the closer
+## the touch (STAR_TOUCH_SHIFT: speed + speed >> n; 3 the base), the firmer the pull back towards
+## the spot ahead (STAR_PULL), the nearer the ball must be before he runs on (STAR_RUN_ON px
+## squared), and at 90 and over he turns with it through 135 degrees (others 90).
 var v2_stars: Array = []
+const STAR_TOUCH_SHIFT := [3, 3, 4, 5]
+const STAR_PULL := [0x1000, 0x1000, 0x1400, 0x1800]
+const STAR_RUN_ON := [64, 36, 25, 16]
 
-func _v2_star_on_ball() -> bool:
-	return controlled_index < v2_stars.size() and bool(v2_stars[controlled_index])
+static func star_grade(rating: int) -> int:
+	return 3 if rating >= 90 else (2 if rating >= 87 else (1 if rating >= 85 else 0))
+
+func _v2_star_on_ball() -> int:
+	return int(v2_stars[controlled_index]) if controlled_index < v2_stars.size() else 0
 
 func _v2_star_touch(speed: int, direction: int) -> void:
+	var grade := clampi(_v2_star_on_ball(), 1, 3)
 	var vector: Vector2i = BallControl.Movement.VECTORS[direction & 7]
-	ball_motion.velocity_fixed = BallControl.control_velocity(ball_motion.position_fixed, movement.fixed_position, vector, speed + (speed >> 3), 0x1000)
+	ball_motion.velocity_fixed = BallControl.control_velocity(ball_motion.position_fixed, movement.fixed_position, vector, speed + (speed >> STAR_TOUCH_SHIFT[grade]), STAR_PULL[grade])
 	if (ball_motion.height_fixed >> 16) < 5:
 		ball_motion.vertical_velocity_fixed = 80 * mini(speed + 150, 350)
 
@@ -1030,12 +1044,14 @@ func _v2_dribble_touch(input_direction: int) -> void:
 	var speed := movement.speed_fixed >> 16
 	var previous := v2_dribble_frame == frame - 1
 	v2_dribble_frame = frame
-	var star := _v2_star_on_ball()
+	var grade := _v2_star_on_ball()
+	var star := grade > 0
+	var turn := 3 if grade >= 3 else 2   # steps of 45 degrees either side he turns with the ball
 	if input_direction < 0:
 		BallControl.close_control(ball_motion, movement.fixed_position, speed, movement.direction)
-	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > (36 if star else 64):
+	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > STAR_RUN_ON[clampi(grade, 0, 3)]:
 		pass
-	elif star and ((input_direction - movement.direction + 2) & 7) < 5:
+	elif star and ((input_direction - movement.direction + turn) & 7) < 2 * turn + 1:
 		_v2_star_touch(speed, input_direction)
 	elif ((input_direction - movement.direction + 1) & 7) < 3:
 		BallControl.running_touch(ball_motion, movement.fixed_position, speed, input_direction)
@@ -1102,3 +1118,12 @@ func state() -> Dictionary:
 		"fire_ticks":fire_ticks,"has_ball":has_ball,"aftertouch_remaining":aftertouch.remaining,"random_words":[shooting.random_words.x,shooting.random_words.y,shooting.random_words.z],
 		"receive_timer": receive_timer, "pursuit_states": pursuit_states.duplicate(true),"keeper":opposing_keeper.state(),
 		"keeper_events":keeper_events.duplicate(),"last_touch_side":last_touch_side,"last_kick_frame":last_kick_frame}
+
+
+## v2 (keeper_rush): a side's outfield players' pixel positions, for its keeper's one-on-one test.
+func _v2_defenders(movements: Array) -> Array:
+	var out := []
+	for m in movements:
+		if m != null:
+			out.append(Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16))
+	return out

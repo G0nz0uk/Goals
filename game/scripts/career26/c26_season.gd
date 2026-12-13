@@ -393,8 +393,39 @@ func advance(club: String, strength: Dictionary, rng: RandomNumberGenerator, fig
 			return false
 		var r := result(m, strength, rng, figures)
 		record(m, int(r.hg), int(r.ag), r.et, r.pens)
+	play_abroad(int(s.day))
 	s.day = int(s.day) + 1
 	return true
+
+
+## The other countries' leagues' matches today (C26Europe.add_leagues), quick results on their
+## own random numbers.
+func play_abroad(day: int) -> void:
+	if not s.has("abroad"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("abroad %d %d" % [int(s.year), day])
+	for lg in s.abroad:
+		for r in lg.rounds:
+			if int(r.day) != day:
+				continue
+			for m in r.matches:
+				if not bool(m.played):
+					var q := quick(float(lg.power.get(m.home, 50.0)), float(lg.power.get(m.away, 50.0)), rng, "", false)
+					m.hg = int(q.hg)
+					m.ag = int(q.ag)
+					m.played = true
+
+
+## An abroad league's table (C26Table rows).
+func abroad_table(i: int) -> Array:
+	var lg: Dictionary = s.abroad[i]
+	var results := []
+	for r in lg.rounds:
+		for m in r.matches:
+			if m.played:
+				results.append({"home": m.home, "away": m.away, "hg": m.hg, "ag": m.ag})
+	return C26Table.rows(lg.teams, results, [3, 1, 0], ["points", "goal_difference", "goals_scored"])
 
 
 ## A quick result for match m with its settle rule: {hg, ag, et, pens}. Level on aggregate after

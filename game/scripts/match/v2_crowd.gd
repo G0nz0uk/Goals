@@ -41,7 +41,7 @@ const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the cr
 ## Who they are (owner, 28 Nov: "show there are males, females, kids, families"): per seat a
 ## man, woman or child; FAMILY % of each four seats together are a family (man, woman, two
 ## children); otherwise WOMEN % women and CHILDREN % children.
-const EMPTY := 3.0           # % of seats empty at a full ground
+const EMPTY := 6.0           # % of seats empty at a full ground (andre, 13 Dec: "have the odd empty seat"; was 3)
 const FAMILY := 10
 const WOMEN := 32
 const CHILDREN := 5

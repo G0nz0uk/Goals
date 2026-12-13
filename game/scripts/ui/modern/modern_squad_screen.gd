@@ -267,11 +267,14 @@ func _draw_pick_modern() -> void:
 		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(p.shirt) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
+		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
+		if out.has(p.name.to_upper()):   # a career match: suspended or injured, can't play
+			ModernStyle.tag(self, Rect2(r.end.x - 330 * u, r.position.y + 4 * u, 104 * u, r.size.y - 8 * u), String(out[p.name.to_upper()]), u, Color8(0xc8, 0x3a, 0x3a))
 	var c: Rect2 = _rects.chosen
 	ModernStyle.box(self, c, Color(1, 1, 1, 0.05), 10 * u)
 	ModernStyle.text(self, c.grow_individual(-16 * u, 0, -16 * u, 0),
-		("Swap %s with ..." % _selected.name.to_upper()) if _selected else "Shirts 1-11 start; 12 and up are on the bench", 17 * u,
-		ModernStyle.ACCENT if _selected else ModernStyle.DIM, 0)
+		("Swap %s with ..." % _selected.name.to_upper()) if _selected else (refused.capitalize() + ": he can't play" if refused != "" else "Shirts 1-11 start; 12 and up are on the bench"), 17 * u,
+		ModernStyle.ACCENT if _selected else (Color8(0xe0, 0x6f, 0x5f) if refused != "" else ModernStyle.DIM), 0)
 	ModernStyle.button(self, _rects.pk_ok, _t("SquadOptions", 11, "OK"), u, _on("pk_ok"), true)
 
 

@@ -62,6 +62,19 @@ var replay_speed := 1.0
 var replay_label: Label
 var replay_text := "REPLAY"  # as the original shows it (text.eng, InGameMessages)
 var replay_test_at := 0
+## v2 option match/highlights (andre, 13 Dec: "at the end of the game show the goal highlights in
+## slow motion"): each goal's clip (HIGHLIGHT_BEFORE updates before it to MatchFlow.REPLAY_AFTER
+## after) kept as it happens, and played at HIGHLIGHT_SPEED one after another at full time,
+## before the full-time screen. Enter skips to the next goal, Esc skips them all.
+const HIGHLIGHT_BEFORE := 220
+const HIGHLIGHT_SPEED := 0.5
+var _highlights: Array = []        # [{clip: Array of history entries, text}]
+var _hl_index := -1                # the clip playing, -1 none
+var _hl_done := false
+var _hl_history: Array = []        # the match's own history while they play
+var _clip_due := -1                # the update the next clip is taken at
+var _clip_text := ""
+var _seen_goal_frame := -1
 var replay_test_done := false
 var viewing := false          # playing a saved replay; the simulation never runs
 var replay_note := ""
@@ -394,7 +407,7 @@ func _ready() -> void:
 		if home_team:
 			var xi := home_team.lineup()
 			for i in range(1, 11):   # players[0] is slot 1 (slot 0 the keeper)
-				model.v2_stars.append(i < xi.size() and PlayerRating.of(xi[i]) >= 85)
+				model.v2_stars.append(GoalSimulation.star_grade(PlayerRating.of(xi[i])) if i < xi.size() else 0)
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	model.v2_tap_buffer_on = Settings.get_value("match", "tap_buffer") != false  # v2 (8 Dec): a tap just before the ball is in reach still shoots
@@ -410,6 +423,7 @@ func _ready() -> void:
 	model.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	# v2 keeper tips: a third of the qualifying diving catches (v2's choice); --keeper-tips=N (%) for tests.
 	OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
+	OriginalKeeperActor.rush = bool(Settings.get_value("match", "keeper_rush"))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--keeper-tips="): OriginalKeeperActor.tip_chance = int(arg.get_slice("=", 1))
 	if flow.referee.size() == 4:
@@ -791,6 +805,13 @@ func _physics_step() -> void:
 	if replaying or _sheet_layer != null:
 		return
 	if _break_layer == null and flow.screen_due() and not _lan_ready:
+		if flow.state == MatchFlow.State.FULL_TIME and not _hl_done and not _highlights.is_empty() and not viewing \
+				and not Lan.active() and Settings.get_value("match", "highlights") and smoke_frames == 0:
+			_hl_done = true
+			_hl_history = history
+			_hl_index = -1
+			_next_highlight()
+			return
 		_open_break_screen()
 	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args()
 	# Ends change every period, extra time too. Over LAN the away player (the joining computer)
@@ -977,11 +998,17 @@ func _physics_step() -> void:
 					print("LOB top %d px" % _lob_top)
 					_lob_top = -1
 	for request in flow.sounds:
-		sound.play(int(request[0]), int(request[1]))
+		var effect := int(request[1])
+		# andre, 13 Dec, after hearing the disks' sounds: "don't use 13_chant10". The post's
+		# "oooh" (effects 41-42, chant10) is the clang (39-40) instead, but for the original crowd.
+		if effect in [41, 42] and str(Settings.get_value("match", "crowd_style")) != "original":
+			effect -= 2
+		sound.play(int(request[0]), effect)
 		if int(request[1]) in [39, 40, 41, 42]:
 			flow.crowd_events.append(["post"])   # the ball off the post or bar: the stadium crowd's swell
 	_v2_sounds(advance)
 	# The human side (0) always attacks the top goal in the simulation.
+	crowd_sound.progress = flow.progress()
 	crowd_sound.tick(model.ball, flow.state, flow.score, crowd_sound.home_side == 0, flow.saves, flow.crowd_events, int(flow.last_toucher[0]))
 	flow.crowd_events.clear()
 	if flow.replay_due:
@@ -1018,6 +1045,7 @@ func _physics_step() -> void:
 	history.append({"list": curr, "camera": curr_camera, "frame": model.frame})
 	if history.size() > REPLAY_TICKS:
 		history.pop_front()
+	_keep_highlight()
 	if _replay_after_snapshot:
 		_replay_after_snapshot = false
 		_start_goal_replay()
@@ -1257,22 +1285,41 @@ func _draw_crowd(visible: Rect2) -> void:
 		level = crowd_sound.level
 		joy = crowd_sound.joy
 		chant = crowd_sound.chant
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--leave="):   # screenshots: this share of the home fans gone
+			crowd_sound.leave[0] = float(a.get_slice("=", 1))
 	if "--excited" in OS.get_cmdline_user_args():  # screenshots: just after a home goal
 		level = 1.0
 		joy = [1.0, 0.0]
 	var now := Time.get_ticks_msec() / 1000.0
-	for band in _crowd_bands:
+	# The stands' crowd is redrawn on alternate frames, half of them each frame (andre, 13 Dec:
+	# the Steam Deck slowed at corners, where the zoomed-out view shows the most crowd; each band
+	# is a SubViewport running the crowd shader). A band off screen isn't redrawn at all; one
+	# between redraws shows its last picture.
+	_crowd_frame += 1
+	for bi in _crowd_bands.size():
+		var band = _crowd_bands[bi]
 		var at := Rect2(_pitch_offset() + (band.rect as Rect2).position, (band.rect as Rect2).size)
 		var on := at.intersects(visible)
-		(band.viewport as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		var vp := band.viewport as SubViewport
 		if not on:
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			band.shown = false
 			continue
+		# Just come into view: drawn at once; then every other frame.
+		var due := not bool(band.get("shown", false)) or (_crowd_frame + bi) % 2 == 0
+		band.shown = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE if due else SubViewport.UPDATE_DISABLED
 		var mat: ShaderMaterial = band.material
 		mat.set_shader_parameter("time", now)
 		mat.set_shader_parameter("level", level)
 		mat.set_shader_parameter("joy", Vector2(joy[0], joy[1]))
 		mat.set_shader_parameter("chant", chant)
+		mat.set_shader_parameter("leave", Vector2(crowd_sound.leave[0], crowd_sound.leave[1]))
 		draw_texture_rect(band.texture, at, false)
+
+
+var _crowd_frame := 0
 
 
 func _free_crowd() -> void:
@@ -1663,6 +1710,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				ReplayStore.return_screen = "replays"
 				get_tree().change_scene_to_file("res://scenes/main.tscn")
 			elif replaying:
+				if _hl_index >= 0:
+					_hl_index = _highlights.size() - 1   # Esc: skip the rest of the highlights
 				_stop_replay()
 			else:
 				get_tree().change_scene_to_file("res://scenes/main.tscn")
@@ -1728,7 +1777,7 @@ func _snapshot() -> void:
 		var slot := int(sub.slot)
 		var mover = null
 		if int(sub.side) == 0 and slot - 1 >= 0 and slot - 1 < model.v2_stars.size():
-			model.v2_stars[slot - 1] = PlayerRating.of(sub.on) >= 85   # the substitute's own control
+			model.v2_stars[slot - 1] = GoalSimulation.star_grade(PlayerRating.of(sub.on))   # the substitute's own control
 		if int(sub.side) == 0 and slot - 1 < model.players.size():
 			mover = model.players[slot - 1]
 		elif int(sub.side) == 1 and slot - 1 < model.opponents.actors.size():
@@ -2366,6 +2415,46 @@ func _start_replay(speed: float) -> void:
 
 ## The original's automatic goal replay (MatchFlow.REPLAY_AT): the history from REPLAY_BEFORE
 ## updates before the goal to REPLAY_AFTER after it, at normal speed; play carries on after.
+## A goal's clip, once MatchFlow.REPLAY_AFTER updates have passed since it (match/highlights).
+func _keep_highlight() -> void:
+	if flow.goal_frame != _seen_goal_frame and flow.state == MatchFlow.State.GOAL and not flow.in_shootout():
+		_seen_goal_frame = flow.goal_frame
+		_clip_due = flow.goal_frame + MatchFlow.REPLAY_AFTER
+		var g: Dictionary = flow.goals[-1] if not flow.goals.is_empty() else {}
+		var team: String = String(flow.names[int(g.get("side", 0))]) if not g.is_empty() else ""
+		_clip_text = "%d'  %s  (%s)" % [flow.goal_minute(g), String(g.get("name", "")), team] if not g.is_empty() else ""
+	if _clip_due >= 0 and model.frame >= _clip_due:
+		_clip_due = -1
+		var clip := history.filter(func(h): return int(h.frame) >= flow.goal_frame - HIGHLIGHT_BEFORE)
+		if clip.size() > 10:
+			_highlights.append({"clip": clip, "text": _clip_text})
+
+
+## The next highlight, or back to the match (its full-time screen) after the last.
+func _next_highlight() -> void:
+	_hl_index += 1
+	if _hl_index >= _highlights.size():
+		_hl_index = -1
+		history = _hl_history
+		replay_text = "REPLAY"
+		replaying = false
+		replay_label.visible = false
+		var last: Dictionary = history[history.size() - 1]
+		prev = last.list
+		curr = last.list
+		prev_camera = last.camera
+		curr_camera = last.camera
+		return
+	var h: Dictionary = _highlights[_hl_index]
+	history = h.clip
+	replay_text = "HIGHLIGHTS %d/%d  %s" % [_hl_index + 1, _highlights.size(), String(h.text)]
+	replaying = true
+	replay_pos = 0.0
+	replay_end = -1
+	replay_speed = HIGHLIGHT_SPEED
+	replay_label.visible = true
+
+
 func _start_goal_replay() -> void:
 	var first := -1
 	var last := -1
@@ -2386,6 +2475,9 @@ func _start_goal_replay() -> void:
 
 func _stop_replay() -> void:
 	if not replaying:
+		return
+	if _hl_index >= 0:
+		_next_highlight()
 		return
 	if viewing:
 		if smoke_frames > 0:

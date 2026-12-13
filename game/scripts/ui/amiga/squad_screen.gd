@@ -72,6 +72,7 @@ const ST_DONE := Rect2(110, 199, 111, 14)
 const ST_SKILLS := [0, 1, 3, 2, 7, 6, 4, 5]
 
 var side := 0
+var refused := ""   # why the last swap was refused (a suspended or injured player), shown on the pick view
 var side_name := "PLAYER 1"
 var view := View.SQUAD
 var team: TeamFile.Team
@@ -319,6 +320,15 @@ func _pick(i: int) -> void:
 	elif _selected == p:
 		_selected = null
 	else:
+		# A suspended or injured player (a career match) can't go into the eleven.
+		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
+		if (p.shirt <= 11 and out.has(_selected.name.to_upper())) or (_selected.shirt <= 11 and out.has(p.name.to_upper())):
+			var who := _selected if out.has(_selected.name.to_upper()) else p
+			refused = "%s IS %s" % [who.name.to_upper(), String(out[who.name.to_upper()]).get_slice(" ", 0)]
+			_selected = null
+			queue_redraw()
+			return
+		refused = ""
 		var shirt := p.shirt
 		var role := p.role
 		p.shirt = _selected.shirt

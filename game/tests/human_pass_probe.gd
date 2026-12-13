@@ -17,6 +17,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	OriginalAssets.as_filed = true   # the team files' own elevens (BestLineup aside)
 	if Teams.find("english.tms:Arsenal") == null:
 		print("HUMAN PASS: teams not found (no disks imported?), skipped")
 		quit()

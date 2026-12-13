@@ -128,6 +128,11 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		c.squads[id] = edited[id]
 		if c.strength.has(id):
 			C26Market._restrength(c, id)
+	# Your club starts with its best eleven, as the computer clubs pick theirs (C26Market.best_eleven;
+	# andre, 13 Dec: a 68 forward in Manchester City's listed eleven). v2's rule.
+	var own: Dictionary = c.squads.get(club_id, squads.get(club_id, {}))
+	if not own.is_empty():
+		c.squads[club_id] = C26Market.best_eleven(own, {})
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := top.slice(0, int(c.rules.european_places.count))
@@ -135,6 +140,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	c.season.on_result = c._on_result
 	c._pack = pack
 	C26Europe.add(c)   # v2 (13 Dec): the Champions League, Europa League and Conference League
+	C26Europe.add_leagues(c)
 	if club_id != "":
 		c.budget = C26Market.starting_budget(c)
 	return c
@@ -378,6 +384,7 @@ func next_season() -> Dictionary:
 	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
 	season.on_result = _on_result
 	C26Europe.add(self)   # this season's European places from last season's table
+	C26Europe.add_leagues(self)
 	return entry
 
 
@@ -776,6 +783,11 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.
 	c.budget = int(d.get("budget", C26Market.starting_budget(c) if c.club != "" else 0))
+	# Careers saved before the leagues abroad (13 Dec) get them now, caught up to today.
+	if c.season and c.club != "" and not c.season.s.has("abroad") and not c.strength_base.is_empty():
+		C26Europe.add_leagues(c)
+		for day in range(1, int(c.season.s.day)):
+			c.season.play_abroad(day)
 	return c
 
 

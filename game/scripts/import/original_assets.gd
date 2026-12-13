@@ -131,6 +131,7 @@ static func select_teams(home: String, away: String) -> void:
 	single_swapped = false
 	selected = [home, away]
 	match_team = [null, null]
+	unavailable = [{}, {}]
 	_cache.clear()  # kit-coloured sheets depend on the teams
 
 
@@ -138,6 +139,13 @@ static func select_teams(home: String, away: String) -> void:
 ## line-up (the original lets you do both before kick-off). The team files and the player's
 ## edits are untouched; select_teams() drops the copies.
 static var match_team: Array = [null, null]
+## Tests: the team files' own line-ups whatever match/best_eleven says (probes of other things
+## that play scripted input against a known eleven).
+static var as_filed := false
+## A career match's players who can't play (andre, 13 Dec: "a player got a 3 match ban ... but I
+## could still play him"): per side, name -> "SUSPENDED 3" / "INJURED 2". PICK/VIEW TEAMS won't
+## put them in the eleven. Cleared by select_teams().
+static var unavailable: Array = [{}, {}]
 
 
 static func match_team_copy(side: int) -> TeamFile.Team:
@@ -247,6 +255,13 @@ static func side_team(side: int) -> TeamFile.Team:
 		if kept != null:
 			match_team[side] = kept
 			return kept
+		# v2 option match/best_eleven (andre, 13 Dec): this match's copy with the best eleven and
+		# formation (BestLineup); a line-up chosen on PICK/VIEW TEAMS is kept (above).
+		if Settings.get_value("match", "best_eleven") and not as_filed:
+			var copy := _copy_team(t)
+			if BestLineup.apply(copy):
+				match_team[side] = copy
+				return copy
 	return t
 
 

@@ -329,8 +329,27 @@ func _news(r: Rect2) -> void:
 		var top := c.top_scorers(String(s.divisions[di].name), 1)
 		if not top.is_empty():
 			items.append(["TOP SCORER: %s, %s, %d" % [top[0].name, c.name_of(top[0].club), int(top[0].goals)], ModernStyle.TEXT])
-	if items.is_empty():
-		items.append(["NOTHING NEW", ModernStyle.DIM])
+	# Always-there lines after the news (andre, 13 Dec, a new career's empty panel: "what news
+	# will be here"): the window, the club's competitions, its stars and its budget.
+	var day := int(s.get("day", 0))
+	items.append([C26Market.window_text(day), ModernStyle.ACCENT if C26Market.window_open(day) else ModernStyle.TEXT])
+	var comps := []
+	for id in s.cups:
+		if id == "CS":
+			continue
+		var cup: Dictionary = s.cups[id]
+		for rd in cup.get("rounds", []):
+			if c.club in rd.get("entrants", []) or _in_ties(rd, c.club):
+				comps.append(String(cup.name))
+				break
+	if not comps.is_empty():
+		items.append(["CUPS: " + ", ".join(comps).to_upper(), ModernStyle.TEXT])
+	var sq := C26Market.squad(c, c.club)
+	var players: Array = sq.get("players", [])
+	for i in C26Market.stars(sq):
+		var p: Dictionary = players[i]
+		items.append(["STAR: %s, OVERALL %d" % [String(p.get("name", "")).to_upper(), PlayerRating.of_dict(p)], ModernStyle.TEXT])
+	items.append(["BUDGET: %s" % C26Market.money(c.budget), ModernStyle.TEXT])
 	var lh := 22 * _u
 	var y := inner.position.y
 	for it in items:
@@ -338,6 +357,13 @@ func _news(r: Rect2) -> void:
 			break
 		ModernStyle.text(self, Rect2(inner.position.x + 4 * _u, y, inner.size.x - 8 * _u, lh), String(it[0]), 13 * _u, it[1], 0)
 		y += lh
+
+
+static func _in_ties(rd: Dictionary, club: String) -> bool:
+	for t in rd.get("ties", []):
+		if t is Dictionary and (String(t.get("a", "")) == club or String(t.get("b", "")) == club):
+			return true
+	return false
 
 
 func _fixtures(r: Rect2) -> void:

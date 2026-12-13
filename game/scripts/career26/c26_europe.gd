@@ -32,6 +32,7 @@ static var _squads := {}      # foreign club id -> squad (C26Squads' shape), loa
 static var _names := {}       # foreign club id -> name
 static var _country := {}     # foreign club id -> country
 static var _loaded := false
+static var _leagues: Array = []   # [{name, country, teams: [ids]}]: each country's top division
 
 
 ## Whether the world file is there to fill the competitions.
@@ -60,11 +61,15 @@ static func _load() -> void:
 			continue
 		var top_name: String = pack.divisions[0].name
 		var sq := C26World.squads(String(pack.id))
+		var ids := []
 		for t in pack.teams:
 			if String(t.division) == top_name and sq.has(t.id):
 				_squads[String(t.id)] = sq[t.id]
 				_names[String(t.id)] = String(t.name)
 				_country[String(t.id)] = String(c.name)
+				ids.append(String(t.id))
+		if ids.size() >= 4:
+			_leagues.append({"name": top_name, "country": String(c.name), "teams": ids})
 
 
 ## Adds the season's European competitions to the career's season (after C26Season.create).
@@ -150,6 +155,53 @@ static func strength_for(pairs: Array, figure: float) -> float:
 	for k in n:
 		total += float(by[k][1])
 	return total / n
+
+
+## v2 (andre, 13 Dec: "possible to add the other leagues in europe"): every other country's top
+## division played alongside the career's, on quick results with the clubs' strengths
+## (strength_for), so their tables can be followed. Nothing carries over between seasons: each
+## season is the world file's clubs again. Stored in the season (s.abroad): {name, country,
+## teams, names, power, rounds: [{day, matches}]}, about 25 KB a league.
+const MAX_ABROAD := 12
+static func add_leagues(c: C26Career) -> void:
+	if not available() or c.season == null:
+		return
+	_load()
+	var s: Dictionary = c.season.s
+	var own_country := ""
+	for id in _country:
+		if c.pack_id.begins_with(C26World.PREFIX) and String(id).begins_with(c.pack_id + "_"):
+			own_country = String(_country[id])
+			break
+	var days := 1
+	for d in s.divisions:
+		for r in d.rounds:
+			days = maxi(days, int(r.day))
+	var pairs := _pairs(c)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("abroad %d" % int(s.year))   # its own numbers: the career's draws are unchanged
+	s.abroad = []
+	for lg in _leagues:
+		if String(lg.country) == own_country:
+			continue
+		var names := {}
+		var power := {}
+		for id in lg.teams:
+			names[id] = String(_names[id])
+			power[id] = snappedf(strength_for(pairs, C26Squads.strength(_squads[id])), 0.01)
+		var rounds := C26Season._round_robin(lg.teams, rng)
+		var out := []
+		for i in rounds.size():
+			out.append({"day": 1 + int(round(float(i) * (days - 1) / maxf(rounds.size() - 1, 1))), "matches": rounds[i]})
+		var mean := 0.0
+		for id in power:
+			mean += float(power[id]) / power.size()
+		s.abroad.append({"name": String(lg.name), "country": String(lg.country), "teams": lg.teams.duplicate(),
+			"names": names, "power": power, "rounds": out, "mean": mean})
+	# The MAX_ABROAD strongest leagues only (the world file has about 50 countries: a long list and
+	# a big save), strongest first.
+	s.abroad.sort_custom(func(x, y): return float(x.mean) > float(y.mean))
+	s.abroad = s.abroad.slice(0, MAX_ABROAD)
 
 
 ## Prize money for the European competitions: {club id: money}.

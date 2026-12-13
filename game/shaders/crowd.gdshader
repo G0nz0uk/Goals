@@ -40,6 +40,7 @@ uniform float time = 0.0;
 uniform float level = 0.3;
 uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
+uniform vec2 leave = vec2(0.0);   // v2: the share of the home / away fans gone home (CrowdAtmosphere.leave)
 // Stairs (owner, 28 Nov: "stairs in between sections and the odd person walking up and down
 // them with refreshments"): a gangway every aisle_period along the stand, aisle_width wide,
 // flight k centred where along - aisle_slope * across = aisle_centres[k], so the flights follow
@@ -139,6 +140,12 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		return;
 	}
 	vec4 b = texelFetch(fans_b, id, 0);
+	// Fans leaving a lost match: each fan's own random byte (b.a) against his end's share gone.
+	float gone = ((bits >> 2) & 1) == 1 ? leave.y : leave.x;
+	if (b.a < gone) {
+		seat(col, q);
+		return;
+	}
 	int rb = int(round(b.r * 255.0));
 	float ph = float(rb & 63) / 64.0 * 6.2832;
 	int who = rb >> 6;                      // 0 man, 1 woman, 2 child

@@ -477,13 +477,15 @@ func _career_2026() -> void:
 		return
 	# Country (England first), division, club, then the squad and TAKE THE JOB (7 Dec).
 	var clubs := await _show("c26_club")
-	clubs.row_chosen.emit(1)
+	# The modern lists have column headings, not a heading row (13 Dec): their first row is 0.
+	var first_row := 0 if clubs.get("columns") is Array and not (clubs.columns as Array).is_empty() else 1
+	clubs.row_chosen.emit(first_row)
 	await _frames(2)
 	_check(main._current == "c26_club_div", "choosing England shows its divisions")
-	main._screen.row_chosen.emit(1)
+	main._screen.row_chosen.emit(first_row)
 	await _frames(2)
 	_check(main._current == "c26_club_list", "a division shows its clubs, strongest first")
-	main._screen.row_chosen.emit(1)
+	main._screen.row_chosen.emit(first_row)
 	await _frames(2)
 	_check(main._current == "c26_club_preview" and main._screen.rows.size() > 11, "a club shows its squad and budget before the job is taken")
 	main._screen.chosen.emit("take")
@@ -526,8 +528,9 @@ func _career_2026() -> void:
 	tr.row_chosen.emit(0)
 	await _frames(1)
 	var pl = main._screen
-	_check(pl.rows.any(func(r): return String(r.text).begins_with("SHOOTING")), "a player's page shows his skills")
-	_check(pl.rows.any(func(r): return String(r.text).begins_with("ASKING") or String(r.text).begins_with("NOT FOR SALE")), "a player's page says what his club wants")
+	# A row's text, or its first cell's (the modern player page shows the skills as cells).
+	_check(pl.rows.any(func(r): return String(r.get("text", r.get("cells", [{}])[0].get("text", "") if r.has("cells") else "")).begins_with("SHOOTING")), "a player's page shows his skills")
+	_check(pl.rows.any(func(r): return String(r.get("text", "")).begins_with("ASKING") or String(r.get("text", "")).begins_with("NOT FOR SALE")), "a player's page says what his club wants")
 	pl.chosen.emit("club")
 	await _frames(1)
 	_check(main._screen.title == "ARSENAL" or String(main._screen.rows[0].text).begins_with("BUDGET"), "HIS CLUB shows the club's squad and budget")

@@ -31,6 +31,9 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 		m.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 		m.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))
 		OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
+		OriginalKeeperActor.rush = bool(Settings.get_value("match", "keeper_rush"))
+	else:
+		OriginalKeeperActor.rush = false   # the original's keepers (a static: not left from a like_match run)
 	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)
 	f.scripted = true
 	f.extra = extra

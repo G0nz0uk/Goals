@@ -20,6 +20,19 @@ var title := ""
 var subtitle := ""
 var rows: Array = []
 var table := false
+## v2 (andre, 13 Dec: "these menus are horrible", the career's one-line lists): a table of any
+## columns. Each {title, w (share of the width) or px (fixed, at 1x), align 0 left 1 centre 2
+## right}; each row's "cells" one per column: a String, or a Dictionary with "text" (and
+## "colour", "dim", "bold"), "pos" (a position badge: G D M F), "rating" (a coloured chip),
+## "icon" (a texture before the text: a shirt or a flag) or "bar" (0-1, a strength bar).
+var columns: Array = []
+## v2 (andre, 13 Dec: "make this a drop down selection" for OTHER DIVISION): a button whose id
+## is a key here opens a list of its options over the page; choosing one emits chosen("id:n").
+## {id: {options: [String], current: int}}; the button shows the current option.
+var drops := {}
+var _drop := ""            # the open drop-down's button id
+var _drop_focus := 0
+var _drop_hover := -1
 var selectable := false
 var footer: Array = []
 var buttons: Array = []
@@ -55,23 +68,36 @@ func _ready() -> void:
 	queue_redraw()
 
 
+## Redraw while the screen's items slide in (ModernStyle.enter), so they finish in place without
+## waiting for input (seen in a screenshot, 13 Dec: the buttons stopped 24 px low).
+func _process(_delta: float) -> void:
+	if ModernStyle.animated() and ModernStyle.clock() - _born < 1.5:
+		queue_redraw()
+
+
 func _layout() -> void:
 	_u = ModernStyle.unit(size)
 	var w := minf(size.x - 80 * _u, 1100 * _u)
 	var x := (size.x - w) / 2.0
 	var top := 110 * _u
 	var bar_h := 64 * _u
+	# v2 (13 Dec): the view's own choices (top_buttons: position, division, search ...) in a bar
+	# under the title, the actions along the bottom (nine in one row were too small to read).
+	var tool_h := 50 * _u if not top_buttons.is_empty() else 0.0
+	top += tool_h
 	var bottom := size.y - 40 * _u - bar_h - (24 * _u * footer.size() if not footer.is_empty() else 0.0)
 	_card = Rect2(x, top, w, bottom - top - 16 * _u)
 	# Result cards get taller rows and bigger text (andre, 13 Dec: World Cup scores "too small").
 	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 34) * _u
 	_faces = []
 	var all: Array = []
-	for b in top_buttons:
-		all.append([b[0], b[1], true])
+	var gap := 12 * _u
+	if not top_buttons.is_empty():
+		var tw := minf(240 * _u, (w - gap * (top_buttons.size() - 1)) / top_buttons.size())
+		for i in top_buttons.size():
+			_faces.append([top_buttons[i][0], Rect2(x + i * (tw + gap), 104 * _u, tw, 42 * _u), top_buttons[i][1], true])
 	for b in buttons:
 		all.append([b[0], b[1], false])
-	var gap := 12 * _u
 	var bw := minf(220 * _u, (w - gap * (all.size() - 1)) / maxf(all.size(), 1))
 	var total := bw * all.size() + gap * (all.size() - 1)
 	var bx := (size.x - total) / 2.0
@@ -80,13 +106,17 @@ func _layout() -> void:
 	_focus_button = clampi(_focus_button, 0, maxi(_faces.size() - 1, 0))
 
 
+func _headed() -> bool:
+	return table or columns.any(func(c): return String(c.get("title", "")) != "")
+
+
 func visible_rows() -> int:
-	var head := _row_h if table else 0.0
+	var head := _row_h if _headed() else 0.0
 	return maxi(int((_card.size.y - 16 * _u - head) / _row_h), 1)
 
 
 func _rows_top() -> float:
-	return _card.position.y + 8 * _u + (_row_h if table else 0.0)
+	return _card.position.y + 8 * _u + (_row_h if _headed() else 0.0)
 
 
 func _draw() -> void:
@@ -111,6 +141,12 @@ func _draw() -> void:
 			ModernStyle.text(self, Rect2(cols[c].x, hy, cols[c].y, _row_h), COLS[c], 15 * _u, ModernStyle.DIM, 0 if c == 1 else 1)
 		if _form_width() > 0:
 			ModernStyle.text(self, Rect2(cols[8].x + cols[8].y, hy, _form_width(), _row_h), "FORM", 15 * _u, ModernStyle.DIM, 1)
+	var spans := _spans(inner) if not columns.is_empty() else []
+	if not spans.is_empty() and _headed():
+		var hy := _card.position.y + 8 * _u
+		for c in columns.size():
+			ModernStyle.text(self, Rect2(spans[c].x, hy, spans[c].y, _row_h), String(columns[c].get("title", "")), 14 * _u, ModernStyle.DIM, int(columns[c].get("align", 0)))
+		draw_rect(Rect2(inner.position.x - 6 * _u, hy + _row_h - 3 * _u, inner.size.x + 12 * _u, 1 * _u), Color(1, 1, 1, 0.1))
 	var n := visible_rows()
 	for i in mini(n, rows.size() - scroll):
 		var k := i + scroll
@@ -139,6 +175,9 @@ func _draw() -> void:
 				ModernStyle.text(self, cell, _nice(str(row.cells[c]), false) if c == 1 else str(row.cells[c]), (19 if bold else 18) * _u, ModernStyle.TEXT if c == 1 or bold else ModernStyle.DIM if c == 0 else ModernStyle.TEXT, 0 if c == 1 else 1)
 			if row.has("form"):
 				_draw_form(row.form, Rect2(cols[8].x + cols[8].y, r.position.y, _form_width(), r.size.y))
+		elif not spans.is_empty() and row.has("cells"):
+			for c in mini(columns.size(), (row.cells as Array).size()):
+				_draw_cell(row.cells[c], Rect2(spans[c].x, r.position.y, spans[c].y, r.size.y), int(columns[c].get("align", 0)), heading)
 		elif row.has("rank"):  # a players' table: position, name, team, number
 			var rk: Array = row.rank
 			var inn := r.grow_individual(-12 * _u, 0, -12 * _u, 0)
@@ -166,7 +205,11 @@ func _draw() -> void:
 		var f: Array = _faces[i]
 		var lit := i == _hover_button or (has_focus() and i == _focus_button and _focus_row < 0)
 		draw_set_transform(Vector2(0, (1.0 - ModernStyle.enter(i + 4, _born)) * 24 * _u))
-		ModernStyle.button(self, f[1], _nice(String(f[2]), true), _u, lit, f[3] and (picked == "" or f[0] == picked))
+		var label := String(f[2])
+		if drops.has(f[0]):
+			var dd: Dictionary = drops[f[0]]
+			label = String(dd.options[clampi(int(dd.get("current", 0)), 0, (dd.options as Array).size() - 1)]) + "  ▾"
+		ModernStyle.button(self, f[1], _nice(label, true), _u, lit, f[3] and f[0] == picked)
 		draw_set_transform(Vector2.ZERO)
 		if lit:
 			glow_to = f[1]
@@ -174,6 +217,57 @@ func _draw() -> void:
 	if glow_to.size != Vector2.ZERO and ModernStyle.animated():
 		_glow = ModernStyle.glide(_glow, glow_to)
 		ModernStyle.box(self, _glow.grow(4 * _u), Color(0, 0, 0, 0), 11 * _u, Color(ModernStyle.ACCENT, 0.5), 2 * _u)
+	if _drop != "":
+		_draw_drop()
+
+
+## The open drop-down: its options in a card above its button.
+func _drop_rects() -> Array:
+	var face: Rect2 = Rect2()
+	for f in _faces:
+		if f[0] == _drop:
+			face = f[1]
+	var opts: Array = drops[_drop].options
+	var h := 40 * _u
+	var w := maxf(face.size.x, 320 * _u)
+	var top := maxf(face.position.y - 10 * _u - h * opts.size() - 16 * _u, 20 * _u)
+	var x := clampf(face.position.x + (face.size.x - w) / 2.0, 10 * _u, size.x - w - 10 * _u)
+	var out := [Rect2(x, top, w, h * opts.size() + 16 * _u)]
+	for i in opts.size():
+		out.append(Rect2(x + 8 * _u, top + 8 * _u + i * h, w - 16 * _u, h - 4 * _u))
+	return out
+
+
+func _draw_drop() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
+	var rs := _drop_rects()
+	ModernStyle.box(self, rs[0], Color8(0x0c, 0x1c, 0x14), 12 * _u, ModernStyle.ACCENT, 1.5 * _u)
+	var dd: Dictionary = drops[_drop]
+	for i in (dd.options as Array).size():
+		var r: Rect2 = rs[i + 1]
+		var now := i == int(dd.get("current", 0))
+		if i == _drop_focus or i == _drop_hover:
+			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * _u, ModernStyle.ACCENT if i == _drop_focus else Color(0, 0, 0, 0), 1.5 * _u)
+		ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), _nice(String(dd.options[i]), false), 18 * _u,
+			ModernStyle.ACCENT if now else ModernStyle.TEXT, 0)
+
+
+func _press(id: String) -> void:
+	if drops.has(id):
+		_drop = id
+		_drop_focus = int(drops[id].get("current", 0))
+		_drop_hover = -1
+		queue_redraw()
+		return
+	chosen.emit(id)
+
+
+func _drop_pick(i: int) -> void:
+	var id := _drop
+	_drop = ""
+	queue_redraw()
+	if i >= 0:
+		chosen.emit("%s:%d" % [id, i])
 
 
 ## v2 (owner, 6 Dec: "show scores better", like a results page): one row of a result card
@@ -278,6 +372,87 @@ static func _nice(s: String, caps: bool) -> String:
 
 
 ## Column x and width for the table.
+## The columns' [x, width] across inner (fixed ones first, the rest shared by w).
+func _spans(inner: Rect2) -> Array:
+	var gap := 10 * _u
+	var fixed := 0.0
+	var weight := 0.0
+	for col in columns:
+		if col.has("px"):
+			fixed += float(col.px) * _u
+		else:
+			weight += float(col.get("w", 1.0))
+	var free := maxf(inner.size.x - fixed - gap * (columns.size() - 1) - 12 * _u, 0.0)
+	var out := []
+	var x := inner.position.x + 6 * _u
+	for col in columns:
+		var w: float = float(col.px) * _u if col.has("px") else free * float(col.get("w", 1.0)) / maxf(weight, 0.001)
+		out.append(Vector2(x, w))
+		x += w + gap
+	return out
+
+
+const POS_COLOURS := {"G": Color8(0xe8, 0xb4, 0x2c), "D": Color8(0x3a, 0x86, 0xd8), "M": Color8(0x2f, 0xaa, 0x5c), "F": Color8(0xd8, 0x44, 0x44)}
+
+
+## A player's overall as a chip's colour: 85+ green, 78+ light green, 70+ amber, below red.
+static func rating_colour(v: int) -> Color:
+	if v >= 85:
+		return Color8(0x2f, 0xaa, 0x5c)
+	if v >= 78:
+		return Color8(0x86, 0xb8, 0x3a)
+	if v >= 70:
+		return Color8(0xd8, 0x96, 0x2a)
+	return Color8(0xc8, 0x4a, 0x3a)
+
+
+func _draw_cell(cell, r: Rect2, align: int, heading: bool) -> void:
+	var px := (16 if heading else 18) * _u
+	if not cell is Dictionary:
+		ModernStyle.text(self, r, _nice(str(cell), false), px, Color(1, 1, 1, 0.92) if heading else ModernStyle.TEXT, align)
+		return
+	var d: Dictionary = cell
+	if d.has("pos"):
+		var p := String(d.pos)
+		var b := Rect2(r.position.x + (r.size.x - 30 * _u) / 2.0 if align == 1 else r.position.x, r.position.y + (r.size.y - 22 * _u) / 2.0, 30 * _u, 22 * _u)
+		ModernStyle.box(self, b, POS_COLOURS.get(p, Color(1, 1, 1, 0.2)), 5 * _u)
+		ModernStyle.text(self, b, p, 14 * _u, ModernStyle.DARK_TEXT if p == "G" else Color.WHITE, 1)
+		return
+	if d.has("rating"):
+		var v := int(d.rating)
+		var w := 40 * _u
+		var bx := r.position.x if align == 0 else (r.end.x - w if align == 2 else r.position.x + (r.size.x - w) / 2.0)
+		var b := Rect2(bx, r.position.y + (r.size.y - 24 * _u) / 2.0, w, 24 * _u)
+		ModernStyle.box(self, b, rating_colour(v), 6 * _u)
+		ModernStyle.text(self, b, str(v), 15 * _u, Color.WHITE, 1)
+		return
+	var x := r.position.x
+	if d.get("icon") is Texture2D:
+		var tex: Texture2D = d.icon
+		var ih := minf(r.size.y - 6 * _u, 26 * _u)
+		var iw := ih * tex.get_width() / maxf(tex.get_height(), 1.0)
+		if bool(d.get("flag", false)):
+			iw = ih * 1.5
+			ih = ih * 0.9
+		var ir := Rect2(x, r.position.y + (r.size.y - ih) / 2.0, iw, ih)
+		if bool(d.get("flag", false)):
+			draw_rect(Rect2(ir.position + Vector2(2, 2) * _u, ir.size), Color(0, 0, 0, 0.35))
+		draw_texture_rect(tex, ir, false)
+		x += iw + 10 * _u
+	var tr := Rect2(x, r.position.y, r.end.x - x, r.size.y)
+	if d.has("bar"):
+		var f := clampf(float(d.bar), 0.0, 1.0)
+		var bh := 8 * _u
+		var bw := tr.size.x - (60 * _u if d.has("text") else 0.0)
+		var br := Rect2(tr.position.x, tr.position.y + (tr.size.y - bh) / 2.0, bw, bh)
+		ModernStyle.box(self, br, Color(1, 1, 1, 0.08), bh / 2.0)
+		ModernStyle.box(self, Rect2(br.position, Vector2(maxf(br.size.x * f, bh), bh)), d.get("colour", ModernStyle.ACCENT), bh / 2.0)
+		tr = Rect2(br.end.x + 8 * _u, tr.position.y, tr.end.x - br.end.x - 8 * _u, tr.size.y)
+	if d.has("text"):
+		var colour: Color = d.get("colour", ModernStyle.DIM if bool(d.get("dim", false)) else ModernStyle.TEXT) if not d.has("bar") else ModernStyle.TEXT
+		ModernStyle.text(self, tr, _nice(String(d.text), false), (19 if bool(d.get("bold", false)) else 17 if bool(d.get("dim", false)) else 18) * _u * (16.0 / 18.0 if heading else 1.0), colour, align)
+
+
 func _columns(inner: Rect2) -> Array:
 	var narrow := 52 * _u
 	var team := inner.size.x - narrow * 8 - _form_width()
@@ -334,6 +509,22 @@ func _next_choosable(from: int, d: int) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _drop != "":
+		if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			var rs := _drop_rects()
+			var hit := -1
+			for i in range(1, rs.size()):
+				if (rs[i] as Rect2).has_point(event.position):
+					hit = i - 1
+			if event is InputEventMouseMotion:
+				if hit != _drop_hover:
+					_drop_hover = hit
+					queue_redraw()
+			else:
+				if hit >= 0 or not (rs[0] as Rect2).has_point(event.position):
+					_drop_pick(hit)
+		accept_event()
+		return
 	if typing and event is InputEventKey and event.pressed:
 		if event.keycode == KEY_BACKSPACE:
 			search_text = search_text.left(-1)
@@ -359,7 +550,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			var h := _hit(event.position)
 			if h >= 0:
-				chosen.emit(_faces[h][0])
+				_press(_faces[h][0])
 			elif selectable:
 				var r := _row_at(event.position)
 				if r >= 0 and not rows[r].get("heading", false):
@@ -371,7 +562,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction:
 		_keys(event)
 
 
@@ -379,6 +570,20 @@ func _keys(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	var handled := true
+	if _drop != "":
+		var n: int = (drops[_drop].options as Array).size()
+		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+			_drop_focus = posmod(_drop_focus + (1 if event.is_action_pressed("ui_down") else -1), maxi(n, 1))
+		elif event.is_action_pressed("ui_accept"):
+			_drop_pick(_drop_focus)
+		elif event.is_action_pressed("ui_cancel"):
+			_drop_pick(-1)
+		else:
+			handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+		return
 	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		var d := 1 if event.is_action_pressed("ui_down") else -1
 		if selectable and _focus_row >= 0:
@@ -399,7 +604,7 @@ func _keys(event: InputEvent) -> void:
 		if selectable and _focus_row >= 0:
 			row_chosen.emit(_focus_row)
 		elif not _faces.is_empty():
-			chosen.emit(_faces[_focus_button][0])
+			_press(_faces[_focus_button][0])
 	elif event.is_action_pressed("ui_cancel"):
 		chosen.emit("exit")
 	else:

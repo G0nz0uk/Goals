@@ -4015,6 +4015,94 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.17 built and committed** (andre, 13 Dec: "yeah ok"): the entry below, with "Keepers come
+  out" off by default (andre will try it; the last probe: goals 50 on / 49 off, saves 184 / 173,
+  out about 70 times a match, no dives or catches yet). Bar: keeper skill 95 (skill is the
+  keeping skill / 2; english.tms 88-96). Outside his box he kicks clear (andre: no handling
+  outside the area). Stands redrawn on alternate frames (Deck at corners; F4 readout still
+  wanted). Release notes docs/release-notes-v1.2.17.md; commands in docs/GITHUB.md.
+- **After 1.2.16 (in 1.2.17):** andre, 13 Dec: "we need to fix the foul sounds and near goal
+  misses as I just missed the goal and the crowd did not instantly play a sound at all".
+  - Fouls: the original's own tackles knock a player down through OriginalInterruption's fall
+    animation (not the v2 slides' "fall:" event), so they had no cry. MatchFlow now watches
+    every outfield player in play: the update one starts to fall, the cry (17/18) and the
+    crowd's foul reaction (the other side as the fouler); at most one per 50 updates.
+  - Near misses: the original's window ($175e6: within 84 px of the goal's middle, under 56
+    high) left shots over the bar or a little wide silent. A shot (the stats' shot) now sends
+    "shot" (the stadium crowd rises to level 0.75), and a ball over the end line within 170 px
+    and under 110 high within 120 updates of a shot sends "wide": a smaller "oooh" (0.4).
+    The original crowd style ignores both.
+  - andre: "oooh_2 is an applause": game/audio/crowd/oooh_2.ogg renamed applause_2.ogg (the
+    applause at kick-offs and restarts; applause_1 stays the one after shots). Not in git.
+  - New recording F5 (freesound_community-soccer-stadium-10-6709.mp3, andre: "use for chants and
+    in the background"): bed_2, bed_3, chant_4, chant_5, chant_6 in game/audio/crowd (not in git;
+    CUTS.txt). Licence assumed Pixabay's (free in games, not to be shared on its own): unverified.
+    Mistake: the cut first overwrote clips/bed_2, bed_3, chant_4 (older candidates); re-cut from
+    F3/F4 by CUTS.txt's times; the new ones are in clips/new_6709/.
+  - News panel: always ends with the window, the club's cups, its three stars and the budget
+    (a new career's panel was empty).
+  - Lists with columns (andre: "these menus are horrible"): ModernList.columns and row "cells"
+    (position badges, rating chips, shirts, flags, strength bars); drop-downs (ModernList.drops:
+    a button opens its options, chosen("id:n")); the view's own buttons (top_buttons) in a bar
+    under the title. Done: country (flags), division, club (shirts, strength bars across the
+    division), club preview, transfers, squad, club view, wish list, the career tables'
+    division drop-down. The original style keeps its lines. ModernList takes InputEventAction
+    too (screenshots' --press). Menu flow test: first row 0 with columns.
+  - Best eleven (andre: "why are the best players not in the starting 11 ... man city only plays
+    with 1 forward"): match/best_lineup.gd (BestLineup), option match/best_eleven (on): each
+    side's best keeper, then outfield places filled best fit first (6 less a line out, 14 two),
+    for each of the four tactics (slots from the .tac files' ten roles by mean depth: 4-4-2 has
+    shirt 4 in midfield, 9 and 11 up front); the best total's tactic. Applied in
+    OriginalAssets.side_team (not over a remembered PICK/VIEW line-up). City: Dias for
+    Khusanov, Cherki for Allan, Doku up front with Haaland, 4-4-2. A career starts with your
+    club's best eleven too. Tests: the original's checks with it off; cvc and human pass
+    probes OriginalAssets.as_filed. Only four formations exist (no 4-5-1).
+  - Bans (andre: "a player got a 3 match ban ... but I could still play him"): he started on
+    the bench but PICK/VIEW TEAMS let him back. OriginalAssets.unavailable (a career match's
+    suspended and injured, per side): shown in red on the modern pick view; a swap putting one
+    in the eleven is refused with the reason.
+  - Free kick wall facing (andre's screenshot): placed players are pinned with their facing too
+    (_hold_pins). Not yet checked on screen.
+  - Goal on the line, again (andre on 1.2.16: "my keeper saved the shot but it went in, ball was
+    not there and the net didn't move"): a keeper's contact, catch or clearance in the goal's
+    update now makes it a save too (the probe's "came back out" goals).
+  - Steam Deck: slower at corners (andre); not seen here (153 fps at a corner and zoomed out).
+    The corner view zooms out, so more crowd and pitch are drawn; needs F4's readout on the Deck.
+  - The disks' sounds for andre to hear: written as WAVs to the save folder's export/v1_sounds
+    (not in the repo), each at the pitch of its first effect (8287 Hz where none, assumed).
+    andre on them: nearclap on saves and near misses with the recorded applause, fading out
+    (CrowdAtmosphere._nearclap, NEARCLAP_HOLD); no horn5 (the goal's horn gone); no chant10
+    (out of CHANTS and the stadium "oooh"; the post's 41/42 play the clang 39/40 but for the
+    original crowd style). "All the other sounds are good ... dynamic sounds due to events
+    are great."
+  - Keepers come out (option match/keeper_rush, on): OriginalKeeperActor.rush, _rush_at: an
+    opponent on the ball running at goal within 170 px of the line (+ up to 50 for skill),
+    within 130 of the middle, and no defender of his within 100 px either side between ball and
+    goal; he chases it (Pursuit), grabs it within 12 px (catch_ball), dives across its path
+    within RUSH_DIVE (andre: "he should try and dive or grab the ball"). keeper_rush_probe.gd
+    compares on/off. First tries: 200 px and no defender test, 140 times a match and more goals;
+    70 px cover, 110 a match, goals level.
+  - Highlights (option match/highlights, on): each goal's clip kept (MatchView._keep_highlight,
+    from 220 updates before to REPLAY_AFTER after); at full time they play at half speed one
+    after another before the full-time screen; Enter next, Esc skips. Not in LAN or replays.
+  - Leagues abroad (C26Europe.add_leagues): the 12 strongest other countries' top divisions,
+    quick results on their own random numbers (the career's unchanged), in s.abroad; in the
+    tables' drop-down. Older saves get them on loading, caught up to today.
+  - Career pages in columns: stats (in form, best: club shirts, rating coloured), top scorers,
+    clubs, deals, the player's skills as bars (no heading row: ModernList._headed needs a
+    title); drop-downs for stats' view and division and scorers' competition. ModernList
+    redraws during its entrance (buttons stopped 24 px low with no input).
+  - Crowd: EMPTY 6% (was 3; andre: "have the odd empty seat"). Fans leave a lost match
+    (CrowdAtmosphere.leave): from 75% of the match a side 2+ goals behind loses 18% of its fans
+    a goal past that (55% most), trickling; empty seats in the shader (leave uniform, each fan's
+    random byte) and the crowd bus quieter by the home share gone. --leave=0.5 for screenshots.
+  - Wall facing: still not seen on screen (the camera stays on the kicker).
+  - The six new_001 clips in (andre: "good sounds"), by their shape: fading_cheer cheer_3,
+    burst oooh_2, lumpy chant_7, rise_and_roar goal_2, rise_only buildup_2, murmur bed_4
+    (game/audio/crowd, kept out of git; CUTS.txt).
+  - Star control in grades (andre: "85+, 87 better, 90 and 90+ even better"):
+    GoalSimulation.star_grade, STAR_TOUCH_SHIFT, STAR_PULL, STAR_RUN_ON; 90+ turns with the
+    ball through 135 degrees. Grade 1 is the old star control.
 - **1.2.16 built and committed** (andre, 13 Dec: "commit and release"): the entry below,
   docs/release-notes-v1.2.16.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
   1028 checks, menu flow 188, world 17.
