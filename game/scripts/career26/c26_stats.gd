@@ -68,7 +68,7 @@ static func record(c: C26Career, m: Dictionary, elevens: Array, events: Array, c
 		for p in elevens[side]:
 			var key := "%s|%s" % [id, String(p.name)]
 			var e: Dictionary = table.get_or_add(key, {"a": 0, "g": 0, "r": 0, "mo": 0, "d": div, "m": {}})
-			var rt := rating(p, side, hg, ag, events, cards, motm, r)
+			var rt := clampi(rating(p, side, hg, ag, events, cards, motm, r) + C26Moves.mood(c, id, p), 30, 100)
 			var goals := events.filter(func(g): return int(g[0]) == side and String(g[1]) == String(p.name) and not bool(g[4])).size()
 			e.a = int(e.a) + 1
 			e.g = int(e.g) + goals
@@ -289,15 +289,16 @@ static func manager_rows(c: C26Career) -> Array:
 	rows.append({"text": "ALL MATCHES", "heading": true})
 	rows.append({"text": "PLAYED %d  ·  WON %d  ·  DRAWN %d  ·  LOST %d  ·  WIN %d%%" % [played, tot[0], tot[1], tot[2], roundi(100.0 * tot[0] / maxf(played, 1))]})
 	rows.append({"text": "GOALS FOR %d  ·  AGAINST %d" % [tot[3], tot[4]]})
-	var bought := c.transfers.filter(func(t): return t.to == c.club)
-	var sold := c.transfers.filter(func(t): return t.from == c.club)
+	var bought := c.transfers.filter(func(t): return t.to == c.club and not t.has("loan"))
+	var sold := c.transfers.filter(func(t): return t.from == c.club and not t.has("loan"))
+	var loans := c.transfers.filter(func(t): return t.has("loan") and (t.to == c.club or t.from == c.club))
 	var spent := 0
 	var got := 0
 	for t in bought:
 		spent += int(t.fee)
 	for t in sold:
 		got += int(t.fee)
-	rows.append({"text": "PLAYERS BOUGHT %d (%s)  ·  SOLD %d (%s)" % [bought.size(), C26Market.money(spent), sold.size(), C26Market.money(got)]})
+	rows.append({"text": "PLAYERS BOUGHT %d (%s)  ·  SOLD %d (%s)  ·  LOANS %d" % [bought.size(), C26Market.money(spent), sold.size(), C26Market.money(got), loans.size()]})
 	rows.append({"text": "CLUBS MANAGED", "heading": true})
 	var clubs := []
 	for e in seasons:
@@ -356,7 +357,8 @@ static func player_rows(c: C26Career, club: String, name: String) -> Array:
 	if not moves.is_empty():
 		rows.append({"text": "TRANSFERS", "heading": true})
 		for t in moves:
-			rows.append({"text": "%s DAY %d  %s TO %s  %s" % [t.season, int(t.day), c.name_of(t.from), c.name_of(t.to), C26Market.money(int(t.fee))]})
+			rows.append({"text": "%s DAY %d  %s TO %s  %s%s" % [t.season, int(t.day), c.name_of(t.from), c.name_of(t.to),
+				("ON LOAN %s, " % String(t.loan)) if t.has("loan") else "", C26Market.money(int(t.fee))]})
 	if e.is_empty() and past.is_empty():
 		rows.append({"text": "NO MATCHES YET"})
 	return rows

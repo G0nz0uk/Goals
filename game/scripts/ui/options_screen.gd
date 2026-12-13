@@ -215,7 +215,7 @@ func _ready() -> void:
 	_choice(sound, "Stereo: the Amiga plays channels 0 and 3 on the left and 1 and 2 on the right. 100%: as an Amiga; 70%: as WinUAE by default, easier on headphones; 0%: mono", PackedStringArray(["100%", "70%", "40%", "Mono"]),
 		maxi(0, seps.find(int(Settings.get_value("sound", "stereo")))),
 		func(i): Settings.set_value("sound", "stereo", seps[i]))
-	_check(sound, "Menu music (v2's own quiet loop for the menus, for now)", "sound", "menu_music")
+	_check(sound, "Menu music (plays music/menu.wav from the save folder, when there is one)", "sound", "menu_music")
 	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
 	var crowd_styles := ["stadium", "original", "v2"]
 	_choice(sound, "Crowd: Stadium (the original's crowd with singing and cheering that rises as a team attacks, and big reactions to saves, the post and goals), the original's own (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one", PackedStringArray(["Stadium", "Original", "v2"]),

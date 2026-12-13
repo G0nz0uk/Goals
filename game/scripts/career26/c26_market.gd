@@ -474,7 +474,10 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	var star := index in stars(sq)
 	var price := int(asking(p) * (1.3 if star else 1.0) / 1000) * 1000
 	var out := {"for_sale": true, "reason": "", "asking": price, "star": star}
-	if players.size() <= MIN_SQUAD:
+	if C26Moves.on_loan(p):
+		out.for_sale = false
+		out.reason = "ON LOAN FROM %s" % c.name_of(String(p.loan.from))
+	elif players.size() <= MIN_SQUAD:
 		out.for_sale = false
 		out.reason = "THEIR SQUAD IS TOO SMALL TO SELL"
 	elif first and (hash("stance:%s:%s" % [club, c.season.s.label]) & 0x7fffffff) % 5 == 0:
@@ -546,6 +549,8 @@ static func player_says(c: C26Career, club: String, p: Dictionary) -> String:
 	var theirs := float(c.strength.get(club, 0.0))
 	if rating >= 80 and _tier_of(c, c.club) > _tier_of(c, club):
 		return "%s WON'T DROP DOWN A DIVISION" % name
+	if C26Moves.wants_to_leave(c, club, p):
+		return ""   # he wants out: he'll agree terms
 	if theirs > 0.0 and mine < theirs * (0.95 if rating >= 85 else 0.85) and rating >= 75:
 		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
 	if (hash("terms:%s:%s:%s" % [c.club, String(p.name), c.season.s.label]) & 0x7fffffff) % 8 == 0:
@@ -598,7 +603,7 @@ static func computer_deals(c: C26Career) -> Array:
 		for i in players.size():
 			var p: Dictionary = players[i]
 			var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
-			if first and closed:
+			if (first and closed) or C26Moves.on_loan(p):
 				continue
 			var star := i in top
 			pool.append({"club": id, "name": String(p.name), "position": int(p.position), "rating": PlayerRating.of_dict(p),
@@ -705,7 +710,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 			var best := {}
 			var best_score := 0.0
 			for p in players:
-				if int(p.position) != int(sq.players[weak].position) or ("%s>%s" % [id, p.name]) in refused:
+				if C26Moves.on_loan(p) or int(p.position) != int(sq.players[weak].position) or ("%s>%s" % [id, p.name]) in refused:
 					continue
 				var pr := PlayerRating.of_dict(p)
 				if pr < weak_r + BUY_GAIN:
@@ -759,6 +764,8 @@ static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_
 	if index < 0 or seller.players.size() <= MIN_SQUAD or buyer.players.size() >= MAX_SQUAD:
 		return {}
 	var p: Dictionary = seller.players[index]
+	if C26Moves.on_loan(p):
+		return {}
 	seller.players.remove_at(index)
 	_fill_gap(seller, p)
 	p = p.duplicate(true)
@@ -942,6 +949,9 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 		return {"ok": false, "error": "NO SUCH PLAYER"}
 	var di := c.division_index()
 	var p: Dictionary = mine.players[index]
+	if C26Moves.on_loan(p):
+		return {"ok": false, "error": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
+	c.unhappy.erase(String(p.name))
 	var fee := int(value(p) * 0.9 / 1000) * 1000
 	# The buyer: a club in the same division with room and the money (the lowest squad value),
 	# else the same from the other divisions.

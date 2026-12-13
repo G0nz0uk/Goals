@@ -42,6 +42,9 @@ var squads := {}
 var transfers: Array = []
 var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
 var records: Dictionary = {}          # v2 (13 Dec): the career's records (C26Stats)
+var loans: Array = []                 # v2 (13 Dec): C26Moves
+var wishlist: Array = []
+var unhappy: Dictionary = {}
 var talks: Dictionary = {}     # v2 (13 Dec): turned-down bids this window, "season|window|club|player" -> count
 ## v2 (owner, 5 Dec): every other club's budget (C26Market.budget_of), and injured players:
 ## club id -> {player name -> matches still to miss} (see _on_result).
@@ -169,6 +172,7 @@ func _market_day() -> void:
 	if market_done == key:
 		return
 	market_done = key
+	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
 	C26Market.make_offer(self)
 
@@ -342,6 +346,8 @@ func next_season() -> Dictionary:
 			entry.scorers[comp] = top[0]
 	C26Stats.season_end(self, entry)   # v2: awards, players' seasons, records (13 Dec)
 	history.append(entry)
+	C26Moves.end_loans(self, true)   # every loan ends with the season
+	unhappy = {}
 	injuries = {}   # the summer heals everyone
 	# Moves between neighbouring divisions; the bottom division's relegated join the feeder
 	# pool, and that many placeholders come up.
@@ -733,7 +739,7 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "squads": squads, "transfers": transfers, "talks": talks, "player_history": player_history, "records": records,
+		"budget": budget, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
 		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "market_done": market_done,
 		"offers": offers, "refused": refused}
 
@@ -761,6 +767,9 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.squads = d.get("squads", {})
 	c.transfers = d.get("transfers", [])
 	c.talks = d.get("talks", {})
+	c.loans = d.get("loans", [])
+	c.wishlist = d.get("wishlist", [])
+	c.unhappy = d.get("unhappy", {})
 	c.player_history = d.get("player_history", {})
 	c.records = d.get("records", {})
 	c.strength_base = d.get("strength_base", {})

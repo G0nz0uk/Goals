@@ -273,6 +273,8 @@ static func history_rows(c: C26Career) -> Array:
 
 ## "J.SMITH  BURNLEY TO LEEDS UNITED  £4.5M" (a transfer entry, C26Market).
 static func deal_line(c: C26Career, t: Dictionary) -> String:
+	if t.has("loan"):   # v2 (13 Dec): loans
+		return "%s  %s TO %s  ON LOAN %s (%s)" % [t.player, c.name_of(t.from), c.name_of(t.to), String(t.loan), C26Market.money(int(t.fee))]
 	return "%s  %s TO %s  %s" % [t.player, c.name_of(t.from), c.name_of(t.to), C26Market.money(int(t.fee))]
 
 

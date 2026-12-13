@@ -17,8 +17,8 @@ extends RefCounted
 ## second leg; no away goals, as UEFA since 2021), the final one match at a neutral ground.
 ## All assumed (v2's): the real competitions have a league phase of 36 clubs and qualifying
 ## rounds; the days (CALENDAR) are spread over the league's 46 days; prize money PRIZES.
-## Foreign clubs' strengths are their squads' (C26Squads.strength) scaled as the English clubs'
-## are (the median of strength / squad figure over the career's clubs with squads).
+## Foreign clubs' strengths: from the career's own clubs with the nearest squad figures
+## (strength_for).
 
 const COMPS := [["UCL", "CHAMPIONS LEAGUE", 4], ["UEL", "EUROPA LEAGUE", 2], ["UECL", "CONFERENCE LEAGUE", 1]]
 const SIZE := 32
@@ -80,12 +80,12 @@ static func add(c: C26Career) -> void:
 			if String(id).begins_with(c.pack_id + "_"):
 				own_country = String(_country[id])
 				break
-	var ratio := _ratio(c)
+	var pairs := _pairs(c)
 	var pool := []
 	for id in _squads:
 		if _country[id] == own_country or s.divisions.any(func(d): return d.teams.has(id)):
 			continue
-		pool.append([id, C26Squads.strength(_squads[id]) * ratio])
+		pool.append([id, strength_for(pairs, C26Squads.strength(_squads[id]))])
 	pool.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
 	var taken := {}
 	var k := 0
@@ -121,17 +121,35 @@ static func add(c: C26Career) -> void:
 			s.last_day = maxi(int(s.last_day), int(r.day) + (3 if int(r.legs) == 2 else 0))
 
 
-## The career's strength per squad figure (median over its clubs with squads), 1 if none.
-static func _ratio(c: C26Career) -> float:
-	var rs := []
+## The career's own clubs as [squad figure, strength] (C26Career.strength_base), the
+## strongest squads first.
+static func _pairs(c: C26Career) -> Array:
+	var out := []
 	for id in c.strength_base:
 		var b: Array = c.strength_base[id]
-		if float(b[0]) > 0.0:
-			rs.append(float(b[1]) / float(b[0]))
-	if rs.is_empty():
-		return 1.0
-	rs.sort()
-	return float(rs[rs.size() / 2])
+		if float(b[0]) > 0.0 and not bool(c.clubs.get(id, {}).get("foreign", false)):
+			out.append([float(b[0]), float(b[1])])
+	out.sort_custom(func(x, y): return x[0] > y[0])
+	return out
+
+
+## A foreign club's strength: the average strength of the NEAREST career clubs with the closest
+## squad figures (13 Dec: scaling the figure by one ratio made Real Madrid as strong as a
+## Championship club, as the English strengths grow much faster than the figures at the top);
+## a squad stronger than all of them gets the strongest's strength scaled by the figures.
+const NEAREST := 4
+static func strength_for(pairs: Array, figure: float) -> float:
+	if pairs.is_empty():
+		return figure
+	if figure >= float(pairs[0][0]):
+		return float(pairs[0][1]) * figure / float(pairs[0][0])
+	var by := pairs.duplicate()
+	by.sort_custom(func(x, y): return absf(x[0] - figure) < absf(y[0] - figure))
+	var total := 0.0
+	var n := mini(NEAREST, by.size())
+	for k in n:
+		total += float(by[k][1])
+	return total / n
 
 
 ## Prize money for the European competitions: {club id: money}.

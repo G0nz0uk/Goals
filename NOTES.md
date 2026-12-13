@@ -4012,10 +4012,45 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     (C26Career.player_history, records: saved). Months: the league's days split August-May.
     tests/stats_probe.gd plays seasons and prints the pages (about 2 s a season; a save 750 KB
     after a season). main.gd --c26-slot= and --c26-stats= for screenshots.
-- **Still to do from andre's lists:** (10a) World Cup/Euros-style screens for the career's
-  competitions; (10f) loans, a wish list, players asking to leave; crowd: (2) andre to hear the 6 new clips.
+- **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.15 built and committed** (andre, 13 Dec: "commit and release"): the work below,
+  docs/release-notes-v1.2.15.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
+  1028 checks, menu flow 188, world 17.
+- **After 1.2.14:**
+  - Menu music: andre, 13 Dec: "remove that music it's so bad. I'll sort a wav". The generated
+    loop is gone; MenuMusic now plays music/menu.wav (.ogg, .mp3) from the save folder, else
+    res://audio/music/menu.* (game/audio/music/ gitignored like the crowd clips until its
+    licence is known), else nothing. Loading a WAV from the save folder checked.
+  - (10f) Loans, the wish list, players wanting to leave: career26/c26_moves.gd (C26Moves).
+    Loan in from the player page (LOAN TO JAN in the summer window, LOAN TO MAY): substitutes
+    and reserves only, not stars, a fee of 5% of his value (10% to May), an 80+ player won't
+    drop a division. LOAN OUT on the squad page (to the club with the fewest players in your
+    division or the one below; to January in summer, else to the end). Loaned players carry
+    "loan" {from, until}: not for sale, kept out of computer deals and offers; January loans
+    go back on the January window's first day, the rest at the season's end (C26Career.loans).
+    WATCH / UNWATCH on a player page; WISH LIST on the transfer page finds each wherever he
+    is now (C26Career.wishlist). Unhappy (C26Career.unhappy, each window's first day, at most
+    2): a substitute rated 2+ over your eleven's average ("wants first-team football", over it
+    once picked) or an 80+ player outside the top division ("wants a higher level"); shown on
+    the hub, squad and player pages; his match ratings 0.5 lower. At other clubs about 1 in 6
+    of the players too good for their club "want to leave" (player page): they agree terms
+    with you, but the club may still refuse. 1028 checks.
+  - (10a) The career's cups drawn as the World Cup's hub is: ui/modern/modern_cup.gd
+    (ModernCup; modern style; CUPS on the career hub; LIST goes to the old list, DRAW back).
+    A banner with the last match (yours first: large score, both sides' scorers, AGG / AET /
+    PENS) and the next (round, leg, day), or the winners with a trophy; then the rounds of 32
+    clubs or fewer, each split into halves either side of the final, every tie with both
+    clubs' shirts (ModernStyle.kit_icon), the aggregate and penalties. Bigger rounds (the FA
+    Cup's early ones) only in the list. No lines between rounds: the later rounds are drawn
+    from the winners, not a fixed bracket. Play-offs keep the list. main.gd --c26-comp= for
+    screenshots (checked: Champions League mid-season, EFL Cup, a finished FA Cup).
+  - Fix: foreign clubs in Europe were far too weak (Real Madrid strength 53 against Arsenal's
+    154: one ratio for the squad figures, while the English strengths rise much faster at the
+    top). C26Europe.strength_for now averages the 4 career clubs with the nearest squad
+    figures. Three seasons' finals: Barcelona 3-1 Paris SG, Paris SG beat Bayern, Dortmund beat
+    Bayern; English clubs won the Europa and Conference Leagues.
 - **1.2.14 built and committed** (andre, 13 Dec: "please commit and release on github"):
   version 1.2.14, docs/release-notes-v1.2.14.md, the commands in docs/GITHUB.md. Not pushed
   (andre pushes). 1025 checks, menu flow 188, world 17, v1 equivalence PASS.

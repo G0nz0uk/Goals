@@ -1975,6 +1975,38 @@ func _test_career26_market(pack: Dictionary) -> void:
 	_check(low.all(func(b): return not b.ok) and not fourth.ok and String(fourth.error).contains("BROKEN OFF")
 		and String(low[1].error).contains("PATIENCE"),
 		"career26 market: three low bids and the club stops talking (%s)" % fourth.error)
+	# Loans, the wish list, unhappy players (C26Moves, andre 13 Dec).
+	var their_n: int = C26Market.squad(c, "t1_02").players.size()
+	var my_n: int = C26Market.squad(c, "t1_00").players.size()
+	var loan_name := String(C26Market.squad(c, "t1_02").players[15].name)
+	var first_no := C26Moves.loan_in(c, "t1_02", 0, "end")   # shirt 1: first team
+	var ln := C26Moves.loan_in(c, "t1_02", 15, "end")
+	var got: Dictionary = C26Market.squad(c, "t1_00").players[-1]
+	var loan_ok: bool = ln.ok and not first_no.ok and C26Moves.on_loan(got) and C26Market.squad(c, "t1_02").players.size() == their_n - 1
+	var st_loan := C26Market.stance(c, "t1_00", C26Market.squad(c, "t1_00").players.size() - 1)
+	var sell_no := C26Market.sell(c, C26Market.squad(c, "t1_00").players.size() - 1)
+	C26Moves.toggle_watch(c, loan_name)
+	var where := C26Moves.find(c, loan_name)
+	var back := C26Moves.end_loans(c, true)
+	_check(loan_ok and not st_loan.for_sale and not sell_no.ok and where.get("club", "") == "t1_00" and back == [loan_name]
+		and C26Market.squad(c, "t1_02").players.size() == their_n and C26Market.squad(c, "t1_00").players.size() == my_n
+		and not C26Moves.on_loan(C26Market.squad(c, "t1_02").players[-1]) and C26Moves.find(c, loan_name).club == "t1_02" and c.wishlist == [loan_name],
+		"career26 moves: a loan in (%s) and back, not for sale while on loan, the wish list finds him" % ln.get("error", "ok"))
+	var bench := -1
+	for k in C26Market.squad(c, "t1_00").players.size():
+		if int(C26Market.squad(c, "t1_00").players[k].shirt) > 11:
+			bench = k
+	var lo := C26Moves.loan_out(c, bench, "jan")
+	_check(lo.ok and C26Moves.end_loans(c, false).size() == 1 and C26Market.squad(c, "t1_00").players.size() == my_n,
+		"career26 moves: a loan out to January (to %s) comes back in January" % lo.get("club", lo.get("error", "?")))
+	# A substitute much better than the first eleven wants to leave.
+	var mine_sq: Dictionary = C26Market._own(c, "t1_00")
+	var sub: Dictionary = mine_sq.players.filter(func(q): return int(q.shirt) > 11)[0]
+	sub.skills = [250, 250, 250, 250, 250, 250, 250, 250]
+	C26Moves.decide_unhappy(c)
+	_check(c.unhappy.has(String(sub.name)) and C26Moves.mood(c, "t1_00", sub) < 0,
+		"career26 moves: a substitute better than the eleven is unhappy (%s)" % str(c.unhappy))
+	c.unhappy = {}
 	c.season.s.day = 10
 	var shut := C26Market.buy(c, "t1_01", 0)
 	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"
