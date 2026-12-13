@@ -3129,11 +3129,57 @@ func _penalty_tick(model: GoalSimulation) -> void:
 			# Player 2 faces player 1's penalty in the away goal.
 			_penalty_keeper = {"choice": PenaltyKeeper.new(), "keeper": model.opposing_keeper, "team": 1}
 			model.opposing_keeper.mode = PENALTY_WAIT
+		elif team == 0 and penalty_guess:
+			_keeper_guess(model, model.v2_keeper if shootout_swap else model.opposing_keeper)
 	elif int(sp.ticks) > SET_PIECE_LIMIT:
 		if "--log-shootout" in OS.get_cmdline_user_args():
 			print("PENALTY not taken: team %d actor mode %s, taker (%d,%d) dir %d, ball (%d,%d) d2 %d" % [team, actor.mode, m.fixed_position.x >> 16, m.fixed_position.y >> 16, m.direction, model.ball.x, model.ball.y, d.length_squared()])
 		_set_piece = {}
 		_do_restart(model)
+
+
+## v2 (andre, 13 Dec: "why do the keepers always guess the correct way. In real life keepers
+## normally have to guess diving left or right or staying in the middle"): the original's
+## computer keeper waits for the kick and follows the ball. With penalty_guess he picks left,
+## middle or right as it is struck: the right way PENALTY_READ_POOR ... PENALTY_READ_GOOD of the
+## time by his skill (else one of the other two), and his usual save follows only if he picked
+## right; the wrong way, he dives (or stands) there. The ball's way: its sideways pace against
+## its pace towards goal, under PENALTY_MIDDLE is the middle. Deterministic (a hash of the
+## frame and score, not the match's random numbers). v2's figures.
+var penalty_guess := false
+const PENALTY_READ_POOR := 0.33
+const PENALTY_READ_GOOD := 0.45
+const PENALTY_MIDDLE := 0.12
+func _keeper_guess(model: GoalSimulation, k: OriginalKeeperActor) -> void:
+	var v := model.ball_motion.velocity_fixed
+	if v.y == 0:
+		return
+	var ratio := float(v.x) / absf(float(v.y))
+	var way := 0 if absf(ratio) < PENALTY_MIDDLE else (1 if ratio > 0.0 else -1)   # -1 left, 1 right (pitch x)
+	var read := lerpf(PENALTY_READ_POOR, PENALTY_READ_GOOD, clampf(float(k.skill) / 245.0, 0.0, 1.0))
+	var roll := float(posmod(hash([model.frame, score[0], score[1], "penalty guess"]), 10000)) / 10000.0
+	var guess := way
+	if roll >= read:
+		var others := [-1, 0, 1]
+		others.erase(way)
+		guess = others[0] if roll < read + (1.0 - read) / 2.0 else others[1]
+	last_penalty_guess = [guess, way]
+	if guess == way:
+		return   # the original's save: he reads the ball as before
+	# As _penalty_keeper_tick sets up a chosen save, the wrong way.
+	k.save_caught = false
+	k.movement.speed_fixed &= 65535
+	k.requested_speed = 0
+	k.animation.phase = 0
+	if guess == 0:
+		k.save_kind = "high_standing"
+		k.lateral = 0
+	else:
+		k.save_kind = "low_diving"
+		k.lateral = 196608 * guess
+		k.desired_direction = (3 if k.side == 0 else 1) if guess > 0 else (5 if k.side == 0 else 7)
+	k.mode = "save"
+var last_penalty_guess := []   # [guess, way] of the last computer keeper's guess (tests)
 
 
 ## True while the human's keeper waits for the stick at a penalty (MatchView shows a hint).

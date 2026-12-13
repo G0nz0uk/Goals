@@ -4015,6 +4015,10 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.20 (13 Dec):** penalty_guess (MatchFlow._keeper_guess): the computer keeper picks
+  left/middle/right at the strike, right PENALTY_READ_POOR 0.33 ... GOOD 0.45 by skill/245, the
+  ball's way by sideways/forward pace (< 0.12 middle); wrong = a save started the wrong way.
+  Test (8 runner matches, team 0 penalties): off 31/86 scored, on 44/64 (keeper wrong 48).
 - **1.2.19 (13 Dec), from andre's play after 1.2.18:**
   - Ovr typeable in the team editor (empty = worked out) and read from the CSV "overall" column
     when it differs from the worked-out figure; skill or position edits still clear it
@@ -4046,7 +4050,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     need what he sees); keeper shadow (andre to send a screenshot); free-kick aim line coloured
     by power and accuracy, harder for poor takers (andre, 13 Dec, next); weather changing during
     a match, crowd clothing by weather; LED boards for top clubs; cameramen behind the goals;
-    floodlight shadows on sunny days.
+    floodlight shadows on sunny days; crowd flags varied in size, some with the team's badge
+    and/or name (andre, 13 Dec); corners' aim dots coloured as free kicks' are (andre, 13 Dec).
+    Practice: no kick-off at the start, straight into the chosen practice (andre, 13 Dec).
 - **1.2.18 built and committed (13 Dec), from andre's play:**
   - Keeper rush: a keeper who has come out gathers the ball in his box (no catch roll; "rush_catch").
   - Keeper kits: a pose is 32 px wide when 6+ rows meet at the cell edge (V2KeeperKits.JOIN_ROWS):

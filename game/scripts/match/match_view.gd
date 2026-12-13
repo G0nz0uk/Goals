@@ -430,6 +430,7 @@ func _ready() -> void:
 	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	flow.free_kick_distance = bool(Settings.get_value("match", "free_kick_distance")) and not original_look
 	flow.free_kick_aftertouch = Settings.get_value("match", "free_kick_aftertouch") != false and not original_look
+	flow.penalty_guess = Settings.get_value("match", "penalty_guess") != false and not original_look
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 	model.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))  # v2 option (Rules)
 	model.v2_stars = []
