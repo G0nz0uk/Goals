@@ -55,6 +55,7 @@ var horizontal := false
 const REPLAY_TICKS := 500  # 10 s at 50 Hz
 var history: Array = []    # [{list, camera, frame}]
 var replaying := false
+var _replay_fire_was := true    # fire as last seen in a replay (a held kick doesn't skip it)
 var replay_pos := 0.0
 var replay_end := -1       # last history index to show (-1: to the end)
 var _replay_after_snapshot := false
@@ -99,10 +100,12 @@ var _practice_play := 0
 var _practice_count := 0
 const PRACTICE_PLAY := 200
 const PRACTICE_FIRST := 60
-const PRACTICE_SET_PIECES := ["penalty", "free_kick", "corner", "throw_in"]
+const PRACTICE_SET_PIECES := ["penalty", "penalty_save", "free_kick", "corner", "throw_in"]
 ## Free kicks around the edge of the box (the top goal, which the home side attacks).
-const PRACTICE_FREE_KICKS := [Vector2(456, 215), Vector2(330, 222), Vector2(590, 228), Vector2(400, 268),
-	Vector2(520, 258), Vector2(250, 178), Vector2(665, 182), Vector2(456, 300)]
+## All outside the box (y < 216 with x 192-720, OriginalReferee.penalty; andre, 13 Dec: "some free
+## kicks in practice are in the penalty box": 456,215 and the two wide ones were).
+const PRACTICE_FREE_KICKS := [Vector2(456, 236), Vector2(330, 242), Vector2(590, 246), Vector2(400, 282),
+	Vector2(520, 272), Vector2(172, 200), Vector2(742, 205), Vector2(456, 312)]
 const PRACTICE_THROWS := [300.0, 180.0, 480.0, 640.0]
 var shot_done := false
 var _fps_time := 0.0
@@ -171,6 +174,8 @@ const REFEREE_CLASH := 0.45   # RGB distance under which two colours clash (v2's
 const POLICE_UNIFORM := Color8(0x1a, 0x1e, 0x2e)   # v2's pick: dark navy trousers
 const POLICE_COAT := Color8(0xdd, 0xee, 0x22)      # v2's pick: a police hi-vis yellow coat
 const STEWARD_TOP := Color8(0xff, 0x88, 0x11)      # v2's pick: a steward's hi-vis orange coat
+const TRACKSUIT_TOP := Color8(0x2a, 0x3c, 0x6a)      # v2's pick: the practice coach's tracksuit
+const TRACKSUIT_BOTTOM := Color8(0x1c, 0x22, 0x36)
 const SUIT := Color8(0x22, 0x24, 0x2c)             # v2's pick: the managers' and coaches' suits
 var _dugouts = preload("res://scripts/match/v2_dugouts.gd").new()
 var _dugouts_on := false
@@ -305,6 +310,8 @@ func _ready() -> void:
 			_marks.find_grass(normal.get_image() if normal else null, Rect2i(Vector2i(524, 300), Vector2i(312, 140)))
 		_marks_new_overlay()
 	_touchline_on = Settings.get_value("match", "touchline_people") and smoke_frames == 0 or "--touchline" in OS.get_cmdline_user_args()
+	if OriginalAssets.practice != "":
+		_touchline_on = false   # practice: no police or stewards at an empty ground
 	if _touchline_on:
 		var big: bool = _ground != null and _ground.attendance >= 1.0
 		_touchline.setup(big, hash(flow.names_fallback(0) + flow.names_fallback(1)) if flow else 1, _ground != null and _ground.kind != 0)
@@ -331,6 +338,12 @@ func _ready() -> void:
 	_referee_on = Settings.get_value("match", "referee_on_pitch") and smoke_frames == 0 or "--referee-on-pitch" in OS.get_cmdline_user_args()
 	if _referee_on:
 		var kit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), referee_shirt(), REFEREE_KIT)
+		if OriginalAssets.practice != "":
+			# Practice (andre, 13 Dec: "make the ref just a coach in training gear"): a tracksuit,
+			# long sleeves and trousers (the stewards' coat sheet), with a white stripe.
+			# (13 Dec: the coat sheet left green patches on the referee's own poses: the player
+			# sheet's shirt and shorts in training colours instead.)
+			kit = Kits.player_sheet(OriginalBinary.file("s1a.iff"), TRACKSUIT_TOP, TRACKSUIT_BOTTOM)
 		if kit:
 			tex["refereea"] = ImageTexture.create_from_image(kit)
 			_referee.reset()
@@ -339,6 +352,8 @@ func _ready() -> void:
 	var args_w := OS.get_cmdline_user_args()
 	_weather.setup(OriginalAssets.surface(), (Settings.get_value("match", "weather") or "--weather" in args_w) and not original_look,
 		(Settings.get_value("match", "stadium_shadow") or "--shadow" in args_w) and not original_look and (smoke_frames == 0 or "--shadow" in args_w))
+	if OriginalAssets.practice != "" and _ground != null and _ground.kind == _ground.Kind.TRAINING:
+		_weather.shadow = false   # no stand to cast one
 	if _weather.sky == _weather.Weather.RAIN and smoke_frames == 0:
 		_rain_sound = preload("res://scripts/audio/rain_sound.gd").new()
 		add_child(_rain_sound)
@@ -384,6 +399,7 @@ func _ready() -> void:
 	# The crowd's size from the home club's level (as the ground picture's), internationals big.
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
 		else [1.0, 0.7, 0.5][preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(crowd_sound.home_side))]
+	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0   # practice: an empty training ground
 	add_child(crowd_sound)
 	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
 		if arg.begins_with("--record-audio="):
@@ -413,6 +429,7 @@ func _ready() -> void:
 	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))
 	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	flow.free_kick_distance = bool(Settings.get_value("match", "free_kick_distance")) and not original_look
+	flow.free_kick_aftertouch = Settings.get_value("match", "free_kick_aftertouch") != false and not original_look
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 	model.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))  # v2 option (Rules)
 	model.v2_stars = []
@@ -884,8 +901,14 @@ func _physics_step() -> void:
 		print("replay saved: ", ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1),
 			OriginalAssets.surface(), flow.score))
 	if practice in PRACTICE_SET_PIECES:
-		if flow.state != MatchFlow.State.PLAY:
-			pass
+		var S := MatchFlow.State
+		if flow.state != S.PLAY:
+			# The ball out, a foul, or the kick-off after a goal: not a corner or goal kick of
+			# their own but straight on to the next one (andre, 13 Dec: "practising penalties
+			# seems to enable corners if it goes out ... just go back to taking the next penalty").
+			if _practice_count > 0 and not flow.state in [S.GOAL, S.WALK_OUT, S.HALF_TIME, S.FULL_TIME] \
+					and (flow.state == S.KICK_OFF or not flow._restart.get("practice", false)):
+				_practice_restart()
 		elif flow._restart.get("practice", false) and _practice_play < PRACTICE_PLAY:
 			_practice_play += 1
 		else:
@@ -1119,7 +1142,16 @@ func _process(delta: float) -> void:
 		_look_texture(next[0], next[1])
 	if replaying:
 		replay_pos += delta * Engine.physics_ticks_per_second * replay_speed
-		if replay_pos >= (history.size() - 1 if replay_end < 0 else replay_end):
+		# v2 (andre, 13 Dec: "if you want to skip replays hit the kick button"): a new press of
+		# fire ends the replay (at full time, on to the next goal's highlight). Not for a saved
+		# replay being watched (Esc leaves those) or the tests.
+		var kick := false
+		if not viewing and smoke_frames == 0:
+			kick = bool(controls.sample().fire) or bool(Settings.extra_keys().fire)
+		var skip := kick and not _replay_fire_was
+		_replay_fire_was = kick
+		if skip or replay_pos >= (history.size() - 1 if replay_end < 0 else replay_end):
+			_replay_fire_was = true   # held through into the next one: a new press needed
 			_stop_replay()
 		else:
 			replay_label.text = "%s  %s%s" % [replay_text, "" if replay_speed == 1.0 else "x%s" % str(replay_speed), replay_note]
@@ -1432,7 +1464,7 @@ func _build_crowd() -> Array:
 		var shadow := Rect2i()
 		var roof: int = roofs[bi]
 		if roof > 0:
-			var sh: int = _ground.SHADOW
+			var sh: int = _ground.shadow_px
 			if horizontal:
 				shadow = Rect2i(0, roof if bi == 0 else rh - roof - sh, rw, sh)
 			else:
@@ -1480,12 +1512,17 @@ func _setup_ground() -> void:
 		return
 	_ground = preload("res://scripts/match/v2_ground.gd").new()
 	if forced == "" and OriginalAssets.intl_match >= 0:
-		forced = "stadium"   # a tournament: a full stadium (andre, 11 Dec: "WC and Euro presentation needs ramping up")
+		forced = "stadium"
+	if forced == "" and OriginalAssets.practice != "":
+		forced = "training"   # practice: a training pitch, no stands (andre, 13 Dec)   # a tournament: a full stadium (andre, 11 Dec: "WC and Euro presentation needs ramping up")
 	match forced:
 		"original": _ground = null
 		"stadium": _ground.by_club(0)
 		"half": _ground.by_club(1)
 		"small": _ground.by_club(2)
+		"training":
+			_ground.by_club(2)
+			_ground.kind = _ground.Kind.TRAINING
 		_:
 			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
 	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
@@ -1500,6 +1537,8 @@ func _setup_ground() -> void:
 	for a in OS.get_cmdline_user_args():  # screenshots: --roof=sheet/colour/glass/white, --tiers=1-3
 		if a.begins_with("--roof="): _ground.roof_style = a.get_slice("=", 1)
 		if a.begins_with("--tiers="): _ground.tiers = int(a.get_slice("=", 1))
+		if a == "--weathered": _ground.weathered = true   # screenshots: an old roof (13 Dec)
+		if a == "--skylights": _ground.skylights = true
 
 
 ## The pitch picture with the mud (dithered browns, lines kept) and bumps (darker grass specks).
@@ -1572,6 +1611,9 @@ func _load_pitch() -> void:
 		_attendance = 1.0 - (1.0 - _ground.attendance) * 0.15
 		if Settings.get_value("match", "animated_crowd"):
 			_ground.attendance = 1.0
+		if OriginalAssets.practice != "":
+			_attendance = 0.0
+			_ground.attendance = 0.0
 		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
 		_crowd_band = maxi(CROWD_BAND, _ground.depth)
 	if model.v2_pitch != null and model.v2_pitch.condition != 0:
@@ -1919,9 +1961,12 @@ func _snapshot() -> void:
 			"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.shadow_height_offset(height)}
 	# Corner / throw-in aim: the original's four preview marks along the ball's flight.
 	var marks := flow.aim_preview(model) if flow else []
+	var hint: Color = flow.free_kick_hint(model) if flow and not marks.is_empty() else Color(0, 0, 0, 0)
 	for i in marks.size():
 		var at := Vector2(marks[i].position) / 65536.0
 		list["aim%d" % i] = {"dot": true, "layer": 1, "at": at, "off": CameraMotion.ball_height_offset(int(marks[i].height))}
+		if hint.a > 0.0:
+			list["aim%d" % i]["colour"] = hint
 	list["ball"] = {"tex": "ball", "src": Rect2(CameraMotion.ball_frame(height) * 16, 0, 16, 16), "layer": 1,
 		"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.ball_height_offset(height), "spin": _roll_ball(height)}
 	var held: Array = _held_ball()
@@ -2435,6 +2480,7 @@ func _start_replay(speed: float) -> void:
 	if history.size() < 2:
 		return
 	replaying = true
+	_replay_fire_was = true   # a kick held as it starts does not skip it
 	replay_pos = 0.0
 	replay_end = -1
 	replay_speed = speed
@@ -2477,6 +2523,7 @@ func _next_highlight() -> void:
 	history = h.clip
 	replay_text = "HIGHLIGHTS %d/%d  %s" % [_hl_index + 1, _highlights.size(), String(h.text)]
 	replaying = true
+	_replay_fire_was = true   # a kick held as it starts does not skip it
 	replay_pos = 0.0
 	replay_end = -1
 	replay_speed = HIGHLIGHT_SPEED
@@ -2625,7 +2672,7 @@ func _draw_frame() -> void:
 		if e.has("dot"):
 			# Aim preview: a clean white dot (owner's request) on a dark 1-pixel edge.
 			draw_rect(Rect2(p.floor() - Vector2(2, 2), Vector2(4, 4)), Color(0.05, 0.05, 0.05))
-			draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(2, 2)), Color.WHITE)
+			draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(2, 2)), e.get("colour", Color.WHITE))
 			continue
 		var sheet: Texture2D = tex[item[3][0]]
 		if e.has("spin") and not original_look and Settings.get_value("match", "rolling_ball"):
@@ -3144,6 +3191,10 @@ func _practice_restart() -> void:
 		"penalty":
 			model.ball = MatchFlow.PENALTY_SPOTS[0]
 			flow._restart = {"kind": "penalty", "team": 0, "spot": MatchFlow.PENALTY_SPOTS[0], "practice": true}
+			flow._start_penalty(model)
+		"penalty_save":   # andre, 13 Dec: "can we practise saving penalties too"
+			model.ball = MatchFlow.PENALTY_SPOTS[1]
+			flow._restart = {"kind": "penalty", "team": 1, "spot": MatchFlow.PENALTY_SPOTS[1], "practice": true}
 			flow._start_penalty(model)
 		"free_kick":
 			var spot: Vector2 = PRACTICE_FREE_KICKS[n % PRACTICE_FREE_KICKS.size()]

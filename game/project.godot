@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Goal! v2"
 config/description="Goals!: a fan-made port of Goal! (Amiga, 1993), written by Claude. Requires the player's own original game disks."
-config/version="1.2.18"
+config/version="1.2.19"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
 boot_splash/show_image=false

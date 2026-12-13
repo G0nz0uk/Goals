@@ -23,7 +23,10 @@ extends RefCounted
 ## level (v2_pitch.gd level()) picks STADIUM full, STADIUM about 70% full, or SMALL about half full.
 ## Option match/ground: "by_club" (default), "no_track", "original".
 
-enum Kind { ORIGINAL, STADIUM, SMALL }
+enum Kind { ORIGINAL, STADIUM, SMALL, TRAINING }
+## v2 (andre, 13 Dec: "have no stadium on training games, make the odd fence and some trees and
+## birds"): TRAINING, for the Practice menu: the stand, its wall and roof become rough grass, a
+## post-and-wire fence where the stand's front was. v2's look.
 const BAND := 260               # columns measured and changed on each side
 const CORNER := 16              # columns past the track where its rounded corners are grassed
 ## Roofs (our own look, unverified: the original has none): corrugated sheet, its lines
@@ -52,6 +55,17 @@ const ROOF_BY_TIERS := [52, 52, 38, 26]   # roof depth for 1, 2 or 3 levels (ind
 const BALCONY := 6                         # px of each upper level's front wall
 var roof_style := "sheet"
 var tiers := 1
+## v2 (andre, 13 Dec: "on some of the older smaller grounds, make the metal roofs have rusty areas
+## and small patches of water. Some can have glass windows. Make some of the shadows of the
+## stadiums varied"): set by choose() from the club's name. weathered: rust patches and puddles
+## (sheet and colour roofs of middling and small grounds, about two in three); skylights: a strip
+## of glass panes in each bay of a metal roof; shadow_px: the roof's shadow on the stand.
+var weathered := false
+var skylights := false
+var shadow_px := SHADOW
+const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
+const PUDDLE := 0x56697a
+const PUDDLE_LIGHT := 0x9fb2c2
 var club_colour := Color8(0x8a, 0x90, 0x9a)
 
 var kind := Kind.ORIGINAL
@@ -76,6 +90,9 @@ func choose(club: String, level: int, colour: Color) -> void:
 		1: tiers = 1 + (h >> 4) % 2
 		_: tiers = 1
 	club_colour = colour
+	weathered = level >= 1 and roof_style in ["sheet", "colour"] and (h >> 6) % 3 != 0
+	skylights = roof_style in ["sheet", "colour"] and (h >> 8) % 3 == 0
+	shadow_px = [4, 6, 6, 9, 12][(h >> 10) % 5]
 
 
 ## The pitch picture with this ground. horizontal: the picture is the horizontal view's.
@@ -85,7 +102,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%d|%s|%s|%d|%s|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data())]
+	var key := "%s|%d|%s|%s|%d|%s|%d|%s|%s|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -360,7 +377,7 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# Behind them: more stand, a row at a time from one stand width further out along the
 	# gangways' slope (rows of the tunnel taken from one repeat along), or a small ground's
 	# roof (drawn below).
-	var small := kind == Kind.SMALL or period < 8
+	var small := kind in [Kind.SMALL, Kind.TRAINING] or period < 8
 	_roof = shift if small else mini(ROOF_BY_TIERS[clampi(tiers, 1, 3)], shift)
 	if not small:
 		var odd: PackedByteArray = dinfo.odd
@@ -440,6 +457,10 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 				for x in range(x0 - 5, x0 - 1):
 					_put(d, w, x, y, band_colour)
 				_put(d, w, x0 - 1, y, FASCIA)
+	if kind == Kind.TRAINING:
+		_training(d, w, h, shift + mini(info.stand, a), info.grass)
+		_roof = 0
+		return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 	# The roof along the back, and its shadow on the stand in front.
 	var tint := club_colour.to_rgba32() >> 8
 	for y in h:
@@ -459,17 +480,94 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 					c = SHEET[y % 4]
 					if bay:
 						c = FRAME
+			if skylights and roof_style in ["sheet", "colour"] and y % ROOF_BAY >= 20 and y % ROOF_BAY < 44 and x > _roof / 4 and x < _roof * 3 / 4:
+				c = 0xa8bccb if (y / 4) % 2 == 0 else 0x98adbd   # glass panes in the bay
+				if x % 8 == 0 or y % 8 == 0:
+					c = 0xd8e0e6
+			elif weathered and x < _roof - 3:
+				c = _weather_roof(c, x, y)
 			if x == _roof - 1:
 				c = ROOF_EDGE
 			elif x >= _roof - 3:
 				c = FASCIA if roof_style != "white" else 0x40444c
 			_put(d, w, x, y, c)
 		var glass := roof_style == "glass"   # glass lets some light through: a quarter darker, not half
-		for x in range(_roof, mini(w, _roof + SHADOW)):
+		for x in range(_roof, mini(w, _roof + shadow_px)):
 			var o := (y * w + x) * 4
 			for k in 3:
 				d[o + k] = d[o + k] - (d[o + k] >> 2) if glass else d[o + k] >> 1
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
+
+
+## TRAINING: everything outside front (the stand's front, columns from the outer edge) becomes
+## rough grass in the pitch's own two greens a shade darker; a fence along front (a post every
+## 16 px, two wires); the advertising boards taken off.
+func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> void:
+	var g0: int = _mix(int(grass[0]), 0x203018, 0.18)
+	var g1: int = _mix(int(grass[1]), 0x203018, 0.18)
+	var edge := mini(front + 6, w)
+	for y in h:
+		for x in edge:
+			var n := _hash(x / 3, y / 3) % 100
+			_put(d, w, x, y, g0 if n < 55 else (g1 if n < 92 else _mix(g1, 0x3a4a20, 0.5)))
+	# No advertising boards at a training pitch: a run of 6+ columns that are a third or more
+	# light (the boards' faces; dark letters and a dark seam break some columns up, so gaps of 2
+	# are allowed; the touchline is 1-2 px) becomes the pitch's own grass, 3 px either side too
+	# (the boards' posts and shadow).
+	var start := -1
+	var last := -10
+	for x in range(edge, w + 3):
+		var light := 0
+		if x < w:
+			for y in range(0, h, 4):
+				var c := _rgb(d, w, x, y)
+				if ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255) > 540:
+					light += 1
+		if light * 12 > h:
+			if x - last > 3:
+				start = x
+			last = x
+		elif x - last > 2 and start >= 0:
+			if last - start + 1 >= 6:
+				for xx in range(maxi(edge, start - 3), mini(w, last + 4)):
+					for yy in h:
+						_put(d, w, xx, yy, int(grass[0]) if _hash(xx, yy) % 1000 < int(float(grass[2]) * 1000.0) else int(grass[1]))
+			start = -1
+	var fx := front - 2
+	if fx > 4:
+		for y in h:
+			if y % 16 < 2:
+				for x in range(fx - 1, fx + 2):
+					_put(d, w, x, y, 0x6b5a40)   # a wooden post
+			elif y % 16 == 2:
+				_put(d, w, fx, y, 0x2a2a22)       # its shadow
+			else:
+				_put(d, w, fx, y, 0xb8bcc0)       # the wires, seen from above as one line
+				_put(d, w, fx - 1, y, 0x8a8e92)
+	# (Trees and birds tried 13 Dec and taken out: andre, "birds and trees look terrible".)
+
+
+## An old metal roof (weathered): rust in soft patches (a smooth noise from _hash on a 12 px
+## lattice, so patches, not specks), darker along the sheet grooves, and now and then a puddle
+## in a dip, a small oval with a light glint. v2's look.
+func _weather_roof(c: int, x: int, y: int) -> int:
+	var gx := x / 12
+	var gy := y / 12
+	var fx := float(x % 12) / 12.0
+	var fy := float(y % 12) / 12.0
+	var n := lerpf(lerpf(_hash(gx, gy) % 100, _hash(gx + 1, gy) % 100, fx), lerpf(_hash(gx, gy + 1) % 100, _hash(gx + 1, gy + 1) % 100, fx), fy)
+	if n > 72.0:
+		c = _mix(c, RUST[_hash(x, y) % RUST.size()], clampf((n - 72.0) / 20.0, 0.25, 0.8))
+	# Puddles: one cell in about 40 of a 30 x 22 lattice holds an oval of water.
+	var px := x / 30
+	var py := y / 22
+	if _hash(px + 311, py + 97) % 40 == 0:
+		var cx := px * 30 + 15
+		var cy := py * 22 + 11
+		var e := pow((x - cx) / 7.0, 2) + pow((y - cy) / 4.5, 2)
+		if e < 1.0:
+			return PUDDLE_LIGHT if e < 0.12 and x < cx else PUDDLE
+	return c
 
 
 ## a and b mixed (0xRRGGBB), share of b.

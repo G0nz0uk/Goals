@@ -16,6 +16,7 @@ var teams := ["", ""]
 ## to watch, GoalSimulation.set_home_computer); the away side is always the computer.
 var controllers := ["J", "C"]
 var speeds := [2, 2]
+var heading := "Single Match"   # v2: "Practice: Penalties" when the Practice menu brought it (13 Dec)
 
 var _u := 1.0
 var _areas: Array = []            # [[id, Rect2]]
@@ -51,7 +52,7 @@ func _draw() -> void:
 	_areas = []
 	var u := _u
 	var m := 40 * u
-	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), "Single Match", 36 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), heading, 36 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "A friendly with any of the 2026/27 teams" if not Teams.disk_teams() else "A friendly", 18 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
 	var cw := minf((size.x - 2 * m - 120 * u) / 2.0, 520 * u)

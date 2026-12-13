@@ -135,6 +135,11 @@ var throw_retake := false
 ## the ball is played (it moves 3 px) or FK_GUARD updates pass. Off: as before. v2's rule and
 ## figures; TEN_YARDS is the scale of the ten-yard wall option (144 px about 14 yards).
 var free_kick_distance := false
+## v2 (andre, 13 Dec): a human's direct free kick gets FK_TOUCH updates of aftertouch at
+## FK_BOOST strength (OriginalAftertouch.boost): easier to bend and dip. v2's figures.
+var free_kick_aftertouch := false
+const FK_BOOST := 2.0
+const FK_TOUCH := 35
 ## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
 ## walk-out shows it first ("WORLD CUP FINAL", Tournament.occasion); "" for none.
 var occasion := ""
@@ -2317,6 +2322,7 @@ func _corner_kick(model: GoalSimulation, selection: Vector3i) -> void:
 	last_toucher = [team, int(_corner.index) + 1]
 	if team == 0:
 		model.aftertouch.remaining = 25
+		model.aftertouch.boost = 1.0
 		model.aftertouch.shot_direction = 6 if (model.ball_motion.velocity_fixed.x >> 16) < 0 else 2
 		model.aftertouch.cutoff = 0
 		if not scripted:
@@ -2344,6 +2350,61 @@ func aim_preview(model: GoalSimulation) -> Array:
 	if state in [State.THROW_IN, State.FREE_KICK] and _set_piece.get("aim") != null:
 		return _set_piece.aim.preview(model.ball_motion)
 	return []
+
+
+## v2 (andre, 13 Dec: "make the dotted line red if too powerful, white if too short and green if
+## it's roughly on target and the correct power ... the colours should smoothly blend. If the
+## player is bad at free kicks it's much harder to find the right colour, very good much
+## easier"): the aim dots' colour at a human's direct free kick, or a clear colour. The aimed
+## kick is flown on (no aftertouch, no wall) to the goal line: never reaching it is short;
+## crossing it is measured against the crossbar (28 px up) and the posts (x 412-500,
+## original_ball_boundaries.gd). Power error: how far short (px before the line) or how high
+## over the bar, over a window that grows with the taker's shooting (FK_WINDOW_*): white ...
+## green ... red. Wide of the posts fades the green back to white. A hint only: the kick is the
+## original's. Option free_kick_aftertouch (with the stronger bend and dip). v2's figures.
+const FK_WINDOW_POOR := 6.0
+const FK_WINDOW_GOOD := 30.0
+const FK_GREEN := Color(0.35, 1.0, 0.35)
+const FK_RED := Color(1.0, 0.25, 0.2)
+func free_kick_hint(model: GoalSimulation) -> Color:
+	if not free_kick_aftertouch or state != State.FREE_KICK or _set_piece.get("aim") == null:
+		return Color(0, 0, 0, 0)
+	var team := int(_set_piece.get("team", 0))
+	var skill := 60
+	if team == 0 and int(_set_piece.get("index", -1)) + 1 < model.shooting_skills.size():
+		skill = int(model.shooting_skills[int(_set_piece.index) + 1])
+	var window := lerpf(FK_WINDOW_POOR, FK_WINDOW_GOOD, clampf(skill / 100.0, 0.0, 1.0))
+	var sel: Vector3i = _set_piece.aim.selection()
+	var impulse := SetPieceAim.impulse(sel.x, sel.y, sel.z)
+	var b := OriginalBallMotion.new()
+	for key in ["position_fixed", "height_fixed", "gravity", "bounce_multiplier", "friction_shift", "wind_fixed"]:
+		b.set(key, model.ball_motion.get(key))
+	b.velocity_fixed = impulse.velocity
+	b.vertical_velocity_fixed = int(impulse.vertical_velocity)
+	var line := float(_goal_y(team))
+	var towards := -1.0 if line < 696.0 else 1.0
+	var error := 0.0   # < 0 short, > 0 over
+	var wide := 0.0
+	var crossed := false
+	for i in 200:
+		var before := float(b.position_fixed.y) / 65536.0
+		b.tick()
+		var y := float(b.position_fixed.y) / 65536.0
+		if (y - line) * towards >= 0.0:
+			var x := float(b.position_fixed.x) / 65536.0
+			var h := float(b.height_fixed) / 65536.0
+			error = maxf(0.0, h - 24.0)        # over the bar (a little under it still counts as on)
+			wide = maxf(0.0, maxf(414.0 - x, x - 498.0))
+			crossed = true
+			break
+		if absf(y - before) < 0.05 and b.height_fixed <= 0:
+			error = -absf(line - y)            # stopped short
+			break
+	if not crossed and error == 0.0:
+		error = -window * 3.0
+	var v := clampf(error / window, -1.0, 1.0)
+	var c := FK_GREEN.lerp(Color.WHITE, -v) if v < 0.0 else FK_GREEN.lerp(FK_RED, v)
+	return c.lerp(Color.WHITE, clampf(wide / window, 0.0, 1.0)) if v <= 0.5 else c
 
 
 ## The thrower's anchor while his throw animation plays (the view draws him with it), or null.
@@ -2849,6 +2910,9 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		var selection: Vector3i = sp.aim.selection()
 		var impulse := SetPieceAim.impulse(selection.x, selection.y, selection.z)
 		DirectShot.finish(model.ball_motion, model.aftertouch, impulse.velocity, int(impulse.vertical_velocity))
+		if free_kick_aftertouch:
+			model.aftertouch.boost = FK_BOOST
+			model.aftertouch.remaining = FK_TOUCH
 		model.player_contact_cooldowns[int(sp.index)] = 10
 		model.contact_cooldown = 10
 		sounds.append([3, 28])

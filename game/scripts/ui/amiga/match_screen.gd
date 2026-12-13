@@ -211,7 +211,8 @@ func _draw_break() -> void:
 		fill_rect(o, DARK)
 		fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), FIELD_HI)
 		fill_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), LIGHT)
-		fill_rect(face, FIELD.lightened(0.15) if _hover == BREAK_IDS[i] else FIELD)
+		var lit: bool = _hover == BREAK_IDS[i] or (_hover == "" and i == 0)   # CONTINUE lit until another is chosen
+		fill_rect(face, FIELD.lightened(0.15) if lit else FIELD)
 		label(face, fit_lines(String(words[i]).to_upper(), face.size.x - 4), GoalFont.Style.BIG_ORANGE)
 
 

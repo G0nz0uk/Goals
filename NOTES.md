@@ -4015,6 +4015,38 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.19 (13 Dec), from andre's play after 1.2.18:**
+  - Ovr typeable in the team editor (empty = worked out) and read from the CSV "overall" column
+    when it differs from the worked-out figure; skill or position edits still clear it
+    (andre: "keep that"). Teams.diff/apply carry "overall".
+  - TeamCsv.import_folder(): IMPORT reads every .csv in the Goals folder, oldest first.
+  - Practice and Arcade go through the Single Match screen (heading "Practice: <kind>", back to
+    the Practice menu). New practice "penalty_save" (the away side takes penalties).
+  - Practice ground: V2Ground Kind.TRAINING (stands, wall and roof grass, a post-and-wire fence,
+    the boards' light columns grassed over); crowd_atmosphere.empty mutes the Crowd bus; no
+    touchline people, no stand shadow; the referee in a training top (Kits.player_sheet in
+    TRACKSUIT_TOP/BOTTOM: the coat sheet left green patches on his poses). Trees and birds tried
+    and taken out (andre: "look terrible").
+  - Roofs: weathered (rust, puddles) on two in three sheet/colour roofs of middling and small
+    grounds, skylights on a third of metal roofs, shadow_px 4-12 by club (all from the name).
+  - Half-time CONTINUE: the default highlight compared with "continue"; the break's id is
+    "resume". Lit in both menu styles now.
+  - bed_2.ogg: 16.0-18.6 s cut (a child's scream, andre); old file kept in crowd sounds/clips.
+  - Free kicks (option free_kick_aftertouch): MatchFlow.free_kick_hint colours the aim dots
+    white (short) / green (on, right power) / red (over), window FK_WINDOW_POOR 6 ...
+    FK_WINDOW_GOOD 30 px by the taker's shooting; OriginalAftertouch.boost 2 for FK_TOUCH 35
+    updates on a human's direct free kick (1 elsewhere: the original's), late changes count.
+  - Practice set pieces: a stoppage that isn't the practice's own restart, or a kick-off, goes
+    straight to the next one (andre: penalties led to corners). Free-kick spots moved out of
+    the box (OriginalReferee.penalty: y < 216, x 192-720).
+  - Replays: a new press of fire skips one (MatchView._replay_fire_was), not for saved replays.
+  - Penalties: explained to andre (hold fire for power, stick left/right during the run-up);
+    offered an aim-first option if he wants it.
+  - Still open: keeper practice throw-ins (andre: "has issues"; not reproduced in MatchRunner,
+    need what he sees); keeper shadow (andre to send a screenshot); free-kick aim line coloured
+    by power and accuracy, harder for poor takers (andre, 13 Dec, next); weather changing during
+    a match, crowd clothing by weather; LED boards for top clubs; cameramen behind the goals;
+    floodlight shadows on sunny days.
 - **1.2.18 built and committed (13 Dec), from andre's play:**
   - Keeper rush: a keeper who has come out gathers the ball in his box (no catch roll; "rush_catch").
   - Keeper kits: a pose is 32 px wide when 6+ rows meet at the cell edge (V2KeeperKits.JOIN_ROWS):

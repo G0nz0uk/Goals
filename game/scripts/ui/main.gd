@@ -100,7 +100,7 @@ func _ready() -> void:
 
 func _show(screen_name: String) -> void:
 	ModernStyle.calm = screen_name == _current
-	if screen_name not in ["teams", "practice"]:
+	if screen_name not in ["teams", "practice", "single"]:
 		OriginalAssets.practice = ""   # only the Practice menu's way to the team choice keeps it
 	if _screen:
 		_screen.queue_free()
@@ -241,7 +241,7 @@ func _main_menu_choice(id: String) -> void:
 		"single": _show("single")
 		"edit": _show("edit_teams")
 		"practice": _show("practice")
-		"arcade": _show("teams")
+		"arcade": _show("single")   # was the old Choose teams screen (13 Dec)
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
@@ -336,6 +336,7 @@ func _title() -> Control:
 const PRACTICE_ITEMS := [
 	["keeper", "Attack against the keeper", "Your team against the other side's keeper alone: passing and shooting"],
 	["penalty", "Penalties", "One penalty after another"],
+	["penalty_save", "Saving penalties", "The other side takes penalties at your keeper"],
 	["free_kick", "Free kicks", "Free kicks around the edge of the box, with the wall"],
 	["corner", "Corners", "Corners from both sides"],
 	["throw_in", "Throw-ins", "Throw-ins down both touchlines"],
@@ -353,7 +354,7 @@ func _practice_menu() -> Control:
 			_show("title")
 			return
 		OriginalAssets.practice = id
-		_show("teams"))
+		_show("single"))   # 13 Dec (andre: the old Choose teams screen "is horrible to navigate")
 	return m
 
 
@@ -536,7 +537,11 @@ func _single_match() -> Control:
 		screen.controllers = jc.duplicate()
 		if "names" in screen:
 			screen.names = ["PLAYER 1" if jc[0] == "J" else "COMPUTER 1", "PLAYER 2" if jc[1] == "J" else "COMPUTER"]
-	screen.quit.connect(func(): _show("title"))
+	screen.quit.connect(func(): _show("practice" if OriginalAssets.practice != "" else "title"))
+	if OriginalAssets.practice != "" and "heading" in screen:
+		for it in PRACTICE_ITEMS:
+			if it[0] == OriginalAssets.practice:
+				screen.heading = "Practice: " + String(it[1])
 	screen.pick_team.connect(func(side: int):
 		Settings.set_value("match", "speeds", screen.speeds)
 		Settings.set_value("match", "controllers", screen.controllers.duplicate())
@@ -1683,8 +1688,9 @@ func _import_data() -> Control:
 				_data_message = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)
 				_show("import_data")
 			"import":
-				var r := TeamCsv.import_file()
-				_data_message = ("Imported %d rows: %d teams changed%s" % [r.rows, r.teams, ("; problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok \
+				var r := TeamCsv.import_folder()
+				_data_message = ("Imported %d file%s, %d rows: %d teams changed%s" % [int(r.get("files", 1)), "" if int(r.get("files", 1)) == 1 else "s", r.rows, r.teams,
+					("; problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok \
 					else "Import failed: " + "; ".join(r.errors)
 				_show("import_data")
 			"folder":

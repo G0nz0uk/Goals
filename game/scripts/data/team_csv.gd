@@ -7,8 +7,10 @@ class_name TeamCsv
 ## to and must stay as exported; `player` is the player's place in the squad (0 first).
 ## Importing applies the differences as edits (Teams' edits.json, as the team editor saves them):
 ## the team files themselves are never changed, and "Revert to original" in the editor undoes
-## them. After `ponytail`, overall and weekly_wage are for reading and are ignored on import; a
-## value other than the worked-out one is kept as set by hand (7 Dec), an empty one is worked out.
+## them. After `ponytail`, weekly_wage is for reading and is ignored on import; a value other
+## than the worked-out one is kept as set by hand (7 Dec), an empty one is worked out. The overall
+## (13 Dec, andre): a number other than the one he had is kept as set by hand; left as it was,
+## the skills decide (worked out again if they changed).
 ## Look columns: empty is "picked by the game"; skin 1-5, hair black/dark brown/brown/blond/ginger,
 ## eyes dark/brown/blue/green, ponytail yes/no.
 ## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
@@ -99,6 +101,31 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 ## Reads a CSV written by export_all (columns found by their header names, so a spreadsheet may
 ## reorder them or leave some out) and saves the differences as edits.
 ## {ok, teams (changed), rows, errors: ["line 12: ..."]}.
+## v2 (andre, 13 Dec: the team editor exports one CSV a team; "mass export and import"): every
+## .csv in the folder (teams.csv, the editor's one-team files, files someone sent), oldest first so
+## the newest edit of a team wins. {ok, files, teams, rows, errors}.
+static func import_folder() -> Dictionary:
+	var dir := folder()
+	var names := Array(DirAccess.get_files_at(dir)).filter(func(n): return String(n).to_lower().ends_with(".csv"))
+	if names.is_empty():
+		return import_file()
+	var paths := names.map(func(n): return dir.path_join(String(n)))
+	paths.sort_custom(func(a, b): return FileAccess.get_modified_time(a) < FileAccess.get_modified_time(b))
+	var out := {"ok": true, "files": 0, "teams": 0, "rows": 0, "errors": []}
+	for path in paths:
+		var r := import_file(path)
+		if not r.ok:
+			out.errors.append("%s: %s" % [String(path).get_file(), "; ".join(r.errors)])
+			continue
+		out.files += 1
+		out.teams += int(r.teams)
+		out.rows += int(r.rows)
+		for e in r.errors:
+			out.errors.append("%s: %s" % [String(path).get_file(), e])
+	out.ok = out.files > 0
+	return out
+
+
 static func import_file(path := "") -> Dictionary:
 	if path == "":
 		path = default_path() if FileAccess.file_exists(default_path()) or not FileAccess.file_exists(PATH) else PATH
@@ -212,6 +239,7 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		return errs
 	var p := t.players[int(idx)]
 	var was := [p.position, p.skills.duplicate()]
+	var rating_was := PlayerRating.of(p)
 	if field.call("player_name") != "":
 		p.name = String(field.call("player_name")).to_upper().left(15)
 	var pos := String(field.call("position")).to_upper()
@@ -228,6 +256,9 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 			p.skills[k] = num.call(skill_cols[k], 0, TeamFile.SKILL_MAX, p.skills[k])
 	if p.position != was[0] or p.skills != was[1]:
 		p.overall = 0   # the player file's overall no longer fits him (PlayerRating)
+	var typed_overall := String(field.call("overall")).strip_edges() if has.call("overall") else ""
+	if typed_overall.is_valid_int() and int(typed_overall) != rating_was:
+		p.overall = clampi(int(typed_overall), 1, 99)
 	_look(p, "skin", has, String(field.call("skin")), ["1", "2", "3", "4", "5"], errs, line)
 	_look(p, "hair", has, String(field.call("hair")).to_lower(), HAIR_WORDS, errs, line)
 	_look(p, "eyes", has, String(field.call("eyes")).to_lower(), EYE_WORDS, errs, line)

@@ -150,6 +150,7 @@ static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 		if pe.has("look") and pe.look is Dictionary:
 			p.look = Looks.clean(pe.look)
 		if pe.has("value"): p.value_set = maxi(int(pe.value), 0)
+		if pe.has("overall"): p.overall = clampi(int(pe.overall), 0, 99)   # set by hand (13 Dec); 0: worked out
 
 
 ## Only the fields of `edited` that differ from `orig`.
@@ -171,6 +172,7 @@ static func diff(orig: TeamFile.Team, edited: TeamFile.Team) -> Dictionary:
 		if b.skills != a.skills: pe.skills = Array(b.skills)
 		if b.look != a.look: pe.look = b.look.duplicate()
 		if b.value_set != a.value_set: pe.value = b.value_set
+		if b.overall != a.overall: pe.overall = b.overall
 		if not pe.is_empty():
 			players[str(i)] = pe
 	if not players.is_empty():

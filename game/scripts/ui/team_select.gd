@@ -98,7 +98,7 @@ func _ready() -> void:
 			var r := TeamCsv.export_all(Teams.match_files())
 			csv_note.text = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)],
 		["Import CSV", func():
-			var r := TeamCsv.import_file()
+			var r := TeamCsv.import_folder()
 			csv_note.text = ("Imported %d rows: %d teams changed.%s" % [r.rows, r.teams, ("  Problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok 				else "Import failed: " + "; ".join(r.errors)
 			for col in _columns:
 				_fill(col, col.files.selected)],

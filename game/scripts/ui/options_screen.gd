@@ -193,6 +193,7 @@ func _ready() -> void:
 	_check(rules, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner (the original's stays on his line until the ball is in his box)", "match", "keeper_rush")
 	_check(rules, "Highlights: every goal again in slow motion at full time (Enter: next goal, Esc: skip them)", "match", "highlights")
 	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
+	_check(rules, "Free-kick bend and dip: the stick bends and dips your free kicks twice as much, for longer (the original's aftertouch otherwise)", "match", "free_kick_aftertouch")
 	_check(rules, "Free kicks: the other side stands 10 yards back, and your free kick waits a moment with the taker at the ball (off: v2 1.2.9, play on at once)", "match", "free_kick_distance")
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")

@@ -145,6 +145,10 @@ var _orig_state := -1                     # the state the original's crowd last 
 ## The disks' own effects (SoundBank voices: the roar and horn at a goal) are left as they are.
 ## v2's figures, by ear.
 var crowd_size := 1.0
+## v2 (andre, 13 Dec: "when practising the ground should be empty and just a training ground
+## too, no fans"): no crowd at all, the Crowd bus muted and tick() idle. Set by MatchView before
+## the node enters the tree.
+var empty := false
 ## v2 (andre, 13 Dec: "if a team is doing bad in a game and it's 75% into the match show more
 ## empty seats or the crowd leaving and it getting more quiet"): from LEAVE_FROM of the match, a
 ## side losing by LEAVE_BY or more loses fans: LEAVE_PER of them for each goal behind past that,
@@ -174,6 +178,7 @@ func _crowd_bus() -> void:
 		AudioServer.set_bus_name(i, CROWD_BUS)
 		AudioServer.set_bus_send(i, "Master")
 	AudioServer.set_bus_volume_db(i, size_db(crowd_size))
+	AudioServer.set_bus_mute(i, empty)
 
 
 func _route(n: Node) -> void:
@@ -355,6 +360,8 @@ func _leaving(score: Array) -> void:
 
 
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
+	if empty:
+		return
 	_nearclap_fade(1.0 / TICKS)
 	_leaving(score)
 	if Engine.get_physics_frames() % 25 == 0:

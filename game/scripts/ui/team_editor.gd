@@ -314,7 +314,7 @@ func _figures(it: TreeItem, p: TeamFile.Player) -> void:
 		var c := _tc(FIGURES + k)
 		if c >= 0:
 			it.set_text(c, texts[k])
-			it.set_editable(c, k == 1)
+			it.set_editable(c, k <= 1)   # 13 Dec (andre): the overall can be typed too
 	var cc := _tc(COUNTRY)
 	var nation := Nations.name_of(p)
 	if cc >= 0 and nation != "":
@@ -365,6 +365,18 @@ func _apply_cell(it: TreeItem, tc: int) -> void:
 			p.overall = 0   # the player file's overall no longer fits him (PlayerRating)
 		2: p.shirt = int(it.get_range(tc))
 		3: p.role = int(it.get_range(tc))
+		_ when col == FIGURES:
+			# v2 (andre, 13 Dec: "how do you change the overall stat"): typed 1-99 it stands (ball
+			# control, ratings, value); empty works it out from the skills again.
+			var t := it.get_text(tc).strip_edges()
+			if t == "":
+				p.overall = 0
+			elif t.is_valid_int():
+				p.overall = clampi(int(t), 1, 99)
+			_figures(it, p)
+			_changed()
+			_value_why()
+			return
 		_ when col == FIGURES + 1:
 			var typed := C26Market.parse_money(it.get_text(tc).trim_suffix("*"))
 			if typed >= 0:
