@@ -455,10 +455,16 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 					mode = "backpass_wait"
 					timer = 11
 				elif low and distance <= 144:
-					if _try_catch(ball,random):
-						_holding_start(ball)
-					else:
-						desired_direction = BallControl.direction_sector(ball_pixels-_pixels())
+					# 13 Dec (andre: "keeper came out and didn't pick the ball up so the other team
+					# scored"): the original's catch roll (Kernel.catch_ball) fails when the ball is
+					# off to his side, and a failed roll pushed the ball on past him. Having come
+					# out to it, in his box, he gathers it.
+					events.append("contact")
+					events.append("caught")
+					events.append("rush_catch")
+					match_event_active = true
+					if catch_callback.is_valid(): catch_callback.call()
+					_holding_start(ball)
 				elif low and in_area and distance <= RUSH_DIVE * RUSH_DIVE:
 					events.append("rush_dive")
 					_start_save(ball,metrics,context,random,distance)

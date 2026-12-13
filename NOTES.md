@@ -4015,6 +4015,28 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.18 built and committed (13 Dec), from andre's play:**
+  - Keeper rush: a keeper who has come out gathers the ball in his box (no catch roll; "rush_catch").
+  - Keeper kits: a pose is 32 px wide when 6+ rows meet at the cell edge (V2KeeperKits.JOIN_ROWS):
+    the yellow keeper's flat dives were half green. Some crouching side-on poses still unsure.
+  - Referees in the career (C26Referees): one of the disk's 16 a match, the same one for a played
+    match; his multipliers scale quick-result cards; season and career counts; STATS > REFEREES.
+  - Menus: highlighted buttons white with an orange ring (ACCENT_HOVER white); half time lights
+    CONTINUE; ModernList: up/down move between buttons when the table fits, the mouse moves the focus.
+  - First-time shots: a tap as a moving ball comes to him (64 px) kept 24 updates (tap buffer).
+  - Tired effects (option match/tired_effects, stronger tiring only): passes/shots stray up to 14
+    degrees more below 0.8 energy, a 3-in-1000 chance a tiring step below 0.7 of pulling up
+    injured, the computer subs a player below 0.72 after 60% of the match or one pulled up.
+    tests/tired_probe.gd: 6 matches, 1 sub, 0 injuries, goals 7 v 6.
+  - Fouls named the keeper: the computer's slide now keeps its victim for the referee (v2_ai_slide).
+  - Practice menu (main menu > Practice): attack against the keeper alone (MatchFlow.practice
+    "keeper": the other side's outfield players kept off as if sent off, you always kick off), and
+    repeated penalties, free kicks, corners, throw-ins (MatchView._practice_restart; --practice=kind).
+    A computer match in the keeper practice ran to full time, 5-0.
+  - Rough play (option match/rough_play): tired players, and the "rough" half of the teams (by
+    name) once 3+ down, slide in at the man on the ball (V2AiSlide._rough_slides). Forced 5 down:
+    fouls 4 -> 8, slides 30 -> 38 over 4 matches.
+  - Dugouts: a dashed technical area in front of each (V2Dugouts._technical_area).
 - **1.2.17 built and committed** (andre, 13 Dec: "yeah ok"): the entry below, with "Keepers come
   out" off by default (andre will try it; the last probe: goals 50 on / 49 off, saves 184 / 173,
   out about 70 times a match, no dives or catches yet). Bar: keeper skill 95 (skill is the

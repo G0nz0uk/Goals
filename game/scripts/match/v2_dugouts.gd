@@ -39,9 +39,31 @@ static func staff_spot(side: int, who: int) -> Vector2:
 ## Draws both dugouts (before the players). to_drawn: first-half simulation pixels to drawn
 ## pixels (MatchView._world_fixed). kits: [[main, second] per side] (empty: grey). The
 ## substitutes' look comes from their seat (skin and hair).
+## The technical area in front of each dugout (andre, 13 Dec: "the managers and coaching staff in
+## their dugouts/technical areas"): a dashed white line on the grass from the dugout's front to
+## AREA_IN px from the touchline, AREA_WIDER px past the dugout at each end. v2's sizes.
+const AREA_IN := -1.5
+const AREA_WIDER := 12.0
+const DASH := 3.0
+const AREA_LINE := Color(1, 1, 1, 0.75)
+
+
+func _technical_area(ci: CanvasItem, to_drawn: Callable, s: Vector2) -> void:
+	var c := [Vector2(OUT.y, s.x - AREA_WIDER), Vector2(AREA_IN, s.x - AREA_WIDER), Vector2(AREA_IN, s.y + AREA_WIDER), Vector2(OUT.y, s.y + AREA_WIDER)]
+	for k in 3:   # the three sides on the grass (the fourth is the dugout's front)
+		var a: Vector2 = c[k]
+		var b: Vector2 = c[k + 1]
+		var n := maxi(int(a.distance_to(b) / (DASH * 2.0)), 1)
+		for i in n:
+			var t0 := float(i) / n
+			var t1 := (float(i) + 0.5) / n
+			ci.draw_line(to_drawn.call(a.lerp(b, t0)), to_drawn.call(a.lerp(b, t1)), AREA_LINE, 1.0)
+
+
 func draw(ci: CanvasItem, to_drawn: Callable, kits: Array) -> void:
 	for side in 2:
 		var s := span(side)
+		_technical_area(ci, to_drawn, s)
 		var corners := [Vector2(OUT.x, s.x), Vector2(OUT.y, s.x), Vector2(OUT.y, s.y), Vector2(OUT.x, s.y)]
 		var poly := PackedVector2Array()
 		for c in corners:

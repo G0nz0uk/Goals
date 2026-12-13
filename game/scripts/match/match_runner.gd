@@ -16,6 +16,8 @@ const LIMIT := 400000   # updates: a stuck match gives up (finished false)
 ## levels: [home, away] computer levels 0-2 (novice, average, ace; tests: ace v novice), else the
 ## Options level for both; watch: called after every update with (model, flow) (tests);
 ## like_match: the Options' skill effects, team levels and keeper tips too, as MatchView sets them.
+static var tired_effects := false
+static var practice := ""
 static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable(), levels := [], watch := Callable(), like_match := false) -> Dictionary:
 	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	m.v2_seed = seed
@@ -38,6 +40,10 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	f.scripted = true
 	f.extra = extra
 	f.fatigue_rate = tiring
+	f.tired_effects = tired_effects and tiring > 1   # tests: tired players' mistakes, injuries and substitutions
+	f.substitutions = f.tired_effects
+	f.rough_play = f.tired_effects
+	f.practice = practice   # tests: the keeper-only practice
 	f.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	f.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	f.carried = carried
@@ -88,6 +94,10 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	out.report = f.report_stats()
 	out.slides = [m.v2_home_slide.started, m.v2_ai_slide.started]
 	out.energy = [range(11).map(func(i): return snappedf(f.condition(0, i).energy, 0.01)), range(11).map(func(i): return snappedf(f.condition(1, i).energy, 0.01))]
+	out.injuries = f.injury_log.duplicate()
+	out.fouls = (f.discipline.fouls as Array).duplicate() if not f.discipline.is_empty() else [0, 0]
+	out.cards = f.card_log.size()
+	out.subs = f.subs_log.map(func(e): return [int(e.side), int(e.slot)])
 	out.shootout = []
 	if not f._shootout.is_empty() or f.goals.any(func(g): return bool(g.shootout)):
 		var s := [0, 0]

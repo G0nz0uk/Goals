@@ -174,6 +174,8 @@ func _ready() -> void:
 		func(i): Settings.set_value("match", "lob", lob_modes[i]))
 	_check(rules, "Choose the referee, pitch and wind in league, cup and career matches (off: the competition sets them)", "match", "choose_in_competitions")
 	_check(rules, "Marks over players: a red cross when injured, a bar when tired", "match", "condition_marks")
+	_check(rules, "Very tired players make mistakes and can pull up injured (stronger tiring)", "match", "tired_effects")
+	_check(rules, "Rough play: tired players, and some teams well behind, foul more", "match", "rough_play")
 	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
 	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
 	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")

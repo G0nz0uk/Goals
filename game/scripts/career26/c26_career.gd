@@ -60,6 +60,7 @@ var refused := {}
 ## STRAIGHT_RED_BAN. Served in the club's next matches, any competition, as injuries are
 ## (C26Market.match_squad leaves him out); the summer doesn't wipe them.
 var suspensions := {}
+var referees := {}             # v2 (13 Dec): referee name -> [matches, yellows, reds] (C26Referees)
 const SECOND_YELLOW_BAN := 1
 const STRAIGHT_RED_BAN := 3
 ## Made-up results' cards (MatchDetails' figures): yellows a side, a straight red's chance, and
@@ -412,6 +413,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	var events := []          # [side, name, minute, added, own goal]
 	var cards := []           # [side, name, minute, red]
 	var elevens := [[], []]
+	var referee := C26Referees.of(self, m)
 	for side in 2:
 		var id: String = m.home if side == 0 else m.away
 		# The matches the injured have now missed.
@@ -461,7 +463,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 			banned[name] = int(banned[name]) - 1
 			if int(banned[name]) <= 0:
 				banned.erase(name)
-		var side_cards: Array = m.cards.filter(func(e): return int(e[0]) == side) if m.has("cards") else _made_up_cards(side, xi, r)
+		var side_cards: Array = m.cards.filter(func(e): return int(e[0]) == side) if m.has("cards") else _made_up_cards(side, xi, r, C26Referees.strictness(referee))
 		cards.append_array(side_cards)
 		for name in sent_off_bans(side_cards):
 			banned[name] = maxi(int(banned.get(name, 0)), int(sent_off_bans(side_cards)[name]))
@@ -477,6 +479,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 		motm = pick_motm(elevens, events, hg, ag, r)
 	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
 	C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec)
+	C26Referees.record(self, referee, cards)
 	return {"goals": events, "motm": motm, "cards": cards}
 
 
@@ -496,13 +499,13 @@ static func sent_off_bans(cards: Array) -> Dictionary:
 
 ## A made-up result's cards for one side (its eleven xi): MatchDetails' yellows and straight reds,
 ## and now and then a second yellow for a booked player.
-func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator) -> Array:
+func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator, strict := Vector2.ONE) -> Array:
 	var outfield := xi.filter(func(p): return int(p.position) != 0)
 	if outfield.is_empty():
 		return []
 	var out := []
 	var booked := {}
-	for k in MatchDetails._poisson(MatchDetails.YELLOW_MEAN, r):
+	for k in MatchDetails._poisson(MatchDetails.YELLOW_MEAN * strict.x, r):
 		var p: Dictionary = outfield[r.randi() % outfield.size()]
 		var minute := r.randi_range(10, 90)
 		if booked.has(p.name):
@@ -514,7 +517,7 @@ func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator) -> Array:
 			continue
 		booked[p.name] = false
 		out.append([side, String(p.name), minute, false])
-	if r.randf() < MatchDetails.RED_CHANCE:
+	if r.randf() < MatchDetails.RED_CHANCE * strict.y:
 		var p: Dictionary = outfield[r.randi() % outfield.size()]
 		if not booked.has(p.name):
 			out.append([side, String(p.name), r.randi_range(30, 90), true])
@@ -747,7 +750,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
-		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "market_done": market_done,
+		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused}
 
 
@@ -765,6 +768,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.budgets = d.get("budgets", {})
 	c.injuries = d.get("injuries", {})
 	c.suspensions = d.get("suspensions", {})
+	c.referees = d.get("referees", {})
 	c.market_done = String(d.get("market_done", ""))
 	c.offers = d.get("offers", [])
 	c.refused = d.get("refused", {})

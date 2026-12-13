@@ -18,7 +18,7 @@ const ROW_HOVER := Color(1, 1, 1, 0.09)
 const HEADING := Color8(0x2c, 0x5a, 0x3c)
 const MINE := Color8(0xf2, 0xa5, 0x31, 0x40)
 const ACCENT := Color8(0xf2, 0xa5, 0x31)        # the original's menu orange
-const ACCENT_HOVER := Color8(0xff, 0xc2, 0x5c)
+const ACCENT_HOVER := Color8(0xff, 0xff, 0xff)   # 13 Dec (andre: "a yellow and lighter yellow and it's hard to see"): white, was #ffc25c
 const BUTTON := Color(1, 1, 1, 0.08)
 const BUTTON_HOVER := Color(1, 1, 1, 0.16)
 const TEXT := Color8(0xee, 0xf3, 0xf0)
@@ -166,9 +166,13 @@ static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT,
 
 ## A button: primary ones in the accent colour.
 static func button(ci: CanvasItem, r: Rect2, s: String, u: float, hover: bool, primary := false) -> void:
-	var fill := (ACCENT_HOVER if hover else ACCENT) if primary else (BUTTON_HOVER if hover else BUTTON)
-	box(ci, r, fill, 8 * u, Color(1, 1, 1, 0.5) if hover and not primary else Color(0, 0, 0, 0), 1.5 * u if hover else 0.0)
-	text(ci, r.grow(-10 * u), s, 20 * u, DARK_TEXT if primary else TEXT, 1)
+	# 13 Dec (andre: highlights hard to see): the chosen button is white with dark text and an
+	# orange ring around it, whatever kind it is.
+	var fill := ACCENT_HOVER if hover else (ACCENT if primary else BUTTON)
+	if hover:
+		box(ci, r.grow(4 * u), Color(0, 0, 0, 0), 11 * u, ACCENT, 2.5 * u)
+	box(ci, r, fill, 8 * u, Color(0, 0, 0, 0), 0.0)
+	text(ci, r.grow(-10 * u), s, 20 * u, DARK_TEXT if primary or hover else TEXT, 1)
 
 
 ## The Goal! logo from the player's disk (goal.iff), or null.

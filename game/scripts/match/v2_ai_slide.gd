@@ -21,6 +21,11 @@ var team_side := 1
 var slides := {}
 var started := 0          # slides begun (tests, MatchRunner)          # opponent actor index (0-based) -> OriginalAerialAction
 var _saved := {}
+## 13 Dec (andre, playing as Spain: every foul on his players named his keeper): the man each
+## slide reached (0-based), kept for the referee, who may only blow updates later, when the
+## victim has lost the ball and the slide no longer has one (it then gave slot 0, the keeper).
+var _victims := {}
+const BallControl = preload("res://scripts/original_ball_control.gd")
 var _sim
 
 
@@ -74,10 +79,58 @@ func after(sim) -> void:
 		started += 1
 		actor.mode = "v2_slide"
 		return_owner(sim, i)
+	_rough_slides(sim)
 	for i in slides.keys():
 		if not _saved.has(i):
 			continue  # started this update: the team already moved him
 		_step(sim, i)
+
+
+## v2 (OutfieldTeam.rough_on): besides the original's own slides, a tired player (his tired_errors,
+## MatchFlow.tired_effects) or one in a side that goes in hard when ROUGH_BEHIND goals down may
+## slide in at the man on the ball when he is within ROUGH_REACH px: ROUGH_TIRED and ROUGH_LOSING
+## in 10000 an update (v2's figures, unverified). Late, from further off: more of them are fouls.
+const ROUGH_REACH := 28
+const ROUGH_TIRED := 40
+const ROUGH_LOSING := 45
+const ROUGH_BEHIND := 3
+func _rough_slides(sim) -> void:
+	var team = _team(sim)
+	if team == null or not team.rough_on:
+		return
+	var target: OriginalLocomotion = null
+	if team_side == 1:
+		if sim.has_ball and not sim.practice_mode and sim.controlled_index >= 0:
+			target = sim.players[sim.controlled_index]
+		elif sim.home_cpu != null and sim.home_cpu.owner > 0:
+			target = sim.players[sim.home_cpu.owner - 1]
+	elif sim.opponents.owner > 0:
+		target = sim.opponents.actors[sim.opponents.owner - 1].movement
+	if target == null:
+		return
+	var at := Vector2i(target.fixed_position.x >> 16, target.fixed_position.y >> 16)
+	var losing := ROUGH_LOSING if team.rough and int(team.behind) >= ROUGH_BEHIND else 0
+	for i in team.actors.size():
+		if slides.has(i):
+			continue
+		var actor: OriginalOutfieldActor = team.actors[i]
+		if actor.action_state() != 0 or team.owner == i + 1:
+			continue
+		var m: OriginalLocomotion = actor.movement
+		var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
+		if (at - here).length_squared() > ROUGH_REACH * ROUGH_REACH or here.x < -1000:
+			continue
+		var tired: int = int(team.tired_errors[i + 1]) if i + 1 < team.tired_errors.size() else 0
+		var chance := losing + roundi(ROUGH_TIRED * clampf(tired / 14.0, 0.0, 1.0))
+		if chance <= 0 or posmod(hash(["rough", sim.frame, team_side, i]), 10000) >= chance:
+			continue
+		m.direction = BallControl.direction_sector(at - here)
+		var aerial := AerialAction.new()
+		aerial.begin(m)
+		slides[i] = aerial
+		started += 1
+		actor.mode = "v2_slide"
+		return_owner(sim, i)
 
 
 func return_owner(sim, i: int) -> void:
@@ -117,7 +170,9 @@ func _step(sim, i: int) -> void:
 	var context := {"distance_squared": (here - ball).length_squared(), "skill": int(skills[i + 1]),
 		"clock": sim.frame, "controlled": false, "collision_enabled": 1, "referee_busy": sim.v2_slide.referee_busy}
 	aerial.cooldown = actor.cooldown
-	aerial.referee_callback = func() -> void: _notice_foul(i, victim, aerial)
+	if victim >= 0:
+		_victims[i] = victim
+	aerial.referee_callback = func() -> void: _notice_foul(i, victim if victim >= 0 else int(_victims.get(i, -1)), aerial)
 	aerial.step(sim.ball_motion, m, sim.aftertouch, context, enemy)
 	actor.cooldown = aerial.cooldown
 	if victim >= 0:
@@ -157,12 +212,33 @@ func _notice_foul(i: int, victim: int, aerial: OriginalAerialAction) -> void:
 	var decision := Referee.notice_foul(_sim.v2_slide.referee_busy, _sim.v2_slide.referee_threshold, _sim.shooting)
 	_sim.v2_slide.referee_busy = int(decision.busy)
 	if decision.accepted:
+		if victim < 0:
+			victim = _nearest_victim(aerial.foul_position)
 		_sim.v2_slide.foul = {"fouler_side": team_side, "fouler": i + 1, "victim": victim + 1, "position": aerial.foul_position, "direction": aerial.foul_direction}
 		_sim.v2_events.append("foul")
 
 
+## The other side's outfield player (0-based) nearest the foul, for a foul with no victim known.
+func _nearest_victim(at: Vector2i) -> int:
+	var movers: Array = []
+	if team_side == 1:
+		movers = _sim.players
+	else:
+		movers = _sim.opponents.actors.map(func(a): return a.movement)
+	var best := 0
+	var best_d := 1 << 30
+	for k in movers.size():
+		var p: OriginalLocomotion = movers[k]
+		var d := (Vector2i(p.fixed_position.x >> 16, p.fixed_position.y >> 16) - at).length_squared()
+		if d < best_d:
+			best_d = d
+			best = k
+	return best
+
+
 ## Set pieces and kick-offs: any slide in progress stops.
 func clear(sim) -> void:
+	_victims.clear()
 	var team = _team(sim)
 	for i in slides:
 		if team != null and i < team.actors.size():

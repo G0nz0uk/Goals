@@ -508,6 +508,33 @@ func _next_choosable(from: int, d: int) -> int:
 	return from
 
 
+## Moves the focus to the nearest button in direction dir (on screen), favouring ones in line
+## with the focused button. False when there is none that way.
+func _step_focus(dir: Vector2) -> bool:
+	if _faces.is_empty():
+		return false
+	_focus_button = clampi(_focus_button, 0, _faces.size() - 1)
+	var from: Vector2 = (_faces[_focus_button][1] as Rect2).get_center()
+	var best := -1
+	var best_cost := INF
+	for i in _faces.size():
+		if i == _focus_button:
+			continue
+		var v: Vector2 = (_faces[i][1] as Rect2).get_center() - from
+		var along := v.dot(dir)
+		if along <= 4.0:
+			continue
+		var cost := along + 2.5 * absf(v.dot(Vector2(dir.y, dir.x)))
+		if cost < best_cost:
+			best_cost = cost
+			best = i
+	if best < 0:
+		return false
+	_focus_button = best
+	_focus_row = -1
+	return true
+
+
 func _gui_input(event: InputEvent) -> void:
 	if _drop != "":
 		if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
@@ -543,6 +570,9 @@ func _gui_input(event: InputEvent) -> void:
 		if h != _hover_button or r != _hover_row:
 			_hover_button = h
 			_hover_row = r
+			if h >= 0:   # 13 Dec (andre: the league screen "weird" with the mouse): one highlight, where the pointer is
+				_focus_button = h
+				_focus_row = -1
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -593,11 +623,15 @@ func _keys(event: InputEvent) -> void:
 		elif selectable and d < 0:
 			_focus_row = _next_choosable(rows.size(), -1)
 			scroll = maxi(rows.size() - visible_rows(), 0)
+		elif rows.size() <= visible_rows() and _step_focus(Vector2(0, d)):
+			pass   # 13 Dec (andre, the league screen on the Deck): up and down move between the buttons
 		else:
-			scroll_by(d * (1 if not table else 1))
+			scroll_by(d)
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		_focus_row = -1
-		_focus_button = posmod(_focus_button + (1 if event.is_action_pressed("ui_right") else -1), maxi(_faces.size(), 1))
+		var dx := 1 if event.is_action_pressed("ui_right") else -1
+		if not _step_focus(Vector2(dx, 0)):
+			_focus_button = posmod(_focus_button + dx, maxi(_faces.size(), 1))
 	elif event.is_action_pressed("ui_page_down") or event.is_action_pressed("ui_page_up"):
 		scroll_by(visible_rows() * (1 if event.is_action_pressed("ui_page_down") else -1))
 	elif event.is_action_pressed("ui_accept"):

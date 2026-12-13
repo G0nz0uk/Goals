@@ -1,0 +1,88 @@
+class_name C26Referees
+extends RefCounted
+## v2 (andre, 13 Dec: "referees should have stats we can see, so we can see who gives more red or
+## yellow cards"): every career match gets one of the 16 referees on the player's disks
+## (Referees, master.dex), the same one for the quick result and for a match played. In quick
+## results his own card multipliers from the disk (byte 2 yellow, byte 1 red, against the 16
+## referees' average) scale v2's card figures (MatchDetails), so a strict referee shows more
+## cards; a played match has the cards given in it. Counts are kept for the season (s.refs) and
+## the whole career (C26Career.referees): name -> [matches, yellow cards, red cards].
+
+static var _table: Array = []
+static var _loaded := false
+
+
+static func table() -> Array:
+	if not _loaded:
+		_loaded = true
+		var master := OriginalBinary.file("master.dex")
+		_table = Referees.decode(master) if not master.is_empty() else []
+	return _table
+
+
+## The referee's index (0-15) for a career match, or -1 without the disk's table.
+static func of(c: C26Career, m: Dictionary) -> int:
+	var t := table()
+	if t.is_empty():
+		return -1
+	return posmod(hash(["referee", str(c.rng.seed), String(c.season.s.label), m.ref]), t.size())
+
+
+## "R.Milford" -> "R. MILFORD".
+static func name_of(i: int) -> String:
+	var t := table()
+	if i < 0 or i >= t.size():
+		return ""
+	return String(t[i].name).replace(".", ". ").replace("  ", " ").to_upper()
+
+
+## [yellow factor, red factor] for referee i against the 16 referees' average.
+static func strictness(i: int) -> Vector2:
+	var t := table()
+	if i < 0 or i >= t.size():
+		return Vector2.ONE
+	var y := 0.0
+	var r := 0.0
+	for e in t:
+		y += float(e.values[2])
+		r += float(e.values[1])
+	y /= t.size()
+	r /= t.size()
+	return Vector2(clampf(float(t[i].values[2]) / maxf(y, 0.1), 0.4, 2.0),
+		clampf(float(t[i].values[1]) / maxf(r, 0.1), 0.3, 2.0))
+
+
+static func record(c: C26Career, i: int, cards: Array) -> void:
+	var name := name_of(i)
+	if name == "":
+		return
+	var y := cards.filter(func(e): return not bool(e[3])).size()
+	var r := cards.filter(func(e): return bool(e[3])).size()
+	for book in [c.season.s.get_or_add("refs", {}), c.referees]:
+		var e: Array = book.get_or_add(name, [0, 0, 0])
+		e[0] = int(e[0]) + 1
+		e[1] = int(e[1]) + y
+		e[2] = int(e[2]) + r
+
+
+## Rows for the stats screen: this season's referees, strictest first (cards a match, a red
+## counting as three yellows), with their career totals.
+static func rows(c: C26Career) -> Array:
+	var season: Dictionary = c.season.s.get("refs", {})
+	var names := c.referees.keys()
+	for n in season.keys():
+		if not names.has(n):
+			names.append(n)
+	var per := func(e: Array) -> float:
+		return (float(e[1]) + 3.0 * float(e[2])) / maxf(float(e[0]), 1.0)
+	names.sort_custom(func(a, b):
+		var ea: Array = season.get(a, c.referees.get(a, [0, 0, 0]))
+		var eb: Array = season.get(b, c.referees.get(b, [0, 0, 0]))
+		return per.call(ea) > per.call(eb) if per.call(ea) != per.call(eb) else String(a) < String(b))
+	var out := []
+	for n in names:
+		var e: Array = season.get(n, [0, 0, 0])
+		var t: Array = c.referees.get(n, [0, 0, 0])
+		out.append({"name": n, "season": e, "career": t,
+			"yellow_avg": float(e[1]) / maxf(float(e[0]), 1.0), "red_avg": float(e[2]) / maxf(float(e[0]), 1.0)})
+	return out

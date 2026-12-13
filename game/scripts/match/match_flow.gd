@@ -190,6 +190,44 @@ const TIRED_FLOOR := 0.6
 ## does; whether the original keeps a player's tiredness over a kick-off isn't traced).
 var _tired := {}
 var _fatigue_cursor := 0
+## v2 option match/tired_effects (andre, 13 Dec: "The more players get tired the more they slow
+## down, if very low they have a small chance of getting injured so they should be subbed before
+## then. Also if very tired they make mistakes"), with stronger tiring only. A player's energy is
+## his top speed now against his top speed at the start (as the tired bar over him). v2's figures,
+## unverified:
+##  - below TIRED_MISTAKES his passes and shots stray, up to TIRED_STRAY degrees more either way at
+##    the floor (TIRED_FLOOR);
+##  - below TIRED_INJURY, each of his tiring steps (120 a half) has TIRED_INJURY_CHANCE in 1000 of
+##    him pulling up injured (a hurt player: 40 slower, the red cross);
+##  - the computer takes off a player pulled up injured, or one below TIRED_SUB once
+##    TIRED_SUB_FROM of the match is gone, one at each stoppage (the human makes his own).
+var tired_effects := false
+## v2 practice (andre, 13 Dec: the Practice menu): "keeper" = your team against the other side's
+## keeper alone (its outfield players are kept off the pitch as if sent off; you always kick off;
+## restarts that would go to the keeper's side go to yours, except his goal kicks). The set-piece
+## practices are driven by MatchView (practice_restart).
+var practice := ""
+## v2 option match/rough_play (OutfieldTeam.rough_on, V2AiSlide._rough_slides): which sides go in
+## harder when well behind: about half the teams, the same ones every match (from the name).
+var rough_play := false
+
+
+func _rough_setup(model: GoalSimulation) -> void:
+	for side in 2:
+		var team = model.home_cpu if side == 0 else model.opponents   # OutfieldTeam
+		if team == null:
+			continue
+		team.rough_on = rough_play
+		team.rough = posmod(hash(["rough", String(names[side])]), 2) == 0
+		team.behind = maxi(score[1 - side] - score[side], 0)
+const TIRED_MISTAKES := 0.8
+const TIRED_STRAY := 14
+const TIRED_INJURY := 0.7
+const TIRED_INJURY_CHANCE := 3
+const TIRED_SUB := 0.72
+const TIRED_SUB_FROM := 0.6
+var tired_stray: Array = []   # side * 11 + slot -> extra degrees
+var _tired_hurt := {}
 var _fatigue_fraction: Array = []
 var _fatigue_model: GoalSimulation
 
@@ -858,6 +896,77 @@ func _fatigue_step() -> void:
 		_tired[_fatigue_cursor] = after >> 16
 	mv.maximum_speed = after >> 16
 	_fatigue_fraction[_fatigue_cursor] = after & 0xffff
+	if fatigue_rate > 1 and tired_effects:
+		_tired_effects(model, side, slot, mv)
+
+
+func _tired_effects(model: GoalSimulation, side: int, slot: int, mv: OriginalLocomotion) -> void:
+	var start: Array = _sample(model, side).get("maximum_speeds", [])
+	if slot >= start.size() or int(start[slot]) <= 0:
+		return
+	var energy := float(mv.maximum_speed) / float(start[slot])
+	var key := side * 11 + slot
+	var f := clampf((TIRED_MISTAKES - energy) / (TIRED_MISTAKES - TIRED_FLOOR), 0.0, 1.0)
+	_set_stray(model, side, slot, roundi(TIRED_STRAY * f))
+	if slot > 0 and energy < TIRED_INJURY and not _tired_hurt.has(key) and not sent_off(side).has(slot) \
+			and posmod(hash(["tired", model.frame, key]), 1000) < TIRED_INJURY_CHANCE:
+		_tired_hurt[key] = true
+		_init_discipline(model)
+		var speed := maxi(mv.maximum_speed - 40, 110)
+		mv.maximum_speed = speed
+		_tired[key] = speed
+		discipline.speeds[side][slot] = speed
+		injury_log.append({"side": side, "name": _player_name(side, slot), "serious": false})
+		_show("%s PULLS UP INJURED" % _player_name(side, slot), 150)
+
+
+## The extra stray for a tired player, where his kicks read it (GoalSimulation for the human's
+## passes and shots, OutfieldTeam for the computer's).
+func _set_stray(model: GoalSimulation, side: int, slot: int, degrees: int) -> void:
+	if tired_stray.size() != 22:
+		tired_stray.resize(22)
+		tired_stray.fill(0)
+	tired_stray[side * 11 + slot] = degrees
+	if side == 0:
+		if model.v2_tired_stray.size() != 11:
+			model.v2_tired_stray.resize(11)
+			model.v2_tired_stray.fill(0)
+		model.v2_tired_stray[slot] = degrees
+	for team in ([model.home_cpu] if side == 0 else [model.opponents]):
+		if team == null:
+			continue
+		if team.tired_errors.size() != 11:
+			team.tired_errors.resize(11)
+			team.tired_errors.fill(0)
+		team.tired_errors[slot] = degrees
+
+
+## At a stoppage: the computer's side takes off its player pulled up injured, or its most tired
+## one (tired_effects).
+func _tired_subs(model: GoalSimulation) -> void:
+	if not tired_effects or fatigue_rate <= 1 or not substitutions:
+		return
+	for side in 2:
+		if human_side(side) or subs_left(side) == 0 or bench(side).is_empty():
+			continue
+		var worst := -1
+		var worst_energy := 2.0
+		for slot in range(1, on_pitch[side].size()):
+			if sent_off(side).has(slot):
+				continue
+			var e := float(condition(side, slot).energy)
+			if _tired_hurt.has(side * 11 + slot):
+				e = -1.0
+			elif e >= TIRED_SUB or progress() < TIRED_SUB_FROM:
+				continue
+			if e < worst_energy:
+				worst_energy = e
+				worst = slot
+		if worst > 0:
+			var choice = pick_substitute(side, worst)
+			if choice != null and substitute(model, side, worst, choice):
+				_tired_hurt.erase(side * 11 + worst)
+				_set_stray(model, side, worst, 0)
 
 
 ## A player by side (0 home, 1 away) and match slot (0 = keeper, 1-10 outfield).
@@ -1192,6 +1301,13 @@ func after_tick(model: GoalSimulation) -> void:
 			# a smaller "oooh" from the stadium and v2 crowds (the original style ignores it).
 			crowd_events.append(["wide"])
 		_restart = restart_for(model.v2_boundary, model.last_touch_side, "touchline" in events)
+		if practice == "keeper" and int(_restart.team) == 1 and _restart.kind != "goal_kick":
+			_restart = _restart.duplicate()
+			if _restart.kind == "throw_in":
+				_restart.team = 0
+			else:   # a corner to the keeper's side: your keeper's goal kick
+				var left: bool = Vector2(_restart.spot).x < 456
+				_restart = {"kind": "goal_kick", "team": 0, "exit": Vector2i(_restart.spot), "spot": Vector2(348.0 if left else 564.0, 1326.0)}
 		state = State.OUT
 		_timer = OUT_PAUSE
 		if _restart.kind == "corner" and model.frame - _keeper_touch_frame < SAVE_RECENT:
@@ -1884,6 +2000,11 @@ static func restart_for(boundary: Dictionary, last_touch_side: int, touchline: b
 
 
 func _kick_off(model: GoalSimulation) -> void:
+	_rough_setup(model)
+	if practice == "keeper":
+		kicking_team = 0
+		_init_discipline(model)
+		discipline.sent_off[1] = range(1, 11)
 	model.clear_ai_slides()
 	model.reset()
 	model.ball_motion.wind_fixed = wind
@@ -2343,6 +2464,8 @@ func _goal_kick_tick(model: GoalSimulation) -> void:
 ## player nearest the ball (the original's selected role isn't traced), and the attacking
 ## support test uses the player's own x distance where the original reuses the scheduler's.
 func _start_throw_in(model: GoalSimulation) -> void:
+	_tired_subs(model)
+	_rough_setup(model)
 	state = State.THROW_IN
 	_clear_message()
 	var team := int(_restart.team)
@@ -2988,6 +3111,7 @@ func _penalty_keeper_tick(model: GoalSimulation) -> void:
 
 ## v2 simplified restart: ball on the spot, the nearest player of that team beside it.
 func _do_restart(model: GoalSimulation) -> void:
+	_tired_subs(model)
 	model.ball_motion.wind_fixed = wind  # $9e3c after the set piece
 	model.v2_slide.referee_busy = 0
 	state = State.PLAY

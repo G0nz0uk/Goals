@@ -122,7 +122,9 @@ func _lay_out() -> void:
 
 
 func _on(id: String) -> bool:
-	return _hover == id
+	# 13 Dec (andre: "the continue button at half times needs to be highlighted better"): with
+	# nothing chosen yet, CONTINUE (what fire does) shows as the chosen button.
+	return _hover == id or (_hover == "" and state == State.BREAK and id == "continue")
 
 
 func _draw() -> void:

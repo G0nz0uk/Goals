@@ -101,11 +101,18 @@ static func recolour(img: Image, colour: Color) -> Image:
 ## The keeper himself (black or skin) runs across the cell edge at x (the last column of one cell
 ## and the first of the next, on the same row): one pose 32 px wide. (Kit or shadow touching
 ## isn't enough: a pose's shadow can touch the next pose.)
+## 13 Dec (andre, a yellow keeper diving: "showed yellow and original green colours"): or the
+## pose runs across the edge on JOIN_ROWS rows or more (any colour): in some flat dives only kit
+## and black-against-kit meet at the edge, and the dive's left half was taken as a pose alone.
+const JOIN_ROWS := 6
 static func _joined(src: Image, x: int, y0: int) -> bool:
+	var rows := 0
 	for y in range(y0, y0 + 24):
 		if _detail(src.get_pixel(x - 1, y)) and _detail(src.get_pixel(x, y)):
 			return true
-	return false
+		if src.get_pixel(x - 1, y).a > 0.0 and src.get_pixel(x, y).a > 0.0:
+			rows += 1
+	return rows >= JOIN_ROWS
 
 
 static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, colour: Color) -> void:

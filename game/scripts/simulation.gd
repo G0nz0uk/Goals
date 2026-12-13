@@ -51,6 +51,11 @@ var v2_release_fire := false
 var v2_tap_buffer_on := false # v2: set by scripts/match/match_view.gd only (see v2_tap_kick)
 const V2_TAP_BUFFER := 12
 const V2_TAP_REACH := 45
+## v2 (andre, 13 Dec: "it would be great to do first time shots"): with the tap buffer on, a tap
+## as a moving ball comes towards the player (within V2_FIRST_TIME_REACH px) is kept for
+## V2_FIRST_TIME_WAIT updates, so he kicks it first time as it reaches him. v2's figures.
+const V2_FIRST_TIME_REACH := 64
+const V2_FIRST_TIME_WAIT := 24
 var v2_tap_wait := 0
 ## v2 lob button (andre, 8 Dec: "I can't get it to lob high"; option match/lob "hold"): the match
 ## view sets v2_lob_input for one update when the button is let go (1 the original chip, 2 high,
@@ -261,6 +266,7 @@ var v2_levels := false
 const LEVEL_DIFFICULTY := [20, 10, 0, -12, -25]
 const LEVEL_PASS_ERROR := [1.5, 1.25, 1.0, 0.75, 0.5]
 var passing_skills: Array = []
+var v2_tired_stray: Array = []   # v2 (MatchFlow.tired_effects): extra stray degrees, by match slot (side 0)
 const SKILL_EXACT := 80
 const SKILL_STRAY := 0.6
 
@@ -376,6 +382,8 @@ func tick(direction: Vector2, fire: bool) -> void:
 			v2_tap_wait = 0
 		elif was_fire and not v2_tap_kick and not trapped and v2_fire_hold < 10 and not interrupted and not raised_wait and ball_available and distance_squared <= V2_TAP_REACH * V2_TAP_REACH and (has_ball or distance_squared <= 900):
 			v2_tap_wait = V2_TAP_BUFFER
+		elif was_fire and not v2_tap_kick and not trapped and not has_ball and v2_fire_hold < 10 and not interrupted and not raised_wait and ball_available and distance_squared <= V2_FIRST_TIME_REACH * V2_FIRST_TIME_REACH and _v2_ball_coming():
+			v2_tap_wait = V2_FIRST_TIME_WAIT   # a first-time shot as the ball arrives
 		elif v2_tap_wait > 0:
 			v2_tap_wait -= 1
 			if not interrupted and not raised_wait and ball_available and not trapped and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10:
@@ -750,6 +758,8 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 		if v2_skill_effects:
 			var power := 0.94 + 0.12 * float(shooting_skills[controlled_index+1]) / 100.0
 			ball_motion.velocity_fixed = Vector2i(roundi(ball_motion.velocity_fixed.x * power), roundi(ball_motion.velocity_fixed.y * power))
+		if controlled_index + 1 < v2_tired_stray.size():
+			misplace(ball_motion, int(v2_tired_stray[controlled_index + 1]) / 2, shooting)   # a tired player's shot
 		pass_kind = "shot"
 	contact_cooldown = 10
 	passing_target = -1
@@ -773,6 +783,15 @@ func use_press() -> void:
 	v2_tap_wait = 0
 	v2_fire_hold = 20000
 	v2_slide.consume_press()
+
+
+## The ball is moving (more than 1 px an update) towards the controlled player.
+func _v2_ball_coming() -> bool:
+	var v := Vector2(ball_motion.velocity_fixed) / 65536.0
+	if v.length_squared() < 1.0:
+		return false
+	var to_me := Vector2(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16) - Vector2(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+	return v.dot(to_me) > 0.0
 
 
 func v2_tap_shot() -> void:
@@ -806,6 +825,8 @@ func attempt_pass() -> void:
 		if BallControl.pass_to(ball_motion,movement.fixed_position,recipient.fixed_position,recipient.speed_fixed >> 16,recipient.direction):
 			if v2_skill_effects and controlled_index + 1 < passing_skills.size():
 				misplace(ball_motion, pass_stray(int(passing_skills[controlled_index + 1]), 0), shooting)
+			if controlled_index + 1 < v2_tired_stray.size():
+				misplace(ball_motion, int(v2_tired_stray[controlled_index + 1]), shooting)   # a tired player's pass
 			passing_target = int(indices[selected])
 			receive_timer = 100 # $13faa sets recipient +$17a to one hundred.
 			pass_kind = "original_recipient"

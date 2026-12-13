@@ -91,6 +91,19 @@ var shot_path := ""
 var test_corner_at := 0
 ## Test: --test-restart=kind,team,x,y[,fouler_side] sets that restart up at tick 120.
 var test_restart := ""
+## v2 practice (OriginalAssets.practice, the Practice menu; --practice=kind for tests): "keeper"
+## is MatchFlow's; the set pieces come round again: the next one after PRACTICE_PLAY updates of
+## play, or as soon as play restarts after a goal or the ball going out.
+var practice := ""
+var _practice_play := 0
+var _practice_count := 0
+const PRACTICE_PLAY := 200
+const PRACTICE_FIRST := 60
+const PRACTICE_SET_PIECES := ["penalty", "free_kick", "corner", "throw_in"]
+## Free kicks around the edge of the box (the top goal, which the home side attacks).
+const PRACTICE_FREE_KICKS := [Vector2(456, 215), Vector2(330, 222), Vector2(590, 228), Vector2(400, 268),
+	Vector2(520, 258), Vector2(250, 178), Vector2(665, 182), Vector2(456, 300)]
+const PRACTICE_THROWS := [300.0, 180.0, 480.0, 640.0]
 var shot_done := false
 var _fps_time := 0.0
 var _frames := 0
@@ -242,6 +255,7 @@ func _ready() -> void:
 		if arg.begins_with("--test-out="): test_out_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-corner="): test_corner_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-restart="): test_restart = arg.get_slice("=", 1)
+		if arg.begins_with("--practice="): OriginalAssets.practice = arg.get_slice("=", 1)
 		if arg.begins_with("--replay-at="): replay_test_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--look-at="): _look_at = Vector2(float(arg.get_slice("=", 1).get_slice(",", 0)), float(arg.get_slice(",", 1)))
 		if arg.begins_with("--zoom="): zoom = clampf(float(arg.get_slice("=", 1)), 0.5, 4.0)
@@ -438,6 +452,8 @@ func _ready() -> void:
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
 	flow.corner_walk = bool(Settings.get_value("match", "corner_walk"))
 	flow.fatigue_rate = MatchFlow.TIRING_STRONGER if str(Settings.get_value("match", "tiring")) == "stronger" else 1
+	flow.tired_effects = Settings.get_value("match", "tired_effects") != false
+	flow.rough_play = Settings.get_value("match", "rough_play") != false
 	flow.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	flow.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	_condition_on = bool(Settings.get_value("match", "condition_marks"))
@@ -489,6 +505,10 @@ func _ready() -> void:
 			var named := OriginalAssets.side_team(side)
 			if named and String(named.name).strip_edges() != "":
 				flow.names[side] = String(named.name).strip_edges().to_upper()
+	practice = OriginalAssets.practice if smoke_frames == 0 else ""
+	OriginalAssets.practice = ""   # this match only
+	flow.practice = practice if practice == "keeper" else ""
+	_practice_play = PRACTICE_PLAY - PRACTICE_FIRST
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -863,6 +883,14 @@ func _physics_step() -> void:
 		save_replay_at = 0
 		print("replay saved: ", ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1),
 			OriginalAssets.surface(), flow.score))
+	if practice in PRACTICE_SET_PIECES:
+		if flow.state != MatchFlow.State.PLAY:
+			pass
+		elif flow._restart.get("practice", false) and _practice_play < PRACTICE_PLAY:
+			_practice_play += 1
+		else:
+			_practice_play = PRACTICE_PLAY   # play restarted another way: straight to the next one
+			_practice_restart()
 	if test_restart != "" and model.frame >= 120 and flow.state == MatchFlow.State.PLAY:
 		var t := test_restart.split(",")
 		test_restart = ""
@@ -3104,3 +3132,35 @@ func _pad_zoom(delta: float) -> void:
 	elif _zoom_changed:
 		_zoom_changed = false
 		Settings.set_value("match", "zoom", zoom)
+
+
+## The next practice set piece (practice), to the home side at the goal it attacks.
+func _practice_restart() -> void:
+	_practice_play = 0
+	_practice_count += 1
+	var n := _practice_count - 1
+	model.has_ball = false
+	match practice:
+		"penalty":
+			model.ball = MatchFlow.PENALTY_SPOTS[0]
+			flow._restart = {"kind": "penalty", "team": 0, "spot": MatchFlow.PENALTY_SPOTS[0], "practice": true}
+			flow._start_penalty(model)
+		"free_kick":
+			var spot: Vector2 = PRACTICE_FREE_KICKS[n % PRACTICE_FREE_KICKS.size()]
+			model.ball = spot
+			flow._restart = {"kind": "free_kick", "team": 0, "spot": spot, "exit": Vector2i(spot), "practice": true}
+			flow._start_free_kick(model)
+		"corner":
+			var spot := Vector2(906.0 if n % 2 == 0 else 6.0, 6.0)
+			flow._restart = {"kind": "corner", "team": 0, "spot": spot, "practice": true}
+			flow.state = MatchFlow.State.OUT
+			flow.message = "CORNER TO %s" % flow.names[0]
+			flow._timer = 1
+		"throw_in":
+			var left := n % 2 == 1
+			var y: float = PRACTICE_THROWS[(n / 2) % PRACTICE_THROWS.size()]
+			var spot := Vector2(4.0 if left else 908.0, y)
+			flow._restart = {"kind": "throw_in", "team": 0, "spot": spot, "exit": Vector2i(-1 if left else 912, int(y)), "practice": true}
+			flow.state = MatchFlow.State.OUT
+			flow.message = "THROW-IN TO %s" % flow.names[0]
+			flow._timer = 1

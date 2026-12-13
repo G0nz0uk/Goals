@@ -49,6 +49,9 @@ static var cup_swapped := false
 ## v2 2026/27 career (scripts/career26): the player's match (C26Season.matches_on's entry) and
 ## whether the club is its away side (the club is always side 0). {} when not one.
 static var c26_match := {}
+## v2 (andre, 13 Dec): the Practice menu's choice for the next match ("" a normal match): "keeper",
+## "penalty", "free_kick", "corner" or "throw_in" (MatchView, MatchFlow.practice).
+static var practice := ""
 static var c26_swapped := false
 ## v2 International (tournament.gd): the fixture in play (-1 when not one), and whether the human
 ## team is its away side (the human is always side 0).

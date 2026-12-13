@@ -61,6 +61,8 @@ const DEFAULTS := {
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,
 		"tiring": "stronger",
+		"tired_effects": true,
+		"rough_play": true,   # v2 (andre, 13 Dec): tired players, and some sides well behind, slide in more (V2AiSlide._rough_slides)   # v2 (andre, 13 Dec): very tired players stray, can pull up injured; the computer subs them (MatchFlow.tired_effects)
 		"career_pitches": true,   # v2 (7 Dec): career pitches by month and country (C26Career.pitch_for)   # v2 (7 Dec): "original" or "stronger" (MatchFlow.fatigue_rate)
 		"condition_marks": true,
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players

@@ -100,6 +100,8 @@ func _ready() -> void:
 
 func _show(screen_name: String) -> void:
 	ModernStyle.calm = screen_name == _current
+	if screen_name not in ["teams", "practice"]:
+		OriginalAssets.practice = ""   # only the Practice menu's way to the team choice keeps it
 	if _screen:
 		_screen.queue_free()
 	if not GameData.ready_to_play():
@@ -136,6 +138,8 @@ func _show(screen_name: String) -> void:
 				original.back.connect(func(): _show(back_to))
 				original.restyle.connect(func(): _show.call_deferred(this))
 				_screen = original
+		"practice":
+			_screen = _practice_menu()
 		"league":
 			_screen = _league_menu()
 		"league_design":
@@ -236,7 +240,8 @@ func _main_menu_choice(id: String) -> void:
 	match id:
 		"single": _show("single")
 		"edit": _show("edit_teams")
-		"practice", "arcade": _show("teams")
+		"practice": _show("practice")
+		"arcade": _show("teams")
 		"options": _show("original_options")
 		"replays": _show("replays")
 		"league": _show("league")
@@ -322,6 +327,34 @@ func _title() -> Control:
 		b.pressed.connect(item[1])
 		box.add_child(b)
 	return page
+
+
+## v2 (andre, 13 Dec): "on the practice menu we should be able to practice penalties, free kicks,
+## corners, throw-ins and choose a single team to play a match with just a single opposition
+## keeper". Then the usual team choice: your team on the left, the other side (its keeper, and
+## its defenders at the set pieces) on the right.
+const PRACTICE_ITEMS := [
+	["keeper", "Attack against the keeper", "Your team against the other side's keeper alone: passing and shooting"],
+	["penalty", "Penalties", "One penalty after another"],
+	["free_kick", "Free kicks", "Free kicks around the edge of the box, with the wall"],
+	["corner", "Corners", "Corners from both sides"],
+	["throw_in", "Throw-ins", "Throw-ins down both touchlines"],
+]
+func _practice_menu() -> Control:
+	var m := ModernMenu.new()
+	m.title = "Practice"
+	m.subtitle = "Then choose your team (left) and the side you practise against (right)"
+	m.items = []
+	for it in PRACTICE_ITEMS:
+		m.items.append({"id": it[0], "text": it[1], "detail": it[2], "primary": it[0] == "keeper"})
+	m.items.append({"id": "exit", "text": "Back"})
+	m.chosen.connect(func(id: String):
+		if id == "exit":
+			_show("title")
+			return
+		OriginalAssets.practice = id
+		_show("teams"))
+	return m
 
 
 var _replay_sel := -1
@@ -2317,6 +2350,9 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 			var ban := c.suspended_for(id, String(name))
 			why[String(name).to_upper()] = ("SUSPENDED %d" % ban) if ban > 0 else ("INJURED %d" % c.injured_for(id, String(name)))
 		OriginalAssets.unavailable[k] = why
+	var referee := C26Referees.of(c, m)   # the career's referee for this match (13 Dec)
+	if referee >= 0:
+		OriginalAssets.match_referee = referee
 	var screen := _match_screen()
 	if Settings.get_value("match", "career_pitches"):
 		# By the month and the country (7 Dec); the match screen still lets the player change it.
@@ -2480,7 +2516,7 @@ var _c26_club_shown := ""  # the club shown on the club screen
 var _c26_scorer_comp := 0         # top scorers: the competition shown
 var _c26_stats_view := 0          # stats: the view shown (_C26_STATS_VIEWS)
 var _c26_stats_div := 0           # stats: the division shown
-const _C26_STATS_VIEWS := ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS", "SEASON AWARDS", "RECORDS", "MANAGER"]
+const _C26_STATS_VIEWS := ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS", "SEASON AWARDS", "RECORDS", "MANAGER", "REFEREES"]
 
 
 ## The search button and its typing (C26List / ModernList typing): the screen is drawn again
@@ -2994,6 +3030,24 @@ func _c26_stats(c: C26Career) -> Control:
 			list.rows = C26Stats.records_rows(c)
 		"MANAGER":
 			list.rows = C26Stats.manager_rows(c)
+		"REFEREES":   # andre, 13 Dec: who gives more red or yellow cards
+			var refs := C26Referees.rows(c)
+			var rcols := _c26_cols(list, [{"title": "REFEREE", "w": 2.0}, {"title": "MATCHES", "px": 100, "align": 1},
+				{"title": "YELLOW", "px": 90, "align": 1}, {"title": "RED", "px": 70, "align": 1}, {"title": "A MATCH", "px": 110, "align": 1},
+				{"title": "CAREER", "px": 100, "align": 1}, {"title": "YELLOW", "px": 90, "align": 1}, {"title": "RED", "px": 70, "align": 1}])
+			for e in refs:
+				var se: Array = e.season
+				var ca: Array = e.career
+				var avg := "%.1f Y  %.2f R" % [float(e.yellow_avg), float(e.red_avg)] if int(se[0]) > 0 else ""
+				if rcols:
+					list.rows.append({"cells": [{"text": String(e.name), "bold": true}, str(int(se[0])),
+						{"text": str(int(se[1])), "colour": Color8(0xf0, 0xd0, 0x40)}, {"text": str(int(se[2])), "colour": Color8(0xe0, 0x50, 0x40)},
+						{"text": avg, "dim": true}, str(int(ca[0])), str(int(ca[1])), str(int(ca[2]))]})
+				else:
+					list.rows.append({"text": "%s  THIS SEASON %d MATCHES, %d YELLOW, %d RED  ·  CAREER %d, %d, %d" % [e.name,
+						int(se[0]), int(se[1]), int(se[2]), int(ca[0]), int(ca[1]), int(ca[2])]})
+			if refs.is_empty():
+				list.rows.append({"text": "NO MATCHES YET"})
 	list.footer = ["AVERAGE MATCH RATING (OUT OF 10) OVER HIS LAST %d MATCHES" % C26Stats.RECENT] if view == "IN FORM" else []
 	list.top_buttons = [["view", "OTHER VIEW"]] + ([["div", "OTHER DIVISION"]] if by_div else []) + [["scorers", "TOP SCORERS"], ["deals", "DEALS"]]
 	list.buttons = [["exit", "EXIT"]]

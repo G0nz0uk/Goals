@@ -17,6 +17,12 @@ var side := 0
 var pass_error := 0   # v2 (GoalSimulation.v2_tuning): degrees a pass can go astray either way
 var pass_errors: Array = []   # v2 (GoalSimulation.v2_skill_effects): the same for each player, from his passing
 var skill_effects := false    # v2: GoalSimulation.v2_skill_effects (shooting counts more)
+var tired_errors: Array = []  # v2 (MatchFlow.tired_effects): extra stray degrees for a tired player, by slot
+## v2 option match/rough_play (andre, 13 Dec: "tired players can foul more ... or if a team is
+## losing by lots they can create more fouls, but not all teams do this"): set by MatchFlow.
+var rough := false           # this side goes in harder when well behind (about half the teams)
+var behind := 0              # goals this side is behind by
+var rough_on := false        # the option itself
 var difficulty := 25 # Captured chip-wet A5-$2db6.
 ## v2 option match/close_down (andre, 12 Dec: "from kickoff I can run in a straight line to the
 ## keeper and shoot, no midfielder or defender tries to block me"). In the original only the
@@ -145,9 +151,9 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			next_nearest = index
 		var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
 		var env := {"side":side,"self_index":index,"clock":int(context.clock),"difficulty":difficulty,
-			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":GoalSimulation.shot_skill(int(sample.shooting_skills[index]), skill_effects),
+			"goal_y":1391 if side == 0 else 0,"preference_goal_y":1415 if side == 0 else -24,"keeper_x":int(context.enemy_keeper_x),"skill":maxi(GoalSimulation.shot_skill(int(sample.shooting_skills[index]), skill_effects) - 2 * _tired_error(index), 0),
 			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
-			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":int(pass_errors[index]) if index < pass_errors.size() else pass_error}
+			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":(int(pass_errors[index]) if index < pass_errors.size() else pass_error) + _tired_error(index)}
 		actor.owner = owner
 		actor.events.clear()
 		var p2 := index == controlled
@@ -237,3 +243,7 @@ func state() -> Dictionary:
 		result.append({"position":[actor.movement.fixed_position.x,actor.movement.fixed_position.y],"direction":actor.movement.direction,
 			"speed_fixed":actor.movement.speed_fixed,"pose":actor.movement.pose,"mode":actor.mode,"cooldown":actor.cooldown,"interruption":actor.interruption.mode})
 	return {"owner":owner,"nearest":nearest,"actors":result,"events":events.duplicate(true),"deferred":deferred.duplicate(true)}
+
+
+func _tired_error(index: int) -> int:
+	return int(tired_errors[index]) if index < tired_errors.size() else 0
