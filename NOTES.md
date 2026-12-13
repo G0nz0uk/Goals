@@ -4015,6 +4015,43 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.16 built and committed** (andre, 13 Dec: "commit and release"): the entry below,
+  docs/release-notes-v1.2.16.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
+  1028 checks, menu flow 188, world 17.
+- **After 1.2.15 (in 1.2.16):** andre, 13 Dec: "I've just created a new career and the
+  menus are still the same, all basic". The career hub is now ui/modern/modern_career_hub.gd
+  (ModernCareerHub, modern style; the original style keeps the list): header with the club's
+  shirt, name, season line, budget and window; a banner in the club's colours (the brighter of
+  its kit's two) with the last result (scorers, AET / pens) and the next match (TODAY when
+  it's today), or the season's winners; panels: the division's table around the club with
+  FORM boxes, NEWS (offer, unhappy, bans, injuries, loans, deals, the month's awards, in form,
+  top scorer), FIXTURES (opponents' shirts, day, competition); the pages' buttons and the
+  day's choices. Same ids as the list hub. Checked in screenshots mid-season and at the end.
+  Still lists: SQUAD, TRANSFERS, TABLES, RESULTS, STATS, HISTORY and the player page.
+  Same day, andre's match report (not committed either):
+  - Saves: the crowd's applause was late (the flow's saves count only went up when the keeper's
+    save ended, then 0.9 s more). Now the "save" crowd event (at the keeper's touch) brings the
+    oooh and applause at once (CrowdAtmosphere, SAVE_GAP 90 updates between two).
+  - Fouls: no cry or boos when a player was brought down: they waited for the referee to give
+    the foul, which comes late or not at all. The v2 slides (v2_slide, v2_ai_slide) now send
+    "fall:side" when the tackle lands; MatchFlow plays the cry (effects 17/18) and the crowd's
+    foul reaction then (last_fall_frame stops a second one when the foul is given within 75
+    updates). The crowd's foul reaction is in all three styles now (original: whistles 33/34).
+    Not checked against the original: which sample it plays 12 frames into the foul ($1854e).
+  - Keeper kits at the line-up (andre's screenshots): the standing keeper's shoulder shadow
+    and a patch beside his head took the kit colour. V2KeeperKits: the shirt-above rule stops
+    at the keeper's outline (black or skin just to the left) and the column rule only inside
+    the row's outline. All poses of both sheets checked in pink.
+  - Crowd: "you can't really hear the crowd from the wavs and there is a weird loop sound":
+    the generator under the recordings down from 0.7 to 0.2 (REC_NOISE), the recordings up
+    (bed 0.55-1.0 from 0.3-0.75, build-up 1.0, all +4 dB, RecordedCrowd.BOOST_DB). Not heard
+    (no sound device here): andre to say.
+  - The ball vanishing at a goal: found with goal_probe.gd (which now also reports a ball that
+    jumps in an update around a goal, or one never over the line): the ball crossed the line in
+    the same update as the keeper caught it, so it was in his hands on the line and the goal
+    counted (Blackburn v Manchester United, seed 107). With the Off the bar option
+    (match/bar_rebound, on by default) MatchFlow.after_tick now makes it a save ("held_on_line").
+    Rerun: 0 odd. 1028 checks.
 - **1.2.15 built and committed** (andre, 13 Dec: "commit and release"): the work below,
   docs/release-notes-v1.2.15.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
   1028 checks, menu flow 188, world 17.

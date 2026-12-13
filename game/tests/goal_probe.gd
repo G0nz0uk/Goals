@@ -126,4 +126,17 @@ func _odd(g: Dictionary) -> String:
 		elif in_goal and (int(row[1]) > 12 and int(row[1]) < 1379):
 			out.append("came back out to y %d" % int(row[1]))
 			break
+	# 13 Dec (andre: "the ball disappeared once it crossed the goal line, no net moved, ball was
+	# not there"): the ball jumping in one update after the goal, or a keeper holding it in the net.
+	var all: Array = g.before + g.after
+	for k in range(1, all.size()):
+		var a: Array = all[k - 1]
+		var c: Array = all[k]
+		if Vector2(int(c[0]) - int(a[0]), int(c[1]) - int(a[1])).length() > 30.0:
+			out.append("jumped from %d,%d to %d,%d" % [int(a[0]), int(a[1]), int(c[0]), int(c[1])])
+			break
+	for row in g.after.slice(0, 20):
+		if String(row[6]) == "K" and (int(row[1]) < 0 or int(row[1]) > 1391):
+			out.append("a keeper held it in the net")
+			break
 	return ", ".join(out)

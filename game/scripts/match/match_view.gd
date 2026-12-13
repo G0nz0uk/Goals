@@ -178,8 +178,8 @@ func _v2_sounds(advanced: bool) -> void:
 		if _ball_vz_was < -50000 and vz > 0 and (model.ball_motion.height_fixed >> 16) <= 3:
 			sound.play(2, 16 - clampi((-_ball_vz_was - 50000) / 30000, 0, 7))
 		_ball_vz_was = vz
-	if flow.state == MatchFlow.State.FOUL and _state_was != MatchFlow.State.FOUL:
-		sound.play(1, 17 + model.frame % 2)
+	if flow.state == MatchFlow.State.FOUL and _state_was != MatchFlow.State.FOUL and model.frame - flow.last_fall_frame > 75:
+		sound.play(1, 17 + model.frame % 2)   # the cry, unless he cried out as he went down
 	_state_was = flow.state
 
 

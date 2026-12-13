@@ -125,7 +125,7 @@ static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, col
 		for x in range(x0, x0 + w):
 			var p: Color = src.get_pixel(x, y)
 			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and ((x < edge and (_unbroken_to(src, x, y, edge) or _kit_above(src, out, x, y, x0, w, y0)))
-					or _detail_below(src, x, y, y0 + 24)):
+					or (not (int(lasts[i]) >= 0 and x > int(lasts[i])) and _detail_below(src, x, y, y0 + 24))):
 				out.set_pixel(x, y, Color(colour, p.a))
 
 
@@ -146,8 +146,13 @@ static func _unbroken_to(src: Image, x: int, y: int, edge: int) -> bool:
 ## here: a sock beside the gap between the legs): a sleeve or shirt part cut
 ## off from the body's edge by a gap on its row (a raised arm) is still kit. Shadow falls down
 ## and to the right, so it lies under the body (black or skin), not under kit.
+## 13 Dec (andre, the line-up: the standing keeper's shadow coloured beside him): not a pixel
+## with the keeper himself (black or skin) just to its left: that's the shadow beside his body,
+## which lies under his shoulder's kit (and the rule ran down the whole strip).
 static func _kit_above(src: Image, out: Image, x: int, y: int, x0: int, w: int, y0: int) -> bool:
 	if y <= y0:
+		return false
+	if x > x0 and _detail(src.get_pixel(x - 1, y)):
 		return false
 	for dx in [0, 1]:
 		var xx: int = x + dx
@@ -155,6 +160,20 @@ static func _kit_above(src: Image, out: Image, x: int, y: int, x0: int, w: int, 
 			continue
 		var p := src.get_pixel(xx, y - 1)
 		if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and not out.get_pixel(xx, y - 1).is_equal_approx(p):
+			return true
+	return false
+
+
+## 13 Dec (andre: the line-up, the standing keeper's head shadow coloured above his shoulder):
+## the column rule only for green joined to the keeper on its row, leftwards, without a gap (the
+## head's shadow lies apart from the head, with a clear gap on its left), and inside the row's
+## outline (left of its last black or skin: a strip just outside the shoulder is shadow).
+static func _attached_left(src: Image, x: int, y: int, x0: int) -> bool:
+	for xx in range(x - 1, x0 - 1, -1):
+		var p := src.get_pixel(xx, y)
+		if p.a == 0.0:
+			return false
+		if _detail(p):
 			return true
 	return false
 

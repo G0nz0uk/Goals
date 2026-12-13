@@ -323,6 +323,7 @@ var saves := [0, 0]
 ## centre). kick_at: where the ball was at the last change of who touched it (the original's
 ## A5-$1844, the place of the last kick).
 var crowd_events: Array = []
+var last_fall_frame := -1000   # v2: the last tackle that knocked a player down (its cry and the crowd already went)
 var kick_at := Vector2(456, 696)
 var _save_open := [false, false]
 var possession := [0, 0]         # ticks of play with each side on the ball (match report)
@@ -657,7 +658,8 @@ func _foul(model: GoalSimulation) -> void:
 	var fouler := int(f.get("fouler", 1))
 	var victim := int(f.get("victim", 1))
 	model.clear_ai_slides()
-	crowd_events.append(["foul", fouler_side])   # v2: the crowd boos and whistles (presentation only)
+	if model.frame - last_fall_frame > 75:
+		crowd_events.append(["foul", fouler_side])   # v2: the crowd boos and whistles (presentation only), unless it did at the tackle
 	_init_discipline(model)
 	var d := discipline
 	var multipliers: Array = [int(referee[1]), int(referee[2]), int(referee[3])] if referee.size() == 4 else [0, 0, 0]
@@ -1074,6 +1076,22 @@ func after_tick(model: GoalSimulation) -> void:
 	model.v2_sounds.clear()
 	var events: Array = model.v2_events.duplicate()
 	model.v2_events.clear()
+	# v2, with the option match/bar_rebound (andre, 13 Dec: "the ball disappeared once it crossed
+	# the goal line, no net moved"; goal_probe.gd found it): the ball crosses the line in the same
+	# update as the keeper catches it, so it's in his hands on the line and the goal still counts.
+	# With the option on, a ball the keeper holds as it crosses is a save: no goal, play on.
+	if model.v2_bar_rebound and "goal" in events and (model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()):
+		events.erase("goal")
+		events.append("held_on_line")
+		model.v2_boundary.status = 0
+	# v2 (andre, 13 Dec: no cry or boos as a player was fouled, or late): a player knocked down by
+	# a tackle cries out (ouch, effects 17-18) and the crowd reacts at once, whether or not the
+	# referee gives the foul (presentation only).
+	for e in events:
+		if String(e).begins_with("fall:"):
+			sounds.append([1, 17 + model.frame % 2])
+			crowd_events.append(["foul", int(String(e).substr(5))])
+			last_fall_frame = model.frame
 	_hold_sent_off(model)
 	_keep_tired(model)
 	if state == State.KICK_OFF:

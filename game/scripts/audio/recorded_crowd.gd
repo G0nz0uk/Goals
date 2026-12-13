@@ -26,8 +26,9 @@ const SHOT_IN := 0.15
 const SHOT_OUT := 1.0
 const CUT_FADE := 0.4
 const DUCK := 0.7
-const BED_GAIN := [0.3, 0.75]      # the bed's loudness at level 0 and 1
-const BUILD_GAIN := 0.8
+const BED_GAIN := [0.55, 1.0]      # the bed's loudness at level 0 and 1 (13 Dec, andre: "you can't really hear the crowd from the wavs": was 0.3-0.75)
+const BUILD_GAIN := 1.0
+const BOOST_DB := 4.0              # every recording a little louder (13 Dec, same)
 
 var level := 0.3
 var paused := true
@@ -147,12 +148,12 @@ func _process(delta: float) -> void:
 			t = 1.0 - float(l.fade) / BED_FADE
 		var on: AudioStreamPlayer = l.players[l.on]
 		var off: AudioStreamPlayer = l.players[1 - int(l.on)]
-		on.volume_db = linear_to_db(maxf(float(l.gain) * sin(t * PI / 2.0), 0.0001))
+		on.volume_db = linear_to_db(maxf(float(l.gain) * sin(t * PI / 2.0), 0.0001)) + BOOST_DB
 		if off.playing:
 			if t >= 1.0:
 				off.stop()
 			else:
-				off.volume_db = linear_to_db(maxf(float(l.gain) * cos(t * PI / 2.0), 0.0001))
+				off.volume_db = linear_to_db(maxf(float(l.gain) * cos(t * PI / 2.0), 0.0001)) + BOOST_DB
 	for s in _shots.duplicate():
 		var p: AudioStreamPlayer = s.player
 		s.age = float(s.age) + delta
@@ -167,7 +168,7 @@ func _process(delta: float) -> void:
 			p.queue_free()
 			_shots.erase(s)
 			continue
-		p.volume_db = linear_to_db(maxf(g, 0.0001))
+		p.volume_db = linear_to_db(maxf(g, 0.0001)) + BOOST_DB
 
 
 ## Silent while a replay or a screen is up, and until the kick-off.

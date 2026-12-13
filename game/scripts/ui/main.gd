@@ -1967,6 +1967,9 @@ func _c26_club_preview() -> Control:
 ## the club go by), NEXT SEASON at the end; TABLES, CUPS, RESULTS, HISTORY, EXIT.
 func _c26_hub(c: C26Career) -> Control:
 	var hub = _c26_list()
+	if _modern():   # v2 (andre, 13 Dec): the hub drawn as the World Cup's is (ModernCareerHub)
+		hub = ModernCareerHub.new()
+		hub.career = c
 	hub.title = c.name_of(c.club)
 	var m := c.pending()
 	c.save(C26Career.slot)  # the day's draws

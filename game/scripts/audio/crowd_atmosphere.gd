@@ -76,6 +76,8 @@ var _beat_in := 0
 var _last_state := -1
 var _last_score := [0, 0]
 var _last_saves := 0
+var _last_save_at := -100000            # physics frame of the last save reaction
+const SAVE_GAP := 90
 var _rng := RandomNumberGenerator.new()
 var _on := true
 ## For the drawn crowd (v2_crowd.gd), worked out whether the sound is on or not: the swell (0-1),
@@ -97,7 +99,7 @@ var _clap_amount := 0.0
 ## the recorded ones (REC_SONGS of them recorded), the disks' "oooh" (chant10) under the recorded
 ## one, and a foul brings the original's whistles (effects 33 and 34) with any recorded booing.
 var _rec = null
-const REC_NOISE := 0.7
+const REC_NOISE := 0.2   # 13 Dec (andre: "a weird loop sound you have created" over the recordings): was 0.7
 const REC_SONGS := 0.5
 
 ## ---- The original's crowd (match/crowd_style "original") ----
@@ -360,13 +362,6 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				"near_miss":
 					_level = maxf(_level, 0.8)
 					_oooh(0.55)
-				"foul":
-					# The home crowd boos a foul on its side; the away fans' whistles are fainter.
-					var on_home := int(e[1]) != home_side
-					_level = maxf(_level, 0.75 if on_home else 0.5)   # a roar of anger under the boos
-					_react(33, 34) if on_home else _react(33, -1)
-					if _rec:
-						_rec.shot("boo", 0.8 if on_home else 0.3)
 		if _after_post > 0:
 			_after_post -= 1
 			if _after_post == 0:
@@ -376,15 +371,32 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 			_clap_after -= 1
 			if _clap_after == 0 and _noise:
 				_applause(_clap_amount, SHOT_APPLAUSE)
-	# A save: the cheering swells, with applause.
-	if saves.size() == 2 and (int(saves[0]) + int(saves[1])) > _last_saves:
-		_last_saves = int(saves[0]) + int(saves[1])
-		_level = maxf(_level, 0.8)
-		if _noise:
-			_oooh(0.65)
-		else:
-			_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
-			_cheer(0.5)
+	# Fouls (the tackle that knocked him down, or the foul given): the home crowd boos a foul on
+	# its side; the away fans' whistles are fainter.
+	# A save (andre, 13 Dec: "applause is delayed on keeper saves, it should be instant"): at the
+	# keeper's touch (MatchFlow's "save" event; the saves count only rises once he's done with
+	# the ball), the "oooh" and the applause together; one per SAVE_GAP.
+	for e in events:
+		match String(e[0]):
+			"foul":
+				var on_home := int(e[1]) != home_side
+				_level = maxf(_level, 0.75 if on_home else 0.5)   # a roar of anger under the boos
+				_react(33, 34) if on_home else _react(33, -1)
+				if _rec:
+					_rec.shot("boo", 0.8 if on_home else 0.3)
+			"save":
+				var now := Engine.get_physics_frames()
+				if now - _last_save_at < SAVE_GAP:
+					continue
+				_last_save_at = now
+				_level = maxf(_level, 0.8)
+				if _noise:
+					_oooh(0.65)
+					_clap_after = -1
+					_applause(0.65, SHOT_APPLAUSE)
+				else:
+					_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
+					_cheer(0.5)
 	if _after_goal > 0:
 		_after_goal -= 1
 		if _after_goal == 0:
@@ -548,6 +560,7 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 			break   # stadium: tick() reacts (the "oooh" and applause, not the whistles)
 		match String(e[0]):
 			"save": _react(33, 34)
+			"foul": _react(33, 34) if int(e[1]) != home_side else _react(33, -1)   # v2: the original's whistles at a foul
 			"near_miss": _react(35, 36) if bool(e[1]) else _react(33, 34)
 			_: pass
 	_odd = not _odd

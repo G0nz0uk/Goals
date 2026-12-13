@@ -211,6 +211,7 @@ func _step(sim, controlled: bool) -> void:
 		enemy_actor.cooldown = int(enemy.cooldown)
 		if "fall" in aerial.events:
 			enemy_actor.interrupt("fall")
+			sim.v2_events.append("fall:0")   # v2 (andre, 13 Dec): the cry and the crowd as he goes down
 		if not enemy.owner:
 			enemy_actor.owner = -1
 			sim.opponents.owner = -1

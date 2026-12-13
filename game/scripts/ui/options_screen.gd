@@ -186,7 +186,7 @@ func _ready() -> void:
 		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
 		func(i): Settings.set_value("match", "career_level", i))
 	_check(rules, "Star players (rated 85 and over) keep the ball closer when they dribble and turn with it more easily (off: the original's touch for everyone)", "match", "star_control")
-	_check(rules, "Off the bar: a ball that hits the crossbar and bounces back out is no goal (the original gives a goal whenever it comes down off the bar, even when it bounces back onto the pitch)", "match", "bar_rebound")
+	_check(rules, "Off the bar: a ball that hits the crossbar and bounces back out is no goal, nor is one the keeper catches on the line (the original gives both)", "match", "bar_rebound")
 	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
 	_check(rules, "Free kicks: the other side stands 10 yards back, and your free kick waits a moment with the taker at the ball (off: v2 1.2.9, play on at once)", "match", "free_kick_distance")
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
