@@ -113,16 +113,41 @@ void seat(inout vec3 col, vec2 q) {
 	}
 }
 
-void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph) {
-	vec2 top = hand + vec2(0.0, -6.5);
+// v2 (andre, 13 Dec: "crowd flags varied in size, some with the team's badge and/or name"):
+// seed (0-1, fixed per seat) picks the flag's size (small, middling, big on a taller pole; all
+// inside the slot's reach, so no more drawing) and its design: two halves, three stripes, a
+// badge (a ring and its middle in the second colour) or a band with the name across it (dark
+// strokes: too small for real letters).
+void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph, float seed) {
+	if (distance(a, b) < 0.3) b = distance(a, vec3(0.95)) < 0.3 ? vec3(0.1) : vec3(0.95);   // a club whose two colours are alike
+	float size = fract(seed * 7.13);
+	vec2 half_size = size < 0.3 ? vec2(2.2, 1.4) : (size < 0.75 ? vec2(2.8, 1.8) : vec2(3.3, 2.4));
+	float pole = size < 0.75 ? 6.5 : 8.0;
+	vec2 top = hand + vec2(0.0, -pole);
 	paint(col, sd_capsule(q, hand + vec2(0.0, 1.2), top, 0.3), POLE);
 	float x = q.x - top.x;
-	if (x > -0.2 && x < 6.0) {
-		float w = sin(x * 1.3 - time * 7.0 + ph) * 0.55 * clamp(x / 5.5, 0.0, 1.0);
-		vec2 c = top + vec2(2.9, 1.9 + w);
-		float d = sd_box(vec2(q.x, q.y), c, vec2(2.8, 1.8), 0.15);
+	if (x > -0.2 && x < half_size.x * 2.0 + 0.4) {
+		float w = sin(x * 1.3 - time * 7.0 + ph) * 0.55 * clamp(x / (half_size.x * 2.0 - 0.3), 0.0, 1.0);
+		vec2 c = top + vec2(half_size.x + 0.1, half_size.y + 0.1 + w);
+		float d = sd_box(vec2(q.x, q.y), c, half_size, 0.15);
 		float t = sin(x * 1.3 - time * 7.0 + ph + 1.2);
-		paint(col, d, tone(q.y < c.y ? a : b, t));
+		vec2 r = q - c;                                   // from the flag's middle
+		vec3 cloth = q.y < c.y ? a : b;                   // two halves
+		if (seed < 0.2) {
+			cloth = abs(r.x) < half_size.x / 3.0 ? b : a;   // three stripes
+		} else if (seed < 0.6) {
+			float ring = length(r * vec2(1.0, 1.15));
+			float rad = half_size.y * 0.72;
+			cloth = ring < rad ? (ring > rad - 0.45 ? a * 0.55 : b) : a;   // a badge
+		} else if (seed < 0.85) {
+			cloth = a;
+			if (abs(r.y) < half_size.y * 0.42) {          // the name on a band
+				cloth = b;
+				bool stroke = abs(r.y) < half_size.y * 0.24 && abs(r.x) < half_size.x * 0.8 && fract(r.x * 1.6) < 0.55;
+				if (stroke) cloth = mix(b, OUTLINE, 0.85);
+			}
+		}
+		paint(col, d, tone(cloth, t));
 	}
 }
 
@@ -230,7 +255,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		if (cheer) paint(col, sd_circle(f, nc + vec2(1.05, 0.9), 0.3), MOUTH);
 		paint(col, sd_capsule(f, vec2(0.0, 4.5), hand, 0.7), tone(sleeve, 0.0));
 		paint(col, sd_circle(f, hand, 0.7), skin);
-		if (has_flag) flag(col, f, hand, ta, tb, ph);
+		if (has_flag) flag(col, f, hand, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453));
 		return;
 	}
 
@@ -292,7 +317,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), ta);
 	paint(col, sd_circle(f, hl, 0.68), skin);
 	paint(col, sd_circle(f, hr, 0.68), skin);
-	if (has_flag) flag(col, f, hr, ta, tb, ph);
+	if (has_flag) flag(col, f, hr, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453));
 }
 
 float hash1(float n) {

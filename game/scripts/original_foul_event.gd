@@ -22,6 +22,7 @@ var next_mode := ""
 var victim_maximum_speed := 235
 var minor_injuries := 0
 var serious_injuries := 0
+var force_injury := false   # v2 tests (--test-injury): the injury check always hurts him
 var victim_team_field_66 := 0 # Raw substitution-related gate; external choice follows.
 
 func _wait(count: int, after: String) -> void:
@@ -102,7 +103,7 @@ func step() -> void:
 	elif mode == "victim_focus": _victim_focus()
 	elif mode == "injury_check":
 		var injured := Referee.injury(int(discipline.direction),aerial_skill,victim_resilience,int(discipline.denominator),random)
-		if injured and dismissals < 4:
+		if (injured or force_injury) and dismissals < 4:
 			_injury()
 			return
 		_finish_restart()

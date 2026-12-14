@@ -138,6 +138,7 @@ var free_kick_distance := false
 ## v2 (andre, 13 Dec): a human's direct free kick gets FK_TOUCH updates of aftertouch at
 ## FK_BOOST strength (OriginalAftertouch.boost): easier to bend and dip. v2's figures.
 var free_kick_aftertouch := false
+var corner_aim_colours := false   # v2 option: corner aim dots coloured (corner_hint)
 const FK_BOOST := 2.0
 const FK_TOUCH := 35
 ## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
@@ -344,6 +345,7 @@ const SUB_WAIT := 100      # updates "X IS INJURED" shows before the substitute 
 ## updates at most); the substitute comes on there and runs to his place when play restarts.
 ## Off: the original's (serious injuries only, swapped where he lies).
 var injury_subs := false
+var test_injury := false   # tests (MatchView --test-injury): every foul injures
 const WALK_OFF_MAX := 300
 var substitutions := false
 var squads: Array = [[], []]
@@ -708,6 +710,7 @@ func _foul(model: GoalSimulation) -> void:
 	var d := discipline
 	var multipliers: Array = [int(referee[1]), int(referee[2]), int(referee[3])] if referee.size() == 4 else [0, 0, 0]
 	var ev := FoulEvent.new()
+	ev.force_injury = test_injury
 	ev.ball = model.ball_motion
 	ev.random = model.shooting
 	ev.victim_side = 0 if team == 1 else 1   # v1 sides: 0 = away (top), 1 = home
@@ -716,6 +719,10 @@ func _foul(model: GoalSimulation) -> void:
 	ev.aerial_skill = int(_sample(model, fouler_side).aerial_skills[fouler])   # fouler's $184
 	var victim_mover := _mover(model, team, victim)
 	ev.victim_maximum_speed = victim_mover.maximum_speed if victim_mover else 235
+	if test_injury and victim_mover:   # tests: he's down, as after a real tackle
+		var tva = _actor_of(model, victim_mover)
+		if tva != null and tva.interruption.mode == "normal":
+			tva.interruption.begin("fall")
 	ev.victim_team_field_66 = subs_left(team) if substitutions and not bench(team).is_empty() else 0
 	ev.yellow_cards = int(d.yellow[fouler_side])
 	ev.dismissals = int(d.dismissals[fouler_side])
@@ -789,6 +796,16 @@ func _foul_tick(model: GoalSimulation) -> void:
 		var victim := int(_foul_state.victim)
 		var vm: OriginalLocomotion = _foul_state.get("victim_mover")
 		if injury_subs and vm != null and int(_foul_state.sub_wait) < SUB_WAIT + WALK_OFF_MAX:
+			# v2 (andre, 14 Dec: "when a player was injured he flashed/glitched as he went off"):
+			# he gets up first. Still down, _tick_fallen kept setting his lying pose (and its
+			# anchor) every update while the walk set a running one: the two took turns.
+			var va = _actor_of(model, vm)
+			if va != null and va.interruption.mode != "normal":
+				if va.interruption.mode != "getting_up":
+					va.interruption._get_up(vm)
+				return
+			if va != null:
+				va.interruption.anchor = Vector2i(8, 17)   # the get-up's anchor otherwise stays
 			var here := Vector2i(vm.fixed_position.x >> 16, vm.fixed_position.y >> 16)
 			if not _foul_state.has("exit"):
 				_foul_state["exit"] = Vector2i(-12 if here.x < 456 else 924, here.y)
@@ -838,6 +855,14 @@ func _finish_foul(model: GoalSimulation) -> void:
 
 
 ## Fallen players get up through their own interruption routine while play is stopped.
+## The outfield actor (either side) moving `m`, or null.
+func _actor_of(model: GoalSimulation, m: OriginalLocomotion):
+	for a in model.player_actors + model.opponents.actors:
+		if a.movement == m:
+			return a
+	return null
+
+
 func _tick_fallen(model: GoalSimulation, control_counter: int) -> void:
 	for i in model.player_actors.size():
 		var a: OriginalOutfieldActor = model.player_actors[i]
@@ -2405,6 +2430,64 @@ func free_kick_hint(model: GoalSimulation) -> Color:
 	var v := clampf(error / window, -1.0, 1.0)
 	var c := FK_GREEN.lerp(Color.WHITE, -v) if v < 0.0 else FK_GREEN.lerp(FK_RED, v)
 	return c.lerp(Color.WHITE, clampf(wide / window, 0.0, 1.0)) if v <= 0.5 else c
+
+
+## v2 (andre, 13 Dec: "corners' aim dots coloured as free kicks' are"): the aim dots' colour at
+## a human's corner, or a clear colour. The aimed cross is flown on (no aftertouch) and measured
+## where an attacker could meet it nearest a target spot (CORNER_TARGET px in front of the
+## penalty spot, towards the goal): green within CORNER_ROOM px of it, fading to white when it's
+## in reach only before the target (short, or off line) and to red when only past it (too long),
+## over a window that grows with the taker's passing (CORNER_WINDOW_*). Tried (14 Dec, from the
+## top-left corner, loft 30): green for aims 100-104 at powers about 310-450; the original's
+## starting aim (107) shows pale green. A hint only: the kick is the original's. Option
+## corner_aim_colours. v2's figures.
+const CORNER_WINDOW_POOR := 14.0
+const CORNER_WINDOW_GOOD := 40.0
+const CORNER_TARGET := 32.0
+const CORNER_HEAD := 28.0
+const CORNER_ROOM := 16.0     # this near the target is all green
+func corner_hint(model: GoalSimulation) -> Color:
+	if not corner_aim_colours or state != State.CORNER or _aim == null or _corner.is_empty():
+		return Color(0, 0, 0, 0)
+	var team := int(_corner.team)
+	var skill := 60
+	var idx := int(_corner.get("index", -1)) + 1
+	if team == 0 and idx > 0 and idx < model.passing_skills.size():
+		skill = int(model.passing_skills[idx])
+	var window := lerpf(CORNER_WINDOW_POOR, CORNER_WINDOW_GOOD, clampf(skill / 100.0, 0.0, 1.0))
+	var spot := Vector2(model.ball_motion.position_fixed) / 65536.0   # the ball, at the corner
+	var pen: Vector2 = PENALTY_SPOTS[0] if spot.y < 696.0 else PENALTY_SPOTS[1]
+	var target := pen + Vector2(0.0, -CORNER_TARGET if spot.y < 696.0 else CORNER_TARGET)
+	var sel: Vector3i = _aim.selection()
+	var impulse := SetPieceAim.impulse(sel.x, sel.y, sel.z)
+	var b := OriginalBallMotion.new()
+	for key in ["position_fixed", "height_fixed", "gravity", "bounce_multiplier", "friction_shift", "wind_fixed"]:
+		b.set(key, model.ball_motion.get(key))
+	b.velocity_fixed = impulse.velocity
+	b.vertical_velocity_fixed = int(impulse.vertical_velocity)
+	# Where an attacker can meet it: the nearest point to the target with the ball at head height
+	# or lower, until it first lands after flying over heads (a lob that then rolls in isn't a
+	# cross). A ball that's never in reach counts as dropping where it first lands.
+	var drop := spot
+	var best := INF
+	var high := false
+	for i in 300:
+		b.tick()
+		var h := float(b.height_fixed) / 65536.0
+		var at := Vector2(b.position_fixed) / 65536.0
+		if h > CORNER_HEAD:
+			high = true
+		elif i > 0 and at.distance_to(target) < best:
+			best = at.distance_to(target)
+			drop = at
+		if high and b.height_fixed <= 0:
+			break
+	# How far from the target it's in reach: before it (short, white) or past it (long, red).
+	var past := spot.distance_to(drop) > spot.distance_to(target)
+	var error := drop.distance_to(target) - CORNER_ROOM
+	error = maxf(error, 0.0) * (1.0 if past else -1.0)
+	var v := clampf(error / window, -1.0, 1.0)
+	return FK_GREEN.lerp(Color.WHITE, -v) if v < 0.0 else FK_GREEN.lerp(FK_RED, v)
 
 
 ## The thrower's anchor while his throw animation plays (the view draws him with it), or null.

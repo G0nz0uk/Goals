@@ -20,6 +20,12 @@ func start() -> void:
 	_player.play()
 
 
+## How much rain falls (0-1: a shower starting or rain stopping, v2_weather.gd).
+func level(amount: float) -> void:
+	if _player:
+		_player.volume_db = VOLUME_DB + linear_to_db(maxf(amount, 0.001))
+
+
 func pause(on: bool) -> void:
 	if _player:
 		_player.stream_paused = on

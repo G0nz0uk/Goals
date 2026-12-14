@@ -4015,6 +4015,48 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.22 (14 Dec):** (andre: "leave the capped penalty aim as it is for now": the original's
+  uncapped run-up aim stays; no option.)
+  - Corner aim colours (andre, 13 Dec; option match/corner_aim_colours, Rules, on): MatchFlow.corner_hint
+    flies the aimed cross on and takes the point nearest a target (32 px in front of the penalty
+    spot, towards goal) where it's at head height (28) or lower, until it first lands after
+    flying over heads: within 16 px green; short or off line fades to white, past it to red,
+    over a window of 14-40 px by the taker's passing. Probe (top-left, loft 30): green for aims
+    100-104 at powers about 310-450; the original's starting aim 107 pale green.
+  - Injured player flickering as he went off (andre): still down (OriginalInterruption in
+    referee_wait), _tick_fallen kept him lying while the walk-off ran him, so he jumped from
+    lying to running. Now he gets up first (the get-up animation), then hobbles off
+    (MatchFlow._actor_of). Test switch --test-injury (every foul injures, the victim falls;
+    OriginalFoulEvent.force_injury) with --test-restart=foul,...; it logs the victim's pose.
+  - Free-kick practice "goes wrong sometimes" (andre): not reproduced. --log-practice (state
+    changes, each kick's kind) and a scripted taker for --practice=free_kick: 35 kicks, all
+    direct and the human's, each ending in a goal kick, a throw-in or the 200-update play-on.
+    Need what he sees. Told him: a harder free kick is less loft (fire held + down) and more
+    power (up); green only says it reaches the goal under the bar, a chip too.
+  - run_tests: "17 resources still in use at exit" (3 times) is there on 1.2.21 too.
+  - LED boards (andre, 13 Dec; option match/led_boards, Looks): V2LedBoards finds the board
+    faces on the finished pitch picture (bands 9-18 px thick, 40+ long, in #ccccee/#444477/
+    #88aacc; 4 in each view; about 0.4 s at the start) at a big club's ground (level 0, STADIUM;
+    --led-boards forces it) and covers them with LED panels: WELCOME TO <home> scrolling in the
+    home colour, the score, the clubs' colours chasing, GOAL! flashing in the scorers' colours
+    for 6 s. Its own 3x5 font, 2 px a dot; along the side boards it reads upwards.
+  - Cameramen (option match/cameramen): V2Cameramen, 46 px behind each goal line, four
+    photographers either side of the goal and a TV camera on a tripod, the lens towards the
+    pitch's middle; flashes for 4 s after a goal at that end. Not in practice.
+  - Crowd flags (andre, 13 Dec): crowd.gdshader flag() takes a seed per seat: small, middling or
+    big (a taller pole; all inside the slot's reach, so no extra cost), and halves, three stripes,
+    a badge, or a band with the name (strokes). A club whose two colours are alike gets white
+    (or black) as the second.
+  - Floodlight shadows (option match/floodlight_shadows, with the stadium shadow on a sunny day,
+    not at training): V2Weather.floodlight_polygons, four pylons 130 px behind the goal lines and
+    a fifth of the width in from each side, shadows 540 x SUN long with the lamp head's grid; the
+    near end's two cross the pitch in the sun.
+  - Weather changes (andre, 13 Dec; option match/weather_changes, with match/weather): by the
+    fixture's names (V2Weather.setup seed), about 30% of dry days get a shower part-way
+    through (rain fades in over 4% of the match, the shadows fade out, 10-30% of the match long),
+    about 36% of wet or snowy days stop. The rain's sound follows (RainSound.level). Presentation
+    only: the pitch plays as it started (a wet pitch from a shower would be a gameplay option, if
+    andre wants it). Tests: --weather-seed=, --weather-at=<0-1>.
 - **1.2.21 (14 Dec), from andre's play:**
   - Practice: no kick-off; the first set piece straight away (MatchView: KICK_OFF at the first
     update goes to _practice_restart; no team sheet, no walk-out). Without a kick-off the clock

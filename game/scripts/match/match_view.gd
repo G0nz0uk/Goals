@@ -100,6 +100,8 @@ var practice := ""
 ## at the top goal, the view drawn half a turn round (as at a change of ends).
 var _practice_flip := false
 var _practice_play := 0
+var _log_practice := "--log-practice" in OS.get_cmdline_user_args()   # tests
+var _log_practice_state := 0
 var _practice_count := 0
 var _practice_arg := false
 var _practice_fire := 0   # smoke runs: the scripted penalty taker's press
@@ -167,6 +169,7 @@ var _touchline_on := false
 var _referee = preload("res://scripts/match/v2_referee.gd").new()   # v2: the referee on the pitch
 var _referee_on := false
 var _referee_look := Vector4i(-1, -1, -1, -1)   # set on first use (Looks.referee_look)
+var _weather_at := -1.0   # tests: --weather-at=
 var _weather = preload("res://scripts/match/v2_weather.gd").new()   # v2: rain, snow, stand shadow
 var _rain_sound: Node = null                                            # v2: its hiss (rain_sound.gd)
 const REFEREE_KIT := Color8(0x14, 0x14, 0x14)   # v2's pick: black shirt and shorts
@@ -357,8 +360,19 @@ func _ready() -> void:
 		else:
 			_referee_on = false
 	var args_w := OS.get_cmdline_user_args()
+	var weather_seed := hash((flow.names_fallback(0) + " v " + flow.names_fallback(1)) if flow else "match")
+	var weather_changes: bool = (Settings.get_value("match", "weather_changes") != false and smoke_frames == 0) or "--weather-change" in args_w
 	_weather.setup(OriginalAssets.surface(), (Settings.get_value("match", "weather") or "--weather" in args_w) and not original_look,
-		(Settings.get_value("match", "stadium_shadow") or "--shadow" in args_w) and not original_look and (smoke_frames == 0 or "--shadow" in args_w))
+		(Settings.get_value("match", "stadium_shadow") or "--shadow" in args_w) and not original_look and (smoke_frames == 0 or "--shadow" in args_w),
+		weather_seed, weather_changes and not original_look)
+	for a in args_w:   # tests: --weather-at=<0-1>, the weather as it is at that point of the match
+		if a.begins_with("--weather-at="):
+			_weather_at = float(a.get_slice("=", 1))
+		if a.begins_with("--weather-seed="):
+			_weather.setup(OriginalAssets.surface(), true, true, int(a.get_slice("=", 1)), true)
+	# Floodlight pylons' shadows on a sunny day (andre, 13 Dec), where there are stands.
+	_weather.floodlights = Settings.get_value("match", "floodlight_shadows") != false and not original_look \
+		and not (_ground != null and _ground.kind == _ground.Kind.TRAINING)
 	if OriginalAssets.practice != "" and _ground != null and _ground.kind == _ground.Kind.TRAINING:
 		_weather.shadow = false   # no stand to cast one
 	if _weather.sky == _weather.Weather.RAIN and smoke_frames == 0:
@@ -437,6 +451,7 @@ func _ready() -> void:
 	flow.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	flow.free_kick_distance = bool(Settings.get_value("match", "free_kick_distance")) and not original_look
 	flow.free_kick_aftertouch = Settings.get_value("match", "free_kick_aftertouch") != false and not original_look
+	flow.corner_aim_colours = Settings.get_value("match", "corner_aim_colours") != false and not original_look
 	flow.penalty_guess = Settings.get_value("match", "penalty_guess") != false and not original_look
 	model.v2_levels = str(Settings.get_value("match", "levels")) == "v2"
 	model.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))  # v2 option (Rules)
@@ -474,6 +489,9 @@ func _ready() -> void:
 		flow.on_pitch[side] = t.lineup().duplicate() if t else []
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
 	flow.injury_subs = bool(Settings.get_value("match", "injury_subs"))  # v2 option (Rules)
+	flow.test_injury = "--test-injury" in OS.get_cmdline_user_args()
+	if flow.test_injury:
+		flow.injury_subs = true
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
 	flow.corner_walk = bool(Settings.get_value("match", "corner_walk"))
 	flow.fatigue_rate = MatchFlow.TIRING_STRONGER if str(Settings.get_value("match", "tiring")) == "stronger" else 1
@@ -894,6 +912,17 @@ func _physics_step() -> void:
 			direction = [Vector2.LEFT, Vector2.ZERO, Vector2.RIGHT][_practice_count % 3]
 		else:
 			_practice_fire = 0
+	elif smoke_frames > 0 and practice == "free_kick":
+		# Tests (--practice=free_kick): each free kick aimed a little by turns (left, power up,
+		# right, as it is), then taken with a short press.
+		if flow.state == MatchFlow.State.FREE_KICK and flow._set_piece.get("aim") != null:
+			_practice_fire += 1
+			var k := _practice_count % 7
+			var steer: Vector2 = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.ZERO, Vector2.DOWN, Vector2(-1, 1), Vector2(1, 1)][k]
+			direction = steer if _practice_fire < 6 + k * 3 else Vector2.ZERO
+			fire = _practice_fire >= 30 and _practice_fire < 34
+		else:
+			_practice_fire = 0
 	elif smoke_frames > 0:
 		direction = Vector2.RIGHT if model.frame < 80 else Vector2.DOWN
 		fire = model.frame < 30
@@ -924,8 +953,15 @@ func _physics_step() -> void:
 		save_replay_at = 0
 		print("replay saved: ", ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1),
 			OriginalAssets.surface(), flow.score))
+	if flow.test_injury and flow.state == MatchFlow.State.FOUL and flow._foul_state.get("victim_mover") != null:
+		var vm: OriginalLocomotion = flow._foul_state.victim_mover
+		var va = flow._actor_of(model, vm)
+		print("injury f%d mode %s pose %d at %s anchor %s int %s" % [model.frame, flow._foul_state.event.mode, vm.pose, vm.position_pixels(), va.interruption.anchor if va else null, va.interruption.mode if va else ""])
 	if practice in PRACTICE_SET_PIECES:
 		var S := MatchFlow.State
+		if _log_practice and flow.state != _log_practice_state:
+			print("practice f%d #%d %s -> %s ball %s restart %s" % [model.frame, _practice_count, S.keys()[_log_practice_state], S.keys()[flow.state], model.ball.round(), flow._restart.get("kind", "")])
+			_log_practice_state = flow.state
 		if flow.state != S.PLAY:
 			# The ball out, a foul, or the kick-off after a goal: not a corner or goal kick of
 			# their own but straight on to the next one (andre, 13 Dec: "practising penalties
@@ -1531,6 +1567,11 @@ func _setup_pitch_wear() -> void:
 ## smaller and emptier. Option match/ground; scripted runs keep the original stadium unless
 ## --ground=original/stadium/half/small.
 var _ground = null
+var _ground_level := 2
+var _led_score := [0, 0]
+var _cameramen = null   # v2 cameramen behind the goals (v2_cameramen.gd), or null
+var _cam_score := [0, 0]
+var _led = null   # v2 LED boards at a big club's ground (v2_led_boards.gd), or null
 func _setup_ground() -> void:
 	_ground = null
 	var forced := ""
@@ -1563,11 +1604,17 @@ func _setup_ground() -> void:
 	if not kit.is_empty() and pal.size() == Kits.COLOURS:
 		colour = pal[kit.main & 15].colour
 	_ground.choose(home_team.name if home_team else "ground", level, colour)
+	_ground_level = level
 	for a in OS.get_cmdline_user_args():  # screenshots: --roof=sheet/colour/glass/white, --tiers=1-3
 		if a.begins_with("--roof="): _ground.roof_style = a.get_slice("=", 1)
 		if a.begins_with("--tiers="): _ground.tiers = int(a.get_slice("=", 1))
 		if a == "--weathered": _ground.weathered = true   # screenshots: an old roof (13 Dec)
 		if a == "--skylights": _ground.skylights = true
+
+
+## A kit colour as an LED would show it: dark colours lifted so they read on the black panel.
+func _led_bright(c: Color) -> Color:
+	return c.lerp(Color.WHITE, 0.35) if c.get_luminance() < 0.25 else c
 
 
 ## The pitch picture with the mud (dithered browns, lines kept) and bumps (darker grass specks).
@@ -1657,6 +1704,28 @@ func _load_pitch() -> void:
 		_goals.erase(grass, _pitch_offset())
 		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
+	# v2 (andre, 13 Dec): cameramen behind the goals (option match/cameramen), not at training.
+	_cameramen = null
+	if not original_look and OriginalAssets.practice == "" and (Settings.get_value("match", "cameramen") != false or "--cameramen" in OS.get_cmdline_user_args()):
+		_cameramen = preload("res://scripts/match/v2_cameramen.gd").new()
+	# v2 (andre, 13 Dec): LED boards at the big clubs' grounds (option match/led_boards).
+	_led = null
+	var led_forced := "--led-boards" in OS.get_cmdline_user_args()
+	if not original_look and tex["pitch"] and _ground != null and _ground.kind == _ground.Kind.STADIUM \
+			and (_ground_level == 0 or led_forced) and Settings.get_value("match", "led_boards") != false:
+		_led = preload("res://scripts/match/v2_led_boards.gd").new()
+		_led.find(tex["pitch"].get_image())
+		var pal := Kits.palette(OriginalBinary.file("master.dex"))
+		for side in 2:
+			var team := OriginalAssets.side_team(side)
+			var nm: String = team.name if team else (flow.names[side] if flow else "")
+			if side == 0:
+				_led.home_name = _led.clean(nm)
+			else:
+				_led.away_name = _led.clean(nm)
+			var kit := OriginalAssets.side_kit(side)
+			if not kit.is_empty() and pal.size() == Kits.COLOURS:
+				_led.colours[side] = [_led_bright(pal[kit.main & 15].colour), _led_bright(pal[kit.second & 15].colour)]
 	# The bounce and roll: a v2 surface plays on its base pitch's (V2Surfaces).
 	pitch = PitchMap.decode(OriginalBinary.file(("h" if horizontal else "v") + V2Surfaces.base(OriginalAssets.surface()) + "1.pit"))
 	for a in OS.get_cmdline_user_args():  # --dump-pitch=<png>: the whole pitch picture as drawn
@@ -1990,7 +2059,9 @@ func _snapshot() -> void:
 			"at": model.ball, "off": Vector2(-8, -8) + CameraMotion.shadow_height_offset(height)}
 	# Corner / throw-in aim: the original's four preview marks along the ball's flight.
 	var marks := flow.aim_preview(model) if flow else []
-	var hint: Color = flow.free_kick_hint(model) if flow and not marks.is_empty() else Color(0, 0, 0, 0)
+	var hint: Color = Color(0, 0, 0, 0)
+	if flow and not marks.is_empty():
+		hint = flow.corner_hint(model) if flow.state == MatchFlow.State.CORNER else flow.free_kick_hint(model)
 	for i in marks.size():
 		var at := Vector2(marks[i].position) / 65536.0
 		list["aim%d" % i] = {"dot": true, "layer": 1, "at": at, "off": CameraMotion.ball_height_offset(int(marks[i].height))}
@@ -2637,6 +2708,15 @@ func _draw_frame() -> void:
 		draw_texture(_marks_tex, _pitch_offset())
 	_lap("pitch")
 	_draw_crowd(Rect2(cam, view))
+	if _led != null and flow:
+		var scored := -1
+		for side in 2:
+			if int(flow.score[side]) > int(_led_score[side]):
+				scored = side
+		_led_score = flow.score.duplicate()
+		if not replaying:
+			_led.tick(get_process_delta_time(), flow.score, scored >= 0, maxi(scored, 0))
+		_led.draw(self, _pitch_offset(), Rect2(cam, view))
 	_lap("crowd")
 	if _goals != null and curr.has("ball"):
 		var b: Dictionary = curr["ball"]
@@ -2649,6 +2729,14 @@ func _draw_frame() -> void:
 		_flags.draw_shadows(self, _world)
 	if _dugouts_on:
 		_dugouts.draw(self, _world_fixed, _dugout_kits)
+	if _cameramen != null and flow:
+		if not replaying:
+			_cameramen.tick(get_process_delta_time())
+			for side in 2:
+				if int(flow.score[side]) > int(_cam_score[side]):
+					_cameramen.goal(0 if model.ball.y < 696.0 else 1)
+			_cam_score = flow.score.duplicate()
+		_cameramen.draw(self, _world, Rect2(cam, view))
 	_lap("goals, flags, dugouts")
 	var placed := []
 	for id in curr:
@@ -2742,8 +2830,16 @@ func _draw_frame() -> void:
 			if _lob_on and not replaying and (_lob_hold > 0 or _lob_shown_time > 0.0):
 				_draw_lob_bar(feet)
 	_lap("players and ball")
-	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd).
-	for poly in _weather.shadow_polygons(horizontal):
+	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd), the floodlight
+	# pylons' too, and the weather as the match goes on (it may change).
+	if flow:
+		var period := maxf(float(flow.period_length()), 1.0)
+		var elapsed := period - float(flow.clock.get("elapsed_counter", period))
+		var at := clampf((float(mini(flow.half, 2) - 1) + clampf(elapsed / period, 0.0, 1.0)) / 2.0, 0.0, 1.0)
+		_weather.progress(_weather_at if _weather_at >= 0.0 else at)
+		if _rain_sound:
+			_rain_sound.level(_weather.amount)
+	for poly in _weather.shadow_polygons(horizontal) + _weather.floodlight_polygons(horizontal):
 		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
 	draw_set_transform(Vector2.ZERO)
 	_weather.draw_sky(self, get_viewport_rect().size, float(Engine.get_physics_frames()) + t)
@@ -3230,6 +3326,8 @@ func _practice_restart() -> void:
 			model.ball = spot
 			flow._restart = {"kind": "free_kick", "team": 0, "spot": spot, "exit": Vector2i(spot), "practice": true}
 			flow._start_free_kick(model)
+			if _log_practice:
+				print("practice free kick #%d at %s: kind %s direct %s human %s" % [n, spot, flow._set_piece.get("kind", ""), flow._set_piece.get("direct", "?"), flow._set_piece.get("human", "?")])
 		"corner":
 			var spot := Vector2(906.0 if n % 2 == 0 else 6.0, 6.0)
 			flow._restart = {"kind": "corner", "team": 0, "spot": spot, "practice": true}
