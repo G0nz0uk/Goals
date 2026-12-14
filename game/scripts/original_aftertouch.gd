@@ -28,7 +28,7 @@ var boost := 1.0
 ## updates) about 21. In whole numbers, so it plays the same on every machine (LAN, replays).
 ## The lift (dip) stays the original's, times at most LIFT_MAX. v2's figures.
 const SPIN := 24
-const LIFT_MAX := 1.5
+const LIFT_MAX := 2.0
 const SPIN_SHARE := [0, 3, 4, 3, 0, -3, -4, -3]   # quarters, by the stick's eighth from the ball's way
 
 func begin(direction: int) -> void:

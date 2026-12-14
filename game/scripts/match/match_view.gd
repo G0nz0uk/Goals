@@ -157,7 +157,7 @@ func _demo_input() -> Array:
 			stick = _demo_dir((model.aftertouch.shot_direction + int(_demo_args[3])) & 7)
 		return [stick, false]
 	if "--log-demo" in OS.get_cmdline_user_args() and model.frame % 3 == 0 and _demo_step < 0:
-		print("DEMO f%d state %d ball %s h %d keeper %s ev %s" % [model.frame, flow.state, model.ball_motion.position_fixed / 65536, model.ball_motion.height_fixed >> 16, model.opposing_keeper.mode, model.keeper_events])
+		print("DEMO f%d state %d ball %s h %d keeper %s ev %s msg %s score %s hold %s kp %s" % [model.frame, flow.state, model.ball_motion.position_fixed / 65536, model.ball_motion.height_fixed >> 16, model.opposing_keeper.mode, model.keeper_events, flow.message, flow.score, model.opposing_keeper.holds_ball(), model.opposing_keeper.movement.fixed_position / 65536])
 	# "fk": the practice free kick's aim set, shown, then a tap.
 	if flow.state == MatchFlow.State.FREE_KICK and flow._set_piece.get("aim") != null:
 		var aim = flow._set_piece.aim
@@ -1627,6 +1627,8 @@ func _build_crowd() -> Array:
 		# mostly the light blue #88aacc, which in the stands is only thin rails, and its walls
 		# have a colour the stands don't (#444455). A pixel whose 7x7 around
 		# scores TUNNEL_SCORE or more (light blue 1, the others 3) is no crowd. v2's figures.
+		# The upright view only (andre, 14 Dec: "they are the old crowds now"): the view across's
+		# stands are drawn in those colours too, and it took away nearly all its fans.
 		var tun := PackedInt32Array()
 		tun.resize((rw + 1) * (rh + 1))
 		for y in rh:
@@ -1651,7 +1653,7 @@ func _build_crowd() -> Array:
 				var y0 := maxi(y - 3, 0)
 				var x1 := mini(x + 4, rw)
 				var y1 := mini(y + 4, rh)
-				if tun[y1 * (rw + 1) + x1] - tun[y0 * (rw + 1) + x1] - tun[y1 * (rw + 1) + x0] + tun[y0 * (rw + 1) + x0] >= TUNNEL_SCORE:
+				if not horizontal and tun[y1 * (rw + 1) + x1] - tun[y0 * (rw + 1) + x1] - tun[y1 * (rw + 1) + x0] + tun[y0 * (rw + 1) + x0] >= TUNNEL_SCORE:
 					continue
 				var m: int = bit[i - rw - 1] | bit[i - rw] | bit[i - rw + 1] | bit[i - 1] | bit[i] | bit[i + 1] \
 					| bit[i + rw - 1] | bit[i + rw] | bit[i + rw + 1]

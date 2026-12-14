@@ -31,11 +31,19 @@ const BUILD_GAIN := 1.0
 const BOOST_DB := 4.0              # every recording a little louder (13 Dec, same)
 ## andre, 14 Dec, by ear: some clips are another kind than their file name says, one is left
 ## out (""), and each clip's own volume in dB on top of the rest. Files are kept as they are.
+## bed_3, chant_5, chant_6: -8, then -18 (andre, 14 Dec: still "far too loud").
+## bed_1, bed_4: +3, then +7 (andre, 14 Dec: "make louder").
+## buildup_1, buildup_2: -4, then -1 (andre, 14 Dec: "a bit louder").
+## The applause (applause_1, applause_2, goal_2, oooh_2): +4 (andre, 14 Dec: "should be louder").
 const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": ""}
-const CLIP_DB := {"bed_1": 3.0, "bed_2": 3.0, "bed_4": 3.0, "bed_3": -8.0,
-	"buildup_1": -4.0, "buildup_2": -4.0,
-	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -8.0, "chant_6": -8.0,
-	"chant_7": 6.0, "cheer_3": 3.0}
+const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
+	"buildup_1": -1.0, "buildup_2": -1.0,
+	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -18.0, "chant_6": -18.0,
+	"chant_7": 6.0, "cheer_3": 3.0,
+	"applause_1": 4.0, "applause_2": 4.0, "goal_2": 4.0, "oooh_2": 4.0}
+## Seconds cut from a clip's start (andre, 14 Dec: "bed 1 start from 6 seconds so it removes an
+## annoying sound").
+const CLIP_SKIP := {"bed_1": 6.0}
 
 var level := 0.3
 var paused := true
@@ -45,6 +53,7 @@ var _layers := {}                  # "bed"/"buildup" -> {players [2], on (index)
 var _shots: Array = []             # {player, kind, gain, age, length, out (s left of a cut fade, or -1)}
 var _duck := 1.0
 var _db := {}                      # AudioStream -> its own dB (CLIP_DB)
+var _skip := {}                    # AudioStream -> seconds cut from its start (CLIP_SKIP)
 
 
 ## Loads the clips there are. False when there's no bed (then nothing is used).
@@ -64,6 +73,7 @@ func load_clips() -> bool:
 				if s is AudioStreamOggVorbis:
 					(s as AudioStreamOggVorbis).loop = false
 				_db[s] = float(CLIP_DB.get(name, 0.0))
+				_skip[s] = float(CLIP_SKIP.get(name, 0.0))
 				if into == kind:
 					_clips.get_or_add(kind, []).append(s)
 				else:
@@ -126,7 +136,8 @@ func _next(name: String) -> void:
 		pick = (pick + 1) % list.size()
 	var stream: AudioStream = list[pick]
 	var length := stream.get_length()
-	var start := _rng.randf_range(0.0, maxf(length - 3.0 * BED_FADE, 0.0))
+	var skip := float(_skip.get(stream, 0.0))
+	var start := _rng.randf_range(skip, maxf(length - 3.0 * BED_FADE, skip))
 	var first := int(l.clip) < 0
 	l.on = 1 - int(l.on)
 	l.clip = pick

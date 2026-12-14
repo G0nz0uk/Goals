@@ -141,6 +141,14 @@ var free_kick_aftertouch := false
 var corner_aim_colours := false   # v2 option: corner aim dots coloured (corner_hint)
 const FK_BOOST := 2.0
 const FK_TOUCH := 35
+## v2 (andre, 14 Dec: "free kicks are impossible to score from"): v2's keepers save within 18 px
+## (KEEPER_REACH 324, squared; owner 7 Dec: too many goals), which also caught every free kick
+## that cleared the wall. For a human's direct free kick (with free_kick_aftertouch) the keeper
+## reaches only 6 px (FK_REACH 36; the original 12 still caught corner shots), until anyone touches the ball or FK_SCREENED
+## updates pass: the wall hides the kick from him. v2's choice.
+const FK_REACH := 36
+const FK_SCREENED := 75
+var _fk_screened := 0
 ## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
 ## walk-out shows it first ("WORLD CUP FINAL", Tournament.occasion); "" for none.
 var occasion := ""
@@ -1212,6 +1220,12 @@ func report_stats() -> Dictionary:
 
 ## Call after model.tick(): reacts to the boundary events of this tick.
 func after_tick(model: GoalSimulation) -> void:
+	if _fk_screened > 0:
+		_fk_screened -= 1
+		var touched := not (model.keeper_events.is_empty() and model.v2_home_keeper_events.is_empty()) or model.has_ball
+		if _fk_screened == 0 or touched or state != State.PLAY:
+			_fk_screened = 0
+			model.v2_reach_override = 0
 	sounds.append_array(model.v2_sounds)
 	model.v2_sounds.clear()
 	var events: Array = model.v2_events.duplicate()
@@ -3014,6 +3028,9 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		if free_kick_aftertouch:
 			model.aftertouch.boost = FK_BOOST
 			model.aftertouch.remaining = FK_TOUCH
+			if model.v2_reach_override == 0:
+				model.v2_reach_override = FK_REACH   # the wall hides it from the keeper
+				_fk_screened = FK_SCREENED
 		model.player_contact_cooldowns[int(sp.index)] = 10
 		model.contact_cooldown = 10
 		sounds.append([3, 28])

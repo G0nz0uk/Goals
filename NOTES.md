@@ -4015,6 +4015,21 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.26 (14 Dec, from andre's play):**
+  - Crowd clip levels by ear (recorded_crowd.gd CLIP_DB, with each change's history in its
+    comment): bed_3, chant_5, chant_6 -18; bed_1, bed_4 +7; build-ups -1; the applause +4.
+    bed_1 never plays its first 6 s (CLIP_SKIP).
+  - Crowd back in the view across (andre: "they are the old crowds now"): 1.2.24's tunnel filter
+    scored the view across's stands as tunnel (the same colours) and left about 6,000 fans of
+    70,000, so the disks' crowd showed. The filter is for the upright view only now.
+  - Free kicks could not be scored (andre: "impossible to score from", "you can't shoot fast"):
+    over the wall the keeper's 18 px reach (v2) caught everything, and the original's 12 still
+    caught shots into the corners (he tracks the ball along his line). With free_kick_aftertouch
+    a human's direct free kick has the keeper reach 6 px (MatchFlow.FK_REACH 36) until anyone
+    touches it or 75 updates pass. The dip is the original's times 2 again (LIFT_MAX), so a hard
+    kick over the wall comes down under the bar. Tried in practice (--demo-fk): aim 5 right,
+    loft 16-20, power 500-550, stick forward-right after 14 updates: goal; four of seven tried
+    went in, straight at him saved.
 - **1.2.25 (14 Dec, from andre's play):**
   - Floodlight shadows removed (andre: "stadium flood light shadows remove"), with option
     match/floodlight_shadows.
