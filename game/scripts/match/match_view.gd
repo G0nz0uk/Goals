@@ -115,6 +115,85 @@ const PRACTICE_FREE_KICKS := [Vector2(456, 236), Vector2(330, 242), Vector2(590,
 	Vector2(520, 272), Vector2(172, 200), Vector2(742, 205), Vector2(456, 312)]
 const PRACTICE_THROWS := [300.0, 180.0, 480.0, 640.0]
 var shot_done := false
+## Demonstrations, for recording (andre, 14 Dec: "for the free kick curls and shooting at diagonal
+## and curving can you record it so I can see you test?"), with --smoke:
+##   --demo-curl=x,y,kick,rel[,bend[,hold]]: at update DEMO_AT the controlled player is put at
+##     x,y with the ball, shoots in direction kick (0 up ... 7), and holds the stick rel eighths
+##     from the shot's direction (1 forward-right ... 7 forward-left) for hold updates (30); bend:
+##     the shot_bend factor (1 the original's).
+##   --demo-fk=yaw,loft,power,rel[,wait] (with --practice=free_kick): the first free kick
+##     (456,236) aimed so, the aim shown for a second, then taken with a tap; the stick held at
+##     rel after wait updates.
+var _demo := ""
+var _demo_args: PackedStringArray = []
+var _demo_step := 0
+var _demo_touch := 0
+const DEMO_AT := 150
+func _demo_input() -> Array:
+	var stick := Vector2.ZERO
+	if flow.state == MatchFlow.State.KICK_OFF and flow.kicking_team == 0:
+		# The kick-off, as the ordinary test runs take it: run onto the ball.
+		var to_ball := model.ball - model.movement.position_pixels()
+		return [Vector2(signf(roundf(to_ball.x / 4.0)), signf(roundf(to_ball.y / 4.0))), model.frame < 30]
+	if _demo == "curl":
+		if _demo_step == 0 and model.frame >= DEMO_AT and flow.state == MatchFlow.State.PLAY:
+			_demo_step = 1
+			var at := Vector2i(int(_demo_args[0]), int(_demo_args[1]))
+			model.v2_shot_bend = float(_demo_args[4]) if _demo_args.size() > 4 else 1.0
+			model.movement.fixed_position = Vector2i(at.x << 16, at.y << 16)
+			model.movement.direction = int(_demo_args[2])
+			model.ball_motion.position_fixed = model.movement.fixed_position
+			model.ball_motion.height_fixed = 0
+			model.ball_motion.velocity_fixed = Vector2i.ZERO
+			model.ball_motion.vertical_velocity_fixed = 0
+			model.opposing_keeper.movement.fixed_position = Vector2i((440 if at.x < 456 else 472) << 16, 16 << 16)   # a little to the near post (as andre drew him)
+			model.kick_ball(int(_demo_args[2]), false)
+			flow.last_toucher = [0, model.controlled_index + 1]
+			_demo_touch = int(_demo_args[5]) if _demo_args.size() > 5 else 30   # how long the stick is held
+		if _demo_step == 1 and "--log-demo" in OS.get_cmdline_user_args() and model.frame % 3 == 0:
+			print("DEMO f%d state %d ball %s h %d v %s keeper %s %s ev %s" % [model.frame, flow.state, model.ball_motion.position_fixed / 65536, model.ball_motion.height_fixed >> 16, model.ball_motion.velocity_fixed / 65536, model.opposing_keeper.mode, model.opposing_keeper.movement.fixed_position / 65536, model.keeper_events])
+		if _demo_touch > 0:
+			_demo_touch -= 1
+			stick = _demo_dir((model.aftertouch.shot_direction + int(_demo_args[3])) & 7)
+		return [stick, false]
+	if "--log-demo" in OS.get_cmdline_user_args() and model.frame % 3 == 0 and _demo_step < 0:
+		print("DEMO f%d state %d ball %s h %d keeper %s ev %s" % [model.frame, flow.state, model.ball_motion.position_fixed / 65536, model.ball_motion.height_fixed >> 16, model.opposing_keeper.mode, model.keeper_events])
+	# "fk": the practice free kick's aim set, shown, then a tap.
+	if flow.state == MatchFlow.State.FREE_KICK and flow._set_piece.get("aim") != null:
+		var aim = flow._set_piece.aim
+		_demo_step += 1
+		if _demo_step == 2:
+			aim.state.yaw = int(_demo_args[0])
+			aim.state.elevation = int(_demo_args[1])
+			aim.state.power = int(_demo_args[2])
+		if "--log-demo" in OS.get_cmdline_user_args() and _demo_step == 63:
+			var near := []
+			for a in model.opponents.actors:
+				var q: Vector2i = a.movement.fixed_position / 65536
+				if (Vector2(q) - Vector2(456, 236)).length() < 260:
+					near.append(q)
+			print("DEMO near ", near, " keeper ", model.opposing_keeper.movement.fixed_position / 65536)
+		if "--log-demo" in OS.get_cmdline_user_args() and _demo_step in [1, 2, 3, 30, 61, 63]:
+			print("DEMO aim step %d %s ball %s" % [_demo_step, aim.selection(), model.ball])
+		# The aim stays still (no stick, fire held long, which changes nothing) until a tap.
+		if _demo_step < 60:
+			return [Vector2.ZERO, true]
+		if _demo_step < 64:
+			return [Vector2.ZERO, false] if _demo_step < 62 else [Vector2.ZERO, true]
+		return [Vector2.ZERO, false]
+	if _demo_step >= 60 and _demo_touch == 0 and flow.state == MatchFlow.State.PLAY:
+		_demo_touch = 40
+		_demo_step = -1000
+	if _demo_touch > 0:
+		_demo_touch -= 1
+		var wait := int(_demo_args[4]) if _demo_args.size() > 4 else 0   # updates before the stick is held
+		if 40 - _demo_touch > wait:
+			stick = _demo_dir((model.aftertouch.shot_direction + int(_demo_args[3])) & 7)
+	return [stick, false]
+
+static func _demo_dir(d: int) -> Vector2:
+	return Vector2(roundf(sin(d * PI / 4.0)), roundf(-cos(d * PI / 4.0)))
+
 var _fps_time := 0.0
 var _frames := 0
 var _fps := 0.0
@@ -268,6 +347,9 @@ func _ready() -> void:
 	interpolate = bool(Settings.get_value("match", "interpolation"))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--smoke="): smoke_frames = int(arg.get_slice("=", 1))
+		if arg.begins_with("--demo-curl=") or arg.begins_with("--demo-fk="):
+			_demo = "curl" if arg.begins_with("--demo-curl=") else "fk"
+			_demo_args = arg.get_slice("=", 1).split(",")
 		if arg.begins_with("--shot="): shot_path = arg.get_slice("=", 1)
 		if arg == "--no-interpolation": interpolate = false
 		if arg == "--original-look": original_look = true
@@ -392,9 +474,6 @@ func _ready() -> void:
 			_weather_at = float(a.get_slice("=", 1))
 		if a.begins_with("--weather-seed="):
 			_weather.setup(OriginalAssets.surface(), true, true, int(a.get_slice("=", 1)), true)
-	# Floodlight pylons' shadows on a sunny day (andre, 13 Dec), where there are stands.
-	_weather.floodlights = Settings.get_value("match", "floodlight_shadows") != false and not original_look \
-		and not (_ground != null and _ground.kind == _ground.Kind.TRAINING)
 	if OriginalAssets.practice != "" and _ground != null and _ground.kind == _ground.Kind.TRAINING:
 		_weather.shadow = false   # no stand to cast one
 	if _weather.sky == _weather.Weather.RAIN and smoke_frames == 0:
@@ -431,6 +510,8 @@ func _ready() -> void:
 	layer.add_child(replay_label)
 	model.v2_goal_frame = true
 	model.v2_home_keeper = true
+	model.v2_keeper_roll = Settings.get_value("match", "keeper_roll") != false
+	model.v2_shot_bend = model.SHOT_BEND if Settings.get_value("match", "shot_bend") == true else 1.0
 	flow = MatchFlow.new(OriginalAssets.match_length())
 	sound = SoundBank.new()
 	add_child(sound)
@@ -581,6 +662,8 @@ func _ready() -> void:
 		flow.walk_out = false
 		flow.swap_ends = false   # practice: no halves to change ends at (see _practice_flip)
 		_practice_flip = Settings.get_value("match", "practice_goal") == "bottom" or "--practice-bottom" in OS.get_cmdline_user_args()
+		if _demo != "":
+			_practice_flip = false
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -916,7 +999,11 @@ func _physics_step() -> void:
 		return
 	var direction := Vector2.ZERO
 	var fire := false
-	if smoke_frames > 0 and Lan.active():
+	if smoke_frames > 0 and _demo != "":
+		var d := _demo_input()
+		direction = d[0]
+		fire = d[1]
+	elif smoke_frames > 0 and Lan.active():
 		# LAN tests: each side's own made-up stick, changing every half second, and taps of fire.
 		var r := hash([model.frame / 25, Lan.role])
 		var k := posmod(r, 9)
@@ -1549,9 +1636,16 @@ func _build_crowd() -> Array:
 				var c: int = src[o] << 16 | src[o + 1] << 8 | src[o + 2]
 				row += 1 if c == 0x88aacc else (3 if c == 0x444455 else 0)
 				tun[(y + 1) * (rw + 1) + x + 1] = tun[y * (rw + 1) + x + 1] + row
+		# Not on the roof (andre, 14 Dec: "what has happened to the stadium roofs?"): a roof in the
+		# club's colour with rust patches has colours enough to pass for crowd.
+		var roof_at: int = roofs[bi]
 		var crowd := PackedInt32Array()
 		for y in range(1, rh - 1):
 			for x in range(1, rw - 1):
+				if roof_at > 0:
+					var depth_in: int = (y if bi == 0 else rh - 1 - y) if horizontal else (x if bi == 0 else rw - 1 - x)
+					if depth_in < roof_at:
+						continue
 				var i := y * rw + x
 				var x0 := maxi(x - 3, 0)
 				var y0 := maxi(y - 3, 0)
@@ -1754,11 +1848,13 @@ func _load_pitch() -> void:
 		_goals.erase(grass, _pitch_offset())
 		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
-	# v2 (andre, 13 Dec): LED boards at the big clubs' grounds (option match/led_boards).
+	# v2 (andre, 13 Dec): LED boards. Option match/led_boards (14 Dec, andre: "an option for led
+	# adverts or not"): false off, true at the big clubs' grounds, "all" at every ground.
 	_led = null
 	var led_forced := "--led-boards" in OS.get_cmdline_user_args()
-	if not original_look and tex["pitch"] and _ground != null and _ground.kind == _ground.Kind.STADIUM \
-			and (_ground_level == 0 or led_forced) and Settings.get_value("match", "led_boards") != false:
+	var led_setting = Settings.get_value("match", "led_boards")
+	var led_here: bool = led_forced or (led_setting is String and led_setting == "all") or (led_setting is bool and led_setting and _ground_level == 0)
+	if not original_look and tex["pitch"] and _ground != null and _ground.kind != _ground.Kind.TRAINING and led_here:
 		_led = preload("res://scripts/match/v2_led_boards.gd").new()
 		_led.find(tex["pitch"].get_image())
 		var pal := Kits.palette(OriginalBinary.file("master.dex"))
@@ -2868,8 +2964,7 @@ func _draw_frame() -> void:
 			if _lob_on and not replaying and (_lob_hold > 0 or _lob_shown_time > 0.0):
 				_draw_lob_bar(feet)
 	_lap("players and ball")
-	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd), the floodlight
-	# pylons' too, and the weather as the match goes on (it may change).
+	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd), and the weather as the match goes on (it may change).
 	if flow:
 		var period := maxf(float(flow.period_length()), 1.0)
 		var elapsed := period - float(flow.clock.get("elapsed_counter", period))
@@ -2877,7 +2972,7 @@ func _draw_frame() -> void:
 		_weather.progress(_weather_at if _weather_at >= 0.0 else at)
 		if _rain_sound:
 			_rain_sound.level(_weather.amount)
-	for poly in _weather.shadow_polygons(horizontal) + _weather.floodlight_polygons(horizontal):
+	for poly in _weather.shadow_polygons(horizontal):
 		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
 	draw_set_transform(Vector2.ZERO)
 	_weather.draw_sky(self, get_viewport_rect().size, float(Engine.get_physics_frames()) + t)

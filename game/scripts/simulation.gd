@@ -323,6 +323,11 @@ func tick(direction: Vector2, fire: bool) -> void:
 		_tick_home_computer()
 		return
 	var input_direction := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x,-direction.y)/(TAU/8.0)),8)
+	# v2 keeper_roll: while the human side's keeper holds the ball, fire is his (no slide or kick).
+	var raw_fire := fire   # a press, not a button held from before he caught it
+	var roll_fire := fire and v2_keeper_roll and v2_home_keeper and not practice_mode and v2_keeper.mode in ROLL_MODES
+	if roll_fire:
+		fire = false
 	if fire:
 		fire_ticks += 1
 	player_contact_cooldowns[controlled_index] = contact_cooldown
@@ -521,6 +526,10 @@ func tick(direction: Vector2, fire: bool) -> void:
 			trapped = false
 		if "clearance" in home_events:
 			last_kick_frame = frame
+		if roll_fire and not _roll_fire_was and v2_keeper.mode in ROLL_MODES:
+			if _v2_keeper_roll(input_direction):
+				v2_home_keeper_events.append("pass")
+	_roll_fire_was = raw_fire
 	var v2_receiver := passing_target
 	check_pass_reception()
 	if v2_dribble and v2_receiver >= 0 and passing_target < 0 and has_ball and controlled_index == v2_receiver:
@@ -766,6 +775,16 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 	receive_timer = 0
 	trapped = false
 	aftertouch.begin(direction)
+	if pass_kind == "shot":
+		aftertouch.boost = v2_shot_bend
+
+## v2 option match/shot_bend (andre, 14 Dec: "how can I run diagonal and curve it into the
+## corner?", a drawing of a shot from the left edge of the box kicked right and curling up into
+## the far corner): a shot's aftertouch as a direct free kick's, spin (OriginalAftertouch: an
+## even arc, andre 14 Dec: "realistic, not crazy bending") at SHOT_BEND, about 21 degrees at most
+## over the 25 updates. Off by default.
+const SHOT_BEND := 2.5
+var v2_shot_bend := 1.0
 
 ## v2_release_fire: the original's tap ($1af84) within 108 px of the centre of the goal it
 ## attacks is the aimed shot $14cfa (at the side the keeper leaves open, lift from the distance,
@@ -1002,6 +1021,53 @@ func auto_activate_nearest(input_direction: int = -1) -> bool:
 	pose = movement.pose
 	contact_cooldown = int(player_contact_cooldowns[selected])
 	previous_input_direction = -1
+	return true
+
+## v2 option match/keeper_roll (andre, 14 Dec: "when the keeper has the ball he should be able
+## to roll it out to a defender"): while the human side's keeper holds the ball, a press of fire
+## rolls it along the ground to the team-mate the stick points at (the original's recipient
+## table, as an outfield pass), or with no stick the nearest one up the field. Left alone, he
+## kicks it long as in the original (the original's own throw needs its controlled-keeper set-up,
+## not traced here). The pass is the outfield players' own (pass_to: along the ground with low
+## hops under 10 px; a pure roll stops after 60 px, the ground taking a tenth of its speed an
+## update). v2's.
+var v2_keeper_roll := false
+var _roll_fire_was := false
+const ROLL_MODES := ["holding_start", "holding_delay", "run_up_start", "run_up", "distribution_start", "clearance_turn"]
+
+func _v2_keeper_roll(input_direction: int) -> bool:
+	var k := v2_keeper
+	var from: Vector2i = k.movement.fixed_position
+	var upfield := 0 if (from.y >> 16) > 696 else 4
+	var direction := input_direction if input_direction >= 0 else upfield
+	var candidates: Array = []
+	for index in players.size():
+		candidates.append({"position_fixed": players[index].fixed_position})
+	var chosen := BallControl.select_recipient(from, ball_motion.position_fixed, candidates, direction)
+	if chosen < 0:
+		var best := 0x7fffffff
+		for index in players.size():
+			var d: Vector2i = (players[index].fixed_position - from) / 65536
+			if d.x * d.x + d.y * d.y < best:
+				best = d.x * d.x + d.y * d.y
+				chosen = index
+	if chosen < 0:
+		return false
+	var recipient: OriginalLocomotion = players[chosen]
+	ball_motion.height_fixed = 0
+	if not BallControl.pass_to(ball_motion, from, recipient.fixed_position, recipient.speed_fixed >> 16, recipient.direction):
+		return false
+	ball_motion.gravity = 0x0d84               # free ball again ($19f3a)
+	k.cooldown = 10
+	k.requested_speed = 0
+	k.desired_direction = BallControl.direction_sector((recipient.fixed_position - from) / 65536)
+	k._begin_release_wait()
+	passing_target = chosen
+	receive_timer = 100
+	pass_kind = "original_recipient"
+	has_ball = false
+	last_touch_side = 1
+	last_kick_frame = frame
 	return true
 
 func check_pass_reception() -> void:

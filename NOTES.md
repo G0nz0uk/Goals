@@ -4015,6 +4015,37 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.25 (14 Dec, from andre's play):**
+  - Floodlight shadows removed (andre: "stadium flood light shadows remove"), with option
+    match/floodlight_shadows.
+  - Roofs (andre: "what has happened to the stadium roofs?", a photo): a roof in the club's
+    colour with rust patches passed the crowd finder's 4-colour test, so fans (and empty seats)
+    were drawn across it. The finder now skips each stand's roof (V2Ground.roofs). Checked with
+    --roof=colour --weathered, before and after.
+  - LED boards option is now a choice (andre: "an option for led adverts or not"): off, the big
+    clubs' grounds (true, as before), every ground ("all").
+  - Keeper rolls it out (option match/keeper_roll, on; andre: "when the keeper has the ball he
+    should be able to roll it out to a defender"): Simulation._v2_keeper_roll. While the human's
+    keeper holds the ball, a press of fire passes it (the outfield pass, low hops under 10 px)
+    to the team-mate the stick points at, or the nearest up the field; that press makes no slide
+    or kick. Left alone he kicks long as before. tests/keeper_roll_probe.gd: 6 of 6 received.
+  - Bend made realistic (andre, after the first recordings: "bending the ball needs to be
+    realistic, not crazy bending/curving"): with boost above 1 (direct free kicks, and shots with
+    option match/shot_bend, off) OriginalAftertouch turns the ball's path a little each update,
+    the same all through the touch (spin: SPIN 24 x boost / 4096 rad an update, in whole
+    numbers for LAN and replays), instead of the original's push that is strongest straight
+    after the kick. A free kick curls at most about 23 degrees, a curled shot about 21. The dip
+    is the original's times at most 1.5. Plain shots (option off) keep the original's bend.
+    Tried in the match: from the practice free kick (456,236) the wall and a defender beside it
+    (y 92-126, x 438-498) shut the low routes; over the wall (aim 25, loft 20, power 380, stick
+    left) it dips and curls to the far post, and the keeper gets there. Pictures of the paths
+    (old red, new green) and clips in build/recordings.
+  - Free-kick aim colours need pace (andre: "I can only pass the ball to the keeper when it's a
+    green line, no power"): on target but slow fades to white, green up to FK_FAST 50 updates to
+    the line, white by FK_SLOW 110. Fast free kicks: loft about 5-10, power 450-550.
+  - Demos for recording (andre: "can you record it so I can see you test?"): --demo-curl and
+    --demo-fk (match_view.gd, with --smoke; --log-demo prints the ball), recorded with Godot's
+    --write-movie and ffmpeg. Clips in build/recordings (not in git).
 - **1.2.24 (14 Dec, from andre's play):**
   - No fans and no crowd sound in any practice (andre: "no practice session should have fans
     ... no crowd sounds even when scoring"). The penalty practices keep four rows of empty seats.

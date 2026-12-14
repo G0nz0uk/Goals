@@ -258,6 +258,19 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Making the v1.2.25 release
+
+Claude has made the commit (andre: "yes" to committing and releasing) and built both files.
+Send it, name it, send the name, make the release page:
+
+```
+git push
+git tag -a v1.2.25 -m "Goals! 1.2.25"
+git push origin v1.2.25
+gh release create v1.2.25 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.2.25" --notes-file docs/release-notes-v1.2.25.md --prerelease
+gh release list
+```
+
 ### Making the v1.2.24 release
 
 Claude has made the commit (andre: "commit and release") and built both files. Send it, name

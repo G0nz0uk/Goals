@@ -133,11 +133,15 @@ func _ready() -> void:
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
 	_check(looks, "Police and stewards by the crowd", "match", "touchline_people")
 	_check(looks, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
-	_check(looks, "LED boards at the big clubs' grounds (messages, the score, GOAL!)", "match", "led_boards")
+	# LED advertising boards: off, at the big clubs' grounds, or at every ground (andre, 14 Dec).
+	var led_now = Settings.get_value("match", "led_boards")
+	_choice(looks, "LED advertising boards (animated adverts, the score, GOAL!)",
+		PackedStringArray(["Off (printed boards)", "Big clubs' grounds", "Every ground"]),
+		2 if (led_now is String and led_now == "all") else (1 if (led_now is bool and led_now) else 0),
+		func(i): Settings.set_value("match", "led_boards", [false, true, "all"][i]))
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
 	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
 	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
-	_check(looks, "Floodlight shadows (on a sunny day the floodlight pylons' long shadows, with the stadium shadow)", "match", "floodlight_shadows")
 	_check(looks, "Weather changes during a match (a passing shower, rain or snow stopping; the pitch plays as it started)", "match", "weather_changes")
 	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
 	_graphics_pack(looks)
@@ -194,6 +198,8 @@ func _ready() -> void:
 	_check(rules, "Off the bar: a ball that hits the crossbar and bounces back out is no goal, nor is one the keeper catches on the line (the original gives both)", "match", "bar_rebound")
 	_check(rules, "Best eleven: each side plays its best players in its best formation (the original plays the team file's first eleven in its own tactic)", "match", "best_eleven")
 	_check(rules, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner (the original's stays on his line until the ball is in his box)", "match", "keeper_rush")
+	_check(rules, "Curl shots: hold the stick to one side after a shot and it curls in a smooth arc, as a free kick does (up to about 20 degrees), in place of the original's short sideways push", "match", "shot_bend")
+	_check(rules, "Keeper rolls it out (while your keeper holds the ball, fire rolls it to the team-mate you point at; v2, not in the original)", "match", "keeper_roll")
 	_check(rules, "Highlights: every goal again in slow motion at full time (Enter: next goal, Esc: skip them)", "match", "highlights")
 	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
 	_check(rules, "Penalty keepers guess: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often (the original's waits and follows the ball)", "match", "penalty_guess")

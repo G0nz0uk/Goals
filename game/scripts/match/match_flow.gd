@@ -2395,6 +2395,8 @@ func aim_preview(model: GoalSimulation) -> Array:
 ## over the bar, over a window that grows with the taker's shooting (FK_WINDOW_*): white ...
 ## green ... red. Wide of the posts fades the green back to white. A hint only: the kick is the
 ## original's. Option free_kick_aftertouch (with the stronger bend and dip). v2's figures.
+const FK_FAST := 50
+const FK_SLOW := 110
 const FK_WINDOW_POOR := 6.0
 const FK_WINDOW_GOOD := 30.0
 const FK_GREEN := Color(0.35, 1.0, 0.35)
@@ -2419,7 +2421,9 @@ func free_kick_hint(model: GoalSimulation) -> Color:
 	var error := 0.0   # < 0 short, > 0 over
 	var wide := 0.0
 	var crossed := false
+	var took := 0
 	for i in 200:
+		took = i
 		var before := float(b.position_fixed.y) / 65536.0
 		b.tick()
 		var y := float(b.position_fixed.y) / 65536.0
@@ -2436,6 +2440,12 @@ func free_kick_hint(model: GoalSimulation) -> Color:
 	if not crossed and error == 0.0:
 		error = -window * 3.0
 	var v := clampf(error / window, -1.0, 1.0)
+	# v2 (andre, 14 Dec: "I can only pass the ball to the keeper when it's a green line, no
+	# power"): green needs pace too. On target but slow to get there fades to white: green up
+	# to FK_FAST updates to the line, white by FK_SLOW (measured: a hard low shot from 25 yards
+	# takes 31-50, a chip 67-217).
+	if crossed and error == 0.0:
+		v = -clampf(float(took - FK_FAST) / float(FK_SLOW - FK_FAST), 0.0, 1.0)
 	var c := FK_GREEN.lerp(Color.WHITE, -v) if v < 0.0 else FK_GREEN.lerp(FK_RED, v)
 	return c.lerp(Color.WHITE, clampf(wide / window, 0.0, 1.0)) if v <= 0.5 else c
 

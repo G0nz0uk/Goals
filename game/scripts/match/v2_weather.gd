@@ -30,19 +30,6 @@ const FIELD := Vector2(912, 1392)
 
 var sky := Weather.CLEAR
 var shadow := false
-## v2 (andre, 13 Dec: "floodlight shadows on sunny days"): four pylons at the corners of the
-## end stands, PYLON_OUT px behind each goal line and PYLON_ALONG of the way in from each side
-## (unseen: the stands' pictures have none), cast long thin shadows the sun's way (up and right),
-## a lamp head's grid at the end: the far end's fall on the stand, the near end's across the
-## pitch in the sun (clear of the main stand's shadow, where they wouldn't show). On a sunny day
-## with stands (MatchView sets it). v2's sizes.
-var floodlights := false
-const PYLON_OUT := 130.0       # px behind the goal line (drawn)
-const PYLON_ALONG := 0.2       # of the field's width in from each side
-const PYLON_HIGH := 540.0      # its height, in px of shadow per SUN
-const PYLON_WIDE := 5.0
-const LAMPS := Vector2(44.0, 14.0)   # the lamp head's shadow
-const PYLON_SHADE := 0.2
 ## v2 (andre, 13 Dec: "weather changing during a match"): by the fixture (setup()'s seed), the
 ## weather may change part-way through: a dry day may have a shower (the sun goes in, the
 ## shadows fade), a wet day's rain may stop, falling snow may ease off. Presentation only: the
@@ -97,33 +84,6 @@ func progress(p: float) -> void:
 ## True when a change of weather is set for this match (tests, the rain's sound).
 func changes() -> bool:
 	return not _change.is_empty()
-
-
-## The floodlight pylons' shadows, as shadow_polygons() (drawn pixels; across: the view across).
-func floodlight_polygons(across := false) -> Array:
-	if not floodlights or not shadow or sun <= 0.01:
-		return []
-	var field := Vector2(FIELD.y, FIELD.x) if across else FIELD
-	var out := []
-	var reach := SUN * PYLON_HIGH
-	var side := Vector2(-reach.y, reach.x).normalized() * PYLON_WIDE * 0.5
-	for c: Vector2 in [Vector2(PYLON_ALONG, -1), Vector2(1.0 - PYLON_ALONG, -1), Vector2(PYLON_ALONG, 1), Vector2(1.0 - PYLON_ALONG, 1)]:
-		var base := Vector2(field.x * c.x, -PYLON_OUT if c.y < 0.0 else field.y + PYLON_OUT)
-		var tip := base + reach
-		out.append([PackedVector2Array([base - side, base + side, tip + side * 0.5, tip - side * 0.5]), PYLON_SHADE * sun])
-		# The lamp head: a frame with a grid of lamps (gaps of light).
-		var head := tip + Vector2(0, -LAMPS.y * 0.5)
-		var r := Rect2(head - Vector2(LAMPS.x * 0.5, LAMPS.y * 0.5), LAMPS)
-		var lean := SUN.x / -SUN.y * LAMPS.y   # the head's shadow leans with the sun
-		for row in 3:
-			for col in 6:
-				var cell := Vector2(LAMPS.x / 6.0, LAMPS.y / 3.0)
-				var p0 := r.position + Vector2(col * cell.x, row * cell.y)
-				var sh := lean * (1.0 - (row + 0.5) / 3.0)
-				var q0 := p0 + Vector2(sh + 0.6, 0.6)
-				var q1 := p0 + Vector2(sh + cell.x - 0.6, cell.y - 0.6)
-				out.append([PackedVector2Array([q0, Vector2(q1.x, q0.y), q1, Vector2(q0.x, q1.y)]), PYLON_SHADE * sun])
-	return out
 
 
 ## The shadow as polygons in world pixels as drawn (the screen's way up, whichever end each
