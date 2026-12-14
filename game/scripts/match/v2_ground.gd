@@ -504,8 +504,14 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 ## a gap every 3 px and a concrete gangway every GANGWAY rows), a low back wall, and behind that
 ## the stand's terrace, empty bare concrete steps, open to the sky (no roof). The advertising boards are
 ## taken off. v2's look.
-const SEAT_ROWS := 2
+## v2 (andre, 14 Dec: "against keeper and penalty practise - goal and crowd cheers. Stadium to
+## have no roof just 3-4 rows of seats"): the penalty practices get seat_rows 4 and crowded:
+## the seats speckled (as the original's stands are) so MatchView's animated crowd seats fans
+## there; the gangways stay clear.
+var seat_rows := 2
+var crowded := false
 const SEAT_ROW_PX := 4
+const CROWD_SPECKLE := [0x34466e, 0x1e2840, 0x5c5e66, 0x2a3656]
 const SEAT := 0x34466e
 const SEAT_GAP := 0x1e2840
 const RISER := 0x5c5e66
@@ -516,7 +522,7 @@ const STEP_LIP := 0x9a9ca0
 const STEP_TREAD := 0x8a8c92
 const STEP_FACE := 0x55575e
 func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> void:
-	var seats_from := maxi(front - SEAT_ROWS * SEAT_ROW_PX, 0)
+	var seats_from := maxi(front - seat_rows * SEAT_ROW_PX, 0)
 	for y in h:
 		var gangway := y % GANGWAY < 4
 		for x in range(seats_from, mini(front, w)):
@@ -524,6 +530,8 @@ func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> 
 			var c := SEAT if y % 3 != 2 else SEAT_GAP
 			if k == SEAT_ROW_PX - 1:
 				c = RISER
+			if crowded:
+				c = CROWD_SPECKLE[_hash(x, y) % CROWD_SPECKLE.size()]
 			if gangway:
 				c = RISER if k == SEAT_ROW_PX - 1 else 0x7a7c80
 			_put(d, w, x, y, c)
@@ -535,7 +543,9 @@ func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> 
 			# Behind the seats the stand's empty concrete terrace: a step every TERRACE_STEP px.
 			var k := (seats_from - BACK_WALL.size() - 1 - x) % TERRACE_STEP
 			var c: int = STEP_FACE if k == TERRACE_STEP - 1 else (STEP_TREAD if k > 0 else STEP_LIP)
-			if gangway:
+			if crowded:
+				pass   # plain steps: stains and gangways would read as crowd (MatchView's speckle test)
+			elif gangway:
 				c = 0x7a7c80 if k != TERRACE_STEP - 1 else RISER
 			elif _hash(x, y) % 100 < 5:
 				c = _mix(c, 0x50525a, 0.35)   # stains

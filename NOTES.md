@@ -4015,6 +4015,35 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.23 (14 Dec, from andre's play):**
+  - Cameramen taken out (andre: "remove cameras"): v2_cameramen.gd and option match/cameramen gone.
+  - Penalty practices (both): a small crowd. V2Ground seat_rows 4 and crowded (the seats
+    speckled so MatchView's crowd test seats fans there; the terrace behind left plain: its stains
+    and gangways read as crowd), _attendance 0.9, the crowd's sound on (CrowdAtmosphere.start_now:
+    no kick-off to start it), so goals get their cheer. The other practices stay empty.
+  - Set-piece aim and the change of ends (andre: free kicks "go wrong sometimes"): the stick was
+    turned with the picture (right for running) while aiming a corner, free kick or throw-in too,
+    so in the second half and at the bottom goal in practice up lowered the power (or loft) and
+    left/right turned the aim the wrong way. MatchView now leaves the stick as pressed while
+    MatchFlow.human_aiming(). Reasoned, not tested by a scripted run (scripted input never turns).
+  - Free kicks, measured (tests: a ball flown from 456,236 at the top goal, yaw 0): the start is
+    loft 25, power 400 (over the bar). Under the bar: loft 5 at power 400-550 (50-31 updates to
+    the line), loft 10 at 300-550 (70-31), loft 15 at 250-450, loft 20+ only at 250-300 (slow
+    lobs, 67-178 updates). Loft 0 never reaches the line. So a hard shot is loft 5-10 and power
+    450-550. Controls (ModalAim/SetPieceAim.adjust): up/down power (8 a step, speeding up); fire
+    held, up/down loft (1 a step, speeding up); a press of fire under 24 updates and let go
+    shoots, so hold fire longer than half a second to change the loft without shooting.
+  - LED boards remade (andre: "themed boards look bad ... they have a fine grid ... make up lots
+    of adverts and animation"; photos): one LED a picture pixel with a dark grid one screen pixel
+    wide between them; two made-up adverts alternating along the boards (12: holidays, pizzeria,
+    sports maker, cola, film, band, game, bookshop, fashion, lager, mobile, energy drink), each a
+    panel with an 8-frame animation drawn into small pictures when first shown, the next pair
+    wiping across every 7 s; the club's welcome and the score between them; GOAL! over the whole
+    board after a goal. Fonts 5x7 and 3x5. No real brands.
+  - Stand shadows by ground (andre, 14 Dec, photos): V2Weather.ground_look(hash of the home
+    club's name): reach x0.8-1.8, style plain, steps (3-5 roof sections of different reach, the
+    steps slanting the sun's way) or bars (a see-through roof at 45% of the shade, its frame in
+    slanting bars every 46 px). Tests: --shadow-style=, --shadow-reach=, --shadow-seed=.
 - **1.2.22 (14 Dec):** (andre: "leave the capped penalty aim as it is for now": the original's
   uncapped run-up aim stays; no option.)
   - Corner aim colours (andre, 13 Dec; option match/corner_aim_colours, Rules, on): MatchFlow.corner_hint

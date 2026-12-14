@@ -365,6 +365,18 @@ func _ready() -> void:
 	_weather.setup(OriginalAssets.surface(), (Settings.get_value("match", "weather") or "--weather" in args_w) and not original_look,
 		(Settings.get_value("match", "stadium_shadow") or "--shadow" in args_w) and not original_look and (smoke_frames == 0 or "--shadow" in args_w),
 		weather_seed, weather_changes and not original_look)
+	# Each ground's own stand shadow (style and reach), from the home club's name (14 Dec).
+	var home_ground := OriginalAssets.side_team(0)
+	_weather.ground_look(hash(home_ground.name if home_ground else (flow.names_fallback(0) if flow else "ground")))
+	for a in args_w:   # tests: --shadow-style=plain/steps/bars, --shadow-reach=0.8-1.8, --shadow-seed=n
+		if a.begins_with("--shadow-seed="):
+			_weather.ground_look(int(a.get_slice("=", 1)))
+		if a.begins_with("--shadow-style="):
+			_weather.shadow_style = a.get_slice("=", 1)
+			if _weather.shadow_style != "steps":
+				_weather._steps.clear()
+		if a.begins_with("--shadow-reach="):
+			_weather.shadow_reach = float(a.get_slice("=", 1))
 	for a in args_w:   # tests: --weather-at=<0-1>, the weather as it is at that point of the match
 		if a.begins_with("--weather-at="):
 			_weather_at = float(a.get_slice("=", 1))
@@ -420,7 +432,10 @@ func _ready() -> void:
 	# The crowd's size from the home club's level (as the ground picture's), internationals big.
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
 		else [1.0, 0.7, 0.5][preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(crowd_sound.home_side))]
-	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0   # practice: an empty training ground
+	# Practice: an empty training ground, but for the penalty practices' small crowd.
+	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0 and not OriginalAssets.practice in ["penalty", "penalty_save"]
+	if OriginalAssets.practice in ["penalty", "penalty_save"]:
+		crowd_sound.start_now()   # no kick-off to start it
 	add_child(crowd_sound)
 	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
 		if arg.begins_with("--record-audio="):
@@ -938,8 +953,13 @@ func _physics_step() -> void:
 		if extra.direction != Vector2.ZERO:
 			direction = extra.direction
 		fire = fire or extra.fire
-		if _ends_swapped:
-			direction = -direction  # the field is drawn half a turn round (change of ends)
+		# The field is drawn half a turn round at a change of ends: the stick turned with it, for
+		# running. Not while aiming a set piece (andre, 14 Dec: free kicks "go wrong sometimes"):
+		# there up/down is power (loft with fire held) and left/right turns the aim clockwise or
+		# back, the same however the field is drawn; turned, they worked backwards in the second
+		# half and at the bottom goal in practice.
+		if _ends_swapped and not (flow and flow.human_aiming()):
+			direction = -direction
 	if "--open-subs" in OS.get_cmdline_user_args() and flow.state == MatchFlow.State.KICK_OFF and not _sub_tested:
 		_sub_tested = true  # screenshots: the substitution panel at the kick-off
 		_toggle_sub_panel()
@@ -1398,7 +1418,7 @@ const V2Crowd := preload("res://scripts/match/v2_crowd.gd")
 func _draw_crowd(visible: Rect2) -> void:
 	if not Settings.get_value("match", "animated_crowd"):
 		return
-	if _ground != null and _ground.kind == _ground.Kind.TRAINING:
+	if _ground != null and _ground.kind == _ground.Kind.TRAINING and not _ground.crowded:
 		return   # practice: an empty ground (its bare terraces would otherwise be taken for crowd)
 	if not _crowd_built:
 		_crowd_built = true
@@ -1569,8 +1589,6 @@ func _setup_pitch_wear() -> void:
 var _ground = null
 var _ground_level := 2
 var _led_score := [0, 0]
-var _cameramen = null   # v2 cameramen behind the goals (v2_cameramen.gd), or null
-var _cam_score := [0, 0]
 var _led = null   # v2 LED boards at a big club's ground (v2_led_boards.gd), or null
 func _setup_ground() -> void:
 	_ground = null
@@ -1593,6 +1611,9 @@ func _setup_ground() -> void:
 		"training":
 			_ground.by_club(2)
 			_ground.kind = _ground.Kind.TRAINING
+			if OriginalAssets.practice in ["penalty", "penalty_save"]:
+				_ground.seat_rows = 4   # a small crowd watches the penalties (andre, 14 Dec)
+				_ground.crowded = true
 		_:
 			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
 	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
@@ -1688,7 +1709,7 @@ func _load_pitch() -> void:
 		if Settings.get_value("match", "animated_crowd"):
 			_ground.attendance = 1.0
 		if OriginalAssets.practice != "":
-			_attendance = 0.0
+			_attendance = 0.9 if _ground.crowded else 0.0
 			_ground.attendance = 0.0
 		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
 		_crowd_band = maxi(CROWD_BAND, _ground.depth)
@@ -1704,10 +1725,6 @@ func _load_pitch() -> void:
 		_goals.erase(grass, _pitch_offset())
 		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
-	# v2 (andre, 13 Dec): cameramen behind the goals (option match/cameramen), not at training.
-	_cameramen = null
-	if not original_look and OriginalAssets.practice == "" and (Settings.get_value("match", "cameramen") != false or "--cameramen" in OS.get_cmdline_user_args()):
-		_cameramen = preload("res://scripts/match/v2_cameramen.gd").new()
 	# v2 (andre, 13 Dec): LED boards at the big clubs' grounds (option match/led_boards).
 	_led = null
 	var led_forced := "--led-boards" in OS.get_cmdline_user_args()
@@ -2716,7 +2733,7 @@ func _draw_frame() -> void:
 		_led_score = flow.score.duplicate()
 		if not replaying:
 			_led.tick(get_process_delta_time(), flow.score, scored >= 0, maxi(scored, 0))
-		_led.draw(self, _pitch_offset(), Rect2(cam, view))
+		_led.draw(self, _pitch_offset(), Rect2(cam, view), Transform2D(0.0, Vector2(s, s), 0.0, (-cam * s).round()))
 	_lap("crowd")
 	if _goals != null and curr.has("ball"):
 		var b: Dictionary = curr["ball"]
@@ -2729,14 +2746,6 @@ func _draw_frame() -> void:
 		_flags.draw_shadows(self, _world)
 	if _dugouts_on:
 		_dugouts.draw(self, _world_fixed, _dugout_kits)
-	if _cameramen != null and flow:
-		if not replaying:
-			_cameramen.tick(get_process_delta_time())
-			for side in 2:
-				if int(flow.score[side]) > int(_cam_score[side]):
-					_cameramen.goal(0 if model.ball.y < 696.0 else 1)
-			_cam_score = flow.score.duplicate()
-		_cameramen.draw(self, _world, Rect2(cam, view))
 	_lap("goals, flags, dugouts")
 	var placed := []
 	for id in curr:

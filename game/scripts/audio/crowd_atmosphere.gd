@@ -359,6 +359,14 @@ func _leaving(score: Array) -> void:
 			AudioServer.set_bus_volume_db(i, size_db(crowd_size * (1.0 - leave[0])))
 
 
+## Starts the crowd without a kick-off (penalty practice: straight into the first kick).
+func start_now() -> void:
+	_started = true
+	_half_on = true
+	_excite = 0
+	_murmur_in = [0, 25]
+
+
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
 	if empty:
 		return

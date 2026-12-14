@@ -2367,6 +2367,14 @@ func _corner_kick(model: GoalSimulation, selection: Vector3i) -> void:
 	state = State.PLAY
 
 
+## True while a human aims a corner, free kick or throw-in (the modal aim: the stick is power,
+## loft and turn, not a direction on the field).
+func human_aiming() -> bool:
+	if state == State.CORNER and _aim != null and bool(_corner.get("human", false)):
+		return true
+	return state in [State.THROW_IN, State.FREE_KICK] and _set_piece.get("aim") != null
+
+
 ## The human corner or throw-in aim's four preview marks (original: eight ball updates
 ## apart), or [].
 func aim_preview(model: GoalSimulation) -> Array:

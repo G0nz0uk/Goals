@@ -132,23 +132,120 @@ func shadow_polygons(across := false) -> Array:
 	if not shadow or sun <= 0.01:
 		return []
 	var out := []
+	var segs := _segments(across)
+	var base := SHADE * (SEE_THROUGH if shadow_style == "bars" else 1.0)
+	for si in segs.size():
+		var seg: Vector3 = segs[si]
+		for band in SOFT + 1:
+			var e := seg.z - SOFT * SOFT_WIDTH + band * SOFT_WIDTH
+			var pts := _segment(across, seg.x, seg.y, e, si == 0, si == segs.size() - 1)
+			var alpha := base if band == 0 else base / float(SOFT + 1)
+			out.append([pts, alpha * sun])
+	if shadow_style == "bars":
+		out.append_array(_bars(across, segs[0].z - SOFT * SOFT_WIDTH))
+	return out
+
+
+## v2 (andre, 14 Dec, photos of real grounds: the roof's shadow over the pitch with sun coming
+## through its frame in slanting bars, or a big shadow with a stepped edge): each ground's own
+## shadow, from its club's name (ground_look()): how far it reaches (shadow_reach x REACH), and
+## its style: "plain" (a straight edge, as before), "steps" (roof sections of different heights:
+## a stepped edge, the steps slanting the sun's way) or "bars" (a see-through roof, SEE_THROUGH of
+## the shade, its frame's shadow in bars slanting the sun's way). v2's figures.
+var shadow_style := "plain"
+var shadow_reach := 1.0
+var _steps: Array = []          # "steps": [[from, to (0-1 along the stand), reach x]]
+const SEE_THROUGH := 0.45
+const BAR_EVERY := 46.0
+const BAR_WIDE := 0.55          # of BAR_EVERY
+
+func ground_look(seed: int) -> void:
+	shadow_style = ["plain", "steps", "bars"][posmod(seed, 3)]
+	shadow_reach = 0.8 + 1.0 * _hash(seed, 21)
+	_steps.clear()
+	if shadow_style == "steps":
+		var n := 3 + posmod(seed >> 4, 3)
+		var at := 0.0
+		for i in n:
+			var to := 1.0 if i == n - 1 else at + (1.0 - at) / float(n - i) * (0.7 + 0.6 * _hash(seed, 30 + i))
+			_steps.append([at, to, 0.7 + 0.6 * _hash(seed, 40 + i)])
+			at = to
+
+
+## The stand's sections: Vector3(from, to along the stand, reach across), drawn pixels.
+func _segments(across: bool) -> Array:
+	var length := FIELD.x if across else FIELD.y
+	var reach := (REACH_ACROSS if across else REACH) * shadow_reach
+	if _steps.is_empty():
+		return [Vector3(-300.0, length + 300.0, reach)]
+	var out := []
+	for st in _steps:
+		var from := -300.0 + (length + 600.0) * float(st[0])
+		var to := -300.0 + (length + 600.0) * float(st[1])
+		out.append(Vector3(from, to, reach * float(st[2])))
+	if across:
+		# The view across: the stand runs along x (0 ... the field's length).
+		var flip := []
+		for v: Vector3 in out:
+			flip.append(Vector3(v.x * FIELD.y / FIELD.x, v.y * FIELD.y / FIELD.x, v.z))
+		return flip
+	return out
+
+
+## One section's shadow out to e. Its ends slant the sun's way; the stand's own end (the field's
+## far end in the upright view, its left end across) stops at the corner.
+func _segment(across: bool, from: float, to: float, e: float, first: bool, last: bool) -> PackedVector2Array:
 	var far := -400.0  # well into the stand
-	for band in SOFT + 1:
-		var grow := band * SOFT_WIDTH
-		var pts: PackedVector2Array
-		if not across:
-			# The stand at x < 0 from the top to the bottom of the field; its height reaches e across.
-			var e := REACH - SOFT * SOFT_WIDTH + grow
-			var up := e / SUN.x * -SUN.y
-			pts = PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, FIELD.y - up), Vector2(0, FIELD.y), Vector2(far, FIELD.y)])
+	var k := -SUN.y / SUN.x   # 2: down the screen per px across, along the sun
+	if not across:
+		# The stand at x < 0, from top to bottom; its height reaches e across.
+		var pts := PackedVector2Array()
+		if first:
+			pts.append_array([Vector2(far, from), Vector2(e, from)])
 		else:
-			# The stand below the field (y > its width) from the left end to the right.
-			var u := REACH_ACROSS - SOFT * SOFT_WIDTH + grow
-			var right := u / -SUN.y * SUN.x
-			pts = PackedVector2Array([Vector2(0, FIELD.x), Vector2(right, FIELD.x - u), Vector2(FIELD.y + 300, FIELD.x - u),
-				Vector2(FIELD.y + 300, FIELD.x - far), Vector2(0, FIELD.x - far)])
-		var alpha := SHADE if band == 0 else SHADE / float(SOFT + 1)
-		out.append([pts, alpha * sun])
+			pts.append_array([Vector2(far, from - k * far), Vector2(e, from - k * e)])
+		if last:
+			pts.append_array([Vector2(e, FIELD.y - k * e), Vector2(0, FIELD.y), Vector2(far, FIELD.y)])
+		else:
+			pts.append_array([Vector2(e, to - k * e), Vector2(far, to - k * far)])
+		return pts
+	# The view across: the stand below the field (y > its width), from left to right; reaching u up.
+	var w := FIELD.x
+	var u := e
+	var pts := PackedVector2Array()
+	if first:
+		var right := u / k
+		pts.append_array([Vector2(0, w), Vector2(right, w - u)])
+	else:
+		pts.append_array([Vector2(from - far / k, w - far), Vector2(from + u / k, w - u)])
+	if last:
+		pts.append_array([Vector2(FIELD.y + 300, w - u), Vector2(FIELD.y + 300, w - far)])
+	else:
+		pts.append_array([Vector2(to + u / k, w - u), Vector2(to - far / k, w - far)])
+	if first:
+		pts.append(Vector2(0, w - far))
+	return pts
+
+
+## The see-through roof's frame: bars of shade slanting the sun's way across the shadow.
+func _bars(across: bool, e: float) -> Array:
+	var out := []
+	var far := -400.0
+	var k := -SUN.y / SUN.x
+	var wide := BAR_EVERY * BAR_WIDE
+	var alpha := SHADE * (1.0 - SEE_THROUGH) * 1.4 * sun
+	if not across:
+		var c := -300.0 + 2.0 * e
+		while c < FIELD.y - wide:
+			out.append([PackedVector2Array([Vector2(maxf(far, 0.0 - 0.0), c), Vector2(e, c - k * e),
+				Vector2(e, c + wide - k * e), Vector2(0.0, c + wide)]), alpha])
+			c += BAR_EVERY
+		return out
+	var w := FIELD.x
+	var c2 := 0.0
+	while c2 < FIELD.y + 300.0:
+		out.append([PackedVector2Array([Vector2(c2, w), Vector2(c2 + wide, w), Vector2(c2 + wide + e / k, w - e), Vector2(c2 + e / k, w - e)]), alpha])
+		c2 += BAR_EVERY
 	return out
 
 

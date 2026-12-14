@@ -134,7 +134,6 @@ func _ready() -> void:
 	_check(looks, "Police and stewards by the crowd", "match", "touchline_people")
 	_check(looks, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
 	_check(looks, "LED boards at the big clubs' grounds (messages, the score, GOAL!)", "match", "led_boards")
-	_check(looks, "Photographers and a TV camera behind each goal", "match", "cameramen")
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
 	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
 	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
