@@ -4015,6 +4015,17 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.24 (14 Dec, from andre's play):**
+  - No fans and no crowd sound in any practice (andre: "no practice session should have fans
+    ... no crowd sounds even when scoring"). The penalty practices keep four rows of empty seats.
+    SoundBank.mute_crowd drops the disks' crowd samples too (the goal roar, score1, came through
+    the Paula voices, not the Crowd bus). Test runs (smoke) still hear the crowd, as before.
+  - Keeper sounds (andre: "when the keeper saves the ball or kicks it he has no sound fx"):
+    MatchView._v2_sounds plays a kick thud from the keepers' events: clearance/rush_clear 25,
+    contact/deflected/tipped 30, a throw ("pass") 32. Effects chosen by v2, not traced.
+  - No fans on the players' tunnel (andre, photo): the crowd finder skips a pixel whose 7x7
+    around scores 10 or more (#88aacc 1, #444455 3): the tunnel's roof and walls. At 7 it cut
+    holes along the stands' diagonal rails.
 - **1.2.23 (14 Dec, from andre's play):**
   - Cameramen taken out (andre: "remove cameras"): v2_cameramen.gd and option match/cameramen gone.
   - Penalty practices (both): a small crowd. V2Ground seat_rows 4 and crowded (the seats

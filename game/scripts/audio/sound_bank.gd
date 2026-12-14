@@ -200,12 +200,17 @@ func _seg(ptr: int, k: int) -> PackedInt32Array:
 	return _segs[key]
 
 
+## v2: no crowd samples at all (practice: an empty ground; set by MatchView).
+var mute_crowd := false
+
 ## Plays effect `effect` on Paula channel `channel` (0-3), as the original's driver does.
 func play(channel: int, effect: int) -> void:
 	if effect < 0 or effect >= _effects.size() or _effects[effect].is_empty():
 		return
 	_ready_voices()
 	var crowd := CROWD_SAMPLES.has(int(_effects[effect].sample))
+	if crowd and mute_crowd:
+		return
 	play_voice((_crowd_voices if crowd else _voices)[clampi(channel, 0, 3)], effect)
 
 

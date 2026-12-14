@@ -217,6 +217,16 @@ func _v2_sounds(advanced: bool) -> void:
 		if _ball_vz_was < -50000 and vz > 0 and (model.ball_motion.height_fixed >> 16) <= 3:
 			sound.play(2, 16 - clampi((-_ball_vz_was - 50000) / 30000, 0, 7))
 		_ball_vz_was = vz
+		# v2 (andre, 14 Dec: "when the keeper saves the ball or kicks it he has no sound fx"):
+		# the keepers' touches had none. A kick out of his hands or off the ground, the kicks'
+		# loudest thud (25); a catch, tip or block, a softer one (30); a throw, softest (32).
+		for ev: Array in [model.keeper_events, model.v2_home_keeper_events]:
+			if "clearance" in ev or "rush_clear" in ev:
+				sound.play(3, 25)
+			elif "contact" in ev or "deflected" in ev or "tipped" in ev:
+				sound.play(3, 30)
+			elif "pass" in ev:
+				sound.play(3, 32)
 	if flow.state == MatchFlow.State.FOUL and _state_was != MatchFlow.State.FOUL and model.frame - flow.last_fall_frame > 75:
 		sound.play(1, 17 + model.frame % 2)   # the cry, unless he cried out as he went down
 	_state_was = flow.state
@@ -432,10 +442,10 @@ func _ready() -> void:
 	# The crowd's size from the home club's level (as the ground picture's), internationals big.
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
 		else [1.0, 0.7, 0.5][preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(crowd_sound.home_side))]
-	# Practice: an empty training ground, but for the penalty practices' small crowd.
-	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0 and not OriginalAssets.practice in ["penalty", "penalty_save"]
-	if OriginalAssets.practice in ["penalty", "penalty_save"]:
-		crowd_sound.start_now()   # no kick-off to start it
+	# Practice: an empty training ground, no crowd at all (andre, 14 Dec: "no practice session
+	# should have fans ... no crowd sounds even when scoring"); the disks' crowd samples too.
+	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0
+	sound.mute_crowd = crowd_sound.empty
 	add_child(crowd_sound)
 	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
 		if arg.begins_with("--record-audio="):
@@ -1398,6 +1408,7 @@ func _sample_ball_shades() -> Array:
 ## band is drawn into its own picture three times finer than the pitch, animated from the crowd
 ## atmosphere's swell, joy and chants (crowd_atmosphere.gd). Option match/animated_crowd.
 const CROWD_BAND := 64
+const TUNNEL_SCORE := 10
 const GRASS_LIGHT := 0x669944   # the pitches' two grass colours ($694, $392)
 const GRASS_DARK := 0x339922
 var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the stands in
@@ -1525,10 +1536,29 @@ func _build_crowd() -> Array:
 				k = mini(index.size(), 62)
 				index[c] = k
 			bit[i] = 1 << k
+		# Not the players' tunnel (andre, 14 Dec, a photo: fans sat on its roof): its roof is
+		# mostly the light blue #88aacc, which in the stands is only thin rails, and its walls
+		# have a colour the stands don't (#444455). A pixel whose 7x7 around
+		# scores TUNNEL_SCORE or more (light blue 1, the others 3) is no crowd. v2's figures.
+		var tun := PackedInt32Array()
+		tun.resize((rw + 1) * (rh + 1))
+		for y in rh:
+			var row := 0
+			for x in rw:
+				var o := (y * rw + x) * 4
+				var c: int = src[o] << 16 | src[o + 1] << 8 | src[o + 2]
+				row += 1 if c == 0x88aacc else (3 if c == 0x444455 else 0)
+				tun[(y + 1) * (rw + 1) + x + 1] = tun[y * (rw + 1) + x + 1] + row
 		var crowd := PackedInt32Array()
 		for y in range(1, rh - 1):
 			for x in range(1, rw - 1):
 				var i := y * rw + x
+				var x0 := maxi(x - 3, 0)
+				var y0 := maxi(y - 3, 0)
+				var x1 := mini(x + 4, rw)
+				var y1 := mini(y + 4, rh)
+				if tun[y1 * (rw + 1) + x1] - tun[y0 * (rw + 1) + x1] - tun[y1 * (rw + 1) + x0] + tun[y0 * (rw + 1) + x0] >= TUNNEL_SCORE:
+					continue
 				var m: int = bit[i - rw - 1] | bit[i - rw] | bit[i - rw + 1] | bit[i - 1] | bit[i] | bit[i + 1] \
 					| bit[i + rw - 1] | bit[i + rw] | bit[i + rw + 1]
 				# Not the grass verge beside the stand (its noise has 4 colours too).
@@ -1612,8 +1642,7 @@ func _setup_ground() -> void:
 			_ground.by_club(2)
 			_ground.kind = _ground.Kind.TRAINING
 			if OriginalAssets.practice in ["penalty", "penalty_save"]:
-				_ground.seat_rows = 4   # a small crowd watches the penalties (andre, 14 Dec)
-				_ground.crowded = true
+				_ground.seat_rows = 4   # four rows of seats, empty (andre, 14 Dec)
 		_:
 			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
 	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
