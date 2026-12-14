@@ -134,6 +134,64 @@ static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, col
 			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and ((x < edge and (_unbroken_to(src, x, y, edge) or _kit_above(src, out, x, y, x0, w, y0)))
 					or (not (int(lasts[i]) >= 0 and x > int(lasts[i])) and _detail_below(src, x, y, y0 + 24))):
 				out.set_pixel(x, y, Color(colour, p.a))
+	_shadow_under(src, out, x0, y0, w)
+
+
+## 14 Dec (andre, screenshots: a yellow keeper with kit colour between his legs, a red keeper's
+## flat dive with a red shadow): the rules above took green left of the body's right edge for kit,
+## also the gap between the legs and the strip under a flat dive, which are shadow. Kit always
+## has the keeper (black or skin) below it in its column; shadow lies on grass. So kit-coloured
+## green with none of the keeper below it, touching shadow already found below it or on its left
+## (shadow falls down and to the right), is shadow too, and so is such green joined to it along
+## its row or above it. (A diving keeper in the air has only grass below his shirt as well, but
+## his shirt doesn't touch his shadow.)
+static func _shadow_under(src: Image, out: Image, x0: int, y0: int, w: int) -> void:
+	var loose := {}   # kit-coloured green with none of the keeper below it
+	for y in range(y0, y0 + 24):
+		for x in range(x0, x0 + w):
+			var p := src.get_pixel(x, y)
+			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and not out.get_pixel(x, y).is_equal_approx(p) \
+					and not _detail_below(src, x, y, y0 + 24) and not _outlined(src, x, y, x0, w):
+				loose[Vector2i(x, y)] = true
+	var shade := func(q: Vector2i) -> bool:   # shadow the rules above left green
+		if q.x < x0 or q.x >= x0 + w or q.y < y0 or q.y >= y0 + 24:
+			return false
+		var c := src.get_pixel(q.x, q.y)
+		return c.a > 0.0 and c.is_equal_approx(ORIGINAL_GREEN) and out.get_pixel(q.x, q.y).is_equal_approx(c)
+	var todo: Array = []
+	for q in loose:
+		if shade.call(q + Vector2i(0, 1)) or shade.call(q + Vector2i(-1, 0)):
+			todo.append(q)
+	var shadow := {}
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		if shadow.has(q):
+			continue
+		shadow[q] = true
+		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
+			if loose.has(q + d) and not shadow.has(q + d):
+				todo.append(q + d)
+	for q in shadow:
+		out.set_pixel(q.x, q.y, src.get_pixel(q.x, q.y))
+
+
+## Black outline on both sides of (x, y) along its row, through green only: inside the keeper (a
+## sock, a leg), not shadow.
+static func _outlined(src: Image, x: int, y: int, x0: int, w: int) -> bool:
+	for step in [-1, 1]:
+		var xx: int = x + step
+		while true:
+			if xx < x0 or xx >= x0 + w:
+				return false
+			var p := src.get_pixel(xx, y)
+			if p.a == 0.0:
+				return false
+			if _detail(p):
+				if p.r + p.g + p.b > 0.2:
+					return false   # skin, not the outline
+				break
+			xx += step
+	return true
 
 
 ## No gap (a clear pixel) on the row between x and the body's edge, or the body itself is met

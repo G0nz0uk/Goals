@@ -24,9 +24,8 @@ extends RefCounted
 ## Option match/ground: "by_club" (default), "no_track", "original".
 
 enum Kind { ORIGINAL, STADIUM, SMALL, TRAINING }
-## v2 (andre, 13 Dec: "have no stadium on training games, make the odd fence and some trees and
-## birds"): TRAINING, for the Practice menu: the stand, its wall and roof become rough grass, a
-## post-and-wire fence where the stand's front was. v2's look.
+## v2 (andre, 13 Dec: "have no stadium on training games"): TRAINING, for the Practice menu: an
+## empty ground with two rows of seats and no roof (_training; 14 Dec). v2's look.
 const BAND := 260               # columns measured and changed on each side
 const CORNER := 16              # columns past the track where its rounded corners are grassed
 ## Roofs (our own look, unverified: the original has none): corrugated sheet, its lines
@@ -499,21 +498,64 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 
 
-## TRAINING: everything outside front (the stand's front, columns from the outer edge) becomes
-## rough grass in the pitch's own two greens a shade darker; a fence along front (a post every
-## 16 px, two wires); the advertising boards taken off.
+## TRAINING (andre, 14 Dec: "the grass is bad where the stadium was, it looks like a grass roof.
+## just put the stadium back but empty and only have 1 or 2 rows of seats and no roof"): the
+## stand's front wall stays; behind it SEAT_ROWS rows of empty seats (a riser, then the seats,
+## a gap every 3 px and a concrete gangway every GANGWAY rows), a low back wall, and behind that
+## the stand's terrace, empty bare concrete steps, open to the sky (no roof). The advertising boards are
+## taken off. v2's look.
+const SEAT_ROWS := 2
+const SEAT_ROW_PX := 4
+const SEAT := 0x34466e
+const SEAT_GAP := 0x1e2840
+const RISER := 0x5c5e66
+const GANGWAY := 96
+const BACK_WALL := [0x2c2c34, 0x8c8e94, 0x6e7078]   # outer edge, top, face (outermost first)
+const TERRACE_STEP := 5
+const STEP_LIP := 0x9a9ca0
+const STEP_TREAD := 0x8a8c92
+const STEP_FACE := 0x55575e
 func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> void:
-	var g0: int = _mix(int(grass[0]), 0x203018, 0.18)
-	var g1: int = _mix(int(grass[1]), 0x203018, 0.18)
-	var edge := mini(front + 6, w)
+	var seats_from := maxi(front - SEAT_ROWS * SEAT_ROW_PX, 0)
 	for y in h:
-		for x in edge:
-			var n := _hash(x / 3, y / 3) % 100
-			_put(d, w, x, y, g0 if n < 55 else (g1 if n < 92 else _mix(g1, 0x3a4a20, 0.5)))
+		var gangway := y % GANGWAY < 4
+		for x in range(seats_from, mini(front, w)):
+			var k := (front - 1 - x) % SEAT_ROW_PX   # 0 = the row's front
+			var c := SEAT if y % 3 != 2 else SEAT_GAP
+			if k == SEAT_ROW_PX - 1:
+				c = RISER
+			if gangway:
+				c = RISER if k == SEAT_ROW_PX - 1 else 0x7a7c80
+			_put(d, w, x, y, c)
+		for i in BACK_WALL.size():
+			var x := seats_from - BACK_WALL.size() + i
+			if x >= 0:
+				_put(d, w, x, y, BACK_WALL[i])
+		for x in maxi(seats_from - BACK_WALL.size(), 0):
+			# Behind the seats the stand's empty concrete terrace: a step every TERRACE_STEP px.
+			var k := (seats_from - BACK_WALL.size() - 1 - x) % TERRACE_STEP
+			var c: int = STEP_FACE if k == TERRACE_STEP - 1 else (STEP_TREAD if k > 0 else STEP_LIP)
+			if gangway:
+				c = 0x7a7c80 if k != TERRACE_STEP - 1 else RISER
+			elif _hash(x, y) % 100 < 5:
+				c = _mix(c, 0x50525a, 0.35)   # stains
+			_put(d, w, x, y, c)
+	# In front of the seats: a low wall, then the picture's verge with the empty terraces'
+	# specks taken out (where the stand's front was measured a little short, they spill onto it).
+	var terrace := TERRACE.to_rgba32() >> 8
+	var step := STEP.to_rgba32() >> 8
+	for y in h:
+		for x in range(front, mini(front + 2, w)):
+			_put(d, w, x, y, BACK_WALL[1] if x == front else BACK_WALL[2])
+		for x in range(front + 2, mini(front + 24, w)):
+			var c := _rgb(d, w, x, y)
+			if c == terrace or c == step:
+				_put(d, w, x, y, _rgb(d, w, x + 1, y) if x + 1 < w and not _rgb(d, w, x + 1, y) in [terrace, step] else _rgb(d, w, x - 1, y))
 	# No advertising boards at a training pitch: a run of 6+ columns that are a third or more
 	# light (the boards' faces; dark letters and a dark seam break some columns up, so gaps of 2
 	# are allowed; the touchline is 1-2 px) becomes the pitch's own grass, 3 px either side too
 	# (the boards' posts and shadow).
+	var edge := mini(front + 6, w)
 	var start := -1
 	var last := -10
 	for x in range(edge, w + 3):
@@ -533,18 +575,8 @@ func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> 
 					for yy in h:
 						_put(d, w, xx, yy, int(grass[0]) if _hash(xx, yy) % 1000 < int(float(grass[2]) * 1000.0) else int(grass[1]))
 			start = -1
-	var fx := front - 2
-	if fx > 4:
-		for y in h:
-			if y % 16 < 2:
-				for x in range(fx - 1, fx + 2):
-					_put(d, w, x, y, 0x6b5a40)   # a wooden post
-			elif y % 16 == 2:
-				_put(d, w, fx, y, 0x2a2a22)       # its shadow
-			else:
-				_put(d, w, fx, y, 0xb8bcc0)       # the wires, seen from above as one line
-				_put(d, w, fx - 1, y, 0x8a8e92)
-	# (Trees and birds tried 13 Dec and taken out: andre, "birds and trees look terrible".)
+	# (13 Dec: rough grass where the stand was, and a post-and-wire fence, trees and birds: taken
+	# out, andre: "birds and trees look terrible", then the grass "looks like a grass roof".)
 
 
 ## An old metal roof (weathered): rust in soft patches (a smooth noise from _hash on a 12 px

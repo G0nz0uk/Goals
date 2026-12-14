@@ -96,8 +96,13 @@ var test_restart := ""
 ## is MatchFlow's; the set pieces come round again: the next one after PRACTICE_PLAY updates of
 ## play, or as soon as play restarts after a goal or the ball going out.
 var practice := ""
+## Practice at the bottom goal (Settings match/practice_goal; andre, 14 Dec): the same practice
+## at the top goal, the view drawn half a turn round (as at a change of ends).
+var _practice_flip := false
 var _practice_play := 0
 var _practice_count := 0
+var _practice_arg := false
+var _practice_fire := 0   # smoke runs: the scripted penalty taker's press
 const PRACTICE_PLAY := 200
 const PRACTICE_FIRST := 60
 const PRACTICE_SET_PIECES := ["penalty", "penalty_save", "free_kick", "corner", "throw_in"]
@@ -260,7 +265,9 @@ func _ready() -> void:
 		if arg.begins_with("--test-out="): test_out_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-corner="): test_corner_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--test-restart="): test_restart = arg.get_slice("=", 1)
-		if arg.begins_with("--practice="): OriginalAssets.practice = arg.get_slice("=", 1)
+		if arg.begins_with("--practice="):
+			OriginalAssets.practice = arg.get_slice("=", 1)
+			_practice_arg = true   # tests: practice in a smoke run too
 		if arg.begins_with("--replay-at="): replay_test_at = int(arg.get_slice("=", 1))
 		if arg.begins_with("--look-at="): _look_at = Vector2(float(arg.get_slice("=", 1).get_slice(",", 0)), float(arg.get_slice(",", 1)))
 		if arg.begins_with("--zoom="): zoom = clampf(float(arg.get_slice("=", 1)), 0.5, 4.0)
@@ -523,10 +530,14 @@ func _ready() -> void:
 			var named := OriginalAssets.side_team(side)
 			if named and String(named.name).strip_edges() != "":
 				flow.names[side] = String(named.name).strip_edges().to_upper()
-	practice = OriginalAssets.practice if smoke_frames == 0 else ""
+	practice = OriginalAssets.practice if smoke_frames == 0 or _practice_arg else ""
 	OriginalAssets.practice = ""   # this match only
-	flow.practice = practice if practice == "keeper" else ""
+	flow.practice = practice
 	_practice_play = PRACTICE_PLAY - PRACTICE_FIRST
+	if practice != "":
+		flow.walk_out = false
+		flow.swap_ends = false   # practice: no halves to change ends at (see _practice_flip)
+		_practice_flip = Settings.get_value("match", "practice_goal") == "bottom" or "--practice-bottom" in OS.get_cmdline_user_args()
 	flow.start(model, toss)
 	if "--test-shootout" in OS.get_cmdline_user_args():  # test: straight to a penalty shoot-out
 		flow.half = 4
@@ -556,7 +567,8 @@ func _ready() -> void:
 	if OriginalAssets.home_computer or "--cvc" in OS.get_cmdline_user_args():
 		model.set_home_computer(true)
 		flow.scripted = true
-	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and perf_seconds <= 0.0 and not viewing and Settings.get_value("match", "team_sheet"):
+	if (smoke_frames == 0 or "--team-sheet" in OS.get_cmdline_user_args()) and perf_seconds <= 0.0 and not viewing and Settings.get_value("match", "team_sheet") \
+			and not practice in PRACTICE_SET_PIECES:   # set-piece practice: straight in
 		_open_team_sheet()
 
 
@@ -851,10 +863,10 @@ func _physics_step() -> void:
 			_next_highlight()
 			return
 		_open_break_screen()
-	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args()
+	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args() and practice == ""
 	# Ends change every period, extra time too. Over LAN the away player (the joining computer)
 	# sees the match from his own end: the view half-turned the other way round from the host's.
-	_ends_swapped = (flow.swap_ends and flow.half % 2 == 0) != (Lan.role == "client")
+	_ends_swapped = (flow.swap_ends and flow.half % 2 == 0) != (Lan.role == "client") != _practice_flip
 	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
 		replay_test_done = true
 		_start_replay(0.25)
@@ -871,6 +883,17 @@ func _physics_step() -> void:
 			var ko_to := model.ball - model.movement.position_pixels()
 			direction = Vector2(signf(roundf(ko_to.x / 4.0)), signf(roundf(ko_to.y / 4.0)))
 			fire = Engine.get_physics_frames() % 40 < 3
+	elif smoke_frames > 0 and practice in ["penalty", "penalty_save"]:
+		# Tests (--practice=penalty): each penalty taken with a short press, aimed by turns
+		# a little left, straight and a little right; saving, the keeper dives by turns.
+		if flow.state == MatchFlow.State.PENALTY and int(flow._set_piece.get("timer", 1)) == 0:
+			_practice_fire += 1
+			fire = _practice_fire <= 8
+			direction = [Vector2(-1, -1), Vector2.ZERO, Vector2(1, -1)][_practice_count % 3] if _practice_fire <= 4 else Vector2.ZERO
+		elif flow.penalty_keeper_waiting():
+			direction = [Vector2.LEFT, Vector2.ZERO, Vector2.RIGHT][_practice_count % 3]
+		else:
+			_practice_fire = 0
 	elif smoke_frames > 0:
 		direction = Vector2.RIGHT if model.frame < 80 else Vector2.DOWN
 		fire = model.frame < 30
@@ -907,8 +930,11 @@ func _physics_step() -> void:
 			# The ball out, a foul, or the kick-off after a goal: not a corner or goal kick of
 			# their own but straight on to the next one (andre, 13 Dec: "practising penalties
 			# seems to enable corners if it goes out ... just go back to taking the next penalty").
-			if _practice_count > 0 and not flow.state in [S.GOAL, S.WALK_OUT, S.HALF_TIME, S.FULL_TIME] \
-					and (flow.state == S.KICK_OFF or not flow._restart.get("practice", false)):
+			# The first one at once, at the first update (andre, 13 and 14 Dec: "practise penalties
+			# should not have kick offs"; with no kick-off the clock never starts: no time limit).
+			# After a goal, not the walk back to places for a kick-off: the next one.
+			if not flow.state in [S.GOAL, S.HALF_TIME, S.FULL_TIME] \
+					and (flow.state in [S.KICK_OFF, S.WALK_OUT] or not flow._restart.get("practice", false)):
 				_practice_restart()
 		elif flow._restart.get("practice", false) and _practice_play < PRACTICE_PLAY:
 			_practice_play += 1
@@ -1336,6 +1362,8 @@ const V2Crowd := preload("res://scripts/match/v2_crowd.gd")
 func _draw_crowd(visible: Rect2) -> void:
 	if not Settings.get_value("match", "animated_crowd"):
 		return
+	if _ground != null and _ground.kind == _ground.Kind.TRAINING:
+		return   # practice: an empty ground (its bare terraces would otherwise be taken for crowd)
 	if not _crowd_built:
 		_crowd_built = true
 		_crowd_bands = _build_crowd()

@@ -341,6 +341,7 @@ const PRACTICE_ITEMS := [
 	["corner", "Corners", "Corners from both sides"],
 	["throw_in", "Throw-ins", "Throw-ins down both touchlines"],
 ]
+var _practice_focus := 0
 func _practice_menu() -> Control:
 	var m := ModernMenu.new()
 	m.title = "Practice"
@@ -348,10 +349,22 @@ func _practice_menu() -> Control:
 	m.items = []
 	for it in PRACTICE_ITEMS:
 		m.items.append({"id": it[0], "text": it[1], "detail": it[2], "primary": it[0] == "keeper"})
+	# andre, 14 Dec: "on penalties practise be able to choose what goal to shoot at". The view
+	# is drawn half a turn round for the bottom goal (MatchView, as at a change of ends).
+	var bottom: bool = Settings.get_value("match", "practice_goal") == "bottom"
+	m.items.append({"id": "goal", "text": "Goal: %s of the screen" % ("bottom" if bottom else "top"),
+		"detail": "The end you practise at (press to change)"})
 	m.items.append({"id": "exit", "text": "Back"})
+	m.start_focus = _practice_focus
+	_practice_focus = 0
 	m.chosen.connect(func(id: String):
 		if id == "exit":
 			_show("title")
+			return
+		if id == "goal":
+			Settings.set_value("match", "practice_goal", "top" if bottom else "bottom")
+			_practice_focus = PRACTICE_ITEMS.size()
+			_show("practice")
 			return
 		OriginalAssets.practice = id
 		_show("single"))   # 13 Dec (andre: the old Choose teams screen "is horrible to navigate")

@@ -3045,6 +3045,13 @@ func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 	var spot := Vector2(model.ball)
 	var sector := OriginalTactics.ball_sector(model.ball_motion.position_fixed)
 	var idx := _taker(model, team, spot) if chosen < 0 else chosen
+	if practice in ["penalty", "penalty_save"]:
+		# andre, 14 Dec: "practise penalties ... not need for other team to be on the pitch, just
+		# the keeper and player": everyone else kept off as if sent off (_hold_sent_off).
+		_init_discipline(model)
+		discipline.sent_off[1 - team] = range(1, 11)
+		discipline.sent_off[team] = range(1, 11).filter(func(s): return s != idx + 1)
+		_hold_sent_off(model)
 	var top := spot.y < 696
 	for t in 2:
 		var movers := _side_movers(model, t)

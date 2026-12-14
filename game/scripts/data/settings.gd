@@ -19,6 +19,9 @@ const DEFAULTS := {
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
+		# v2 practice (andre, 14 Dec: "on penalties practise be able to choose what goal to shoot
+		# at"): "top" or "bottom", the end of the screen the practice's goal is drawn at.
+		"practice_goal": "top",
 		# The original's Scale: Auto (zoom out for goal kicks and penalties, from the footage).
 		"auto_zoom": true,
 		# The original's walk-out and line-up before each half.

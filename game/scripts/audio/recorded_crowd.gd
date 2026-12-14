@@ -29,6 +29,13 @@ const DUCK := 0.7
 const BED_GAIN := [0.55, 1.0]      # the bed's loudness at level 0 and 1 (13 Dec, andre: "you can't really hear the crowd from the wavs": was 0.3-0.75)
 const BUILD_GAIN := 1.0
 const BOOST_DB := 4.0              # every recording a little louder (13 Dec, same)
+## andre, 14 Dec, by ear: some clips are another kind than their file name says, one is left
+## out (""), and each clip's own volume in dB on top of the rest. Files are kept as they are.
+const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": ""}
+const CLIP_DB := {"bed_1": 3.0, "bed_2": 3.0, "bed_4": 3.0, "bed_3": -8.0,
+	"buildup_1": -4.0, "buildup_2": -4.0,
+	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -8.0, "chant_6": -8.0,
+	"chant_7": 6.0, "cheer_3": 3.0}
 
 var level := 0.3
 var paused := true
@@ -37,23 +44,32 @@ var _rng := RandomNumberGenerator.new()
 var _layers := {}                  # "bed"/"buildup" -> {players [2], on (index), clip, fade (s left), gain}
 var _shots: Array = []             # {player, kind, gain, age, length, out (s left of a cut fade, or -1)}
 var _duck := 1.0
+var _db := {}                      # AudioStream -> its own dB (CLIP_DB)
 
 
 ## Loads the clips there are. False when there's no bed (then nothing is used).
 func load_clips() -> bool:
+	var moved := []                # [kind, stream]: reclassified clips go after a kind's own
 	for kind in KINDS:
-		var list := []
 		for n in range(1, 10):
-			var path := "%s%s_%d.ogg" % [DIR, kind, n]
+			var name := "%s_%d" % [kind, n]
+			var path := "%s%s.ogg" % [DIR, name]
 			if not ResourceLoader.exists(path):
 				break
+			var into: String = RECLASS.get(name, kind)
+			if into == "":
+				continue
 			var s = load(path)
 			if s is AudioStream:
 				if s is AudioStreamOggVorbis:
 					(s as AudioStreamOggVorbis).loop = false
-				list.append(s)
-		if not list.is_empty():
-			_clips[kind] = list
+				_db[s] = float(CLIP_DB.get(name, 0.0))
+				if into == kind:
+					_clips.get_or_add(kind, []).append(s)
+				else:
+					moved.append([into, s])
+	for m in moved:
+		_clips.get_or_add(m[0], []).append(m[1])
 	return _clips.has("bed")
 
 
@@ -148,12 +164,12 @@ func _process(delta: float) -> void:
 			t = 1.0 - float(l.fade) / BED_FADE
 		var on: AudioStreamPlayer = l.players[l.on]
 		var off: AudioStreamPlayer = l.players[1 - int(l.on)]
-		on.volume_db = linear_to_db(maxf(float(l.gain) * sin(t * PI / 2.0), 0.0001)) + BOOST_DB
+		on.volume_db = linear_to_db(maxf(float(l.gain) * sin(t * PI / 2.0), 0.0001)) + BOOST_DB + float(_db.get(on.stream, 0.0))
 		if off.playing:
 			if t >= 1.0:
 				off.stop()
 			else:
-				off.volume_db = linear_to_db(maxf(float(l.gain) * cos(t * PI / 2.0), 0.0001)) + BOOST_DB
+				off.volume_db = linear_to_db(maxf(float(l.gain) * cos(t * PI / 2.0), 0.0001)) + BOOST_DB + float(_db.get(off.stream, 0.0))
 	for s in _shots.duplicate():
 		var p: AudioStreamPlayer = s.player
 		s.age = float(s.age) + delta
@@ -168,7 +184,7 @@ func _process(delta: float) -> void:
 			p.queue_free()
 			_shots.erase(s)
 			continue
-		p.volume_db = linear_to_db(maxf(g, 0.0001)) + BOOST_DB
+		p.volume_db = linear_to_db(maxf(g, 0.0001)) + BOOST_DB + float(_db.get(p.stream, 0.0))
 
 
 ## Silent while a replay or a screen is up, and until the kick-off.

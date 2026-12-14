@@ -15,6 +15,7 @@ var items: Array = []
 var _u := 1.0
 var _faces: Array = []     # [[i, Rect2]]
 var _focus := 0
+var start_focus := 0        # the item lit when the menu opens (a toggle item re-shows the menu)
 var _hover := -1
 var _born := 0.0            # v2 animation (ModernStyle.enter, glide)
 var _glow := Rect2()
@@ -26,7 +27,7 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	resized.connect(queue_redraw)
 	_born = ModernStyle.clock()
-	_focus = 0
+	_focus = clampi(start_focus, 0, maxi(items.size() - 1, 0))
 	while _focus < items.size() - 1 and not _enabled(_focus):
 		_focus += 1
 	grab_focus.call_deferred()

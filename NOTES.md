@@ -4015,6 +4015,39 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.21 (14 Dec), from andre's play:**
+  - Practice: no kick-off; the first set piece straight away (MatchView: KICK_OFF at the first
+    update goes to _practice_restart; no team sheet, no walk-out). Without a kick-off the clock
+    never starts: set-piece practice has no time limit. After a goal, the next one straight away
+    (not the walk back to places).
+  - Penalty practices: only the taker and the keeper (MatchFlow._start_penalty sends the rest
+    off, _hold_sent_off). flow.practice is now every practice's id (the checks are by name).
+  - Practice menu: "Goal: top/bottom of the screen" (Settings match/practice_goal). The bottom
+    goal is the same practice drawn half a turn round (MatchView._practice_flip, as at a change
+    of ends; the stick turned with it). Practice never changes ends. --practice-bottom for tests.
+  - Keeper kits: V2KeeperKits._shadow_under: kit-coloured green with nothing of the keeper below
+    it, touching shadow below or on its left, and green joined to it along its row or above it,
+    is shadow (the gap between the legs, the strip under a flat dive); not green held between
+    black outline on both sides of its row (_outlined). All poses of both sheets checked in pink.
+  - Training ground: the stand back, empty, no roof: its front wall, 2 rows of blue seats, a low
+    back wall, bare concrete terraces behind (V2Ground._training); no animated crowd there (it
+    took the bare terraces for crowd). The 13 Dec rough grass and fence are gone.
+  - Penalties "broken on the Steam Deck": not reproduced. tests/penalty_probe.gd: 80 human kicks
+    of every aim and press at the guessing keeper, 80 computer kicks at the human's: none stuck,
+    no keeper left down. The match screen with --practice=penalty and scripted input: goals,
+    saves, catches. But: the original's aim (SetPieces.penalty_steer, $1d950) adds one step of
+    sideways speed for every update the stick is held in the run-up, with no limit: held
+    through the run-up the ball crosses the line at x 325 or 586 (posts about 408-504), always
+    wide. A tap aims inside the post. With the keeper now diving (1.2.20) and straight kicks
+    caught when he stays in the middle, holding the stick means no goals. Asked andre: a capped
+    aim as an option? (A gameplay change: needs his agreement.)
+  - Run-through check in run_tests.ps1 FAILs (original 0 of 3, defenders stepping out 1 of 4,
+    seed 2): the same on the unchanged code (checked in a worktree of 9d9e881), not from this.
+  - Recorded crowd, by ear (andre): RecordedCrowd.RECLASS plays cheer_3 as a chant, goal_2 and
+    oooh_2 as applause, and leaves oooh_1 out (so the near miss is the generator's again);
+    CLIP_DB gives each clip its own dB: beds 1, 2, 4 +3, bed 3 -8, build-ups -4, chants +3,
+    chants 5 and 6 -8, chant 7 +6. The files keep their names (game/audio/crowd, not in git).
+    Reclassified clips go after a kind's own, so applause_1 is still the shot applause.
 - **1.2.20 (13 Dec):** penalty_guess (MatchFlow._keeper_guess): the computer keeper picks
   left/middle/right at the strike, right PENALTY_READ_POOR 0.33 ... GOOD 0.45 by skill/245, the
   ball's way by sideways/forward pace (< 0.12 middle); wrong = a save started the wrong way.
@@ -4053,6 +4086,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     floodlight shadows on sunny days; crowd flags varied in size, some with the team's badge
     and/or name (andre, 13 Dec); corners' aim dots coloured as free kicks' are (andre, 13 Dec).
     Practice: no kick-off at the start, straight into the chosen practice (andre, 13 Dec).
+    Practice for volleys, first-time shots and bicycle kicks: balls fed in (crosses, cut-backs,
+    chips) for the player to strike (andre, 13 Dec). Bicycle kicks aren't in the original or v2
+    yet: a new move, an option.
 - **1.2.18 built and committed (13 Dec), from andre's play:**
   - Keeper rush: a keeper who has come out gathers the ball in his box (no catch roll; "rush_catch").
   - Keeper kits: a pose is 32 px wide when 6+ rows meet at the cell edge (V2KeeperKits.JOIN_ROWS):
