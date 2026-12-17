@@ -18,7 +18,9 @@ extends RefCounted
 ## of its seat, so it is the same every match at the same ground.
 
 enum View { FRONT, BACK, RIGHT, LEFT }
-const SCALE := 3                 # picture pixels per pitch pixel
+## Picture pixels per pitch pixel. 3 until 17 Dec (andre: "the crowds need to be a little more
+## pixelated like the players"); --crowd-px=N for screenshots.
+static var SCALE := 2
 ## Seat spacing (across, down) in pitch pixels. Front and back: 7 across, rows 5 apart, each
 ## fan about 10 tall. Side on: rows 6 apart across the stand, a fan every 5 down it.
 const CELL := {View.FRONT: Vector2i(7, 5), View.BACK: Vector2i(7, 5), View.RIGHT: Vector2i(6, 5)}
@@ -209,7 +211,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	vp.add_child(rect)
 	var tex := CanvasTexture.new()
 	tex.diffuse_texture = vp.get_texture()
-	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # sharp pixels, as the players (17 Dec; was LINEAR)
 	return {"viewport": vp, "material": mat, "texture": tex}
 
 

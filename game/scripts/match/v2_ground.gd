@@ -60,6 +60,7 @@ var tiers := 1
 ## (sheet and colour roofs of middling and small grounds, about two in three); skylights: a strip
 ## of glass panes in each bay of a metal roof; shadow_px: the roof's shadow on the stand.
 var weathered := false
+var rust_from := 72.0   # the patch noise (0-100) above which a weathered roof rusts: lower, more rust
 var skylights := false
 var shadow_px := SHADOW
 const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
@@ -90,6 +91,13 @@ func choose(club: String, level: int, colour: Color) -> void:
 		_: tiers = 1
 	club_colour = colour
 	weathered = level >= 1 and roof_style in ["sheet", "colour"] and (h >> 6) % 3 != 0
+	rust_from = 72.0
+	if level >= 2:
+		# v2 (andre, 17 Dec: "on the small grounds put some rust on the stadium roofs to show
+		# they are poor or run down"): a small ground's roof is always old metal, and rustier.
+		roof_style = "sheet" if h % 3 != 0 else "colour"
+		weathered = true
+		rust_from = 60.0
 	skylights = roof_style in ["sheet", "colour"] and (h >> 8) % 3 == 0
 	shadow_px = [4, 6, 6, 9, 12][(h >> 10) % 5]
 
@@ -101,7 +109,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%d|%s|%s|%d|%s|%d|%s|%s|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px]
+	var key := "%s|%d|%s|%s|%d|%s|%d|%s|%s|%d|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px, int(rust_from)]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -598,8 +606,8 @@ func _weather_roof(c: int, x: int, y: int) -> int:
 	var fx := float(x % 12) / 12.0
 	var fy := float(y % 12) / 12.0
 	var n := lerpf(lerpf(_hash(gx, gy) % 100, _hash(gx + 1, gy) % 100, fx), lerpf(_hash(gx, gy + 1) % 100, _hash(gx + 1, gy + 1) % 100, fx), fy)
-	if n > 72.0:
-		c = _mix(c, RUST[_hash(x, y) % RUST.size()], clampf((n - 72.0) / 20.0, 0.25, 0.8))
+	if n > rust_from:
+		c = _mix(c, RUST[_hash(x, y) % RUST.size()], clampf((n - rust_from) / 20.0, 0.25, 0.8))
 	# Puddles: one cell in about 40 of a 30 x 22 lattice holds an oval of water.
 	var px := x / 30
 	var py := y / 22

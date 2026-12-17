@@ -4015,6 +4015,16 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.29 (17 Dec; andre: "commit and release"):**
+  - Small grounds' sound "cut off sharply" (andre: the save applause and goal): at -23 dB for 500
+    people the background all but went, so each recorded one-shot ended in near silence. Now
+    people_size by the 0.3rd power (-15 dB at 500, -7 at 5,000) and a one-shot's fade-out
+    (RecordedCrowd.shot_out) 3 s in a small crowd, 1 s (SHOT_OUT) at a big ground. By reasoning,
+    not heard: andre to listen. Suggested he find small-crowd recordings (see below).
+  - Crowd "a little more pixelated like the players": V2Crowd.SCALE 3 -> 2 picture pixels a pitch
+    pixel, nearest filtering (was linear). 1 was tried: specks, not people. --crowd-px=N.
+  - Small grounds' roofs rusty (andre: "to show they are poor or run down"): level 2 always a
+    metal roof (sheet or club colour), weathered, rust_from 60 (72 elsewhere).
 - **1.2.28 (17 Dec, andre on the Deck; andre: "commit and release"):**
   - Injured player's substitute: picking one did nothing and the panel stayed (andre had to quit
     the game). choose_injury_sub() set the answer, but injury_sub_choice was only cleared at the

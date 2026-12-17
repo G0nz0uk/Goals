@@ -46,6 +46,10 @@ const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
 const CLIP_SKIP := {"bed_1": 6.0}
 
 var level := 0.3
+## v2 (andre, 17 Dec: at the smaller grounds "the save applause and goal is cut off sharply"):
+## seconds a one-shot fades out over at its end, SHOT_OUT at a big ground, longer at a small one
+## (set by CrowdAtmosphere from its crowd_size), so a quiet crowd's applause dies away. v2's figure.
+var shot_out := SHOT_OUT
 var paused := true
 var _clips := {}                   # kind -> [AudioStream]
 var _rng := RandomNumberGenerator.new()
@@ -186,8 +190,8 @@ func _process(delta: float) -> void:
 		s.age = float(s.age) + delta
 		var g := float(s.gain) * minf(float(s.age) / SHOT_IN, 1.0)
 		var left := float(s.length) - float(s.age)
-		if left < SHOT_OUT:
-			g *= maxf(left / SHOT_OUT, 0.0)
+		if left < shot_out:
+			g *= maxf(left / shot_out, 0.0)
 		if float(s.out) >= 0.0:
 			s.out = float(s.out) - delta
 			g *= maxf(float(s.out) / CUT_FADE, 0.0)

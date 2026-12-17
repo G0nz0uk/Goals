@@ -405,6 +405,7 @@ func _ready() -> void:
 	V2Crowd.flags = V2Crowd.FLAG_TOURNAMENT if OriginalAssets.intl_match >= 0 else V2Crowd.FLAG
 	for arg in OS.get_cmdline_user_args():  # screenshots: --crowd-size=1.2
 		if arg.begins_with("--crowd-size="): V2Crowd.fan_scale = float(arg.get_slice("=", 1))
+		if arg.begins_with("--crowd-px="): V2Crowd.SCALE = int(arg.get_slice("=", 1))
 	_load_pitch()
 	_marks_on = Settings.get_value("match", "pitch_marks") and not original_look
 	if _marks_on:

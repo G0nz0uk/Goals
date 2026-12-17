@@ -172,12 +172,13 @@ static func size_db(size: float) -> float:
 
 ## v2 (andre, 17 Dec: Annan v Forfar "sound like a 50000 seater stadium ... make the crowd less
 ## noisy in small stadiums"): the size for a crowd of this many people: 1 at about 45,000, by
-## the 0.45th power (about 0.7 at 20,000, 0.37 at 5,000, 0.13 at 500: -4, -11 and -23 dB).
-## v2's figures, by ear still to come.
+## the 0.3rd power (about 0.78 at 20,000, 0.52 at 5,000, 0.26 at 500: -3, -7 and -15 dB; 1.2.28
+## had the 0.45th, -23 dB at 500, so a small crowd's background all but went and each cheer
+## stopped dead, andre: "cut off sharply"). v2's figures, by ear still to come.
 static func people_size(people: int) -> float:
 	if people <= 0:
 		return 1.0
-	return clampf(pow(people / 45000.0, 0.45), 0.08, 1.1)
+	return clampf(pow(people / 45000.0, 0.3), 0.15, 1.1)
 
 
 func _crowd_bus() -> void:
@@ -223,6 +224,7 @@ func _ready() -> void:
 		var rec = preload("res://scripts/audio/recorded_crowd.gd").new()
 		if rec.load_clips():
 			_rec = rec
+			_rec.shot_out = lerpf(3.0, rec.SHOT_OUT, clampf(crowd_size, 0.0, 1.0))   # 17 Dec: longer fade in a small crowd
 			add_child(_rec)
 			_noise.volume = REC_NOISE
 		else:
