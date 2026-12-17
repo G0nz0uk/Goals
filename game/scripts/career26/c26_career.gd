@@ -224,6 +224,7 @@ func record_player(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> 
 func match_setup(m: Dictionary) -> Dictionary:
 	m.extra = {"": 0, "extra_time": 1, "penalties": 3}.get(String(m.settle), 2)
 	m.carried = [0, 0]
+	m.second_leg = false
 	if m.kind != "league" and m.settle != "":
 		var ref: Array = m.ref
 		var t: Dictionary = (season.s.cups[ref[0]].rounds[ref[1]].ties[ref[2]] if m.kind == "cup"
@@ -234,13 +235,15 @@ func match_setup(m: Dictionary) -> Dictionary:
 				continue
 			m.carried[0] += int(l.hg) if l.home == m.home else int(l.ag)
 			m.carried[1] += int(l.ag) if l.home == m.home else int(l.hg)
+			m.second_leg = true
 	return m
 
 
 ## MatchFlow's extra and carried for the match (sides: the club is side 0).
 static func match_extra(m: Dictionary, swapped: bool) -> Dictionary:
 	var c: Array = m.get("carried", [0, 0])
-	return {"extra": int(m.get("extra", 0)), "carried": [int(c[1]), int(c[0])] if swapped else [int(c[0]), int(c[1])]}
+	return {"extra": int(m.get("extra", 0)), "carried": [int(c[1]), int(c[0])] if swapped else [int(c[0]), int(c[1])],
+		"second_leg": bool(m.get("second_leg", false))}
 
 
 ## The slot the career on screen is kept in.

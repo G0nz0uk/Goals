@@ -4015,6 +4015,52 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.27 (17 Dec, andre's list and screenshots; andre: "commit and release"):**
+  - Crowd "in the old format and not animated": on the wet, muddy and Wembley pitch pictures the
+    crowd itself is drawn in #444455 (the normal pitch's #444477), the colour 1.2.24's tunnel
+    filter scores as tunnel wall, so about 5 in 6 fans were dropped and the disks' crowd showed
+    (logged with --log-crowd: 9,000 of 53,000 crowd pixels). That colour scores nothing now when
+    it is over 3% of a stand band (TUNNEL_WALL_SHARE). The grass colours the finder skips are
+    the picture's own (the two commonest at the centre), not the normal pitch's: snow had fans
+    on the verge, dry lost two thirds. All seven surfaces, both views: 37,000-60,000 found.
+  - LED board on the right upside down: both side boards read upwards, so the right one had its
+    lettering's top to the pitch. A side board right of the picture's middle now reads downwards,
+    its top to the stand (V2LedBoards._pic_w).
+  - Highlights at full time drawn the second half's way round: a first-half goal went in at the
+    wrong end. Each clip keeps the view's ends (_highlights[].swapped), put back afterwards.
+  - Time on the ball in match time (on_ball_seconds: updates x 2700 / the half's updates).
+  - Injured player's substitute: the human picks (MatchFlow.human_picks_injury_sub,
+    injury_sub_choice / choose_injury_sub; MatchView opens the bench for his slot, "INJURY - n
+    SUBSTITUTIONS LEFT"; B or U lets the game pick). Not in LAN or test runs
+    (--pick-injury-sub for those). Player 2's side still picks by itself.
+  - Ratings page: each player's head, G/D/M/F, and an arrow up (came on) or down (went off)
+    with the minute (subs_log has "minute"; player_ratings has position, sub_on, sub_off).
+    The player page redone: head, name, club, position (and ON/OFF minute), the rating in a box,
+    then nine tiles (saves and goals against for keepers; minutes played). main.gd
+    --match-screen=report --report-page=1/2 for screenshots.
+  - Keeper rated 7.8 with one save: a clean sheet was +1.0 whatever he did. Now his share of the
+    result is half, a clean sheet +0.2 and +0.15 a save (at most +1.0), and +0.2 a save (was
+    0.25). That keeper: about 6.8.
+  - Possession: owner 0 is no one, and opponents.owner >= 0 counted every loose ball, pass in
+    flight and stoppage as the away side's. Now the side on the ball (keepers holding included),
+    and a ball in flight stays with the side that last touched it.
+  - Second legs: MatchFlow.second_leg (Cup.match_rule and C26Career.match_setup say so) and
+    aggregate() / aggregate_text(): "AGGREGATE 3-2" on the half- and full-time screens (both
+    styles) and the match report's title, "AGG 3-2" beside the score in play.
+  - Long shots: tests/long_shot_probe.gd (the best shooter, only the keeper defending, 7
+    aftertouches at 5 places inside the posts, 19-34 yards). With v2's keeper reach (18 px) 2
+    of 140 went in, none past 19 yards; with the original's 12 px, 20. Now a shot the human kicks
+    from 120 px (15 yards) or more has the keeper reach 10 px for an 85+ shooter, 12 for 70+,
+    14 below (GoalSimulation.LONG_SHOT_REACH), until he touches it or anyone has the ball (75
+    updates at most). Haaland: 27 of 140 (12 of 18 on target from 19 yards, 8 of 10 from 29;
+    from 34 yards he still has time). Computer shots unchanged. andre to judge in play.
+  - Tests: injured player's substitute chosen, the aggregate, a quiet keeper's rating (1031
+    checks). The run-through check fails, as it already does at 1.2.26 (1 of 4 runs through with
+    defenders stepping out, 0 of 3 without): not from today's changes, still to look at.
+  - Still to check from the photo: the original-style player page's head looked headless.
+  - Also in 1.2.27, from 14 Dec after 1.2.26: the free-kick tap keeps its loft (stick up straight
+    after the tap no longer raises it), v2_lob_flight cleared at a free kick and when a lob's touch
+    ends, and the keeper's shadow between his legs (V2KeeperKits._between_legs).
 - **1.2.26 (14 Dec, from andre's play):**
   - Crowd clip levels by ear (recorded_crowd.gd CLIP_DB, with each change's history in its
     comment): bed_3, chant_5, chant_6 -18; bed_1, bed_4 +7; build-ups -1; the applause +4.

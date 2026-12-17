@@ -294,12 +294,33 @@ static func misplace(ball: OriginalBallMotion, degrees: int, random: OriginalSho
 	ball.velocity_fixed = Vector2i(roundi(v.x), roundi(v.y))
 
 
+## v2 long shots (andre, 17 Dec: "why is it impossible to score a long shot, even with Haaland,
+## test"): with match tuning the keepers reach 18 px for a save (KEEPER_REACH), and a shot from
+## 19 yards or more had time to reach him wherever it went: tests/long_shot_probe.gd scored 2 of
+## 140 (none of 95 from 24 yards out). A shot the human kicks from LONG_SHOT_FROM px or more out
+## from the goal line, with match tuning, has the keeper reach only LONG_SHOT_REACH (squared px,
+## by the shooter's shooting: 85 and over, 70 and over, below) until he touches it, anyone has
+## the ball, or LONG_SHOT_TIME updates pass. The original's reach is 144 (the middle one).
+## v2's figures.
+const LONG_SHOT_FROM := 120
+const LONG_SHOT_REACH := [100, 144, 196]
+const LONG_SHOT_TIME := 75
+var v2_long_reach := 0
+var _long_timer := 0
+
+
 func _apply_tuning() -> void:
 	var reach := KEEPER_REACH if v2_tuning else 144
 	if v2_reach_override > 0:
 		reach = v2_reach_override
 	opposing_keeper.save_reach = reach
 	v2_keeper.save_reach = reach
+	if _long_timer > 0:
+		_long_timer -= 1
+		if "contact" in keeper_events or has_ball or trapped or opponents.owner > 0 or opposition_keeper_holds():
+			_long_timer = 0
+		elif v2_reach_override == 0:
+			opposing_keeper.save_reach = mini(reach, v2_long_reach)
 	var error := PASS_ERROR if v2_tuning else 0
 	for team in [opponents, home_cpu]:
 		if team == null:
@@ -476,6 +497,8 @@ func tick(direction: Vector2, fire: bool) -> void:
 		else:
 			BallControl.running_touch(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
 	var touch_direction := automatic_aftertouch_direction if automatic_aftertouch else input_direction
+	if aftertouch.remaining <= aftertouch.cutoff:
+		v2_lob_flight = false   # the lob's touch is over: not left for a set piece's kick (14 Dec)
 	if v2_lob_flight and touch_direction >= 0:
 		# v2 lobs: the stick held towards the target doesn't dip the ball (the original's LIFT for
 		# the kick's own direction and either side of it); it still bends and, pulled back, lifts.
@@ -770,6 +793,11 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 		if controlled_index + 1 < v2_tired_stray.size():
 			misplace(ball_motion, int(v2_tired_stray[controlled_index + 1]) / 2, shooting)   # a tired player's shot
 		pass_kind = "shot"
+		_long_timer = 0
+		if v2_tuning and (movement.fixed_position.y >> 16) - 16 >= LONG_SHOT_FROM:
+			var skill := int(shooting_skills[controlled_index + 1]) if controlled_index + 1 < shooting_skills.size() else 0
+			v2_long_reach = LONG_SHOT_REACH[0 if skill >= 85 else (1 if skill >= 70 else 2)]
+			_long_timer = LONG_SHOT_TIME
 	contact_cooldown = 10
 	passing_target = -1
 	receive_timer = 0

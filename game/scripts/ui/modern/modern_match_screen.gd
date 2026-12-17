@@ -198,6 +198,8 @@ func _draw_middle() -> void:
 		State.BREAK:
 			ModernStyle.text(self, Rect2(r.position.x, r.position.y + 40 * u, r.size.x, 40 * u), break_text, 30 * u, ModernStyle.ACCENT, 1)
 			ModernStyle.text(self, Rect2(r.position.x, r.position.y + 100 * u, r.size.x, 60 * u), "%d - %d" % [score[0], score[1]], 44 * u, ModernStyle.TEXT, 1)
+			if aggregate != "":   # v2 (17 Dec): a second leg's aggregate under the score
+				ModernStyle.text(self, Rect2(r.position.x, r.position.y + 160 * u, r.size.x, 30 * u), aggregate, 20 * u, ModernStyle.ACCENT, 1)
 			if motm != "":
 				var w: Rect2 = _rects.wind
 				var bar := Rect2(w.position.x, w.end.y + 16 * u, w.size.x, 44 * u)

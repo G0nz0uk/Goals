@@ -150,7 +150,7 @@ func match_rule(at: Array) -> Dictionary:
 	var t: Dictionary = rounds[at[0]].ties[at[1]]
 	var m := match_at(at)
 	var st := stage_of(at[0])
-	var out := {"extra": 0, "carried": [0, 0], "away_goals": false, "carried_away": [0, 0]}
+	var out := {"extra": 0, "carried": [0, 0], "away_goals": false, "carried_away": [0, 0], "second_leg": false}
 	if String(m.kind) == "leg1":
 		return out   # a first leg is just played
 	var replay := String(m.kind).begins_with("replay")
@@ -162,6 +162,7 @@ func match_rule(at: Array) -> Dictionary:
 		var first: Dictionary = t.matches[0]
 		# This match's home side is the first leg's away side.
 		out.carried = [int(first.ag), int(first.hg)]
+		out.second_leg = true
 		if int(st.legs) == 2:
 			out.away_goals = true
 			out.carried_away = [int(first.ag), 0]   # this home side scored first.ag away; the other's away goals come now

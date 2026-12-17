@@ -147,18 +147,28 @@ static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, col
 ## his shirt doesn't touch his shadow.)
 static func _shadow_under(src: Image, out: Image, x0: int, y0: int, w: int) -> void:
 	var loose := {}   # kit-coloured green with none of the keeper below it
+	var gap := []     # of those, the gap between two legs
+	var feet := y0    # the keeper's lowest row (black or skin)
+	for y in range(y0, y0 + 24):
+		for x in range(x0, x0 + w):
+			if _detail(src.get_pixel(x, y)):
+				feet = y
 	for y in range(y0, y0 + 24):
 		for x in range(x0, x0 + w):
 			var p := src.get_pixel(x, y)
 			if p.a > 0.0 and p.is_equal_approx(ORIGINAL_GREEN) and not out.get_pixel(x, y).is_equal_approx(p) \
-					and not _detail_below(src, x, y, y0 + 24) and not _outlined(src, x, y, x0, w):
+					and not _detail_below(src, x, y, y0 + 24):
+				if y >= feet - LEG_ROWS and _between_legs(src, x, y, x0, w, y0 + 24):
+					gap.append(Vector2i(x, y))
+				elif _outlined(src, x, y, x0, w):
+					continue
 				loose[Vector2i(x, y)] = true
 	var shade := func(q: Vector2i) -> bool:   # shadow the rules above left green
 		if q.x < x0 or q.x >= x0 + w or q.y < y0 or q.y >= y0 + 24:
 			return false
 		var c := src.get_pixel(q.x, q.y)
 		return c.a > 0.0 and c.is_equal_approx(ORIGINAL_GREEN) and out.get_pixel(q.x, q.y).is_equal_approx(c)
-	var todo: Array = []
+	var todo: Array = gap.duplicate()
 	for q in loose:
 		if shade.call(q + Vector2i(0, 1)) or shade.call(q + Vector2i(-1, 0)):
 			todo.append(q)
@@ -173,6 +183,33 @@ static func _shadow_under(src: Image, out: Image, x0: int, y0: int, w: int) -> v
 				todo.append(q + d)
 	for q in shadow:
 		out.set_pixel(q.x, q.y, src.get_pixel(q.x, q.y))
+
+
+## 14 Dec (andre, screenshots: "in certain frames between his legs, but not all frames"): green
+## with none of the keeper below it, with a leg on both sides along its row (green that has the
+## keeper, a boot, below it, within LEG_REACH px, through the legs' black outline too) is the gap
+## between the legs: shadow. The
+## outline rule (_outlined) took it for inside a leg, so the crouching keeper's gap was kit in
+## some frames and shadow in the next.
+## Only in the LEG_ROWS rows above his feet: higher up, kit between the body and an arm looks the
+## same and is a sleeve.
+const LEG_REACH := 3
+const LEG_ROWS := 5
+static func _between_legs(src: Image, x: int, y: int, x0: int, w: int, bottom: int) -> bool:
+	for step in [-1, 1]:
+		var xx: int = x + step
+		var leg := false
+		while xx >= x0 and xx < x0 + w and absi(xx - x) <= LEG_REACH:
+			var p := src.get_pixel(xx, y)
+			if p.a == 0.0:
+				break
+			if p.is_equal_approx(ORIGINAL_GREEN) and _detail_below(src, xx, y, bottom):
+				leg = true
+				break
+			xx += step
+		if not leg:
+			return false
+	return true
 
 
 ## Black outline on both sides of (x, y) along its row, through green only: inside the keeper (a

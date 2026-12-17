@@ -56,6 +56,7 @@ var _goal_time := -100.0
 var _goal_side := 0
 var _score := [0, 0]
 var _panels := {}             # key -> [ImageTexture per frame]
+var _pic_w := 0               # the picture's width (which side a side board is on)
 var _order: Array = []        # the shows in turn: [ad, ad] pairs and "club" / "score"
 
 
@@ -76,6 +77,7 @@ func find(img: Image) -> void:
 	pic.convert(Image.FORMAT_RGB8)
 	var w := pic.get_width()
 	var h := pic.get_height()
+	_pic_w = w
 	var data := pic.get_data()
 	var face := PackedByteArray()
 	face.resize(w * h)
@@ -175,8 +177,15 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 		var along_x: bool = b.along_x
 		var length := r.size.x if along_x else r.size.y
 		var thick := r.size.y if along_x else r.size.x
-		# Board-local: x along the board (upwards along a side board), y across it, 0-thick.
-		var local := Transform2D(0.0, r.position) if along_x else Transform2D(-PI / 2.0, Vector2(r.position.x, r.end.y))
+		# Board-local: x along the board, y across it, 0-thick. A side board's lettering has its
+		# top to the stand behind it: on the left it reads upwards, on the right downwards
+		# (17 Dec, andre: "the LED board on the right is upside down": both read upwards, so the
+		# right one had its top to the pitch).
+		var local := Transform2D(0.0, r.position)
+		if not along_x:
+			var right_side := _pic_w > 0 and (b.rect as Rect2i).get_center().x > _pic_w / 2
+			local = Transform2D(PI / 2.0, Vector2(r.end.x, r.position.y)) if right_side \
+				else Transform2D(-PI / 2.0, Vector2(r.position.x, r.end.y))
 		ci.draw_set_transform_matrix(base * local)
 		ci.draw_rect(Rect2(0, 0, length, thick), Color(0.02, 0.02, 0.03))
 		if goal:

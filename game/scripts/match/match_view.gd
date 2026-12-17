@@ -69,6 +69,7 @@ var replay_test_at := 0
 ## before the full-time screen. Enter skips to the next goal, Esc skips them all.
 const HIGHLIGHT_BEFORE := 220
 const HIGHLIGHT_SPEED := 0.5
+var _hl_swapped := false          # the view's ends at full time, put back after the highlights
 var _highlights: Array = []        # [{clip: Array of history entries, text}]
 var _hl_index := -1                # the clip playing, -1 none
 var _hl_done := false
@@ -227,6 +228,7 @@ var _looks := {}          # movement instance id -> Vector4i look (Looks.look_fo
 ## v2 substitution panel (MatchFlow.substitute): U or the left-stick click at a stoppage. The
 ## match waits while it is open. Step 0 picks the player going off, step 1 who comes on.
 var _sub_open := false
+var _sub_forced := false   # 17 Dec: open for an injured player's substitute (MatchFlow.injury_sub_choice)
 var _sub_step := 0
 var _sub_cursor := 0
 var _sub_off := 0
@@ -596,6 +598,8 @@ func _ready() -> void:
 	flow.substitutions = Settings.get_value("match", "substitutions") != "off"
 	flow.injury_subs = bool(Settings.get_value("match", "injury_subs"))  # v2 option (Rules)
 	flow.test_injury = "--test-injury" in OS.get_cmdline_user_args()
+	# v2 (17 Dec): the player picks his injured player's substitute (not in LAN or test runs).
+	flow.human_picks_injury_sub = not Lan.active() and (smoke_frames == 0 or "--pick-injury-sub" in OS.get_cmdline_user_args())
 	if flow.test_injury:
 		flow.injury_subs = true
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
@@ -618,6 +622,7 @@ func _ready() -> void:
 			var sw := OriginalAssets.cup_swapped
 			flow.extra = int(rule.extra)
 			flow.carried = [int(rule.carried[1]), int(rule.carried[0])] if sw else [int(rule.carried[0]), int(rule.carried[1])]
+			flow.second_leg = bool(rule.get("second_leg", false))
 			if bool(rule.away_goals):
 				flow.away_side = 0 if sw else 1
 				flow.carried_away = [int(rule.carried_away[1]), int(rule.carried_away[0])] if sw else [int(rule.carried_away[0]), int(rule.carried_away[1])]
@@ -630,6 +635,7 @@ func _ready() -> void:
 		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
 		flow.extra = int(setup.extra)
 		flow.carried = setup.carried
+		flow.second_leg = bool(setup.get("second_leg", false))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--extra="): flow.extra = int(arg.get_slice("=", 1))
 	# The original Options screen's Replays row: auto / auto save / off. Smoke tests skip it
@@ -726,6 +732,7 @@ func _open_break_screen() -> void:
 	screen.state = MatchScreen.State.BREAK
 	screen.score = flow.score.duplicate()
 	screen.break_text = flow.message if flow.message != "" else "HALF TIME"
+	screen.aggregate = flow.aggregate_text()
 	var full := flow.state == MatchFlow.State.FULL_TIME
 	screen.full_time = full
 	if full:
@@ -775,7 +782,13 @@ func _open_break_screen() -> void:
 		report.stats = flow.report_stats()
 		report.scorers = [flow.scorers_text(0), flow.scorers_text(1)]
 		report.ratings = flow.player_ratings()
+		report.players = flow.squads
+		for side in 2:
+			var team := OriginalAssets.side_team(side)
+			report.team_names[side] = team.name if team else ""
+		report.match_minutes = maxi(flow.minute(), 1)   # 45 at half time, 90 or 120 at the end
 		var home_side: int = crowd_sound.home_side if crowd_sound else 0
+		report.aggregate = flow.aggregate_text()
 		report.attendance = Stadiums.attendance(OriginalAssets.side_team(home_side), OriginalAssets.side_team(1 - home_side))
 		screen.visible = false  # the report replaces it (it showed round the report's edges)
 		_break_layer.add_child(report)
@@ -985,6 +998,7 @@ func _physics_step() -> void:
 				and not Lan.active() and Settings.get_value("match", "highlights") and smoke_frames == 0:
 			_hl_done = true
 			_hl_history = history
+			_hl_swapped = _ends_swapped
 			_hl_index = -1
 			_next_highlight()
 			return
@@ -1062,6 +1076,19 @@ func _physics_step() -> void:
 		_toggle_sub_panel()
 	if _sub_wanted and not _sub_open and flow.state in SUB_STATES and not replaying:
 		_toggle_sub_panel()
+	if not flow.injury_sub_choice.is_empty() and not _sub_open and not replaying:
+		# The injured player's substitute: straight to the bench, for his slot.
+		_sub_open = true
+		_sub_forced = true
+		_sub_step = 1
+		_sub_off = int(flow.injury_sub_choice.slot)
+		_sub_cursor = 0
+		_sub_last_fire = true
+		_sub_last_y = 0
+		if "--pick-injury-sub" in OS.get_cmdline_user_args() and smoke_frames > 0:
+			flow.choose_injury_sub(flow.bench(0)[flow.bench(0).size() - 1])   # tests: the last on the bench
+			_sub_open = false
+			_sub_forced = false
 	if _sub_open:
 		# The match waits. The stick as pressed (not turned with the ends).
 		_sub_input(-direction if _ends_swapped and smoke_frames == 0 else direction, fire)
@@ -1496,6 +1523,7 @@ func _sample_ball_shades() -> Array:
 ## atmosphere's swell, joy and chants (crowd_atmosphere.gd). Option match/animated_crowd.
 const CROWD_BAND := 64
 const TUNNEL_SCORE := 10
+const TUNNEL_WALL_SHARE := 3   # per cent of a stand band in #444455 past which it is the crowd's colour
 const GRASS_LIGHT := 0x669944   # the pitches' two grass colours ($694, $392)
 const GRASS_DARK := 0x339922
 var _crowd_band := CROWD_BAND         # wider when a v2 ground has moved the stands in
@@ -1601,6 +1629,20 @@ func _build_crowd() -> Array:
 				c = teams[0][1]
 			if c.get_luminance() >= 0.15:
 				seats = c.darkened(0.15)
+	# 17 Dec (andre: "crowd in the old format and not animated", on a wet pitch): the grass is
+	# the picture's own (the wet, muddy, Wembley and v2 pitches have other greens than $694 and
+	# $392): the two commonest colours at the centre of the pitch.
+	var grass := {}
+	var mid := Vector2i(w / 2, h / 2)
+	for y in range(mid.y - 32, mid.y + 32):
+		for x in range(mid.x - 32, mid.x + 32):
+			var g := img.get_pixel(x, y)
+			var gc := (g.r8 << 16) | (g.g8 << 8) | g.b8
+			grass[gc] = int(grass.get(gc, 0)) + 1
+	var greens := grass.keys()
+	greens.sort_custom(func(a, b): return grass[a] > grass[b])
+	var grass_light: int = greens[0] if greens.size() > 0 else GRASS_LIGHT
+	var grass_dark: int = greens[1] if greens.size() > 1 else GRASS_DARK
 	var out := []
 	# The way the fans face (towards the pitch), and the roofs (v2_ground.gd) whose shadows fall on them.
 	var views := [V2Crowd.View.FRONT, V2Crowd.View.BACK] if horizontal else [V2Crowd.View.RIGHT, V2Crowd.View.LEFT]
@@ -1615,7 +1657,7 @@ func _build_crowd() -> Array:
 		# so a 3x3 neighbourhood's colours are the OR of nine numbers.
 		var bit := PackedInt64Array()
 		bit.resize(rw * rh)
-		var index := {GRASS_LIGHT: 0, GRASS_DARK: 1}
+		var index := {grass_light: 0, grass_dark: 1}
 		for i in rw * rh:
 			var c: int = src[i * 4] << 16 | src[i * 4 + 1] << 8 | src[i * 4 + 2]
 			var k: int = index.get(c, -1)
@@ -1629,6 +1671,14 @@ func _build_crowd() -> Array:
 		# scores TUNNEL_SCORE or more (light blue 1, the others 3) is no crowd. v2's figures.
 		# The upright view only (andre, 14 Dec: "they are the old crowds now"): the view across's
 		# stands are drawn in those colours too, and it took away nearly all its fans.
+		# 17 Dec: the wet, muddy and Wembley pictures draw the crowd itself in #444455 (the normal
+		# pitch's #444477): there, with that colour a large share of the stand, it isn't the
+		# tunnel's and scores nothing (it took away nearly all the fans: the disks' crowd showed).
+		var wall_count := 0
+		for i in rw * rh:
+			if src[i * 4] == 0x44 and src[i * 4 + 1] == 0x44 and src[i * 4 + 2] == 0x55:
+				wall_count += 1
+		var wall_score := 3 if wall_count * 100 < rw * rh * TUNNEL_WALL_SHARE else 0
 		var tun := PackedInt32Array()
 		tun.resize((rw + 1) * (rh + 1))
 		for y in rh:
@@ -1636,7 +1686,7 @@ func _build_crowd() -> Array:
 			for x in rw:
 				var o := (y * rw + x) * 4
 				var c: int = src[o] << 16 | src[o + 1] << 8 | src[o + 2]
-				row += 1 if c == 0x88aacc else (3 if c == 0x444455 else 0)
+				row += 1 if c == 0x88aacc else (wall_score if c == 0x444455 else 0)
 				tun[(y + 1) * (rw + 1) + x + 1] = tun[y * (rw + 1) + x + 1] + row
 		# Not on the roof (andre, 14 Dec: "what has happened to the stadium roofs?"): a roof in the
 		# club's colour with rust patches has colours enough to pass for crowd.
@@ -1666,6 +1716,8 @@ func _build_crowd() -> Array:
 					n += 1
 				if n >= 4:
 					crowd.append(i)
+		if "--log-crowd" in OS.get_cmdline_user_args():
+			print("crowd band %d %s: %d of %d px" % [bi, r, crowd.size(), rw * rh])
 		if crowd.is_empty():
 			continue
 		# The away fans get a stretch of the first stand, towards one corner.
@@ -2745,7 +2797,10 @@ func _keep_highlight() -> void:
 		_clip_due = -1
 		var clip := history.filter(func(h): return int(h.frame) >= flow.goal_frame - HIGHLIGHT_BEFORE)
 		if clip.size() > 10:
-			_highlights.append({"clip": clip, "text": _clip_text})
+			# 17 Dec (andre: the highlights at full time showed the goal going in at the wrong
+			# end): the view is turned at the change of ends, and a first-half goal played back
+			# at full time was drawn the second half's way round. Each clip keeps its own.
+			_highlights.append({"clip": clip, "text": _clip_text, "swapped": _ends_swapped})
 
 
 ## The next highlight, or back to the match (its full-time screen) after the last.
@@ -2754,6 +2809,7 @@ func _next_highlight() -> void:
 	if _hl_index >= _highlights.size():
 		_hl_index = -1
 		history = _hl_history
+		_ends_swapped = _hl_swapped
 		replay_text = "REPLAY"
 		replaying = false
 		replay_label.visible = false
@@ -2765,6 +2821,7 @@ func _next_highlight() -> void:
 		return
 	var h: Dictionary = _highlights[_hl_index]
 	history = h.clip
+	_ends_swapped = bool(h.get("swapped", _hl_swapped))
 	replay_text = "HIGHLIGHTS %d/%d  %s" % [_hl_index + 1, _highlights.size(), String(h.text)]
 	replaying = true
 	_replay_fire_was = true   # a kick held as it starts does not skip it
@@ -3124,6 +3181,12 @@ var _sub_wanted := false
 
 
 func _toggle_sub_panel() -> void:
+	if _sub_open and _sub_forced:
+		# Cancelled while the injured player waits: the usual pick comes on.
+		flow.choose_injury_sub(null)
+		_sub_open = false
+		_sub_forced = false
+		return
 	if _sub_open:
 		_sub_open = false
 		return
@@ -3215,6 +3278,10 @@ func _sub_input(direction: Vector2, fire: bool) -> void:
 			_sub_off = int(choices[_sub_cursor])
 			_sub_step = 1
 			_sub_cursor = 0
+		elif _sub_forced:
+			flow.choose_injury_sub(choices[_sub_cursor])
+			_sub_open = false
+			_sub_forced = false
 		else:
 			flow.substitute(model, 0, _sub_off, choices[_sub_cursor])
 			_sub_open = false
@@ -3229,6 +3296,9 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 		_tactic = t.default_tactic if t else 2
 	var head := "SUBSTITUTION - %d LEFT" % flow.subs_left(0) if _can_sub() else ("NO SUBSTITUTES LEFT" if flow.substitutions else "TACTICS")
 	var ask := ("WHO GOES OFF?" if _sub_step == 0 else "WHO COMES ON FOR %s?" % flow._player_name(0, _sub_off)) if _can_sub() else "FIRE: BACK TO THE GAME"
+	if _sub_forced:
+		head = "INJURY - %d SUBSTITUTION%s LEFT" % [flow.subs_left(0), "" if flow.subs_left(0) == 1 else "S"]
+		ask = "%s IS INJURED: WHO COMES ON?" % flow._player_name(0, _sub_off)
 	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TeamFile.TACTICS[_tactic] if _sub_step == 0 else ""]
 	for i in choices.size():
 		var p = flow.on_pitch[0][choices[i]] if _sub_step == 0 else choices[i]
@@ -3237,7 +3307,7 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 			note = "  (HURT)"
 		lines.append("%s%2d %s %s%s" % ["> " if i == _sub_cursor else "  ", int(p.shirt), TeamFile.POSITIONS[clampi(int(p.position), 0, 3)], String(p.name).to_upper(), note])
 	lines.append("")
-	lines.append("STICK: CHOOSE   FIRE: PICK   START, B OR U: CANCEL")
+	lines.append("STICK: CHOOSE   FIRE: PICK   " + ("B OR U: LET THE GAME PICK" if _sub_forced else "START, B OR U: CANCEL"))
 	var line_h := 10.0 * k
 	var box := Rect2(Vector2(size.x / 2.0 - 120.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(240.0 * k, lines.size() * line_h + 12.0 * k))
 	draw_rect(box, Color(0, 0, 0, 0.75))
@@ -3269,6 +3339,10 @@ func _draw_floating_hud(size: Vector2, k_bar: float) -> void:
 	_shadow_string(big, Vector2(cx - 70.0 * k, y), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[0], k)
 	_shadow_string(big, Vector2(cx - 30.0 * k, y), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * k, fs, Color(1, 0.85, 0.45), k)
 	_shadow_string(big, Vector2(cx + 48.0 * k, y), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[1], k)
+	if flow.second_leg:   # v2 (17 Dec): a second leg's aggregate beside the score
+		var agg := flow.aggregate()
+		_shadow_string(GoalFont.get_font(GoalFont.Style.SMALL_SILVER), Vector2(cx + 78.0 * k, y - 1.0 * k), "AGG %d-%d" % [agg[0], agg[1]],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45), k)
 
 
 ## A side's direction-of-play arrow in the big font ('#' up, '$' down); they swap with the ends.
@@ -3299,6 +3373,9 @@ func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[0])
 	draw_string(small, Vector2(cx - 14.0 * k, bar_top + 10.0 * k), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
 	draw_string(big, Vector2(cx + 18.0 * k, bar_top + 11.0 * k), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[1])
+	if flow.second_leg:
+		var agg := flow.aggregate()
+		draw_string(small, Vector2(cx + 44.0 * k, bar_top + 10.0 * k), "AGG %d-%d" % [agg[0], agg[1]], HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
 	var msg := "REPLAY" if replaying else flow.message
 	if msg != "":
 		draw_string(orange, Vector2(0, bar_top + 26.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(10 * k))

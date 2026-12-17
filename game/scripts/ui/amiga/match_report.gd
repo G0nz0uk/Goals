@@ -35,6 +35,8 @@ var stats := {}
 var scorers := ["", ""]
 ## v2 (andre, 7 Dec): the crowd (Stadiums.attendance), shown in the title box; 0 shows nothing.
 var attendance := 0
+## v2 (17 Dec): a second leg's "AGGREGATE 3-2" (MatchFlow.aggregate_text), in the title box.
+var aggregate := ""
 ## v2 (andre, 8 Dec: "can the match report show all player ratings based on how they performed
 ## in the game?"): MatchFlow.player_ratings(), [{side, name, rating, goals}]; when there are
 ## any, fire on the figures goes on to a second page, each side's players with their ratings
@@ -89,7 +91,9 @@ func draw_screen() -> void:
 		return
 	panel(Rect2(30, 31, 273, 190), GREY)
 	_raised(TITLE, GREY)
-	if attendance > 0:
+	if aggregate != "":
+		label(TITLE, aggregate + ("   ATTENDANCE %s" % _thousands(attendance) if attendance > 0 else ""), GoalFont.Style.SMALL_SILVER)
+	elif attendance > 0:
 		label(TITLE, "ATTENDANCE %s" % _thousands(attendance), GoalFont.Style.SMALL_SILVER)
 	for side in 2:
 		if _kits[side]:
@@ -298,16 +302,75 @@ func _draw_ratings() -> void:
 			_inset(hit, FIELD if chosen else BLACK)
 			if chosen and modern():
 				ModernStyle.box(self, hit.grow(1.5), Color(0, 0, 0, 0), 2.0, ModernStyle.ACCENT, 1.0)
+			# 17 Dec (andre: "add the players' faces and positions", "see who was subbed on or
+			# off"): his head, G/D/M/F, the name, an arrow up (came on) or down (went off) with
+			# the minute, and the rating.
+			var face := _face(r)
+			if face:
+				draw_texture_rect(face, Rect2(x + 1, y, 8.6, 7), false)
+			label(Rect2(x + 10, y, 9, 8), _position(r), GoalFont.Style.SMALL_SILVER)
 			var starred: bool = r == best
-			label(Rect2(x + 2, y, 84, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+			var sub := _sub_text(r)
+			var name_w := 56.0 if sub != "" else 74.0
+			label(Rect2(x + 19, y, name_w, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+			if sub != "":
+				label(Rect2(x + 76, y, 16, 8), sub, GoalFont.Style.SMALL_ORANGE, _sub_colour(r), true)
 			var v := float(r.rating)
-			var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
-			label(Rect2(x + 86, y, 24, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint, true)
+			label(Rect2(x + 94, y, 16, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, _rating_tint(v), true)
 	button(CONTINUE_B, false, FIELD.lightened(0.15) if (_sel < 0 if modern() else _hover) else FIELD)
 	if modern() and _sel < 0:
 		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
 	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
 	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
+
+
+## v2 (17 Dec): each side's players (MatchFlow.squads) and team names, for the heads.
+var players: Array = [[], []]
+var team_names := ["", ""]
+var _faces := {}
+
+
+func _player(r: Dictionary) -> TeamFile.Player:
+	var side := int(r.get("side", 0))
+	if side < players.size():
+		for p in players[side]:
+			if p is TeamFile.Player and String(p.name).to_upper() == String(r.get("name", "")):
+				return p
+	return null
+
+
+func _face(r: Dictionary) -> Texture2D:
+	var key := "%d|%s" % [int(r.get("side", 0)), String(r.get("name", ""))]
+	if not _faces.has(key):
+		var p := _player(r)
+		var side := int(r.get("side", 0))
+		_faces[key] = PlayerFaces.head(p, _kit_colour[side], String(team_names[side]), side) if p else null
+	return _faces[key]
+
+
+static func _position(r: Dictionary) -> String:
+	var i := int(r.get("position", -1))
+	return TeamFile.POSITIONS[i] if i >= 0 and i < TeamFile.POSITIONS.size() else ""
+
+
+const POSITION_WORDS := ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"]
+
+
+## "#67" came on in the 67th minute ('#' is the font's up arrow), "$67" went off ('$' down).
+static func _sub_text(r: Dictionary) -> String:
+	if r.has("sub_off"):
+		return "$%d" % int(r.sub_off)
+	if r.has("sub_on"):
+		return "#%d" % int(r.sub_on)
+	return ""
+
+
+static func _sub_colour(r: Dictionary) -> Color:
+	return Color(1.0, 0.5, 0.45) if r.has("sub_off") else Color(0.5, 1.0, 0.5)
+
+
+static func _rating_tint(v: float) -> Color:
+	return Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
 
 
 ## The pointer rolls to CONTINUE when keys or pad are used (AmigaScreen).
@@ -321,46 +384,75 @@ func pad_pointer() -> bool:
 
 
 ## Page 2: one player's figures (MatchFlow.player_ratings entries; v2's own counting).
+## 17 Dec (andre: "should look better"): his head, name, club, position and rating along the
+## top; then his figures as tiles, three across.
 func _draw_detail() -> void:
 	var r := _detail
 	var side := int(r.get("side", 0))
 	panel(Rect2(30, 31, 273, 190), GREY)
-	_raised(TITLE, GREY)
-	label(TITLE, String(r.get("name", "")), GoalFont.Style.SMALL_SILVER)
-	if _kits[side]:
-		draw_texture(_kits[side], KIT_AT[0])
-	_inset(NAME_BOX[0], BLACK)
-	label(NAME_BOX[0], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
-	_inset(SCORE_BOX[0].merge(SCORE_BOX[1]), BLACK)
+	# The header: head, name, club and position; the rating on the right.
+	_raised(Rect2(34, 35, 266, 42), GREY)
+	var face := _face(r)
+	_inset(Rect2(38, 39, 34, 34), BLACK)
+	if face:
+		draw_texture_rect(face, Rect2(40, 44, 30, 24.4), false)
+	elif _kits[side]:
+		draw_texture(_kits[side], Vector2(41, 42))
+	label(Rect2(78, 38, 160, 12), String(r.get("name", "")), GoalFont.Style.BIG_ORANGE if modern() else GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
+	label(Rect2(78, 51, 160, 9), names[side], GoalFont.Style.SMALL_ORANGE, _kit_colour[side] * 1.3, false, true)
+	var pos := int(r.get("position", -1))
+	var line: String = POSITION_WORDS[pos] if pos >= 0 and pos < POSITION_WORDS.size() else ""
+	if r.has("sub_on"):
+		line += ("  -  " if line != "" else "") + "ON %d MIN" % int(r.sub_on)
+	if r.has("sub_off"):
+		line += ("  -  " if line != "" else "") + "OFF %d MIN" % int(r.sub_off)
+	label(Rect2(78, 62, 160, 9), line, GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
 	var v := float(r.get("rating", 0.0))
-	var tint := Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else Color.WHITE)
-	label(SCORE_BOX[0].merge(SCORE_BOX[1]), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, tint)
+	var badge := Rect2(246, 39, 50, 22)
+	_inset(badge, BLACK)
+	label(badge, "%.1f" % v, GoalFont.Style.BIG_ORANGE, _rating_tint(v))
 	if bool(r.get("motm", false)):
-		_inset(NAME_BOX[1], BLACK)
-		label(NAME_BOX[1], "MAN OF THE MATCH", GoalFont.Style.SMALL_ORANGE)
-	var on_ball := int(r.get("on_ball", 0)) / 50
+		label(Rect2(238, 63, 62, 9), "MAN OF THE MATCH", GoalFont.Style.SMALL_ORANGE)
+	# The figures.
 	var passes := int(r.get("passes", 0))
 	var ok := int(r.get("passes_ok", 0))
-	var rows := [
-		["GOALS", str(int(r.get("goals", 0))) + (" (%d OG)" % int(r.own_goals) if int(r.get("own_goals", 0)) > 0 else "")],
-		["TIME ON THE BALL", "%d:%02d" % [on_ball / 60, on_ball % 60]],
-		["TIMES ON THE BALL", str(int(r.get("touches", 0)))],
-		["PASSES COMPLETED", "%d OF %d" % [ok, passes]],
-		["PASSES COMPLETED, PER CENT", str(roundi(100.0 * ok / passes)) if passes > 0 else "-"],
-		["SHOTS", str(int(r.get("shots", 0)))],
-		["WON THE BALL", str(int(r.get("won", 0)))],
-		["LOST THE BALL", str(int(r.get("lost", 0)))],
-	]
+	var on_ball := int(r.get("on_ball_seconds", int(r.get("on_ball", 0)) / 50))
+	var tiles := []
 	if bool(r.get("keeper", false)):
-		rows.append(["SAVES", str(int(r.get("saves", 0)))])
-	_raised(Rect2(34, 78, 266, rows.size() * 11 + 4), GREY)
-	for i in rows.size():
-		var y := 81.0 + i * 11.0
-		label(Rect2(40, y, 150, 8), rows[i][0], GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
-		_inset(Rect2(196, y, 100, 7), BLACK)
-		label(Rect2(196, y, 100, 8), rows[i][1], GoalFont.Style.SMALL_SILVER)
+		tiles.append(["SAVES", str(int(r.get("saves", 0)))])
+		tiles.append(["GOALS AGAINST", str(int(score[1 - side]))])
+	else:
+		tiles.append(["GOALS", str(int(r.get("goals", 0)))])
+		tiles.append(["SHOTS", str(int(r.get("shots", 0)))])
+	tiles.append(["MINUTES PLAYED", str(_minutes(r))])
+	tiles.append(["TIME ON THE BALL", "%d:%02d" % [on_ball / 60, on_ball % 60]])
+	tiles.append(["TIMES ON THE BALL", str(int(r.get("touches", 0)))])
+	tiles.append(["PASSES COMPLETED", "%d / %d" % [ok, passes]])
+	tiles.append(["PASSES, PER CENT", str(roundi(100.0 * ok / passes)) if passes > 0 else "-"])
+	tiles.append(["WON THE BALL", str(int(r.get("won", 0)))])
+	tiles.append(["LOST THE BALL", str(int(r.get("lost", 0)))])
+	if int(r.get("own_goals", 0)) > 0:
+		tiles[0][1] += " (%d OG)" % int(r.own_goals)
+	for i in tiles.size():
+		var t := Rect2(36 + (i % 3) * 89, 84 + (i / 3) * 34, 84, 29)
+		_inset(t, BLACK)
+		label(Rect2(t.position.x, t.position.y + 3, t.size.x, 12), tiles[i][1], GoalFont.Style.BIG_ORANGE)
+		label(Rect2(t.position.x, t.position.y + 17, t.size.x, 9), tiles[i][0], GoalFont.Style.SMALL_SILVER)
 	button(CONTINUE_B, false, FIELD.lightened(0.15))
 	if modern():
 		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
 	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
 	label(CONTINUE_B, "BACK", GoalFont.Style.BIG_ORANGE)
+
+
+## Minutes he played: from the minute he came on, to the minute he went off (90 a match, 120
+## with extra time).
+func _minutes(r: Dictionary) -> int:
+	var end := match_minutes
+	var on := int(r.get("sub_on", 0))
+	var off := int(r.get("sub_off", end))
+	return maxi(off - on, 0)
+
+
+## The match's length in minutes (MatchView sets it: 120 after extra time).
+var match_minutes := 90

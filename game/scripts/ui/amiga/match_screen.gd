@@ -87,6 +87,7 @@ var wind := Vector2i.ZERO        # A5-$60fe/-$60fa, 16.16 fixed; x + right, y + 
 var score := [0, 0]
 var break_text := "HALF TIME"    # BREAK: the middle slot
 var full_time := false           # BREAK: no QUIT button
+var aggregate := ""              # v2 (17 Dec), a second leg: "AGGREGATE 3-2" (MatchFlow.aggregate_text)
 var motm := ""                   # v2, full time: "MAN OF THE MATCH: NAME (8.4)" (MatchFlow.player_ratings)
 var _text := {}
 var _kits: Array = [null, null]
@@ -151,7 +152,10 @@ func draw_screen() -> void:
 		return
 	panel(Rect2(10, 31, 302, 190), GREY)
 	_raised(TITLE, GREY, 2)
-	label(TITLE, _t("SingleMatch", 0, "Single Match").to_upper(), GoalFont.Style.SMALL_SILVER)
+	if state == State.BREAK and aggregate != "":
+		label(TITLE, aggregate, GoalFont.Style.SMALL_ORANGE)
+	else:
+		label(TITLE, _t("SingleMatch", 0, "Single Match").to_upper(), GoalFont.Style.SMALL_SILVER)
 	for side in 2:
 		if _kits[side]:
 			draw_texture(_kits[side], KIT_AT[side])

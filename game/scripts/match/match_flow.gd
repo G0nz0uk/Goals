@@ -178,6 +178,9 @@ var extra := 0
 ## v2 only (2026/27 career): goals each side carries in from a tie's earlier leg, so extra time
 ## and penalties come when the aggregate is level. [0, 0] everywhere else (the original).
 var carried := [0, 0]
+## v2 (andre, 17 Dec: "second legs' scores should show up in the match score screens"): this is a
+## tie's second leg (or later), so the screens show the aggregate (aggregate()).
+var second_leg := false
 ## v2 only (the Cup's two legs with away goals): the side playing away in this match (-1: away
 ## goals don't count) and the away goals each side carries from the first leg.
 var away_side := -1
@@ -356,6 +359,10 @@ var injury_subs := false
 var test_injury := false   # tests (MatchView --test-injury): every foul injures
 const WALK_OFF_MAX := 300
 var substitutions := false
+## v2 (17 Dec): the human (side 0) picks the injured player's substitute; MatchView sets it (not
+## in LAN or test runs) and answers injury_sub_choice {side, slot} with choose_injury_sub().
+var human_picks_injury_sub := false
+var injury_sub_choice := {}
 var squads: Array = [[], []]
 var on_pitch: Array = [[], []]
 var subs_used := [0, 0]
@@ -825,7 +832,19 @@ func _foul_tick(model: GoalSimulation) -> void:
 				vm.tick_direction(step.y, step.x)
 				return
 			vm.speed_fixed = 0
-		var choice = pick_substitute(team, victim)
+		var choice = null
+		if human_picks_injury_sub and team == 0 and human_side(0) and subs_left(0) > 0 and not bench(0).is_empty():
+			# v2 (andre, 17 Dec: "a player came on automatically, I should be able to choose who
+			# comes on"): the match waits here while MatchView's panel asks who comes on.
+			if not _foul_state.has("chosen"):
+				injury_sub_choice = {"side": team, "slot": victim}
+				return
+			choice = _foul_state.chosen
+			injury_sub_choice = {}
+			if choice == null or not bench(team).has(choice):
+				choice = pick_substitute(team, victim)
+		else:
+			choice = pick_substitute(team, victim)
 		if choice != null and substitute(model, team, victim, choice) and injury_subs and vm != null and _foul_state.has("exit"):
 			# v2: the substitute comes on from the halfway line on that touchline, not where the
 			# injured player went off (that looked like him coming back).
@@ -1103,6 +1122,13 @@ func bench(side: int) -> Array:
 	return out
 
 
+## v2: the human's answer to injury_sub_choice: the bench player to bring on (null: the usual
+## pick, the same position first).
+func choose_injury_sub(incoming) -> void:
+	if not injury_sub_choice.is_empty() and not _foul_state.is_empty():
+		_foul_state["chosen"] = incoming
+
+
 ## v2: the bench player for the player in this slot: the same position (G/D/M/F) first.
 func pick_substitute(side: int, slot: int) -> Variant:
 	var b := bench(side)
@@ -1125,7 +1151,7 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 	on_pitch[side][slot] = incoming
 	player_names[side][slot] = String(incoming.name).to_upper()
 	subs_used[side] += 1
-	subs_log.append({"side": side, "slot": slot, "off": off, "on": incoming})
+	subs_log.append({"side": side, "slot": slot, "off": off, "on": incoming, "minute": minute()})
 	var sample: Dictionary = _sample(model, side)
 	var keys := {"stamina_skills": 1, "resilience_skills": 2, "aerial_skills": 3, "passing_skills": 4,
 		"shooting_skills": 5, "contact_skills": 6, "keeping_skills": 7}
@@ -1218,6 +1244,24 @@ func report_stats() -> Dictionary:
 	return out
 
 
+## The tie's aggregate, [side 0, side 1]: the earlier leg's goals and this match's (extra time
+## too, not the shoot-out's kicks).
+func aggregate() -> Array:
+	var out := [int(carried[0]), int(carried[1])]
+	for g in goals:
+		if not bool(g.get("shootout", false)):
+			out[int(g.side)] += 1
+	return out
+
+
+## "AGGREGATE 3-2" in a second leg, else "".
+func aggregate_text() -> String:
+	if not second_leg:
+		return ""
+	var a := aggregate()
+	return "AGGREGATE %d-%d" % [a[0], a[1]]
+
+
 ## Call after model.tick(): reacts to the boundary events of this tick.
 func after_tick(model: GoalSimulation) -> void:
 	if _fk_screened > 0:
@@ -1300,10 +1344,19 @@ func after_tick(model: GoalSimulation) -> void:
 		elif int(_thrown.ticks) >= THROW_RETAKE:
 			_retake_throw(model)
 			return
-	if model.has_ball or (model.home_cpu != null and model.home_cpu.owner > 0):
-		possession[0] += 1
-	elif model.opponents_enabled and model.opponents.owner >= 0:
-		possession[1] += 1
+	# 17 Dec (andre: "possession % is wrong"): owner 0 is no one, and was counted as the away
+	# side's ball (>= 0), so the away side had every loose ball, every pass in flight and every
+	# stoppage. Now the side on the ball (as the players' figures see it), and a ball in flight or
+	# loose stays with the side that touched it last.
+	var poss_side := -1
+	if model.has_ball or (model.home_cpu != null and model.home_cpu.owner > 0) or model.v2_keeper.holds_ball():
+		poss_side = 0
+	elif model.opponents_enabled and (model.opponents.owner > 0 or model.opposition_keeper_holds()):
+		poss_side = 1
+	elif int(_stat_prev[0]) >= 0:
+		poss_side = int(_stat_prev[0])
+	if poss_side >= 0:
+		possession[poss_side] += 1
 	if "goal" in events:
 		var side := 0 if int(model.v2_boundary.status) == 3 else 1
 		if in_shootout():
@@ -1864,9 +1917,9 @@ func _track_stats(model: GoalSimulation) -> void:
 # ---- v2: player ratings and the man of the match (owner, 6 Dec) ----
 # Not in the original, which rates no one. v2's own measure, from what the match flow sees:
 # 6.0, +0.05 for each time the player came on the ball (up to 40), +1.0 a goal, -0.5 an own
-# goal, +0.5 on the winning side or -0.3 on the losing side, and for the keeper +1.0 for a clean
-# sheet or -0.25 for each goal let in, and (8 Dec) +0.25 for each save; 3.0 to 10.0, one
-# decimal place.
+# goal, +0.5 on the winning side or -0.3 on the losing side (the keeper half that), and for the
+# keeper a clean sheet +0.2 and +0.15 a save (17 Dec; at most +1.0) or -0.25 for each goal let
+# in, and +0.2 for each save; 3.0 to 10.0, one decimal place.
 var touch_counts := {}      # "side|NAME" -> times on the ball
 var _last_counted := [-1, -1]
 
@@ -1904,16 +1957,37 @@ func player_ratings() -> Array:
 		rating += minf(float(st.passes_ok) * 0.08, 1.2) - float(int(st.passes) - int(st.passes_ok)) * 0.08
 		rating += float(st.shots) * 0.1 + float(st.won) * 0.1 - float(st.lost) * 0.05
 		var diff: int = goals90[side] - goals90[1 - side]
-		rating += 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
 		var names: Array = player_names[side]
-		if not names.is_empty() and String(names[0]) == name:
+		var is_keeper := not names.is_empty() and String(names[0]) == name
+		# 17 Dec (andre: a keeper on 7.8 "has done nothing", one save): the keeper's share of the
+		# result is half, and a clean sheet is worth what he had to do for it: +0.2, and +0.15 a
+		# save on top of the save's own +0.2 (at most +1.0 in all for the clean sheet).
+		var result := 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
+		rating += result * (0.5 if is_keeper else 1.0)
+		if is_keeper:
 			var against: int = goals90[1 - side]
-			rating += 1.0 if against == 0 else -0.25 * against
-			rating += 0.25 * int(saves[side])
+			rating += minf(0.2 + 0.15 * int(saves[side]), 1.0) if against == 0 else -0.25 * against
+			rating += 0.2 * int(saves[side])
 		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored,
-			"own_goals": own, "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball), "passes": int(st.passes),
+			"own_goals": own, "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball),
+			"on_ball_seconds": int(st.on_ball) * PERIOD_SECONDS[0] / maxi(duration, 1), "passes": int(st.passes),
 			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
 			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
+	# 17 Dec (andre: "you should see who was subbed on or off ... add the players' positions"):
+	# each player's position (TeamFile G/D/M/F, -1 unknown) and the minute he came on or off.
+	for e in out:
+		e["position"] = -1
+		for p in squads[int(e.side)]:
+			if String(p.name).to_upper() == String(e.name):
+				e.position = int(p.position)
+				break
+		for sub in subs_log:
+			if int(sub.side) != int(e.side):
+				continue
+			if sub.on != null and String(sub.on.name).to_upper() == String(e.name):
+				e["sub_on"] = int(sub.get("minute", 0))
+			if sub.off != null and String(sub.off.name).to_upper() == String(e.name):
+				e["sub_off"] = int(sub.get("minute", 0))
 	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
 	var best := _motm_index(out)
 	for i in out.size():
@@ -3016,6 +3090,8 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 			sp.aim = ModalAim.new()
 			sp.aim.begin(DirectShot.aim_parameters(_pitch_side(team)))
 		var f_fire := _fire_of(team)
+		if f_fire and not sp.was_fire:
+			sp.loft_at_press = int(sp.aim.state.elevation)
 		if f_fire:
 			sp.held = 1 if int(sp.held) >= 20000 or not sp.was_fire else int(sp.held) + 1
 		sp.was_fire = f_fire
@@ -3023,8 +3099,17 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		if not sp.aim.complete:
 			return
 		var selection: Vector3i = sp.aim.selection()
+		# v2, with free_kick_aftertouch (andre, 14 Dec: "hit fire and straight after hit up, it
+		# does not dip, it goes even higher"): the stick pushed up for the dip while fire is still
+		# down on the shooting tap raised the loft (fire held + up is loft, the original's aim). A
+		# tap that shoots keeps the loft it started with.
+		if free_kick_aftertouch and sp.has("loft_at_press"):
+			selection.y = int(sp.loft_at_press)
 		var impulse := SetPieceAim.impulse(selection.x, selection.y, selection.z)
 		DirectShot.finish(model.ball_motion, model.aftertouch, impulse.velocity, int(impulse.vertical_velocity))
+		# Not a lob (andre, 14 Dec: "every shot is going high, what ever I do"): the flag was left
+		# from the human's last kick, so after a lobbed pass the stick forward couldn't dip it.
+		model.v2_lob_flight = false
 		if free_kick_aftertouch:
 			model.aftertouch.boost = FK_BOOST
 			model.aftertouch.remaining = FK_TOUCH

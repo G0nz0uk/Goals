@@ -1575,6 +1575,37 @@ func _match_screen() -> Control:
 			report.score = [5, 2]
 			report.attendance = Stadiums.attendance(OriginalAssets.side_team(0), OriginalAssets.side_team(1))
 			report.stats = {"corners": [0, 1], "throw_ins": [0, 2], "goal_kicks": [1, 6], "percentage": [54, 46]}
+			# --report-page=1 (ratings) or 2 (the first player's figures): made-up ratings for
+			# each side's eleven and a substitute, for screenshots (17 Dec).
+			for a in args:
+				if a.begins_with("--report-page="):
+					var page := int(a.get_slice("=", 1))
+					for side in 2:
+						var t := OriginalAssets.side_team(side)
+						if t == null:
+							continue
+						report.players[side] = t.players
+						report.team_names[side] = t.name
+						var xi := t.lineup()
+						for i in xi.size():
+							var e := {"side": side, "name": String(xi[i].name).to_upper(), "rating": 8.4 - i * 0.2 - side * 0.7,
+								"position": int(xi[i].position), "goals": 1 if i == 0 and side == 0 else 0, "touches": 30 - i,
+								"on_ball": 1500 - i * 60, "on_ball_seconds": 810 - i * 30, "passes": 22 - i, "passes_ok": 18 - i,
+								"shots": 3, "won": 4, "lost": 2, "keeper": i == 0, "saves": 3 if i == 0 else 0, "motm": i == 0 and side == 0}
+							if i == 9:
+								e["sub_off"] = 67
+							report.ratings.append(e)
+						var bench := t.players.filter(func(p): return int(p.shirt) >= 12)
+						if not bench.is_empty():
+							report.ratings.append({"side": side, "name": String(bench[0].name).to_upper(), "rating": 6.6, "position": int(bench[0].position),
+								"sub_on": 67, "touches": 6, "on_ball_seconds": 95, "passes": 4, "passes_ok": 3})
+					report.ratings.sort_custom(func(x, y): return x.rating > y.rating)
+					report.aggregate = "AGGREGATE 3-2"
+					report.ready.connect(func():
+						report._page = 1
+						if page == 2:
+							report._open(report.ratings[0])
+						report.queue_redraw(), CONNECT_DEFERRED)
 			screen.add_child(report), CONNECT_DEFERRED)
 	if "--match-screen=half" in args:
 		screen.state = screen.State.BREAK

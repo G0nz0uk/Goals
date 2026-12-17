@@ -810,6 +810,57 @@ func _init() -> void:
 		hob_wait += 1
 	_check(hob.player_names[0][9] == "P15" and (hob_x <= -9 or hob_x >= 921) and hob.state == MatchFlow.State.FREE_KICK and hob_wait > MatchFlow.SUB_WAIT + 20,
 		"injured player hobbles off (at x %d) before %s comes on, after %d updates, then the free kick" % [hob_x, hob.player_names[0][9], hob_wait])
+	# v2 (andre, 17 Dec): the human picks his injured player's substitute: the match waits
+	# (injury_sub_choice) until choose_injury_sub, and the one ichosen comes on.
+	var ipick_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+	var ipick := MatchFlow.new(0)
+	ipick.start(ipick_sim, 1)
+	ipick.substitutions = true
+	ipick.human_picks_injury_sub = true
+	ipick.squads[0] = squad
+	ipick.on_pitch[0] = squad.slice(0, 11)
+	ipick.player_names[0] = squad.slice(0, 11).map(func(pl): return pl.name)
+	ipick.state = MatchFlow.State.PLAY
+	ipick_sim.v2_slide.foul = {"fouler_side": 1, "fouler": 3, "victim": 9, "position": Vector2i(456, 700), "direction": 0}
+	ipick_sim.v2_events.append("foul")
+	ipick.after_tick(ipick_sim)
+	ipick._foul_state.event.mode = "injury_pending"
+	var pick_wait := 0
+	while ipick.injury_sub_choice.is_empty() and pick_wait < 500:
+		ipick.before_tick(ipick_sim)
+		pick_wait += 1
+	var iasked: bool = not ipick.injury_sub_choice.is_empty() and int(ipick.injury_sub_choice.slot) == 9
+	for i in 50:
+		ipick.before_tick(ipick_sim)   # still waiting: no one comes on by himself
+	var pick_waited: bool = ipick.player_names[0][9] == "P10" and ipick.state == MatchFlow.State.FOUL
+	var ichosen = ipick.bench(0)[ipick.bench(0).size() - 1]
+	ipick.choose_injury_sub(ichosen)
+	var pick_end := 0
+	while ipick.state == MatchFlow.State.FOUL and pick_end < 500:
+		ipick.before_tick(ipick_sim)
+		pick_end += 1
+	_check(iasked and pick_waited and ipick.player_names[0][9] == String(ichosen.name) and ipick.injury_sub_choice.is_empty()
+		and ipick.state != MatchFlow.State.FOUL and ipick.subs_log[-1].has("minute"),
+		"injured player: the human is asked (slot %s), the match waits, %s (his choice) comes on" % [ipick.injury_sub_choice.get("slot", 9), ipick.player_names[0][9]])
+	# v2 (17 Dec): a second leg's aggregate (the first leg's goals carried in, this match's,
+	# not the shoot-out's), and the ratings: a keeper with a clean sheet and one save in a win is
+	# no star (andre: 7.8 "has done nothing"); every entry has a position.
+	var agg2 := MatchFlow.new(0)
+	agg2.carried = [1, 2]
+	agg2.goals = [{"side": 0, "name": "A"}, {"side": 0, "name": "A"}, {"side": 1, "name": "B", "shootout": true}]
+	var agg2_none := agg2.aggregate_text()
+	agg2.second_leg = true
+	agg2.score = [2, 0]
+	agg2.player_names = [["KEEPER", "A"], ["OTHER"]]
+	agg2.squads = [squad, []]
+	agg2.saves = [1, 0]
+	agg2.goals = [{"side": 0, "name": "A", "scorer_side": 0}, {"side": 0, "name": "A", "scorer_side": 0}]
+	var iq_keeper := 0.0
+	for e in agg2.player_ratings():
+		if String(e.name) == "KEEPER":
+			iq_keeper = float(e.rating)
+	_check(agg2_none == "" and agg2.aggregate_text() == "AGGREGATE 3-2" and iq_keeper < 7.0 and iq_keeper > 6.0,
+		"second leg: %s (first leg 1-2, 2-0 now); a quiet keeper's clean sheet rated %.1f" % [agg2.aggregate_text(), iq_keeper])
 	# The human's free-kick wall ($1d61e): left/right sets the players (a new push each), up
 	# moves it nearer the ball (v2: the way the stick goes), 300 updates, then the kick.
 	var wl_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
