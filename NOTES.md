@@ -4015,6 +4015,11 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **README (17 Dec, andre: "update the github front page with the instructions and controls and how
+  to install the game and how to import the spreadsheet"):** the release's files, the player file
+  from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
+  CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
+  with the quit question. GITHUB.md: gh release upload for the player file.
 - **1.2.29 (17 Dec; andre: "commit and release"):**
   - Small grounds' sound "cut off sharply" (andre: the save applause and goal): at -23 dB for 500
     people the background all but went, so each recorded one-shot ended in near silence. Now

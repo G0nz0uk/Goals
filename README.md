@@ -35,9 +35,16 @@ once: the game keeps its own copy, so you can move or delete the originals after
 
 ## Install
 
-Download the newest build from the **Releases** page (on the right of this page):
-`Goal-v2.exe` for Windows, `Goal-v2.x86_64` for Linux and the Steam Deck. Nothing else is
-needed.
+Download the newest version from the **Releases** page (on the right of this page). Each
+release has:
+
+| File | What it is |
+|---|---|
+| `Goal-v2.exe` | the game for Windows |
+| `Goal-v2.x86_64` | the game for Linux and the Steam Deck |
+| the player file (`.csv`), when there is one | real players' ratings for the 2026/27 squads: optional, see [Player ratings file](#player-ratings-file-optional) |
+
+You only need the game file and your Goal! disks; the player file is an extra.
 
 **Windows:** put `Goal-v2.exe` in a folder of its own and double-click it. Windows may warn
 that it doesn't know the program: More info > Run anyway.
@@ -87,17 +94,31 @@ Desktop, Documents, your home folder and SD cards), choose a file or folder your
 the files onto the window. The disks are checked and copied into the game's own data folder,
 so you only do this once.
 
-## Your own player ratings (optional)
+## Player ratings file (optional)
 
-If you have your own list of players' ratings as a CSV, the game can use it: Extras > **Import
-data** > your player file. It stays on your computer; nothing from it is shared or put in the
-game. Each row needs a player's first name, last name, common name, club, position, overall
-rating, and these 0-99 attributes: sprint speed, stamina, strength, aggression, short passing,
-long passing, finishing, standing tackle, sliding tackle, and the keepers' diving, handling,
-positioning and reflexes. Column names such as `sprint_speed`, `stamina` and `overall_rating`
-(or `ability_rating`) are understood; a `birthdate` column (27/05/2002) is used for ages. Players
-are matched to the squads by name and club; anyone not in your list keeps the game's own
-ratings. To use it on a second machine (such as the Deck), import it there too.
+The 2026/27 squads come with the game. A player ratings file makes each player play more like
+the real one: his speed, passing, shooting, tackling and so on come from the file's ratings.
+When the Releases page has one (a `.csv` spreadsheet), you can import it like this:
+
+1. **Download it** from the same release as the game.
+   - Windows: anywhere is fine, such as your Downloads folder.
+   - Steam Deck: in Desktop Mode, download it with the browser and move it into your `goals`
+     folder, next to `Goal-v2.x86_64`.
+2. **Start the game** and open **Extras** (Start on a pad, F10 on the keyboard, or Extras on the
+   main menu), then **Import data** > **Player file**.
+3. **Choose the file.** The game reads it and says how many players it imported. It is kept with
+   your saves, so you only do this once on each computer (on the Deck too, if you play on both).
+
+Players are matched to the squads by name and club; anyone not in the file keeps the game's own
+ratings. To bring in a newer file later, import it again the same way. Nothing from the file is
+sent anywhere.
+
+**Your own file:** any CSV with a row a player works. Each row needs a player's first name, last
+name, common name, club, position, overall rating, and these 0-99 attributes: sprint speed,
+stamina, strength, aggression, short passing, long passing, finishing, standing tackle, sliding
+tackle, and the keepers' diving, handling, positioning and reflexes. Column names such as
+`sprint_speed`, `stamina` and `overall_rating` (or `ability_rating`) are understood; a
+`birthdate` column (27/05/2002) is used for ages.
 
 ## Checking and editing players
 
@@ -108,7 +129,7 @@ about £90K), lower from 34; a player valued over £100M earns at least £250K. 
 an outfield player of the same rating, and clubs below the top division pay less (55% in the
 second, 30% in the third, 18% in the fourth and below).
 
-**Editing in a spreadsheet:** your own ratings first, if you have them (Extras > **Import
+**Editing in a spreadsheet:** import the player file first, if you use one (Extras > **Import
 data** > Player file, above); then Extras > **Export and import teams**:
 
 1. **Export teams to CSV**: writes `teams.csv` to a **Goals** folder in your Documents
@@ -134,6 +155,30 @@ your file and import it again for new source data, or edit `teams.csv` for singl
 New 2026/27 careers start from the edited squads when Options > Edited squads in the career is
 on; a career already started keeps its own squads.
 
+## How to play
+
+- **Shoot or pass:** tap fire. The player kicks the way he is running. Near the goal a tap is an
+  aimed shot at the side the keeper leaves open.
+- **Aftertouch:** just after a kick, the stick bends and lifts the ball. Forward dips it, back
+  lifts it, left or right bends it. With the original game's curl the bend is strongest straight
+  after the kick, so a short flick works best: hold it too long and it goes wide.
+- **Curl shots** (Options > Rules, off by default): a shot curls in a smooth arc as long as you
+  hold the stick to one side, the best way to bend one into a corner from the edge of the box.
+- **Chip or lob:** tap B (L on the keyboard) for a low chip, hold it for a higher, longer lob.
+- **Tackle:** fire when you don't have the ball. Mistimed tackles give away fouls.
+- **Free kicks, corners and throw-ins:** the stick aims (left and right turn the aim, up and
+  down the power); hold fire and push up or down to change the loft; tap fire to take it.
+  Corner aim dots turn green when the cross will drop into the box.
+- **Scoring a free kick:** aim a little to one side, loft about 16-20, power about 500-550, tap
+  fire, then about a quarter of a second later hold the stick forward and towards that corner.
+- **Defending a free kick:** before it is taken, stick left and right sets the number of players
+  in the wall, up and down its distance.
+- **Penalties:** a tap of the stick during the run-up puts the ball towards a corner (holding it
+  all the way sends it wide). Saving one, push the stick the way you want the keeper to dive.
+- **Substitutions and tactics:** press Start (U) at a stoppage. Pressed while the ball is in
+  play, the change waits for the next stoppage. Stick left and right on the first page changes
+  the tactic. When one of your players is injured, the game stops and asks who comes on.
+
 ## Controls
 
 A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
@@ -145,14 +190,15 @@ A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
 | Run / steer | left stick or d-pad | arrow keys or W A S D |
 | Fire: shoot, pass, tackle (hold to trap) | A | Space or K |
 | Chip or lob: tap for a low chip, hold for a higher, longer lob (a bar over the player shows how high) | B | L |
-| Substitution (at a stoppage; in play it's booked for the next one) | Start or L3 | U |
+| Substitutions and tactics (at a stoppage; in play it's booked for the next one) | Start or L3 | U |
+| Close the substitution page (or, for an injured player, let the game choose) | B | U |
 | Action replay (again to leave it) | Y | Enter |
 | Save the replay (while replaying) | X | S |
 | Replay speed | L1 / R1 | 1, 2, 3 (full, half, quarter) |
 | Zoom out / in | L1 / R1 | - / = |
 | Radar size | R3 | R |
 | Pitch across or up the screen | | H |
-| Leave the match | View | Esc |
+| Leave the match: asks "QUIT THE MATCH?" first; A (fire) leaves, B or View again carries on | View | Esc |
 
 **Two players on one computer** (set the away side to PLAYER 2 in Single Match): with two
 pads, each has their own. On one keyboard, player 1 has W A S D and Space or K, player 2 the

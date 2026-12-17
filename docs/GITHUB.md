@@ -258,6 +258,23 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Adding the player file to a release
+
+To put your player ratings spreadsheet on a release page as a download (the README's "Player
+ratings file" tells players how to import it):
+
+```
+gh release upload v1.2.29 "C:\path\to\your players file.csv"
+gh release view v1.2.29 --web
+```
+
+- `gh release upload` adds a file to a release that already exists. Put the file's full path in
+  quotes if it has spaces. To replace it later with a newer one of the same name, add
+  `--clobber`.
+- `gh release view v1.2.29 --web` opens the release page in the browser, so you can check the
+  file is there.
+- Use the newest release's number in place of `v1.2.29`.
+
 ### Making the v1.2.29 release
 
 Claude has made the commit (andre: "commit and release") and built both files. Send it, name
