@@ -123,11 +123,19 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 					section = 1
 				elif t >= away_end.x - gap and t <= away_end.y + gap:
 					section = -1
-			# Where the crowd is thin, the front rows (nearest the pitch) fill first.
+			# Where the crowd is thin, the front rows (nearest the pitch) fill first (but see thin).
 			var p := o.x if side else o.y + 5.0
 			var depth := clampf((lo + span - p) / span if view == View.BACK else (p - lo) / span, 0.0, 1.0)
 			# The odd empty seat even when full (owner, 28 Nov): EMPTY %.
 			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - EMPTY / 100.0)
+			# v2 (andre, 17 Dec: lower divisions "show empty seats"): a small crowd (under 60% of
+			# the seats) is spread through the stand in groups, with only a lean to the front rows,
+			# not packed in at the front: fully so at 20% and under. v2's look.
+			var thin := clampf((0.6 - attendance) / 0.4, 0.0, 1.0)
+			if thin > 0.0:
+				var patch := 0.5 + 0.5 * sin(t * TAU * 7.0 + float(seed % 97)) * cos(t * TAU * 3.0 + float(seed % 31))
+				var spread := clampf(attendance * (0.6 + 0.8 * depth) * (0.4 + 1.2 * patch), 0.0, 1.0 - EMPTY / 100.0)
+				fill = lerpf(fill, spread, thin)
 			if section < 0 or float(hs % 1000) / 1000.0 >= fill:
 				a.set_pixel(c, r, Color8(0, 0, 0, 1))
 				continue

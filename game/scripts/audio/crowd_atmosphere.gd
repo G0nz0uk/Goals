@@ -164,10 +164,20 @@ const CROWD_BUS := "Crowd"
 const CROWD_INTERNATIONAL := 1.2
 
 
-## Decibels for a crowd size: 0 for a full big ground, about -4 for a middle one, -8 for a small
-## one, up to +2 for a big international.
+## Decibels for a crowd size: 0 for a full big ground, about -4 for a middle one, down to -24 for
+## a few hundred, up to +2 for a big international.
 static func size_db(size: float) -> float:
-	return clampf(26.0 * log(maxf(size, 0.05)) / log(10.0), -14.0, 2.0)
+	return clampf(26.0 * log(maxf(size, 0.05)) / log(10.0), -24.0, 2.0)
+
+
+## v2 (andre, 17 Dec: Annan v Forfar "sound like a 50000 seater stadium ... make the crowd less
+## noisy in small stadiums"): the size for a crowd of this many people: 1 at about 45,000, by
+## the 0.45th power (about 0.7 at 20,000, 0.37 at 5,000, 0.13 at 500: -4, -11 and -23 dB).
+## v2's figures, by ear still to come.
+static func people_size(people: int) -> float:
+	if people <= 0:
+		return 1.0
+	return clampf(pow(people / 45000.0, 0.45), 0.08, 1.1)
 
 
 func _crowd_bus() -> void:
@@ -260,7 +270,7 @@ func _stream(sample: String, rate: float, loop := false) -> AudioStreamWAV:
 
 func _next_chant() -> int:
 	if _style == "stadium":
-		return int(_rng.randf_range(25.0, 50.0) * TICKS / clampf(crowd_size, 0.4, 1.2))
+		return int(_rng.randf_range(25.0, 50.0) * TICKS / clampf(crowd_size, 0.15, 1.2))   # 17 Dec: rare in a few hundred (was 0.4 at least)
 	return int(_rng.randf_range(35.0, 70.0) * TICKS)
 
 

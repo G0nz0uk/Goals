@@ -228,6 +228,9 @@ var _looks := {}          # movement instance id -> Vector4i look (Looks.look_fo
 ## v2 substitution panel (MatchFlow.substitute): U or the left-stick click at a stoppage. The
 ## match waits while it is open. Step 0 picks the player going off, step 1 who comes on.
 var _sub_open := false
+var _sub_test_n := 0
+var _quit_ask := false   # 17 Dec: "are you sure?" before Esc / Back leaves the match
+var _quit_last_fire := true
 var _sub_forced := false   # 17 Dec: open for an injured player's substitute (MatchFlow.injury_sub_choice)
 var _sub_step := 0
 var _sub_cursor := 0
@@ -523,11 +526,14 @@ func _ready() -> void:
 	# human side away).
 	crowd_sound.home_side = OriginalAssets.home_side()
 	# The crowd's size from the home club's level (as the ground picture's), internationals big.
+	# 17 Dec (andre: Annan v Forfar "sound like a 50000 seater stadium"): from the day's crowd
+	# (Stadiums.crowd), not the club's level: crowd_atmosphere.people_size().
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
-		else [1.0, 0.7, 0.5][preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(crowd_sound.home_side))]
+		else crowd_sound.people_size(int(Stadiums.crowd(OriginalAssets.side_team(crowd_sound.home_side), OriginalAssets.side_team(1 - crowd_sound.home_side)).attendance))
 	# Practice: an empty training ground, no crowd at all (andre, 14 Dec: "no practice session
 	# should have fans ... no crowd sounds even when scoring"); the disks' crowd samples too.
 	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0
+	sound.crowd_db = 0.6 * crowd_sound.size_db(minf(crowd_sound.crowd_size, 1.0))   # 17 Dec: the disks' roar quieter at a small ground
 	sound.mute_crowd = crowd_sound.empty
 	add_child(crowd_sound)
 	for arg in OS.get_cmdline_user_args():  # tests: --record-audio=<wav>, the match's sound to the smoke run's end
@@ -599,7 +605,7 @@ func _ready() -> void:
 	flow.injury_subs = bool(Settings.get_value("match", "injury_subs"))  # v2 option (Rules)
 	flow.test_injury = "--test-injury" in OS.get_cmdline_user_args()
 	# v2 (17 Dec): the player picks his injured player's substitute (not in LAN or test runs).
-	flow.human_picks_injury_sub = not Lan.active() and (smoke_frames == 0 or "--pick-injury-sub" in OS.get_cmdline_user_args())
+	flow.human_picks_injury_sub = not Lan.active() and (smoke_frames == 0 or "--pick-injury-sub" in OS.get_cmdline_user_args() or "--pick-injury-sub-panel" in OS.get_cmdline_user_args())
 	if flow.test_injury:
 		flow.injury_subs = true
 	flow.corner_runup = bool(Settings.get_value("match", "corner_runup"))
@@ -1085,10 +1091,29 @@ func _physics_step() -> void:
 		_sub_cursor = 0
 		_sub_last_fire = true
 		_sub_last_y = 0
-		if "--pick-injury-sub" in OS.get_cmdline_user_args() and smoke_frames > 0:
+		if "--pick-injury-sub" in OS.get_cmdline_user_args() and smoke_frames > 0 and not "--pick-injury-sub-panel" in OS.get_cmdline_user_args():
 			flow.choose_injury_sub(flow.bench(0)[flow.bench(0).size() - 1])   # tests: the last on the bench
 			_sub_open = false
 			_sub_forced = false
+	if _sub_open and _sub_forced and smoke_frames > 0 and "--pick-injury-sub-panel" in OS.get_cmdline_user_args():
+		# Tests: the panel answered as a player would, the stick down once and fire tapped.
+		_sub_test_n += 1
+		direction = Vector2.DOWN if _sub_test_n in range(5, 8) else Vector2.ZERO
+		fire = _sub_test_n in range(15, 19)
+		if _sub_test_n == 15:
+			print("injury panel answered: %s" % String(flow.bench(0)[_sub_cursor].name).to_upper())
+	for qa in OS.get_cmdline_user_args():
+		if qa.begins_with("--ask-quit=") and model.frame >= int(qa.get_slice("=", 1)) and not _quit_ask and _quit_last_fire:
+			_quit_ask = true   # screenshots: the quit question
+			_quit_last_fire = false
+	if _quit_ask:
+		# v2 (andre, 17 Dec: "the button to quit a match should pop up with a warning"): the
+		# match waits; fire leaves, Esc / Back or B carries on.
+		if fire and not _quit_last_fire:
+			_quit_ask = false
+			get_tree().change_scene_to_file("res://scenes/main.tscn")
+		_quit_last_fire = fire
+		return
 	if _sub_open:
 		# The match waits. The stick as pressed (not turned with the ends).
 		_sub_input(-direction if _ends_swapped and smoke_frames == 0 else direction, fire)
@@ -1406,6 +1431,8 @@ func _process(delta: float) -> void:
 			shot_now = model.frame >= int(a.get_slice("=", 1)) and not flow.state in [MatchFlow.State.WALK_OUT, MatchFlow.State.HALF_TIME, MatchFlow.State.KICK_OFF]
 	if "--shot-on-walkout" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.WALK_OUT and flow._walk.get("phase", "") == "lined_up" and int(flow._walk.timer) < 50
+	if "--shot-on-quit" in OS.get_cmdline_user_args():
+		shot_now = _quit_ask and Engine.get_process_frames() % 30 == 0
 	if "--shot-in-second-half" in OS.get_cmdline_user_args():
 		shot_now = shot_now and flow.half == 2
 	if shot_path != "" and not shot_done and shot_now:
@@ -1792,12 +1819,12 @@ func _setup_ground() -> void:
 			if OriginalAssets.practice in ["penalty", "penalty_save"]:
 				_ground.seat_rows = 4   # four rows of seats, empty (andre, 14 Dec)
 		_:
-			_ground.by_club(0 if choice == "no_track" else preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0)))
+			_ground.by_club(0 if choice == "no_track" else _ground_size_level())
 	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
-	var home_team := OriginalAssets.side_team(0)
+	var home_team := OriginalAssets.side_team(OriginalAssets.home_side())
 	var level: int = 0 if _ground.kind == _ground.Kind.STADIUM and _ground.attendance >= 1.0 else (1 if _ground.kind == _ground.Kind.STADIUM else 2)
 	var colour := Color8(0x8a, 0x90, 0x9a)
-	var kit := OriginalAssets.side_kit(0)
+	var kit := OriginalAssets.side_kit(OriginalAssets.home_side())   # the home club's ground (17 Dec; was the human side's)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if not kit.is_empty() and pal.size() == Kits.COLOURS:
 		colour = pal[kit.main & 15].colour
@@ -1871,6 +1898,28 @@ func _mud_near(wear, col: int, row: int) -> bool:
 	return false
 
 
+## v2 (andre, 17 Dec: "show empty seats and small stadiums"): the home ground's size from its
+## capacity (Stadiums.crowd; estimated from the side's overall when not listed): 35,000 and up a
+## big stadium, 12,000 and up a middling one, else a small ground. Before, the human side's
+## players' skill picked it (v2_pitch.gd level()). v2's figures.
+func _ground_size_level() -> int:
+	var h := OriginalAssets.home_side()
+	var home := OriginalAssets.side_team(h)
+	if home == null:
+		return preload("res://scripts/match/v2_pitch.gd").level(OriginalAssets.side_team(0))
+	var cap := int(Stadiums.crowd(home, OriginalAssets.side_team(1 - h)).capacity)
+	return 0 if cap >= 35000 else (1 if cap >= 12000 else 2)
+
+
+## The share of the home ground's seats taken today (Stadiums.crowd).
+func _crowd_share() -> float:
+	var h := OriginalAssets.home_side()
+	var c := Stadiums.crowd(OriginalAssets.side_team(h), OriginalAssets.side_team(1 - h))
+	if "--log-crowd" in OS.get_cmdline_user_args():
+		print("crowd today: %d of %d (%.2f)" % [int(c.attendance), int(c.capacity), float(c.share)])
+	return clampf(float(c.share), 0.1, 1.0) if int(c.capacity) > 0 else 0.9
+
+
 ## Loads the pitch for the current view: v<surface>1 or h<surface>1 (same physics header).
 func _load_pitch() -> void:
 	var pitch_name := ("h" if horizontal else "v") + OriginalAssets.surface() + "1"
@@ -1881,8 +1930,11 @@ func _load_pitch() -> void:
 	if _ground != null and _ground.kind != 0 and tex["pitch"]:
 		# With the fans drawn (v2_crowd.gd), empty seats are theirs to show: the ground keeps its
 		# stands full and the crowd leaves seats empty.
-		# Owner, 28 Nov: "the stadiums need to be full up": nearly full at every club.
-		_attendance = 1.0 - (1.0 - _ground.attendance) * 0.15
+		# Owner, 28 Nov: "the stadiums need to be full up": nearly full at every club. 17 Dec
+		# (andre: "lower division games and the crowds are too full, show empty seats"): as full
+		# as the day's crowd (Stadiums.crowd: a big ground 80-100%, a small one a quarter to a
+		# half); a tournament full.
+		_attendance = 1.0 if OriginalAssets.intl_match >= 0 else _crowd_share()
 		if Settings.get_value("match", "animated_crowd"):
 			_ground.attendance = 1.0
 		if OriginalAssets.practice != "":
@@ -2010,7 +2062,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_BACK: key = KEY_ESCAPE
 			JOY_BUTTON_RIGHT_STICK: key = KEY_R  # radar size
 			# B: v2 test chip; with the substitution panel open, it closes the panel.
-			JOY_BUTTON_B: key = KEY_U if _sub_open else KEY_L
+			JOY_BUTTON_B: key = KEY_ESCAPE if _quit_ask else (KEY_U if _sub_open else KEY_L)
 			# Substitutions (owner, 7 Dec): Start or L3. At a stoppage (throw-in, corner, free kick,
 			# goal kick, kick-off) the panel opens; in play or during a replay one is booked for the
 			# next stoppage. Pressed again, it closes or calls it off. (D-pad left was tried and
@@ -2078,7 +2130,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_hl_index = _highlights.size() - 1   # Esc: skip the rest of the highlights
 				_stop_replay()
 			else:
-				get_tree().change_scene_to_file("res://scenes/main.tscn")
+				_quit_ask = not _quit_ask   # asked first; Esc / Back again carries on
+				_quit_last_fire = true      # fire must be let go first
 
 
 func _scale() -> float:
@@ -3163,6 +3216,13 @@ func _draw_hud() -> void:
 		draw_string(small, Vector2(0, corner_y + 18.0 * k), costs, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
 	if _sub_open:
 		_draw_sub_panel(size, k)
+	if _quit_ask:
+		var qlines := ["QUIT THE MATCH?", "", "FIRE (A): YES, LEAVE THE MATCH", "ESC, BACK OR B: NO, CARRY ON"]
+		var qh := 10.0 * k
+		var qbox := Rect2(Vector2(size.x / 2.0 - 100.0 * k, size.y / 2.0 - qlines.size() * qh / 2.0 - 6.0 * k), Vector2(200.0 * k, qlines.size() * qh + 12.0 * k))
+		draw_rect(qbox, Color(0, 0, 0, 0.85))
+		for i in qlines.size():
+			draw_string(small, qbox.position + Vector2(0, 6.0 * k + (i + 1) * qh - 2.0 * k), qlines[i], HORIZONTAL_ALIGNMENT_CENTER, qbox.size.x, int(8 * k), Color(1, 0.85, 0.45) if i == 0 else Color.WHITE)
 	if flow and flow.penalty_keeper_waiting():
 		_shadow_string(small, Vector2(0, 40.0 * k), "SAVE: PUSH THE STICK WHERE YOU DIVE",
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, int(8 * k), Color(1, 0.85, 0.45), k)

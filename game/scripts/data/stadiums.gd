@@ -13,8 +13,8 @@ extends RefCounted
 ##    out are v2 additions from memory, unverified: Atlético, Napoli, Fiorentina, Bologna, Lecce,
 ##    Metz, Strasbourg, Monaco, Kiel, Betis.
 ## Anyone else: a capacity estimated from the home side's overall rating (unverified).
-## The crowd: capacity times how full the ground is (80% to 100%, v2 figures, unverified; the
-## same for the same two teams), rounded to tens.
+## The crowd: capacity times how full the ground is (by its size, crowd(); v2 figures, unverified;
+## the same for the same two teams), rounded to tens.
 
 const CLUBS := {
 	"Manchester United": 74158,
@@ -460,13 +460,36 @@ static func capacity(team_name: String) -> int:
 
 ## The crowd for a match at `home`'s ground against `away`.
 static func attendance(home: TeamFile.Team, away: TeamFile.Team) -> int:
+	return int(crowd(home, away).attendance)
+
+
+## v2 (andre, 17 Dec: "lower division games and the crowds are too full, show empty seats ... I
+## played Annan vs Forfar and the crowd were full and so loud too"): how full a ground is goes
+## with its size, as at real grounds: a big one 80-100%, a small one a quarter to a half. Between
+## the points of FULL, in a line; the same two teams give the same crowd. v2's figures, from the
+## general run of attendances, unverified for any one club.
+## {capacity, attendance, share (attendance / capacity)}.
+const FULL := [[2000, 0.18, 0.40], [5000, 0.22, 0.50], [10000, 0.35, 0.70], [25000, 0.60, 0.90], [40000, 0.80, 1.0]]
+static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 	if home == null:
-		return 0
+		return {"capacity": 0, "attendance": 0, "share": 1.0}
 	var cap := capacity(home.name)
 	if cap <= 0:
 		# Not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.
 		var ovr := PlayerRating.team_overall(home)
 		cap = int(clampf(5000.0 + (ovr - 55) * 1830.0, 3000.0, 80000.0))
+	var lo: float = FULL[0][1]
+	var hi: float = FULL[0][2]
+	for i in FULL.size():
+		if cap >= int(FULL[i][0]):
+			lo = FULL[i][1]
+			hi = FULL[i][2]
+			if i + 1 < FULL.size() and cap < int(FULL[i + 1][0]):
+				var t := float(cap - int(FULL[i][0])) / float(int(FULL[i + 1][0]) - int(FULL[i][0]))
+				lo = lerpf(lo, FULL[i + 1][1], t)
+				hi = lerpf(hi, FULL[i + 1][2], t)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([home.name, away.name if away else ""])
-	return int(round(cap * r.randf_range(0.8, 1.0) / 10.0)) * 10
+	var share := r.randf_range(lo, hi)
+	var people := int(round(cap * share / 10.0)) * 10
+	return {"capacity": cap, "attendance": people, "share": float(people) / float(cap)}

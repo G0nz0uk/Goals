@@ -111,6 +111,7 @@ func stream_for(sample: int) -> AudioStreamWAV:
 
 class Voice:
 	var player: AudioStreamPlayer
+	var crowd := false         # one of the crowd's own four (v2: crowd_db)
 	var on := false
 	var ptr := 0               # effect record address
 	var effect := -1
@@ -184,7 +185,9 @@ func _ready_voices() -> void:
 		return
 	for c in 4:
 		_voices.append(_make_voice(c))
-		_crowd_voices.append(_make_voice(c))
+		var cv := _make_voice(c)
+		cv.crowd = true
+		_crowd_voices.append(cv)
 
 
 ## Segment k of the effect at ptr: [flags, sample, updates, p from, p to, p updates, v from,
@@ -202,6 +205,10 @@ func _seg(ptr: int, k: int) -> PackedInt32Array:
 
 ## v2: no crowd samples at all (practice: an empty ground; set by MatchView).
 var mute_crowd := false
+## v2 (andre, 17 Dec: a small ground's crowd "so loud"): decibels added to the disks' crowd
+## samples (the roar at a goal, the "oooh"), set by MatchView from the day's crowd: 0 for a big
+## ground, less in a small one (CrowdAtmosphere.size_db x 0.6: the roar still heard). v2's figure.
+var crowd_db := 0.0
 
 ## Plays effect `effect` on Paula channel `channel` (0-3), as the original's driver does.
 func play(channel: int, effect: int) -> void:
@@ -307,7 +314,7 @@ func _apply(v: Voice) -> void:
 		return
 	v.player.pitch_scale = pitch_for(v.period, (v.player.stream as AudioStreamWAV).mix_rate)
 	var vol := clampi(v.volume, 0, 64)
-	v.player.volume_db = -80.0 if vol == 0 else linear_to_db(vol / 64.0)
+	v.player.volume_db = -80.0 if vol == 0 else linear_to_db(vol / 64.0) + (crowd_db if v.crowd else 0.0)
 
 
 ## The pitch_scale that plays a stream (held HOLD times over, at mix_rate) at Paula's rate for

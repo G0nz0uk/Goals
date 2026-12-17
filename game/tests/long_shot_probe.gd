@@ -6,7 +6,7 @@ extends SceneTree
 ## bend), and back (the lift). Only the keeper defends (the other side's outfield players are
 ## sent far off, so nothing is blocked). Prints, for each, goal / save / wide / over, and a
 ## summary per distance. The match settings are the v2 defaults (tuning v2, skill effects).
-##   godot --headless --path game --script res://tests/long_shot_probe.gd -- [home spec] [away spec] [reach]
+##   godot --headless --path game --script res://tests/long_shot_probe.gd -- [home spec] [away spec] [reach] [d1,d2,...]
 
 const DISTANCES := [150, 190, 230, 270]   # px from the goal line (8 px a yard, about)
 const ACROSS := [414, 432, 456, 480, 498]   # straight up: inside the posts (x 408-504)
@@ -14,7 +14,11 @@ const TOUCHES := {"none": -99, "fwd": 0, "fwd-left": 7, "fwd-right": 1, "back": 
 
 
 func _init() -> void:
-	var a := OS.get_cmdline_user_args()
+	var a := Array(OS.get_cmdline_user_args())
+	for v in a.duplicate():   # "bend" (the Curl shots option, match/shot_bend) or "bend=4.5"
+		if String(v).begins_with("bend"):
+			a.erase(v)
+			curl = float(String(v).get_slice("=", 1)) if "=" in String(v) else GoalSimulation.SHOT_BEND
 	OriginalAssets.as_filed = false
 	OriginalAssets.select_teams(a[0] if a.size() > 0 else "c26_premier_league.tms:Manchester City",
 		a[1] if a.size() > 1 else "c26_premier_league.tms:Aston Villa")
@@ -24,10 +28,17 @@ func _init() -> void:
 		print(_shot(int(a[3]), int(a[4]), int(TOUCHES[a[5]]), reach_override))
 		quit()
 		return
+	var dists: Array = DISTANCES
+	if a.size() >= 4:   # [home] [away] [reach] d1,d2,...: these distances instead
+		dists = Array(String(a[3]).split(",")).map(func(v): return int(v))
+	if a.size() == 5:   # [home] [away] [reach] d1,d2 h1,h2: from the middle, the bend held h updates
+		_bend_table(dists, Array(String(a[4]).split(",")).map(func(v): return int(v)), reach_override)
+		quit()
+		return
 	var totals := {}
 	var goals_all := 0
 	var shots_all := 0
-	for dist in DISTANCES:
+	for dist in dists:
 		var line := []
 		for x in ACROSS:
 			for touch in TOUCHES:
@@ -49,6 +60,26 @@ func _init() -> void:
 
 
 var trace := false
+var hold := 25   # updates the aftertouch is held
+var curl := 0.0
+
+
+## andre, 17 Dec: "shooting from the edge of the box in the centre and curve it left or right the
+## keeper will always save it": from x 456, the stick held for each length of time.
+func _bend_table(dists: Array, holds: Array, reach_override: int) -> void:
+	var goals := 0
+	var shots := 0
+	for dist in dists:
+		for h in holds:
+			hold = h
+			var line := []
+			for touch in ["left", "fwd-left", "right", "fwd-right"]:
+				var r := _shot(456, dist, int(TOUCHES[touch]), reach_override)
+				line.append("%s:%s" % [touch, r])
+				shots += 1
+				goals += int(r == "goal")
+			print("d%d hold %2d  %s" % [dist, h, "  ".join(line)])
+	print("BEND FROM THE MIDDLE: %d goals of %d" % [goals, shots])
 
 
 func _shot(x: int, dist: int, rel: int, reach_override: int) -> String:
@@ -59,6 +90,8 @@ func _shot(x: int, dist: int, rel: int, reach_override: int) -> String:
 	m.v2_skill_effects = true
 	m.v2_bar_rebound = true
 	m.v2_release_fire = true
+	if curl > 0.0:
+		m.v2_shot_bend = curl
 	var f := MatchFlow.new(0)
 	f.start(m, 1)
 	f.before_tick(m)
@@ -94,7 +127,7 @@ func _shot(x: int, dist: int, rel: int, reach_override: int) -> String:
 	var top := 0
 	for t in 200:
 		var stick := Vector2.ZERO
-		if rel != -99 and t < 25:
+		if rel != -99 and t < hold:
 			var d := (m.aftertouch.shot_direction + rel) & 7
 			stick = Vector2(roundf(sin(d * PI / 4.0)), roundf(-cos(d * PI / 4.0)))
 		m.tick(stick, false)

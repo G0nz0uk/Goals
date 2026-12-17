@@ -72,6 +72,12 @@ else { Write-Output 'out of play: kick-off, throw-in to the right side, thrown i
 $save = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=420 --test-save=200 --test-save-top=30,8,9 --log-keeper --keeper-tips=0 2>&1 | Out-String
 if ($save -cmatch 'match: (CORNER|GOAL)' -or $save -notmatch 'mode=save holds=true' -or $save -notmatch 'mode=run_up ') { Write-Output "FAIL keeper save on the line:`n$((($save -split "`n") | Select-String 'match:|ERROR|t=2[01]\d |mode=run_up' | Select-Object -First 40) -join "`n")"; $code = 1 }
 else { Write-Output 'keeper save on the line: held, no restart, then distributed' }
+# The injured player's substitute chosen on the panel (andre, 1.2.27 on the Deck: fire did nothing
+# and the panel stayed): the stick down once, fire, and the chosen player comes on.
+$isub = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=200 --human-set-pieces --test-injury --test-restart=foul,1,456,600,1 --pick-injury-sub-panel 2>&1 | Out-String
+$ipick = [regex]::Match($isub, 'injury panel answered: (.+)')
+if ($isub -match 'SCRIPT ERROR' -or -not $ipick.Success -or $isub -notmatch ('SUB: ' + [regex]::Escape($ipick.Groups[1].Value.Trim()) + ' ON FOR')) { Write-Output "FAIL injury substitute panel:`n$((($isub -split "`n") | Select-String 'match:|injury panel|ERROR' | Select-Object -First 20) -join "`n")"; $code = 1 }
+else { Write-Output "injury substitute panel: $($ipick.Groups[1].Value.Trim()) picked and comes on" }
 
 # Menus and saves (tests/menu_flow.gd): every menu screen in both styles; Single Match, the League,
 # the Goal! career, the 2026/27 career and its cups, replays saved and loaded back (in a test folder).

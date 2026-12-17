@@ -4015,6 +4015,37 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
 - andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
+- **1.2.28 (17 Dec, andre on the Deck; andre: "commit and release"):**
+  - Injured player's substitute: picking one did nothing and the panel stayed (andre had to quit
+    the game). choose_injury_sub() set the answer, but injury_sub_choice was only cleared at the
+    flow's next update, and MatchView saw it still set before that update and opened the panel
+    again, so the match never moved on. Cleared when answered now. Test: --pick-injury-sub-panel
+    (the panel answered with the stick and fire, as a player would; run_tests.ps1 "injury
+    substitute panel"). The flow-only test in run_tests.gd hadn't gone through the view.
+  - Quit warning: Esc / Back in a match asks "QUIT THE MATCH?" (the match waits); fire (A) leaves,
+    Esc, Back or B carries on (MatchView._quit_ask; --ask-quit=N --shot-on-quit for screenshots).
+  - Shooting from the edge of the box in the middle with a bend, Haaland v Hull
+    (long_shot_probe.gd [home] [away] [reach] d1,d2 h1,h2 [bend|bend=x]: the stick held h
+    updates; Hull City is in c26_premier_league.tms). From 190-240 px, held 4-25 updates: the
+    original's bend (default) 2 of 72, saved when short, wide from about 8 updates (0.16 s) on;
+    with Curl shots (match/shot_bend, SHOT_BEND 2.5) 27 of 72. Stronger curl (3.5-5.5, tried
+    against another side) only goes wide more.
+    With the original's keeper reach too (reach 144, 12 px), 0 of 72: the original is as hard
+    from the middle (v1 itself not run). Told andre: try Curl shots; his call whether it should
+    be on by default. (12 px a yard across the goal: the edge of the box is about 216 px.)
+  - Crowds by ground size (andre: lower divisions "too full", Annan v Forfar "sound like a 50000
+    seater stadium"): Stadiums.crowd() {capacity, attendance, share}: how full by capacity
+    (FULL: 2,000 seats 18-40%, 5,000 22-50%, 10,000 35-70%, 25,000 60-90%, 40,000+ 80-100%;
+    v2 figures, unverified), also the report's attendance. The drawn crowd is that share
+    (was 93%+ everywhere since 28 Nov) and under 60% it is spread through the stand in groups
+    (V2Crowd thin/patch), not packed at the front. Noise from the number of people
+    (CrowdAtmosphere.people_size: 0.13 at 500, -23 dB; size_db floor -24, was -14), songs rarer,
+    and the disks' crowd samples (roar, oooh) at 0.6 x that (SoundBank.crowd_db). Ground size
+    from the home capacity (35,000+ big, 12,000+ middling, else small; MatchView
+    _ground_size_level), was the human side's skill; the roof colour from the home side's kit.
+    Annan: 680 of 3,000 (estimated capacity). Fans leaving when losing was already there
+    (1.2.x, crowd_atmosphere leave). (The 21,470 "Hull" was another side: Hull City is in the Premier League file.)
+  - To do: more kinds of ground (andre: "lots of different stadiums"): asked him which.
 - **1.2.27 (17 Dec, andre's list and screenshots; andre: "commit and release"):**
   - Crowd "in the old format and not animated": on the wet, muddy and Wembley pitch pictures the
     crowd itself is drawn in #444455 (the normal pitch's #444477), the colour 1.2.24's tunnel

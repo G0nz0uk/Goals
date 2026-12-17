@@ -1127,6 +1127,10 @@ func bench(side: int) -> Array:
 func choose_injury_sub(incoming) -> void:
 	if not injury_sub_choice.is_empty() and not _foul_state.is_empty():
 		_foul_state["chosen"] = incoming
+		# Answered: cleared now, not at the flow's next update (1.2.27 bug, andre on the Deck: the
+		# view saw the question still there before that update and opened the panel again, so
+		# fire seemed to do nothing and the match never went on).
+		injury_sub_choice = {}
 
 
 ## v2: the bench player for the player in this slot: the same position (G/D/M/F) first.
