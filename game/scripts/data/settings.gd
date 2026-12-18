@@ -12,6 +12,8 @@ const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
 		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
 		"menu_animation": true,
+		# v2 (andre, 18 Dec): the modern menus' background: "pitch" or "stadium" (StadiumPage).
+		"menu_background": "pitch",
 		# v2 (owner, 7 Dec): money shown in pounds ("gbp"), euros ("eur") or dollars ("usd").
 		"currency": "gbp",
 		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.
@@ -44,7 +46,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "best_eleven": true, "keeper_rush": false, "highlights": true, "star_control": true, "free_kick_distance": true, "free_kick_aftertouch": true, "corner_aim_colours": true, "led_boards": true, "keeper_roll": true, "shot_bend": false, "weather_changes": true, "penalty_guess": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "best_eleven": true, "position_numbers": true, "keeper_rush": false, "highlights": true, "star_control": true, "free_kick_distance": true, "free_kick_aftertouch": true, "free_kick_aim": "target", "corner_aim_colours": true, "led_boards": true, "ground_adverts": true, "referee_cards": true, "small_ground_bumps": false, "evening": "off", "highlights_view": "same", "keeper_roll": true, "shot_bend": true, "weather_changes": true, "penalty_guess": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
 		# v2 (andre, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
 		# team spec (OriginalAssets.save_lineup); the Single Match screen's J/C for each side.
 		"lineups": {}, "controllers": ["J", "C"],
@@ -52,7 +54,7 @@ const DEFAULTS := {
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,
 		"kickoff_pass": true,
-		"added_time": true,     # v2: the clock shown runs through stoppages, the time back as 45+n (display only)   # v2 (owner, 6 Dec): a short kick-off is a pass to the man beside the taker
+		"added_time": false,    # v2: the clock shown runs through stoppages, the time back as 45+n (display only); off from 18 Dec (andre: the clock stops when the ball is out, "like original")   # v2 (owner, 6 Dec): a short kick-off is a pass to the man beside the taker
 		# v2 keeper kits (owner, 29 Nov): "original" (one green) or "varied" (V2KeeperKits).
 		"keeper_kits": "varied",
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
@@ -106,6 +108,13 @@ const DEFAULTS := {
 	# results for matches nobody plays: "original" (OriginalQuickResult, the default) or "v2"
 	# (League.v2_means: a home advantage, a wider gap between strong and weak, Poisson goals).
 	"teams": {"disk_teams": false, "club_strengths": true, "player_file": true, "career_results": "v2", "quick_results": "original",
+		# intl_results (andre, 18 Dec: "smaller teams were beating higher ranked teams by quite a lot
+		# of goals"): International's quick results: "v2" (Tournament.means, from the two teams'
+		# overall ratings) or "original" (as quick_results).
+		"intl_results": "v2",
+		# russia (andre, 18 Dec): Russia in International tournaments (Tournament.eligible). Off by
+		# default, as it is banned from real competitions at present; its clubs stay in the lists.
+		"russia": false,
 		# computer_transfers (owner's list, 5 Dec): computer clubs trade among themselves in the
 		# 2026/27 career's windows (C26Market.computer_deals).
 		"computer_transfers": true,
@@ -124,7 +133,9 @@ const FPS_CHOICES := [0, 60, 120, 144, 240]
 static var _cfg: ConfigFile
 
 
-static func reload() -> void:
+## Not called reload: Godot's own Script.reload() would run instead and put the static variables
+## back to their defaults, so a test's PATH went back to the player's own file (18 Dec).
+static func reread() -> void:
 	_cfg = null
 
 

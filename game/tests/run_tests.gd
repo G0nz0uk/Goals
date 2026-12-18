@@ -11,6 +11,10 @@ var pitch_pictures := {}
 
 
 func _init() -> void:
+	# Never the player's own options (18 Dec: this test wrote best_eleven into them).
+	Settings.PATH = "user://run_tests_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	Settings.reread()
 	OriginalAssets.level_style = "original"   # the captures were made at the original's speeds
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -421,6 +425,20 @@ func _init() -> void:
 	var late := af.clock_text()
 	_check(mid == "27:00" and late.begins_with("45+") and af.added_minutes() > 0,
 		"added time: half-way with a tenth stopped shows %s; near the end %s (+%d)" % [mid, late, af.added_minutes()])
+	# 18 Dec (andre, "like original"): by default the clock shown stands still at every stoppage.
+	_check(Settings.DEFAULTS.match.added_time == false, "added time is off by default")
+	var stands := true
+	for st in [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK, MatchFlow.State.THROW_IN, MatchFlow.State.FOUL, MatchFlow.State.FREE_KICK, MatchFlow.State.PENALTY]:
+		var sf := MatchFlow.new(0)
+		sf.clock.elapsed_counter = sf.period_length() / 2
+		sf.state = st
+		var shown := sf.clock_text()
+		for i in sf.period_length() / 10:
+			sf._count_stoppage()
+		stands = stands and sf.clock_text() == shown and sf.added_minutes() == 0
+		sf.added_time = true
+		stands = stands and sf.clock_text() != shown
+	_check(stands, "the clock stands still at throw-ins, corners, goal kicks, fouls, free kicks and penalties")
 	# v2 keeper kits: no clash with either side's kit or the other keeper.
 	var kk_ok := true
 	for clubs in [["Arsenal", "Leeds"], ["Aberdeen", "Celtic"], ["Liverpool", "Everton"], ["A", "A"]]:
@@ -1518,14 +1536,15 @@ func _init() -> void:
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://settings_test.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
-	Settings.reload()
+	Settings.reread()
 	_check(Settings.get_value("match", "length") == 1 and Settings.get_value("keys", "fire") == [], "settings defaults")
 	Settings.set_value("keys", "fire", [KEY_J])
 	Settings.set_value("match", "zoom", 1.5)
-	Settings.reload()
+	Settings.reread()
 	_check(Settings.get_value("keys", "fire") == [KEY_J] and is_equal_approx(float(Settings.get_value("match", "zoom")), 1.5), "settings saved and reloaded")
 	# v2 (andre, 12 Dec): a tactic and line-up chosen on PICK/VIEW TEAMS is remembered for the
 	# team's next match; the team file is untouched; a line-up that no longer fits is ignored.
+	Settings.set_value("match", "best_eleven", false)   # a new settings file: off again
 	OriginalAssets.remember_lineups = true
 	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
 	var pick := OriginalAssets.match_team_copy(0)
@@ -1535,7 +1554,7 @@ func _init() -> void:
 	pick.players[0].shirt = pick.players[1].shirt
 	pick.players[1].shirt = s0
 	OriginalAssets.match_team_changed(0)
-	Settings.reload()
+	Settings.reread()
 	OriginalAssets.select_teams("european.tms:Aberdeen", "english.tms:Arsenal")
 	var next_match := OriginalAssets.side_team(0)
 	var kept := next_match != null and next_match.default_tactic == (file_tactic + 1) % 4 and next_match.players[1].shirt == s0 \
@@ -1551,7 +1570,7 @@ func _init() -> void:
 	OriginalAssets.select_teams(real_selected[0], real_selected[1])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real_settings
-	Settings.reload()
+	Settings.reread()
 	_check(MatchFlow.durations() == [3000, 9000, 15000, 30000, 60000] and MatchFlow.speeds() == [150, 200, 250, 300, 320],
 		"match lengths and speed options from master.dex")
 	var anim := OriginalAssets.keeper_animation()
@@ -1827,7 +1846,7 @@ func _test_team_edits() -> void:
 	var real := Teams.EDITS
 	Teams.EDITS = "user://packs_test/edits.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Teams.EDITS))
-	Teams.reload()
+	Teams.reread()
 	var orig := Teams.original("english.tms")[0]
 	var edited := Teams.load_file("english.tms")[0]
 	edited.name = "Gunners"
@@ -1835,7 +1854,7 @@ func _test_team_edits() -> void:
 	edited.players[2].skills[0] = 200
 	edited.players[2].look = {"hair": 4, "tail": true}
 	Teams.save_team("english.tms", orig, edited)
-	Teams.reload()
+	Teams.reread()
 	var stored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Teams.EDITS))
 	var entry: Dictionary = stored.teams["english.tms:Arsenal"]
 	_check(entry.keys().size() == 3 and entry.players.keys() == ["2"] and entry.players["2"].has("skills") and entry.players["2"].has("look") and entry.players["2"].size() == 2,
@@ -1882,11 +1901,11 @@ func _test_team_edits() -> void:
 	var exported := TeamFile.decode(TeamFile.encode(Teams.load_file("english.tms")))
 	_check(exported[0].name == "Gunners" and exported.size() == 28, "export to original .tms format keeps edits")
 	Teams.save_team("english.tms", orig, Teams.original("english.tms")[0])
-	Teams.reload()
+	Teams.reread()
 	_check(not JSON.parse_string(FileAccess.get_file_as_string(Teams.EDITS)).teams.has("english.tms:Arsenal"), "revert removes the team's edits")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Teams.EDITS))
 	Teams.EDITS = real
-	Teams.reload()
+	Teams.reread()
 
 
 func _list(dir: String) -> PackedStringArray:
@@ -1935,6 +1954,7 @@ func _check(ok: bool, what: String) -> void:
 
 func _finish(t0: int) -> void:
 	print("%d checks, %d failures (%d ms)" % [checks, failures, Time.get_ticks_msec() - t0])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://run_tests_settings.cfg"))
 	quit(1 if failures else 0)
 
 

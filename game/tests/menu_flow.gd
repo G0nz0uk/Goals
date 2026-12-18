@@ -19,9 +19,9 @@ func _ready() -> void:
 	_clear(DIR)
 	DirAccess.make_dir_recursive_absolute(DIR)
 	Settings.PATH = DIR + "/settings.cfg"
-	Settings.reload()
+	Settings.reread()
 	Teams.EDITS = DIR + "/edits.json"
-	Teams.reload()
+	Teams.reread()
 	League.CURRENT = DIR + "/league_current.json"
 	League.SAVED = DIR + "/league_saved.json"
 	Cup.CURRENT = DIR + "/cup_current.json"
@@ -155,9 +155,9 @@ func _run() -> void:
 	# Every screen in both menu styles, with the saves made above behind them.
 	for style in ["modern", "original"]:
 		Settings.set_value("display", "menu_style", style)
-		for s in ["title", "extras", "single", "picker", "picker_league", "league", "league_design", "league_table",
+		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium",
 				"c26_history", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -195,7 +195,43 @@ func _international() -> void:
 	await _frames(2)
 	t = Tournament.load_from()
 	_check(t.fixtures.filter(func(f): return f.played).size() > 0, "SKIP plays quick results up to England's match")
+	# 18 Dec: injuries and bans carry over, the Africa Cup, Russia only with the option.
+	var mine := main.ModernIntl._human_team(t) as int
+	var next := t.next_index()
+	var home := int(t.fixtures[next].home) == mine
+	var side := 0 if home else 1
+	t.out = {}
+	t.record(next, 1, 1, false, [], {"goals": [], "motm": [], "cards": [[side, "B. BANNED", 50, true]], "injuries": [[side, "A. KNOCK", false], [side, "C. SERIOUS", true]]})
+	var absent := t.unavailable(mine)
+	_check(absent.size() == 3 and String(absent["A. KNOCK"]) == "INJURED 1" and String(absent["B. BANNED"]) == "SUSPENDED 2", "a knock misses one match, a straight red two (%s)" % [absent])
+	t = Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
+	while not t.human_in(t.next_index()):
+		t.record(t.next_index(), 0, 0)
+	t.record(t.next_index(), 1, 0, false, [], {"goals": [], "motm": [], "cards": [], "injuries": []})
+	absent = t.unavailable(mine)
+	_check(not absent.has("A. KNOCK") and String(absent.get("B. BANNED", "")) == "SUSPENDED 1", "after the next match the knock is over, the ban one match less, saved and loaded (%s)" % [absent])
+	var squad: TeamFile.Team = OriginalAssets._copy_team(Teams.find(String(t.teams[mine].spec)))
+	var star: TeamFile.Player = squad.lineup()[9]
+	BestLineup.leave_out(squad, {star.name.to_upper(): "INJURED 1"})
+	_check(star.shirt == 0 and squad.lineup().size() == 11 and not squad.lineup().has(star), "an injured starter is left out of the eleven and off the bench")
+	var africa := Tournament.create("africa", "", 3)
+	_check(africa.teams.size() == 24 and africa.teams.all(func(x): return x.conf == "CAF"), "the Africa Cup of Nations has 24 African nations")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	while africa.next_index() >= 0:
+		var r := africa.quick(africa.next_index(), rng)
+		africa.record(africa.next_index(), int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+	_check(africa.completed() and africa.fixtures.size() == 52, "and plays 52 matches to a champion")
+	_check(not Tournament.eligible("euro").any(func(n): return n.name == "Russia"), "Russia isn't in tournaments by default")
+	Settings.set_value("teams", "russia", true)
+	_check(Tournament.eligible("euro").any(func(n): return n.name == "Russia"), "and is with the option on")
+	Settings.set_value("teams", "russia", false)
 	_clear_intl()
+	var quit := await _show("quit")
+	_check(quit.items[quit._focus].id == "no", "QUIT asks first, NO lit")
+	quit.chosen.emit("no")
+	await _frames(2)
+	_check(main._current == "title", "NO goes back to the main menu")
 
 
 func ModernIntl_rating(pick: Control, i: int) -> int:
@@ -233,8 +269,9 @@ func _modern_match_screen() -> void:
 		var s = sq[0]
 		_check(s._areas().size() >= 4 and s._areas()[0][1] == "sq0", "its areas: the squad rows, then the tactic arrows and buttons")
 		s._press("pick")
-		var a = s.team.players[0]
-		var b = s.team.players[1]
+		var a = s._picks[0]
+		var b = s._picks[1]
+		_check(range(1, s._picks.size()).all(func(i): return s._picks[i].position >= s._picks[i - 1].position), "PICK PLAYERS lists keepers, defenders, midfielders, forwards")
 		var shirts := [a.shirt, b.shirt]
 		s._pick(0)
 		s._pick(1)

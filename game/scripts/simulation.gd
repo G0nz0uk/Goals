@@ -131,6 +131,7 @@ var pass_kind := "none"
 var formation: Dictionary = {}
 var shooting := Shooting.new()
 var aftertouch := Aftertouch.new()
+var v2_player2_touch := false   # the kick in flight is curled by player 2 (MatchFlow._strike_free_kick)
 var v2_pitch = null # v2: pitch condition, set by scripts/match/match_view.gd only
 var shooting_skills: Array = []
 var fire_ticks := 0
@@ -497,6 +498,9 @@ func tick(direction: Vector2, fire: bool) -> void:
 		else:
 			BallControl.running_touch(ball_motion, movement.fixed_position, movement.speed_fixed >> 16, movement.direction)
 	var touch_direction := automatic_aftertouch_direction if automatic_aftertouch else input_direction
+	if v2_player2_touch:   # player 2's free kick (v2_free_kick.gd): his stick curls it
+		touch_direction = int(player2.get("dir", -1))
+		v2_player2_touch = aftertouch.curl_only
 	if aftertouch.remaining <= aftertouch.cutoff:
 		v2_lob_flight = false   # the lob's touch is over: not left for a set piece's kick (14 Dec)
 	if v2_lob_flight and touch_direction >= 0:

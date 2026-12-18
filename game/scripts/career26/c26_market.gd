@@ -411,6 +411,19 @@ static func best_eleven(sq: Dictionary, out: Dictionary) -> Dictionary:
 		var i: int = left_out[n]
 		players[i].shirt = int(freed[n][0]) if n < freed.size() else 40 + n
 		players[i].role = int(freed[n][1]) if n < freed.size() else 0
+	return seat(sq)
+
+
+## The eleven put into the places of the tactic that suit them (BestLineup.reseat; changes sq's
+## shirts). The squads were made with shirts 2-5 for defenders, but the tactic files have a
+## midfielder at 4, so some played in another line (18 Dec, as andre found with Konsa).
+static func seat(sq: Dictionary) -> Dictionary:
+	if sq.is_empty() or not Settings.get_value("match", "best_eleven"):
+		return sq
+	var t := C26Squads.to_team(sq)
+	BestLineup.reseat(t)
+	for i in mini(sq.players.size(), t.players.size()):
+		sq.players[i].shirt = t.players[i].shirt
 	return sq
 
 

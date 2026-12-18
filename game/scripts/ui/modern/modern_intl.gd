@@ -12,7 +12,7 @@ extends Control
 ##    (flags, P W D L GD PTS, the places that go through) or the knockout as a bracket that
 ##    meets at the final.
 ## Flags are NationFlags' (v2's drawings). chosen(id) carries the choice; main.gd acts on it:
-## menu "world", "euro", "continue", "exit"; pick "nation:<spec>", "watch", "back";
+## menu "world", "euro", "africa", "continue", "exit"; pick "nation:<spec>", "watch", "back";
 ## hub "play", "skip", "stats", "exit", "view:groups", "view:knockout", "view:results".
 ## Mouse, keys and pad: the arrows move the focus to the nearest choice that way; fire chooses;
 ## Escape (B) goes back; on "pick" typing searches and Page Up / Page Down (L1 / R1) change tab.
@@ -29,12 +29,17 @@ const CONFS := ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC"]
 const TROPHY_GOLD := Color8(0xe8, 0xbf, 0x4a)
 const TROPHY_SILVER := Color8(0xd8, 0xe0, 0xe8)
 const KIND_COLOURS := {"world": [Color8(0x7a, 0x5a, 0x10), Color8(0x1d, 0x4d, 0x2e)],
-	"euro": [Color8(0x1a, 0x3a, 0x8a), Color8(0x10, 0x1c, 0x44)]}
+	"euro": [Color8(0x1a, 0x3a, 0x8a), Color8(0x10, 0x1c, 0x44)],
+	"africa": [Color8(0x9a, 0x3c, 0x12), Color8(0x1c, 0x4a, 0x22)]}
+const KIND_NAMES := {"world": ["World Cup", "The best of every continent"], "euro": ["European Championship", "Europe's finest"],
+	"africa": ["Africa Cup of Nations", "The champions of Africa"]}
 const KIND_TEXT := {
 	"world": ["48 nations in 12 groups of four", "The top two and the eight best thirds go through",
 		"Round of 32 to the final: 104 matches"],
 	"euro": ["24 nations in 6 groups of four", "The top two and the four best thirds go through",
-		"Round of 16 to the final: 51 matches"]}
+		"Round of 16 to the final: 51 matches"],
+	"africa": ["24 nations in 6 groups of four", "The top two and the four best thirds go through",
+		"Round of 16, third place, final: 52 matches"]}
 
 static var _ratings := {}      # spec -> rating
 static var _teams := {}        # spec -> TeamFile.Team
@@ -79,7 +84,7 @@ func _ready() -> void:
 			_layer.draw_rect(j[1], Color(1, 1, 1, 0.18), false, maxf(_u, 1.0)))
 	add_child(_layer)
 	if view == "pick":
-		_tabs = [["field", "In the tournament"], ["all", "All nations" if kind == "world" else "All of Europe"]]
+		_tabs = [["field", "In the tournament"], ["all", {"world": "All nations", "euro": "All of Europe", "africa": "All of Africa"}[kind]]]
 		if kind == "world":
 			for c in CONFS:
 				_tabs.append([c, c])
@@ -112,9 +117,10 @@ static func rating(spec: String) -> int:
 
 
 static func field(k: String) -> Array:
-	if not _fields.has(k):
-		_fields[k] = Tournament.default_field(k)
-	return _fields[k]
+	var key := "%s%s" % [k, Settings.get_value("teams", "russia")]
+	if not _fields.has(key):
+		_fields[key] = Tournament.default_field(k)
+	return _fields[key]
 
 
 static func flag(name: String, spec := "") -> Texture2D:
@@ -196,6 +202,18 @@ func _trophy(k: String, c: Vector2, h: float) -> void:
 		draw_arc(p.call(0, -30), 11 * s, PI * 0.1, PI * 0.9, 16, dark, 1.5 * s, true)
 		draw_line(p.call(-19, -30), p.call(19, -30), dark, 1.5 * s, true)
 		draw_circle(p.call(-6, -38), 4 * s, Color(1, 1, 1, 0.45))
+	elif k == "africa":   # v2's own: a round golden bowl on a tall foot
+		var gold := Color8(0xd9, 0x9a, 0x2e)
+		var dark := gold.darkened(0.4)
+		draw_rect(Rect2(p.call(-20, 40), Vector2(40, 10) * s), Color8(0x2a, 0x1c, 0x14))
+		draw_colored_polygon(PackedVector2Array([p.call(-12, 40), p.call(12, 40), p.call(4, 14), p.call(-4, 14)]), dark)
+		draw_circle(p.call(0, -14), 27 * s, gold)
+		draw_rect(Rect2(p.call(-22, -46), Vector2(44, 18) * s), gold)
+		draw_rect(Rect2(p.call(-25, -48), Vector2(50, 6) * s), gold.lightened(0.35))
+		for i in 5:
+			var x := -20.0 + i * 8.0
+			draw_colored_polygon(PackedVector2Array([p.call(x, -18), p.call(x + 4, -28), p.call(x + 8, -18)]), dark)
+		draw_circle(p.call(-9, -4), 4 * s, Color(1, 1, 1, 0.4))
 	else:
 		var silver := TROPHY_SILVER
 		var dark := silver.darkened(0.4)
@@ -236,14 +254,15 @@ func _draw() -> void:
 
 func _draw_menu() -> void:
 	var m := 40 * _u
-	_title("International", "The World Cup and the European Championship")
+	_title("International", "The World Cup, the European Championship and the Africa Cup of Nations")
 	var top := 124 * _u
 	var bottom := size.y - 96 * _u
 	var progress_h := 132 * _u if tournament else 0.0
 	var ch := bottom - top - (progress_h + 16 * _u if tournament else 0.0)
-	var cw := (size.x - 2 * m - 20 * _u) / 2.0
-	for i in 2:
-		var k: String = ["world", "euro"][i]
+	var kinds: Array = Tournament.KINDS.keys()
+	var cw := (size.x - 2 * m - 20 * _u * (kinds.size() - 1)) / kinds.size()
+	for i in kinds.size():
+		var k: String = kinds[i]
 		var r := Rect2(m + i * (cw + 20 * _u), top, cw, ch)
 		var a := ModernStyle.enter(i, _born)
 		r.position.y += (1.0 - a) * 30 * _u
@@ -264,12 +283,12 @@ func _kind_card(k: String, r: Rect2) -> void:
 	var head := Rect2(r.position, Vector2(r.size.x, minf(150 * _u, r.size.y * 0.45)))
 	_gradient(head.grow(-3 * _u), KIND_COLOURS[k][0], KIND_COLOURS[k][1], 13 * _u)
 	var bob := sin(ModernStyle.clock() * 1.6 + (0.0 if k == "world" else 1.5)) * 3 * _u if ModernStyle.animated() and lit else 0.0
-	_trophy(k, Vector2(head.position.x + 70 * _u, head.get_center().y + bob), head.size.y * 0.8)
-	var tx := head.position.x + 130 * _u
+	_trophy(k, Vector2(head.position.x + 52 * _u, head.get_center().y + bob), head.size.y * 0.75)
+	var tx := head.position.x + 98 * _u
 	ModernStyle.text(self, Rect2(tx, head.position.y + head.size.y * 0.22, head.end.x - tx - 20 * _u, 44 * _u),
-		"World Cup" if k == "world" else "European Championship", 34 * _u, Color.WHITE, 0)
+		KIND_NAMES[k][0], 28 * _u, Color.WHITE, 0)
 	ModernStyle.text(self, Rect2(tx, head.position.y + head.size.y * 0.22 + 44 * _u, head.end.x - tx - 20 * _u, 26 * _u),
-		"The best of every continent" if k == "world" else "Europe's finest", 17 * _u, Color(1, 1, 1, 0.75), 0)
+		KIND_NAMES[k][1], 16 * _u, Color(1, 1, 1, 0.75), 0)
 	var start := Rect2(head.end.x - 150 * _u, head.end.y - 46 * _u, 130 * _u, 34 * _u)
 	ModernStyle.box(self, start, ModernStyle.ACCENT if lit else Color(1, 1, 1, 0.14), 17 * _u)
 	ModernStyle.text(self, start, "START  ›", 16 * _u, ModernStyle.DARK_TEXT if lit else Color.WHITE, 1)
@@ -287,7 +306,7 @@ func _kind_card(k: String, r: Rect2) -> void:
 	y += 6 * _u
 	ModernStyle.text(self, Rect2(r.position.x + 24 * _u, y, 300 * _u, 20 * _u), "THE FAVOURITES", 13 * _u, ModernStyle.DIM, 0)
 	y += 24 * _u
-	var n := 8
+	var n := 6
 	var gap := 10 * _u
 	var fw := minf((r.size.x - 48 * _u - gap * (n - 1)) / n, 72 * _u)
 	var fh := fw * 2.0 / 3.0
@@ -327,7 +346,7 @@ func _progress_card(r: Rect2) -> void:
 
 
 static func _kind_name(k: String) -> String:
-	return "World Cup" if k == "world" else "Euros"
+	return {"world": "World Cup", "africa": "Africa Cup"}.get(k, "Euros")
 
 
 static func _human_team(t: Tournament) -> int:
@@ -538,12 +557,16 @@ func _draw_hub() -> void:
 	# The small "Last:" line only for a save from before the banner showed it (no last_index).
 	var old_line := t.last_index < 0 and t.last_result != ""
 	var info := note if note != "" else (("Last: " + t.last_result) if old_line else "")
+	# Your injured and banned players (18 Dec), where they are missed most: by PLAY.
+	var absent := t.absent_lines(mine) if mine >= 0 and note == "" else []
+	if not absent.is_empty():
+		info = "; ".join(absent.slice(0, 3)) + ("; and %d more" % (absent.size() - 3) if absent.size() > 3 else "")
 	if note == "" and old_line and not t.last_details.is_empty():
 		var scorers := MatchDetails.line({"goals": t.last_details.get("goals", [])})
 		if scorers != "":
 			info += "  ·  " + scorers
 	ModernStyle.text(self, Rect2(m + 432 * _u, y, size.x - 2 * m - 432 * _u - (512 * _u if next >= 0 else 0.0), 48 * _u), info, 15 * _u,
-		ModernStyle.ACCENT if note != "" else ModernStyle.DIM, 1)
+		ModernStyle.ACCENT if note != "" else (Color8(0xe0, 0x6f, 0x5f) if not absent.is_empty() else ModernStyle.DIM), 1)
 
 
 func _banner(r: Rect2) -> void:

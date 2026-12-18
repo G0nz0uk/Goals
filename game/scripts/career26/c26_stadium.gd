@@ -1,0 +1,76 @@
+class_name C26Stadium
+extends RefCounted
+## v2 (andre, 18 Dec: "if you are with a small club with a small stadium capacity and generate lots of
+## money ... you can upgrade your stadium and capacity, which brings in more money and louder crowd
+## sounds"): the player's club can build new seats from its budget. Paid at once, open from the next
+## season; one job at a time. The new seats count in the crowd (Stadiums.crowd, by Stadiums.bonus), so a
+## bigger ground looks bigger (MatchView), sounds louder (CrowdAtmosphere.people_size) and earns
+## gate money at every home match in any competition. The old seats' money is already in the season's
+## prize money, so careers that never build are as they were. Every figure here is v2's own.
+##
+## C26Career.stadium: {extra: seats built and open, building: seats being built, earned: gate money
+## from them this season}.
+
+const SEAT_COST := 1200            # pounds a seat
+const TICKET := 30                 # pounds a seat taken, a match
+const MOST := 90000                # no ground grows past this
+const PLANS := [["corner", "FILL IN A CORNER", 0.10, 500], ["stand", "A NEW STAND", 0.25, 1000], ["rebuild", "REBUILD TWO SIDES", 0.5, 2000]]
+
+
+## The ground as it was when the career began, in seats (Stadiums; estimated if not listed).
+static func base(c: C26Career) -> int:
+	var name := c.name_of(c.club)
+	var listed := Stadiums.capacity(name)
+	if listed > 0:
+		return listed
+	# Estimated from the side's overall once, then kept: the squad changes, the ground doesn't.
+	if int(c.stadium.get("base", 0)) <= 0:
+		c.stadium["base"] = Stadiums.estimate(C26Squads.team_for(c.club, name, C26Market.all_squads(c)))
+	return int(c.stadium.base)
+
+
+static func capacity(c: C26Career) -> int:
+	return base(c) + int(c.stadium.get("extra", 0))
+
+
+## [{id, text, seats, cost}] the jobs on offer now (none past MOST).
+static func plans(c: C26Career) -> Array:
+	var out := []
+	var now := capacity(c)
+	for p in PLANS:
+		var seats := mini(maxi(int(roundf(now * float(p[2]) / 100.0)) * 100, int(p[3])), int((MOST - now) / 100.0) * 100)
+		if seats >= 100:
+			out.append({"id": p[0], "text": p[1], "seats": seats, "cost": seats * SEAT_COST})
+	return out
+
+
+## Orders a job: false if one is under way, the id isn't on offer or the budget won't cover it.
+static func build(c: C26Career, id: String) -> bool:
+	if int(c.stadium.get("building", 0)) > 0:
+		return false
+	for p in plans(c):
+		if p.id == id and c.budget >= int(p.cost):
+			c.budget -= int(p.cost)
+			c.stadium["building"] = int(p.seats)
+			return true
+	return false
+
+
+## A new season: the seats being built open, and the season's gate money starts again.
+static func new_season(c: C26Career) -> void:
+	c.stadium["extra"] = int(c.stadium.get("extra", 0)) + int(c.stadium.get("building", 0))
+	c.stadium["building"] = 0
+	c.stadium["earned"] = 0
+
+
+## What the new seats take at a home match, as full as a ground that size usually is.
+static func gate(c: C26Career) -> int:
+	var extra := int(c.stadium.get("extra", 0))
+	return int(extra * Stadiums.usual_share(capacity(c)) * TICKET / 100.0) * 100
+
+
+static func home_match(c: C26Career) -> void:
+	var money := gate(c)
+	if money > 0:
+		c.budget += money
+		c.stadium["earned"] = int(c.stadium.get("earned", 0)) + money

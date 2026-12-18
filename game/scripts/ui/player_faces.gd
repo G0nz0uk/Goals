@@ -70,6 +70,17 @@ static func side_shirt(side: int) -> Color:
 	return pal[int(kit.main) & 15].colour
 
 
+## The colour a match side's keeper wears (V2KeeperKits), for his head.
+static var _keepers := []
+static var _keepers_key := ""
+static func keeper_shirt(side: int) -> Color:
+	var key := str([OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.side_kit(0), OriginalAssets.side_kit(1), Settings.get_value("match", "keeper_kits")])
+	if key != _keepers_key:
+		_keepers_key = key
+		_keepers = V2KeeperKits.for_match()
+	return _keepers[side]
+
+
 ## The star's colour for an overall rating, or transparent under 85.
 static func star_colour(overall: int) -> Color:
 	if overall >= 89:

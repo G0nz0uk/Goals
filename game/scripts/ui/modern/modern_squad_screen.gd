@@ -31,7 +31,7 @@ func _named(r: Rect2, p: TeamFile.Player, px: float, colour: Color) -> void:
 	var u := _u
 	var hh := minf(r.size.y * 0.9, 34 * u)
 	var hw := hh * 16.0 / 13.0
-	var tex := PlayerFaces.head(p, _shirt, team.name if team else "")
+	var tex := PlayerFaces.head(p, PlayerFaces.keeper_shirt(side) if p.position == 0 else _shirt, team.name if team else "")
 	if tex:
 		draw_texture_rect(tex, Rect2(r.position.x, r.get_center().y - hh / 2.0, hw, hh), false)
 	var nx := r.position.x + hw + 8 * u
@@ -180,7 +180,7 @@ func _draw_squad_modern() -> void:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
 		var colour := ModernStyle.DIM if bench else ModernStyle.TEXT
 		var px := r.size.y * 0.62
-		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(p.shirt), px, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(BestLineup.number(p, team)), px, ModernStyle.ACCENT, 1)
 		if flags:
 			var fh := minf(r.size.y * 0.5, 16 * u)
 			Nations.draw_flag(self, Rect2(r.position.x + 60 * u, r.get_center().y - fh / 2.0, fh * 1.5, fh), Nations.name_of(p))
@@ -222,15 +222,15 @@ func _draw_pitch_modern(pr: Rect2) -> void:
 		return
 	for p in team.lineup():
 		var spot: Vector2
-		if p.role >= 2 and p.role - 2 < _formation.size():
-			var f: Vector2 = _spot(p.role - 2)
+		if p.shirt >= 2 and p.shirt - 2 < _formation.size():
+			var f: Vector2 = _spot(p.shirt - 2)
 			spot = pr.position + Vector2(f.x / TacticFile.PITCH.x * pr.size.x, f.y / TacticFile.PITCH.y * pr.size.y)
-		elif p.role == 1:
+		elif p.shirt == 1:
 			spot = Vector2(pr.get_center().x, pr.end.y - 18 * u)
 		else:
 			continue
-		draw_circle(spot, 14 * u, ModernStyle.ACCENT if p.role != 1 else Color(0.9, 0.9, 0.9))
-		ModernStyle.text(self, Rect2(spot.x - 14 * u, spot.y - 14 * u, 28 * u, 28 * u), str(p.shirt), 14 * u, ModernStyle.DARK_TEXT, 1)
+		draw_circle(spot, 14 * u, ModernStyle.ACCENT if p.shirt != 1 else Color(0.9, 0.9, 0.9))
+		ModernStyle.text(self, Rect2(spot.x - 14 * u, spot.y - 14 * u, 28 * u, 28 * u), str(BestLineup.number(p, team)), 14 * u, ModernStyle.DARK_TEXT, 1)
 	if ModernStyle.animated():
 		var bf := _spot(-1)
 		var bp := pr.position + Vector2(bf.x / TacticFile.PITCH.x * pr.size.x, bf.y / TacticFile.PITCH.y * pr.size.y)
@@ -252,7 +252,7 @@ func _draw_pick_modern() -> void:
 	for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
 		var id := "pk%d" % i
 		var r: Rect2 = _rects[id]
-		var p: TeamFile.Player = team.players[i]
+		var p: TeamFile.Player = _picks[i]
 		var chosen := p == _selected
 		if chosen:
 			ModernStyle.box(self, r, Color(ModernStyle.ACCENT, 0.3), 6 * u, ModernStyle.ACCENT, 2 * u)
@@ -266,7 +266,7 @@ func _draw_pick_modern() -> void:
 		_named(Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p, px, ModernStyle.TEXT)
 		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (andre, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
-		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(p.shirt) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(BestLineup.number(p, team)) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
 		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
 		if out.has(p.name.to_upper()):   # a career match: suspended or injured, can't play
 			ModernStyle.tag(self, Rect2(r.end.x - 330 * u, r.position.y + 4 * u, 104 * u, r.size.y - 8 * u), String(out[p.name.to_upper()]), u, Color8(0xc8, 0x3a, 0x3a))
@@ -302,11 +302,11 @@ func _draw_stats_modern() -> void:
 	if nation != "":
 		Nations.draw_flag(self, Rect2(x, y + 7 * u, 30 * u, 20 * u), nation)
 		name_x += 42 * u
-	var head := PlayerFaces.head(p, _shirt, team.name if team else "")
+	var head := PlayerFaces.head(p, PlayerFaces.keeper_shirt(side) if p.position == 0 else _shirt, team.name if team else "")
 	if head:
 		draw_texture_rect(head, Rect2(card.end.x - 30 * u - 64 * u, card.position.y + 16 * u, 64 * u, 52 * u), false)
 	_named_big(Rect2(name_x, y, w - (name_x - x) - 80 * u, 34 * u), p)
-	var facts := ("%s   ·   " % Nations.nice(nation) if nation != "" else "") + "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(p.shirt) if p.shirt > 0 else "-",
+	var facts := ("%s   ·   " % Nations.nice(nation) if nation != "" else "") + "No. %s   ·   %s   ·   Overall %d   ·   Value %s   ·   Wage %s" % [str(BestLineup.number(p, team)) if p.shirt > 0 else "-",
 		_t("SquadOptions", 21 + clampi(p.position, 0, 3), "?").capitalize(), PlayerRating.of(p), C26Market.money(PlayerRating.value_of(p)),
 		C26Market.wage_text(PlayerRating.with_tier(PlayerRating.as_dict(p), team.name if team else ""))]
 	ModernStyle.text(self, Rect2(x, y + 36 * u, w - 80 * u, 24 * u), facts, 17 * u, ModernStyle.DIM, 0)

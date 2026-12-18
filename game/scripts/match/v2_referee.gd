@@ -24,6 +24,27 @@ var step := 0
 var hidden := false
 
 
+## v2 (andre, 18 Dec: "the referee should hold up a red or yellow card"): the cards to show, one
+## after another (a second yellow, then the red), each CARD_TICKS updates; he stands still, facing
+## the player, with his arm up. 1 yellow, 2 red.
+const CARD_TICKS := 90
+var _cards: Array = []
+var _card_left := 0
+var _card_at := Vector2.ZERO
+
+
+func book(red: bool, player: Vector2) -> void:
+	_cards.append(2 if red else 1)
+	_card_at = player
+	if _cards.size() == 1:
+		_card_left = CARD_TICKS
+
+
+## The card he is holding up now: 0 none, 1 yellow, 2 red.
+func card() -> int:
+	return int(_cards[0]) if not _cards.is_empty() and not hidden else 0
+
+
 ## Puts him by the centre circle for a kick-off.
 func reset() -> void:
 	at = Vector2(456 - 70, 696 + 40)
@@ -46,6 +67,17 @@ func lead(spot: Vector2, facing_dir: int, moving: bool) -> void:
 func tick(ball: Vector2, away: bool) -> void:
 	hidden = away
 	if away:
+		_cards.clear()
+		return
+	if not _cards.is_empty():
+		speed = 0.0
+		var to_him := _card_at - at
+		if to_him.length() > 1.0:
+			facing = posmod(roundi(atan2(to_him.x, -to_him.y) / (PI / 4.0)), 8)
+		_card_left -= 1
+		if _card_left <= 0:
+			_cards.pop_front()
+			_card_left = CARD_TICKS
 		return
 	# His spot: on the diagonal from the ball, kept inside the pitch with a margin.
 	var spot := (ball + OFFSET).clamp(Vector2(20, 120), FIELD - Vector2(20, 120))  # not in the goal area

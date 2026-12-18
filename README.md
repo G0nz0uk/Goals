@@ -162,15 +162,22 @@ on; a career already started keeps its own squads.
 - **Aftertouch:** just after a kick, the stick bends and lifts the ball. Forward dips it, back
   lifts it, left or right bends it. With the original game's curl the bend is strongest straight
   after the kick, so a short flick works best: hold it too long and it goes wide.
-- **Curl shots** (Options > Rules, off by default): a shot curls in a smooth arc as long as you
+- **Curl shots** (Options > Rules, on by default): a shot curls in a smooth arc as long as you
   hold the stick to one side, the best way to bend one into a corner from the edge of the box.
+- **Pass to a team-mate:** hold fire as the ball reaches you (the player stops it), point the stick at
+  a team-mate and let go: it goes to the nearest one that way. The kick is as hard as the distance needs; holding longer doesn't add power.
 - **Chip or lob:** tap B (L on the keyboard) for a low chip, hold it for a higher, longer lob.
 - **Tackle:** fire when you don't have the ball. Mistimed tackles give away fouls.
 - **Free kicks, corners and throw-ins:** the stick aims (left and right turn the aim, up and
   down the power); hold fire and push up or down to change the loft; tap fire to take it.
   Corner aim dots turn green when the cross will drop into the box.
-- **Scoring a free kick:** aim a little to one side, loft about 16-20, power about 500-550, tap
-  fire, then about a quarter of a second later hold the stick forward and towards that corner.
+- **Free kicks at goal:** the stick moves a mark in the goal. Hold fire to fill the power bar and
+  let go in the green; white is too soft, red flies over. Then hold the stick to one side to curl
+  it. Your best shooter takes it: a better one hits it harder and straighter, has more green to
+  aim for and scores more often. Press B (L) to cross or pass instead, with the aim above; from
+  far out or a tight angle that comes first. The computer shoots from
+  free kicks near goal too, by the same rules. Options > Rules brings back the original aim for all
+  (and the computer passes again).
 - **Defending a free kick:** before it is taken, stick left and right sets the number of players
   in the wall, up and down its distance.
 - **Penalties:** a tap of the stick during the run-up puts the ball towards a corner (holding it

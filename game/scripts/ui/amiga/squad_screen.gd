@@ -76,6 +76,7 @@ var refused := ""   # why the last swap was refused (a suspended or injured play
 var side_name := "PLAYER 1"
 var view := View.SQUAD
 var team: TeamFile.Team
+var _picks: Array = []           # PICK rows: the whole squad, by position
 var _squad: Array = []           # SQUAD rows: players with a shirt, in shirt order
 var _selected: TeamFile.Player   # PICK: first player of a swap
 var _stats_player: TeamFile.Player
@@ -130,12 +131,14 @@ func _refresh() -> void:
 	_squad.clear()
 	if team == null:
 		return
-	var numbered := []
-	for p in team.players:
-		if p.shirt > 0:
-			numbered.append(p)
-	numbered.sort_custom(func(a, b): return a.shirt < b.shirt)
-	_squad = numbered
+	_squad = BestLineup.by_number(team)   # v2 (18 Dec): G, D, M, F, numbered in that order
+	_picks = team.players.duplicate()
+	if Settings.get_value("match", "position_numbers"):   # by position, the best first
+		_picks.sort_custom(func(a, b):
+			if a.position != b.position: return a.position < b.position
+			var ra := PlayerRating.of(a)
+			var rb := PlayerRating.of(b)
+			return ra > rb if ra != rb else a.name < b.name)
 	_formation.clear()
 	_roles.clear()
 	var roles := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] + ".tac"))
@@ -178,7 +181,7 @@ func _draw_squad() -> void:
 		_raised(Rect2(SQ_POS, y, 20, 7), GREY6, GREYA, DARK)
 		if i < _squad.size():
 			var p: TeamFile.Player = _squad[i]
-			label(Rect2(SQ_NO, y, 19, 8), str(p.shirt), GoalFont.Style.SMALL_SILVER)
+			label(Rect2(SQ_NO, y, 19, 8), str(BestLineup.number(p, team)), GoalFont.Style.SMALL_SILVER)
 			var starred := PlayerFaces.star_colour(PlayerRating.of(p)).a > 0.0
 			label(Rect2(SQ_NAME + 2, y, 101 if starred else 109, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
 			PlayerFaces.star(self, Vector2(SQ_NAME + 108, y + 3.5), 3.5, PlayerRating.of(p), Time.get_ticks_msec() / 1000.0)
@@ -238,13 +241,13 @@ func _draw_formation() -> void:
 		draw_rect(Rect2(bp.x - 1.5, bp.y - 1.5, 3, 3), Color.WHITE)
 	for p in xi:
 		var spot: Vector2
-		if p.role >= 2 and p.role - 2 < _formation.size():
-			spot = at.call(_spot(p.role - 2))
-		elif p.role == 1:
+		if p.shirt >= 2 and p.shirt - 2 < _formation.size():
+			spot = at.call(_spot(p.shirt - 2))
+		elif p.shirt == 1:
 			spot = Vector2(PITCH.get_center().x, PITCH.end.y - 5)
 		else:
 			continue
-		label(Rect2(spot.x - 6, spot.y - 4, 12, 8), str(p.shirt), GoalFont.Style.SMALL_ORANGE)
+		label(Rect2(spot.x - 6, spot.y - 4, 12, 8), str(BestLineup.number(p, team)), GoalFont.Style.SMALL_ORANGE)
 
 
 func _pos_letter(p: TeamFile.Player) -> String:
@@ -272,7 +275,7 @@ func _draw_pick() -> void:
 		fill_rect(Rect2(col[0], 47, 91, 7), PICK_HEAD)
 		fill_rect(Rect2(col[1], 47, 21, 7), PICK_HEAD)
 		fill_rect(Rect2(col[2], 47, 21, 7), PICK_HEAD)
-	var players: Array = team.players if team else []
+	var players: Array = _picks
 	for i in PK_ROWS * 2:
 		var col: Array = PK_COLS[i / PK_ROWS]
 		var y := _pk_y(i % PK_ROWS)
@@ -298,7 +301,7 @@ func _draw_pick() -> void:
 			PlayerFaces.star(self, Vector2(col[0] + 85, y + 3.5), 3.5, PlayerRating.of(p), Time.get_ticks_msec() / 1000.0)
 			label(Rect2(col[1], y, 21, 8), _pos_letter(p), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
 			if p.shirt > 0:
-				label(Rect2(col[2], y, 21, 8), str(p.shirt), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
+				label(Rect2(col[2], y, 21, 8), str(BestLineup.number(p, team)), GoalFont.Style.SMALL_SILVER, TEXT_GREEN)
 	fill_rect(Rect2(10, 195, 301, 24), PICK_BG)
 	_inset(Rect2(17, 199, 55, 15), PICK_BG)
 	_inset(Rect2(78, 199, 165, 15), PICK_BG)
@@ -314,7 +317,7 @@ func _draw_pick() -> void:
 func _pick(i: int) -> void:
 	if team == null or i >= team.players.size():
 		return
-	var p: TeamFile.Player = team.players[i]
+	var p: TeamFile.Player = _picks[i]
 	if _selected == null:
 		_selected = p
 	elif _selected == p:
@@ -371,7 +374,7 @@ func _draw_stats() -> void:
 			continue
 		match i:
 			0: label(Rect2(172, y, 123, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE)
-			1: label(Rect2(172, y, 123, 8), str(p.shirt) if p.shirt > 0 else "", GoalFont.Style.SMALL_ORANGE)
+			1: label(Rect2(172, y, 123, 8), str(BestLineup.number(p, team)) if p.shirt > 0 else "", GoalFont.Style.SMALL_ORANGE)
 			2: label(Rect2(172, y, 123, 8), _t("SquadOptions", 21 + clampi(p.position, 0, 3), "?"), GoalFont.Style.SMALL_ORANGE)
 			_: _bar(y, int(p.skills[ST_SKILLS[i - 3]]) if p.skills.size() == 8 else 0)
 	fill_rect(Rect2(24, 196, 283, 22), BLACK)
@@ -564,6 +567,8 @@ func _press(id: String) -> void:
 			var i := TACTIC_ORDER.find(team.default_tactic)
 			i = posmod(i + (1 if id == "tactic_r" else -1), TACTIC_ORDER.size())
 			team.default_tactic = TACTIC_ORDER[i]
+			if Settings.get_value("match", "best_eleven"):
+				BestLineup.reseat(team)   # v2 (18 Dec): the eleven keep to their own lines
 			OriginalAssets.match_team_changed(side)
 			_refresh()
 		_ when id.begins_with("sq"):

@@ -282,3 +282,13 @@ static func ordinal(n: int) -> String:
 	if n % 100 in [11, 12, 13]:
 		return "%dTH" % n
 	return "%d%s" % [n, ["TH", "ST", "ND", "RD", "TH", "TH", "TH", "TH", "TH", "TH"][n % 10]]
+
+
+## 12345 as "12,345".
+static func thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(-3)
+	return s + out

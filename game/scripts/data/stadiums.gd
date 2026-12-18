@@ -129,6 +129,14 @@ const CLUBS := {
 	"Boston United": 5061,
 }
 
+## The team files' shorter names for clubs in CLUBS (18 Dec: without them 18 clubs' grounds were
+## guessed from their rating: Accrington's 5,450 as 15,980).
+const SHORT := {"Brighton": "Brighton & Hove Albion", "West Brom": "West Bromwich Albion", "Wolves": "Wolverhampton Wanderers",
+	"Man Utd": "Manchester United", "Man United": "Manchester United", "Man City": "Manchester City", "Nott'm Forest": "Nottingham Forest", "Tottenham": "Tottenham Hotspur",
+	"Charlton": "Charlton Athletic", "Preston": "Preston North End", "QPR": "Queens Park Rangers", "Huddersfield": "Huddersfield Town",
+	"MK Dons": "Milton Keynes Dons", "Peterborough": "Peterborough United", "Sheff Wed": "Sheffield Wednesday", "Sheff Utd": "Sheffield United", "Wigan": "Wigan Athletic",
+	"Wycombe": "Wycombe Wanderers", "Accrington": "Accrington Stanley", "Colchester Utd": "Colchester United", "Oldham": "Oldham Athletic"}
+
 const NAMES := {
 	"Madrid": 78000,
 	"Sevilla": 43000,
@@ -444,6 +452,8 @@ static func capacity(team_name: String) -> int:
 	if _clubs.is_empty():
 		for k in CLUBS:
 			_clubs[_plain(k)] = CLUBS[k]
+		for k in SHORT:
+			_clubs[_plain(k)] = CLUBS[SHORT[k]]
 		for k in NAMES:
 			_names[_plain(k)] = NAMES[k]
 	var n := _plain(team_name)
@@ -463,6 +473,37 @@ static func attendance(home: TeamFile.Team, away: TeamFile.Team) -> int:
 	return int(crowd(home, away).attendance)
 
 
+static var bonus := {}     # a 2026/27 career's own ground: club name -> [seats at the start, seats built] (C26Stadium)
+
+
+## A ground not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.
+static func estimate(team: TeamFile.Team) -> int:
+	return int(clampf(5000.0 + (PlayerRating.team_overall(team) - 55) * 1830.0, 3000.0, 80000.0))
+
+
+## The look of a home ground of `cap` seats: 0 big, 1 middling, 2 small, 3 tiny and run down.
+## v2 (andre, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
+## 50s but not all"): of the small grounds, about three in four of the clubs rated under 50 and half
+## of those under 60, by the name (always the same ones). And (andre, 18 Dec, "yes") any club whose
+## ground is in the lists with under TINY_SEATS, whatever its rating: the English
+## league clubs are rated 58 and up, so none had one. A career club that builds past it moves up. v2's figures.
+const TINY_SEATS := 6000
+static func ground_level(home: TeamFile.Team, cap: int) -> int:
+	var level := 0 if cap >= 35000 else (1 if cap >= 12000 else 2)
+	if level == 2 and cap < 9000:
+		var overall := PlayerRating.team_overall(home)
+		var luck := absi(hash(home.name + " ground")) % 100
+		if (overall < 50 and luck < 75) or (overall < 60 and luck < 50) or (cap < TINY_SEATS and capacity(home.name) > 0):
+			level = 3
+	return level
+
+
+## How full a ground this size usually is: the middle of FULL's range.
+static func usual_share(cap: int) -> float:
+	var r := _range(cap)
+	return (r.x + r.y) / 2.0
+
+
 ## v2 (andre, 17 Dec: "lower division games and the crowds are too full, show empty seats ... I
 ## played Annan vs Forfar and the crowd were full and so loud too"): how full a ground is goes
 ## with its size, as at real grounds: a big one 80-100%, a small one a quarter to a half. Between
@@ -470,14 +511,7 @@ static func attendance(home: TeamFile.Team, away: TeamFile.Team) -> int:
 ## general run of attendances, unverified for any one club.
 ## {capacity, attendance, share (attendance / capacity)}.
 const FULL := [[2000, 0.18, 0.40], [5000, 0.22, 0.50], [10000, 0.35, 0.70], [25000, 0.60, 0.90], [40000, 0.80, 1.0]]
-static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
-	if home == null:
-		return {"capacity": 0, "attendance": 0, "share": 1.0}
-	var cap := capacity(home.name)
-	if cap <= 0:
-		# Not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.
-		var ovr := PlayerRating.team_overall(home)
-		cap = int(clampf(5000.0 + (ovr - 55) * 1830.0, 3000.0, 80000.0))
+static func _range(cap: int) -> Vector2:
 	var lo: float = FULL[0][1]
 	var hi: float = FULL[0][2]
 	for i in FULL.size():
@@ -488,6 +522,22 @@ static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 				var t := float(cap - int(FULL[i][0])) / float(int(FULL[i + 1][0]) - int(FULL[i][0]))
 				lo = lerpf(lo, FULL[i + 1][1], t)
 				hi = lerpf(hi, FULL[i + 1][2], t)
+	return Vector2(lo, hi)
+
+
+static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
+	if home == null:
+		return {"capacity": 0, "attendance": 0, "share": 1.0}
+	var cap := capacity(home.name)
+	if cap <= 0:
+		cap = estimate(home)
+	if not OriginalAssets.c26_match.is_empty() and bonus.has(home.name):
+		if int(bonus[home.name][0]) > 0:
+			cap = int(bonus[home.name][0])
+		cap += int(bonus[home.name][1])
+	var full := _range(cap)
+	var lo := full.x
+	var hi := full.y
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([home.name, away.name if away else ""])
 	var share := r.randf_range(lo, hi)

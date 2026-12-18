@@ -220,7 +220,7 @@ func _edit(col: Dictionary) -> void:
 		var keep := []
 		for side in _columns.size():
 			keep.append(_spec(side))
-		Teams.reload()
+		Teams.reread()
 		for side in _columns.size():
 			_preselect(side, keep[side])
 		(col.list as ItemList).grab_focus())

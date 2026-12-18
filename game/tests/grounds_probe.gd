@@ -1,0 +1,148 @@
+extends SceneTree
+## Grounds (18 Dec): adverts and their languages, the stand's shadow by size, a small ground's bumps,
+## the career's new seats. No game files needed except for the career part (skipped without a pack).
+##   godot --headless --path game --script res://tests/grounds_probe.gd
+
+const Adverts := preload("res://scripts/match/v2_adverts.gd")
+const Led := preload("res://scripts/match/v2_led_boards.gd")
+const Weather := preload("res://scripts/match/v2_weather.gd")
+const Wear := preload("res://scripts/match/v2_pitch.gd")
+var checks := 0
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("  FAIL ", what)
+
+
+func _init() -> void:
+	Settings.PATH = "user://grounds_test_settings.cfg"   # never the player's own
+	Settings.reread()
+	Settings.set_value("match", "best_eleven", true)
+	check(Adverts.language("c26_w_spain_1.tms:Barcelona") == "es" and Adverts.language("c26_w_italy_1.tms:Perugia") == "it"
+		and Adverts.language("c26_premier_league.tms:Arsenal") == "en" and Adverts.language("c26_w_european_nations_1of2.tms:France") == "fr"
+		and Adverts.language("Spain") == "es", "the home ground's language")
+	for lang in ["en", "es", "tr"]:
+		var led = Led.new(lang)
+		var turns := {}
+		var round := 0
+		for show in led._order:
+			round += int(show.size() == 1)
+			for a in show:
+				if a is int:
+					turns[a] = int(turns.get(a, 0)) + 1
+		check(range(led.ads.size()).filter(func(i): return turns.has(i)).size() >= led.ads.size() - 1 and round >= 1, "%s: the adverts all have a turn and one goes all the way round" % lang)
+		check(led._order.all(func(show): return show.size() != 2 or str(show[0]) != str(show[1])), "%s: no advert beside itself" % lang)
+		for ad in led.ads + Adverts.TOWN:
+			var text := String(ad.name) + String(ad.line)
+			check(Led.clean(text) == text, "the boards' fonts have every letter of %s" % text)
+			check(Color.hex(int(ad.bg[0]) << 8 | 0xff).get_luminance() > 0.04, "%s isn't on black" % ad.name)
+	# The shadow: shorter the smaller the ground, for any name.
+	for seed in [3, 77, 1234, 99991]:
+		var reach := []
+		for level in 4:
+			var w = Weather.new()
+			w.ground_look(seed)
+			w.ground_size(level, 2 if level == 0 else 1, "sheet", seed)
+			reach.append(w.shadow_reach)
+		check(reach[0] > reach[1] and reach[1] > reach[2] and reach[2] > reach[3], "smaller grounds cast shorter shadows (%s)" % [reach])
+	# Bumps: the same ball over the same ground twice goes the same way, hops, and turns only a little.
+	var ends := []
+	for run in 2:
+		var pitch = Wear.new()
+		pitch.setup_gentle(3, "Testham")
+		check(pitch.mud.count(0) == pitch.mud.size(), "no mud with the bumps")
+		var hops := 0
+		var most := 0.0
+		for lane in 12:
+			var ball := OriginalBallMotion.new()
+			ball.position_fixed = Vector2i((100 + lane * 60) << 16, 1300 << 16)
+			ball.velocity_fixed = Vector2i(0, -(4 << 16))
+			for t in 300:
+				ball.position_fixed += ball.velocity_fixed
+				ball.vertical_velocity_fixed = 0
+				pitch.after_tick(ball)
+				hops += int(ball.vertical_velocity_fixed > 0)
+			most = maxf(most, absf(rad_to_deg(Vector2(ball.velocity_fixed).angle_to(Vector2.UP))))
+			ends.append(ball.position_fixed)
+		if run == 0:
+			print("  bumps: %d hops in 12 long passes, turned %.1f degrees at most" % [hops, most])
+		check(hops > 3 and hops < 12 * 20, "the odd bump: %d hops in 12 long passes" % hops)
+		check(most < 15.0, "a pass isn't turned far (%.1f degrees at most)" % most)
+	check(ends.slice(0, 12) == ends.slice(12), "the same every time")
+	_sizes()
+	_career()
+	print("GROUNDS: %d checks, %d failures" % [checks, failures])
+	DirAccess.remove_absolute(Settings.PATH)
+	quit(1 if failures else 0)
+
+
+## The smallest grounds (18 Dec): the listed ones under 6,000 seats, until a career builds them up.
+func _sizes() -> void:
+	for name in ["Accrington", "Crawley Town", "Fleetwood Town", "Salford City"]:
+		var t := TeamFile.Team.new()
+		t.name = name
+		check(Stadiums.ground_level(t, Stadiums.capacity(name)) == 3, "%s: a tiny ground (%d seats)" % [name, Stadiums.capacity(name)])
+		check(Stadiums.ground_level(t, 12000) == 1, "%s: a middling one once built up to 12,000" % name)
+
+
+func _career() -> void:
+	var pids := C26Pack.installed().keys()
+	if pids.is_empty():
+		print("  (no 2026/27 pack installed: the career part skipped)")
+		return
+	pids.sort()
+	var pack := C26Pack.load_pack(pids[0])
+	var squads := C26Squads.load_squads(pids[0])
+	var c := C26Career.start(pack, "", 7, squads)
+	var div: Dictionary = c.season.s.divisions[-1]
+	c = C26Career.start(pack, div.teams[0], 7, squads)
+	var before := C26Stadium.capacity(c)
+	check(before > 1000 and C26Stadium.gate(c) == 0, "a small club's ground: %d seats, no extra money yet" % before)
+	c.budget = 0
+	check(not C26Stadium.build(c, "stand"), "no building without the money")
+	c.budget = 50000000
+	var plan: Dictionary = C26Stadium.plans(c).filter(func(p): return p.id == "stand")[0]
+	check(C26Stadium.build(c, "stand") and c.budget == 50000000 - int(plan.cost) and C26Stadium.capacity(c) == before, "a new stand is paid for and not open yet")
+	check(not C26Stadium.build(c, "corner"), "one job at a time")
+	c = C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	C26Stadium.new_season(c)
+	check(C26Stadium.capacity(c) == before + int(plan.seats), "open next season, after saving and loading (%d seats)" % C26Stadium.capacity(c))
+	var money := c.budget
+	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": c.club, "away": div.teams[1]}, 1, 0)
+	check(c.budget - money == C26Stadium.gate(c) and c.budget > money, "a home match earns %s from the new seats" % C26Market.money(c.budget - money))
+	money = c.budget
+	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": div.teams[1], "away": c.club}, 1, 0)
+	check(c.budget == money, "an away match doesn't")
+	var years := float(plan.cost) / (C26Stadium.gate(c) * 23.0)
+	print("  %s: %d seats, a stand of %d for %s pays back in %.1f seasons" % [c.name_of(c.club), before, int(plan.seats), C26Market.money(int(plan.cost)), years])
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			check(Stadiums.capacity(C26Squads.team_for(id, c.name_of(id), C26Market.all_squads(c)).name) > 0, "%s's ground is known in a match" % c.name_of(id))
+	# Everyone in his own line in a career match, as far as the eleven's positions allow (18 Dec).
+	var t0 := Time.get_ticks_msec()
+	var out_of := 0
+	var far := 0
+	var sides := 0
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			var sq := C26Market.match_squad(c, id)
+			var lines := BestLineup.lines_of(int(sq.get("tactic", 2)))
+			sides += 1
+			for p in sq.players:
+				if int(p.shirt) >= 2 and int(p.shirt) <= 11:
+					var gap := absi(clampi(int(p.position), 1, 3) - 1 - int(lines[int(p.shirt) - 2]))
+					out_of += int(gap > 0)
+					far += int(gap > 1)
+	print("  career line-ups: %d sides, %d starters out of their line, %d two lines out (%d ms)" % [sides, out_of, far, Time.get_ticks_msec() - t0])
+	check(out_of < sides / 4, "career players in their own lines (%d out)" % out_of)
+	check(far == 0, "no career player two lines from his own")
+	OriginalAssets.c26_match = {"home": c.club}
+	var t := C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c))
+	Stadiums.bonus = {t.name: [C26Stadium.base(c), int(c.stadium.extra)]}
+	check(int(Stadiums.crowd(t, null).capacity) == C26Stadium.capacity(c), "the match's crowd counts the new seats")
+	OriginalAssets.c26_match = {}
+	check(int(Stadiums.crowd(t, null).capacity) < C26Stadium.capacity(c), "and only in the career (%d of %d)" % [int(Stadiums.crowd(t, null).capacity), C26Stadium.capacity(c)])

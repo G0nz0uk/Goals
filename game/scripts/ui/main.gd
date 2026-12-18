@@ -193,6 +193,8 @@ func _show(screen_name: String) -> void:
 			_screen = _match_screen()
 		"extras":
 			_screen = _title()
+		"quit":
+			_screen = _quit_question()
 		"lan":   # v2 LAN friendly (Lan)
 			var lan: Control = load("res://scripts/ui/lan_screen.gd").new()
 			lan.closed.connect(func(): _show("extras"))
@@ -249,6 +251,22 @@ func _main_menu_choice(id: String) -> void:
 		"intl": _show("intl")
 		"career": _show("c26_menu")   # v2 (owner, 6 Dec): the 2026/27 career only; the 1992 one is off the menu
 		"extras": _show("extras")
+		"quit": _show("quit")
+
+
+## v2 (andre, 18 Dec: "when you hit quit you get a yes or no option"): the main menu's and Extras'
+## Quit. NO is lit first, and Escape or B goes back.
+func _quit_question() -> Control:
+	var m := ModernMenu.new()
+	m.title = "Quit the game?"
+	m.items = [{"id": "no", "text": "No", "detail": "Back to the main menu", "primary": true},
+		{"id": "yes", "text": "Yes", "detail": "Leave Goals! (everything is already saved)"}]
+	m.chosen.connect(func(id: String):
+		if id == "yes":
+			get_tree().quit()
+		else:
+			_show("title"))
+	return m
 
 
 func _title() -> Control:
@@ -274,7 +292,7 @@ func _title() -> Control:
 				"files":
 					GameData.forget()
 					_show("import")
-				"quit": get_tree().quit()
+				"quit": _show("quit")
 				"import_data", "sheet":
 					_data_return = "extras"
 					_data_page = id
@@ -321,7 +339,7 @@ func _title() -> Control:
 			["Asset browser", func(): _show("browser")],
 			["v1 research lab", func(): get_tree().change_scene_to_file("res://v1/play.tscn")],
 			["Change game files", func(): GameData.forget(); _show("import")],
-			["Quit", func(): get_tree().quit()]]:
+			["Quit", func(): _show("quit")]]:
 		var b := Button.new()
 		b.text = item[0]
 		b.pressed.connect(item[1])
@@ -422,11 +440,23 @@ func _replays() -> Control:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(files[sel[0]]))
 			_show("replays"))
 	row.add_child(b_del)
+	var b_folder := Button.new()
+	b_folder.text = "Open folder (to share one)"
+	b_folder.pressed.connect(_open_replay_folder)
+	row.add_child(b_folder)
 	var b_back := Button.new()
 	b_back.text = "Back"
 	b_back.pressed.connect(func(): _show("title"))
 	row.add_child(b_back)
 	return page
+
+
+## v2 (andre, 18 Dec: "a way to share saved goals with friends"): the saved replays' folder in the
+## computer's file manager. A .replay file holds positions and names, no original game data; the
+## friend's game draws it from their own disks.
+func _open_replay_folder() -> void:
+	DirAccess.make_dir_recursive_absolute(ReplayStore.folder())
+	OS.shell_open(ProjectSettings.globalize_path(ReplayStore.folder()))
 
 
 ## The modern Replays page: the saved replays newest first (date, time, the teams); choose one,
@@ -442,9 +472,9 @@ func _modern_replays() -> Control:
 	if files.is_empty():
 		list.rows.append({"text": "Save one during a match: Enter to watch the replay, then S"})
 	list.selectable = not files.is_empty()
-	list.footer = ["Watching: 1, 2, 3 change the speed; Escape comes back here"]
+	list.footer = ["To share a goal: OPEN FOLDER and send its .replay file; a friend puts it in the same folder of theirs"]
 	list.top_buttons = [["watch", "WATCH"]] if not files.is_empty() else []
-	list.buttons = ([["delete", "DELETE"]] if not files.is_empty() else []) + [["exit", "BACK"]]
+	list.buttons = ([["delete", "DELETE"]] if not files.is_empty() else []) + [["folder", "OPEN FOLDER"], ["exit", "BACK"]]
 	var watch := func(i: int):
 		if i < 0 or i >= files.size():
 			return
@@ -465,6 +495,8 @@ func _modern_replays() -> Control:
 		match id:
 			"watch":
 				watch.call(_replay_sel if _replay_sel >= 0 else 0)
+			"folder":
+				_open_replay_folder()
 			"delete":
 				if _replay_sel >= 0:
 					DirAccess.remove_absolute(ProjectSettings.globalize_path(files[_replay_sel]))
@@ -996,7 +1028,9 @@ func _intl_menu() -> Control:
 		{"text": "ROUND OF 32, ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, THIRD PLACE, FINAL"},
 		{"text": "EUROPEAN CHAMPIONSHIP", "heading": true},
 		{"text": "24 NATIONS IN 6 GROUPS OF 4: THE TOP TWO AND THE 4 BEST THIRDS GO THROUGH"},
-		{"text": "ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, FINAL"}]
+		{"text": "ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, FINAL"},
+		{"text": "AFRICA CUP OF NATIONS", "heading": true},
+		{"text": "24 NATIONS IN 6 GROUPS OF 4, AS THE EUROS, WITH A MATCH FOR THIRD PLACE"}]
 	if t:
 		var next := t.next_index()
 		list.rows.append({"text": "IN PROGRESS", "heading": true})
@@ -1004,13 +1038,13 @@ func _intl_menu() -> Control:
 	list.footer = [_intl_note if _intl_note != "" else ("THE NATIONAL TEAMS AREN'T IMPORTED: CHOOSE YOUR OPENSWOS FILE ON THE 2026/27 MENU" if missing
 		else "CHOOSE A TOURNAMENT, THEN YOUR NATION"), "KNOCKOUT MATCHES GO TO EXTRA TIME AND PENALTIES"]
 	_intl_note = ""
-	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
+	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"], ["africa", "AFRICA CUP"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
 	list.chosen.connect(_intl_menu_choice)
 	return list
 
 
 func _intl_menu_choice(id: String) -> void:
-	if id == "world" or id == "euro":
+	if Tournament.KINDS.has(id):
 		if Tournament.eligible(id).size() < int(Tournament.KINDS[id].teams):
 			_intl_note = "NOT ENOUGH NATIONAL TEAMS: IMPORT YOUR OPENSWOS FILE FIRST"
 			_show("intl")
@@ -1084,7 +1118,7 @@ func _intl_table() -> Control:
 	var list = _c26_list()
 	if t == null:
 		list.title = "INTERNATIONAL"
-		list.rows = [{"text": "NO TOURNAMENT IN PROGRESS: CHOOSE THE WORLD CUP OR THE EUROS"}]
+		list.rows = [{"text": "NO TOURNAMENT IN PROGRESS: CHOOSE THE WORLD CUP, THE EUROS OR THE AFRICA CUP"}]
 		list.buttons = [["exit", "EXIT"]]
 		list.chosen.connect(func(_id): _show("intl"))
 		return list
@@ -1169,6 +1203,10 @@ func _intl_table() -> Control:
 		next_text = "%s ARE THE CHAMPIONS" % t.team_name(t.champion()).to_upper()
 	elif next >= 0:
 		next_text = "NEXT: " + t.fixture_text(next)
+	var human_team: int = ModernIntl._human_team(t)
+	var absent := t.absent_lines(human_team) if human_team >= 0 else []
+	if not absent.is_empty():
+		next_text += "  ·  " + "; ".join(absent)
 	list.footer = [next_text, _intl_note if _intl_note != "" else (("LAST: " + t.last_result) if t.last_result != "" else ""),
 		MatchDetails.line(t.last_details) if not t.last_details.is_empty() and not (_modern() and view == "knockout") else ""]
 	_intl_note = ""
@@ -1233,6 +1271,13 @@ func _play_intl_match(t: Tournament, i: int) -> void:
 		OriginalAssets.side_speed[0] = int(table[clampi(t.human_level, 0, 4)])
 		OriginalAssets.side_speed[1] = int(table[clampi(t.human_level if bool(other.human) else t.computer_level, 0, 4)])
 	OriginalAssets.select_teams(human.spec, other.spec)
+	# Injured and banned players sit this one out (Tournament._after_match).
+	for side in 2:
+		var ti := (int(f.away) if swapped else int(f.home)) if side == 0 else (int(f.home) if swapped else int(f.away))
+		var why := t.unavailable(ti)
+		OriginalAssets.unavailable[side] = why
+		if not why.is_empty():
+			BestLineup.leave_out(OriginalAssets.match_team_copy(side), why)
 	_replace(_match_screen())
 
 
@@ -1807,6 +1852,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_deals(c)
 		"c26_wishlist":
 			return _c26_wishlist(c)
+		"c26_stadium":
+			return _c26_stadium(c)
 		"c26_history":
 			var h = _c26_list()
 			h.title = "HISTORY"
@@ -2085,8 +2132,9 @@ func _c26_club_preview() -> Control:
 	else:
 		list.rows.append({"text": "%s  ·  BUDGET %s  ·  SQUAD VALUE %s" % [division, C26Market.money(int(value / 5000) * 1000), C26Market.money(value)], "heading": true})
 	var players: Array = sq.get("players", [])
+	_c26_shown = sq
 	var order := range(players.size())
-	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
+	order.sort_custom(func(a, b): return _c26_number(players[a], sq) < _c26_number(players[b], sq))
 	for n in order.size():
 		var i: int = order[n]
 		if modern and n == 11:
@@ -2184,7 +2232,7 @@ func _c26_hub(c: C26Career) -> Control:
 	else:
 		hub.top_buttons = [["play", "PLAY MATCH"], ["quick", "QUICK RESULT"]]
 	hub.buttons = [["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["table", "TABLES"], ["cups", "CUPS"], ["results", "RESULTS"],
-		["stats", "STATS"], ["history", "HISTORY"], ["exit", "EXIT"]]
+		["stats", "STATS"], ["stadium", "STADIUM"], ["history", "HISTORY"], ["exit", "EXIT"]]
 	hub.chosen.connect(func(id: String):
 		match id:
 			"play":
@@ -2214,6 +2262,10 @@ func _c26_hub(c: C26Career) -> Control:
 			"history":
 				_show("c26_history")
 				return
+			"stadium":
+				_c26_plan = ""
+				_show("c26_stadium")
+				return
 			"stats":
 				_c26_stats_div = maxi(c.division_index(), 0)
 				_show("c26_stats")
@@ -2232,6 +2284,46 @@ func _c26_hub(c: C26Career) -> Control:
 		c.save(C26Career.slot)
 		_show("c26"))
 	return hub
+
+
+## The 2026/27 career's STADIUM page (v2, andre, 18 Dec; C26Stadium): the ground now, the jobs on
+## offer with their cost, and a second press to agree to one.
+var _c26_plan := ""
+func _c26_stadium(c: C26Career) -> Control:
+	var list = _c26_list()
+	list.title = "%s STADIUM" % c.name_of(c.club)
+	var now := C26Stadium.capacity(c)
+	var building := int(c.stadium.get("building", 0))
+	list.rows.append({"text": "THE GROUND", "heading": true})
+	list.rows.append({"text": "CAPACITY %s SEATS" % C26View.thousands(now)})
+	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(now * Stadiums.usual_share(now) / 100.0) * 100)})
+	if int(c.stadium.get("extra", 0)) > 0:
+		list.rows.append({"text": "SEATS YOU BUILT: %s.  THEY TAKE ABOUT %s A HOME MATCH, %s THIS SEASON" % [C26View.thousands(int(c.stadium.extra)), C26Market.money(C26Stadium.gate(c)), C26Market.money(int(c.stadium.get("earned", 0)))]})
+	list.rows.append({"text": "BUDGET %s" % C26Market.money(c.budget)})
+	list.rows.append({"text": "BUILDING WORK", "heading": true})
+	if building > 0:
+		list.rows.append({"text": "%s NEW SEATS ARE BEING BUILT.  THEY OPEN NEXT SEASON" % C26View.thousands(building), "mine": true})
+	else:
+		for p in C26Stadium.plans(c):
+			var enough := c.budget >= int(p.cost)
+			list.rows.append({"text": "%s: %s SEATS FOR %s%s" % [p.text, C26View.thousands(int(p.seats)), C26Market.money(int(p.cost)), "" if enough else "  (TOO DEAR)"], "mine": p.id == _c26_plan})
+			if enough:
+				list.top_buttons.append([p.id, "AGREE: %s" % C26Market.money(int(p.cost)) if p.id == _c26_plan else String(p.text)])
+	list.footer = ["Paid at once from the budget, open from next season: bigger crowds, more noise and more money at home matches"]
+	list.buttons = [["exit", "BACK"]]
+	list.chosen.connect(func(id: String):
+		if id == "exit":
+			_c26_plan = ""
+			_show("c26")
+			return
+		if id == _c26_plan:
+			C26Stadium.build(c, id)
+			_c26_plan = ""
+			c.save(C26Career.slot)
+		else:
+			_c26_plan = id
+		_show("c26_stadium"))
+	return list
 
 
 func _c26_table(c: C26Career) -> Control:
@@ -2384,6 +2476,7 @@ func _career_speeds() -> Array:
 func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	c.match_setup(m)
 	c.save(C26Career.slot)
+	OriginalAssets.c26_country = c.country()
 	var squads := C26Market.all_squads(c)  # the career's own squads (transfers, line-up)
 	var other: String = m.away if m.home == c.club else m.home
 	OriginalAssets.c26_match = m
@@ -2393,6 +2486,7 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
+	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0))]}
 	for k in 2:
 		var id: String = c.club if k == 0 else other
 		var why := {}
@@ -2463,14 +2557,23 @@ const _C26_PLAYER_COLS := [{"title": "NO", "px": 44, "align": 1}, {"title": "POS
 
 
 ## A player's cells for _C26_PLAYER_COLS (then any extra cells).
+## A career player's number as the squad screens show it: by position (BestLineup.number_of, 18 Dec);
+## _c26_shown: the squad whose list is being made.
+var _c26_shown := {}
+func _c26_number(p: Dictionary, sq: Dictionary) -> int:
+	if sq.is_empty():
+		return int(p.shirt)
+	return BestLineup.number_of(int(p.shirt), int(sq.get("tactic", 2)))
+
+
 func _c26_player_cells(p: Dictionary, extra := []) -> Array:
-	return [{"text": str(int(p.shirt)) if int(p.shirt) <= 11 else "-", "dim": true}, {"pos": _C26_POS[clampi(int(p.position), 0, 3)]},
+	return [{"text": str(_c26_number(p, _c26_shown)) if int(p.shirt) <= 11 else "-", "dim": true}, {"pos": _C26_POS[clampi(int(p.position), 0, 3)]},
 		{"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)}, {"text": C26Market.money(C26Market.value(p)), "dim": true}] + extra
 
 
 func _c26_player_line(p: Dictionary, extra := "") -> String:
 	var rating := PlayerRating.of_dict(p)
-	return "%s  %s  %s  OVERALL %d  %s%s" % [str(int(p.shirt)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
+	return "%s  %s  %s  OVERALL %d  %s%s" % [str(_c26_number(p, _c26_shown)) if int(p.shirt) <= 11 else "-", _C26_POS[clampi(int(p.position), 0, 3)],
 		String(p.name), rating, C26Market.money(C26Market.value(p)), extra]
 
 
@@ -2480,8 +2583,9 @@ func _c26_squad(c: C26Career) -> Control:
 	var list = _c26_list()
 	var sq := C26Market.squad(c, c.club)
 	var players: Array = sq.get("players", [])
+	_c26_shown = sq
 	var order := range(players.size())
-	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
+	order.sort_custom(func(a, b): return _c26_number(players[a], sq) < _c26_number(players[b], sq))
 	var map := []   # row -> player index (-1 headings)
 	list.title = "%s SQUAD" % c.name_of(c.club)
 	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "STATUS", "w": 1.6}])
@@ -2605,6 +2709,7 @@ func _c26_transfers(c: C26Career) -> Control:
 		if not shirts.has(club_id):
 			shirts[club_id] = _c26_shirt(C26Market.squad(c, club_id))
 		var p: Dictionary = e.player
+		_c26_shown = C26Market.squad(c, String(e.club))
 		list.rows.append({"text": _c26_player_line(e.player, "  %s  ASKING %s" % [c.name_of(e.club), C26Market.money(e.asking)]),
 			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
 				{"icon": shirts[club_id], "text": String(c.clubs.get(club_id, {}).get("name", club_id)), "dim": true},
@@ -2779,7 +2884,7 @@ func _c26_player(c: C26Career) -> Control:
 	list.title = String(p.name)
 	list.rows.append({"text": "%s  ·  %s" % [c.name_of(club), ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"][clampi(int(p.position), 0, 3)]], "heading": true})
 	list.rows.append({"text": "OVERALL %d  ·  VALUE %s  ·  WAGE %s  ·  %s" % [PlayerRating.of_dict(p), C26Market.money(C26Market.value(p)),
-		C26Market.wage_text(_c26_tiered(c, club, p)).to_upper(), "FIRST ELEVEN, SHIRT %d" % int(p.shirt) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
+		C26Market.wage_text(_c26_tiered(c, club, p)).to_upper(), "FIRST ELEVEN, SHIRT %d" % _c26_number(p, C26Market.squad(c, club)) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
 	var goals := 0
 	for comp in c.season.s.get("scorers", {}):
 		goals += int(c.season.s.scorers[comp].get("%s|%s" % [club, p.name], 0))
@@ -2928,9 +3033,12 @@ func _c26_clubview(c: C26Career) -> Control:
 	var list = _c26_list()
 	var id := _c26_club_shown
 	var sq := C26Market.squad(c, id)
+	if id != c.club and not sq.is_empty():
+		sq = C26Market.best_eleven(sq, {})   # as they line up
 	var players: Array = sq.get("players", [])
+	_c26_shown = sq
 	var order := range(players.size())
-	order.sort_custom(func(a, b): return int(players[a].shirt) < int(players[b].shirt))
+	order.sort_custom(func(a, b): return _c26_number(players[a], sq) < _c26_number(players[b], sq))
 	list.title = c.name_of(id)
 	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "STATUS", "w": 1.4}])
 	var map := [-1]
@@ -2983,6 +3091,7 @@ func _c26_wishlist(c: C26Career) -> Control:
 			note = "AT YOUR CLUB"
 		elif C26Moves.wants_to_leave(c, at.club, p):
 			note += ", WANTS TO LEAVE"
+		_c26_shown = C26Market.squad(c, String(at.club))
 		list.rows.append({"text": _c26_player_line(p, "  %s  %s" % [c.name_of(at.club), note]), "mine": at.club == c.club,
 			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
 				{"icon": _c26_shirt(C26Market.squad(c, at.club)), "text": String(c.clubs.get(at.club, {}).get("name", at.club)), "dim": true},

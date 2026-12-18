@@ -34,16 +34,16 @@ const GRID := Color(0.0, 0.0, 0.0, 0.42)
 const ADS := [
 	{"name": "SOLARA", "line": "HOLIDAYS", "bg": [0x1d8fe0, 0x7fd4ff], "ink": 0xffffff, "ink2": 0xffd23a, "anim": "sun"},
 	{"name": "MAMMA ROSA", "line": "PIZZERIA", "bg": [0xc8202a, 0x8e121a], "ink": 0xfff3d6, "ink2": 0x2e9c47, "anim": "pizza"},
-	{"name": "VELOX", "line": "SPORT", "bg": [0x111214, 0x24262b], "ink": 0xffffff, "ink2": 0xffd400, "anim": "stripe"},
-	{"name": "FIZZBANG", "line": "COLA", "bg": [0xe0141f, 0x9c0b12], "ink": 0xffffff, "ink2": 0xffffff, "anim": "bubbles"},
-	{"name": "STARFALL", "line": "AT CINEMAS NOW", "bg": [0x0a0f2e, 0x1b1150], "ink": 0xf4c542, "ink2": 0xffffff, "anim": "stars"},
-	{"name": "NEON KITES", "line": "NEW ALBUM", "bg": [0x3a0a5e, 0x18062a], "ink": 0xff4fd8, "ink2": 0x38f2ff, "anim": "eq"},
-	{"name": "PIXEL QUEST II", "line": "OUT NOW", "bg": [0x050805, 0x0c1a0c], "ink": 0x4cff5a, "ink2": 0xffe14a, "anim": "hero"},
+	{"name": "VELOX", "line": "SPORT", "bg": [0xf4c21a, 0xe8a80c], "ink": 0x1a2a6c, "ink2": 0xb01020, "anim": "stripe", "slots": 3},
+	{"name": "FIZZBANG", "line": "COLA", "bg": [0xe0141f, 0x9c0b12], "ink": 0xffffff, "ink2": 0xffffff, "anim": "bubbles", "slots": 3},
+	{"name": "STARFALL", "line": "AT CINEMAS NOW", "bg": [0x2a3aa0, 0x4a2c9c], "ink": 0xf4c542, "ink2": 0xffffff, "anim": "stars"},
+	{"name": "NEON KITES", "line": "NEW ALBUM", "bg": [0x7a2ab8, 0x5a1a90], "ink": 0xffb0f0, "ink2": 0x38f2ff, "anim": "eq"},
+	{"name": "PIXEL QUEST II", "line": "OUT NOW", "bg": [0x1a7a3a, 0x145c2c], "ink": 0xb8ffb0, "ink2": 0xffe14a, "anim": "hero"},
 	{"name": "INKWELL", "line": "BOOKS", "bg": [0xf2e6c9, 0xdcc9a0], "ink": 0x4a2a12, "ink2": 0x9b2d20, "anim": "book"},
 	{"name": "MARLO & FINCH", "line": "", "bg": [0xffffff, 0xeeeeee], "ink": 0x111111, "ink2": 0xc9a23a, "anim": "shine"},
-	{"name": "OLD ANVIL", "line": "LAGER", "bg": [0x0f3b22, 0x082414], "ink": 0xf2c230, "ink2": 0xffffff, "anim": "pint"},
-	{"name": "BYTEWAVE", "line": "MOBILE", "bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xffffff, "anim": "signal"},
-	{"name": "TURBO", "line": "ENERGY", "bg": [0x1a1a1a, 0x000000], "ink": 0xb6ff00, "ink2": 0xff6a00, "anim": "bolt"},
+	{"name": "OLD ANVIL", "line": "LAGER", "bg": [0x1e6a3c, 0x165030], "ink": 0xf2c230, "ink2": 0xffffff, "anim": "pint"},
+	{"name": "BYTEWAVE", "line": "MOBILE", "bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xffffff, "anim": "signal", "slots": 2},
+	{"name": "TURBO", "line": "ENERGY", "bg": [0xff7a1a, 0xe05808], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "bolt", "slots": 2},
 ]
 
 ## The faces, in picture pixels: {rect: Rect2i, along_x: bool}.
@@ -60,14 +60,37 @@ var _pic_w := 0               # the picture's width (which side a side board is 
 var _order: Array = []        # the shows in turn: [ad, ad] pairs and "club" / "score"
 
 
-func _init() -> void:
-	var ads := range(ADS.size())
+## v2 (18 Dec): the adverts shown here (ADS and the home country's, v2_adverts.gd) and the language.
+const Adverts := preload("res://scripts/match/v2_adverts.gd")
+const SCROLL := 26.0          # px a second, an advert going all the way round
+var ads: Array = []
+var language := "en"
+
+
+func _init(p_language := "en") -> void:
+	language = p_language
+	ads = ADS + Adverts.LOCAL.get(language, [])
+	# An advertiser with more slots comes round more often; one with 3 also has the boards to
+	# itself for a turn, its advert scrolling all the way round.
+	var turns := []
+	for i in ads.size():
+		for k in int(ads[i].get("slots", 1)):
+			turns.append([i, k])
 	# A fixed but shuffled order (no random numbers: the same every match).
-	ads.sort_custom(func(a, b): return hash(a * 7919) < hash(b * 7919))
-	for i in range(0, ads.size() - 1, 2):
-		_order.append([ads[i], ads[i + 1]])
-		if i % 4 == 2:
+	turns.sort_custom(func(a, b): return hash(a[0] * 7919 + a[1] * 104729) < hash(b[0] * 7919 + b[1] * 104729))
+	var round := range(ads.size()).filter(func(i): return int(ads[i].get("slots", 1)) >= 3)
+	var pairs := 0
+	while turns.size() >= 2:
+		var a: int = turns.pop_front()[0]
+		var j := 0
+		while j < turns.size() - 1 and int(turns[j][0]) == a:
+			j += 1
+		_order.append([a, turns.pop_at(j)[0]])
+		pairs += 1
+		if pairs % 3 == 0:
 			_order.append(["club", "score"])
+		elif pairs % 3 == 1 and not round.is_empty():
+			_order.append([round.pop_front()])
 
 
 ## Finds the boards' faces on the picture (any format).
@@ -153,6 +176,66 @@ func _bands(face: PackedByteArray, w: int, h: int, along_x: bool) -> Array:
 	return out
 
 
+## v2 printed boards (18 Dec), for a ground without LEDs: each board a row of painted panels, still,
+## with no grid. wear: 0 a tidy ground; 1 a small one, now and then a faded panel; 2 a really small,
+## run-down one, with panels nobody has bought (blank) and others worn, their paint flaking.
+## seed: the ground's, so it always has the same boards. Made once, drawn as a picture each.
+var _printed: Array = []      # a texture a board; empty: LEDs
+func print_boards(wear: int, seed: int) -> void:
+	var pool: Array = Adverts.LOCAL.get(language, Adverts.TOWN)
+	if wear == 0:
+		pool = pool + ADS.filter(func(a): return int(a.get("slots", 1)) < 3)
+	elif language != "en":
+		pool = pool + Adverts.TOWN.slice(0, 2)
+	_printed.clear()
+	var n := 0
+	for b in boards:
+		var length: int = b.rect.size.x if b.along_x else b.rect.size.y
+		var img := Image.create(length, H, false, Image.FORMAT_RGBA8)
+		var x := 0
+		var last := -1
+		while x < length:
+			var h := _mix_hash(seed, n)
+			n += 1
+			var pick := h % pool.size()
+			if pick == last:
+				pick = (pick + 1) % pool.size()
+			last = pick
+			var r := (h >> 9) % 100
+			var panel: Image
+			if wear >= 2 and r < 30:
+				panel = Image.create(64, H, false, Image.FORMAT_RGBA8)
+				panel.fill(Color.hex(int(Adverts.BLANK[h % Adverts.BLANK.size()]) << 8 | 0xff))
+			else:
+				var ad: Dictionary = (pool[pick] as Dictionary).duplicate()
+				ad.anim = ""
+				panel = _make_ad(ad, 0)
+			var worn := (wear >= 2 and r < 75) or (wear == 1 and r < 20)
+			_paint_age(panel, 0.10 if not worn else (0.45 if wear >= 2 else 0.25), h if worn else -1)
+			panel.fill_rect(Rect2i(0, 0, 1, H), Color8(0x50, 0x50, 0x58))   # the panel's join
+			img.blit_rect(panel, Rect2i(0, 0, mini(panel.get_width(), length - x), H), Vector2i(x, 0))
+			x += panel.get_width()
+		_printed.append(ImageTexture.create_from_image(img))
+
+
+## Paint gone pale (share of a dull grey) and, with a seed of 0 or more, flaked off in spots and runs of damp.
+func _paint_age(img: Image, pale: float, seed: int) -> void:
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y).lerp(Color8(0xb8, 0xb8, 0xb0), pale)
+			if seed >= 0:
+				var spot := _mix_hash(seed + (x / 5) * 31, y / 4) % 100
+				if spot < 14 and _mix_hash(seed + x, y) % 3 != 0:
+					c = c.lerp(Color8(0x9a, 0x94, 0x84), 0.75)
+				elif _mix_hash(seed, x / 2) % 23 == 0 and y > 3:
+					c = c.darkened(0.14)
+			img.set_pixel(x, y, c)
+
+
+static func _mix_hash(a: int, b: int) -> int:
+	return hash(a * 73856093 + b * 19349663) & 0x7fffffff
+
+
 func tick(dt: float, score: Array, goal: bool, scorer_side: int) -> void:
 	_time += dt
 	if goal and _time - _goal_time > 6.0:
@@ -170,7 +253,8 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 	var show := int(_time / SHOW)
 	var into := _time - show * SHOW
 	var frame := int(_time * FPS) % FRAMES
-	for b in boards:
+	for bi in boards.size():
+		var b: Dictionary = boards[bi]
 		var r := Rect2(Vector2(b.rect.position) + offset, Vector2(b.rect.size))
 		if not r.intersects(seen):
 			continue
@@ -187,6 +271,9 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 			local = Transform2D(PI / 2.0, Vector2(r.end.x, r.position.y)) if right_side \
 				else Transform2D(-PI / 2.0, Vector2(r.position.x, r.end.y))
 		ci.draw_set_transform_matrix(base * local)
+		if bi < _printed.size():
+			ci.draw_texture_rect(_printed[bi], Rect2(0, 0, length, thick), false)
+			continue
 		ci.draw_rect(Rect2(0, 0, length, thick), Color(0.02, 0.02, 0.03))
 		if goal:
 			_draw_goal(ci, length, thick)
@@ -206,8 +293,10 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 
 ## Two panels alternating along the board, only between from and to (board-local x).
 func _draw_pair(ci: CanvasItem, pair: Array, length: float, thick: float, frame: int, from: float, to: float) -> void:
-	var texs := [_panel(pair[0], frame), _panel(pair[1], frame)]
+	var texs := [_panel(pair[0], frame), _panel(pair[-1], frame)]
 	var x := 0.0
+	if pair.size() == 1:   # all the way round, scrolling
+		x = -fposmod(_time * SCROLL, float(texs[0].get_width()))
 	var k := 0
 	while x < to:
 		var tex: ImageTexture = texs[k % 2]
@@ -259,7 +348,7 @@ static func _alike(a: Color, b: Color) -> bool:
 ## A panel's picture for this frame (made the first time it's needed).
 func _panel(what, frame: int) -> ImageTexture:
 	var key := str(what)
-	if what is int and ADS[what].anim == "":
+	if what is int and ads[what].anim == "":
 		frame = 0
 	if key in ["club", "score", "goal"]:
 		frame = 0
@@ -277,7 +366,7 @@ func _panel(what, frame: int) -> ImageTexture:
 			"goal":
 				img = _make_text_strip("GOAL!   GOAL!   GOAL!   ")
 			_:
-				img = _make_ad(ADS[int(what)], frame)
+				img = _make_ad(ads[int(what)], frame)
 		list[frame] = ImageTexture.create_from_image(img)
 	return list[frame]
 
@@ -289,7 +378,8 @@ func _make_ad(ad: Dictionary, frame: int) -> Image:
 	var big := _width(name, FONT5, 2) if name.length() <= 8 and line == "" else _width(name, FONT5, 1)
 	var small := _width(line, FONT3, 1)
 	var text_w := maxi(big, small)
-	var w := 6 + 16 + 4 + text_w + 10
+	var left := 26 if String(ad.anim) != "" else 8   # room for the animation
+	var w := left + text_w + 10
 	var img := Image.create(w, H, false, Image.FORMAT_RGBA8)
 	var top := Color.hex(int(ad.bg[0]) << 8 | 0xff)
 	var bottom := Color.hex(int(ad.bg[1]) << 8 | 0xff)
@@ -297,8 +387,9 @@ func _make_ad(ad: Dictionary, frame: int) -> Image:
 		img.fill_rect(Rect2i(0, y, w, 1), top.lerp(bottom, float(y) / (H - 1)))
 	var ink := Color.hex(int(ad.ink) << 8 | 0xff)
 	var ink2 := Color.hex(int(ad.ink2) << 8 | 0xff)
-	_icon(img, String(ad.anim), Vector2i(6, 0), frame, ink, ink2, top, bottom)
-	var tx := 6 + 16 + 4
+	if String(ad.anim) != "":
+		_icon(img, String(ad.anim), Vector2i(6, 0), frame, ink, ink2, top, bottom)
+	var tx := left
 	if name.length() <= 8 and line == "":
 		_text(img, tx, 0, name, FONT5, 2, ink)
 	elif name.length() <= 8:
@@ -318,7 +409,7 @@ func _make_club() -> Image:
 	var b: Color = colours[0][1]
 	if _alike(a, b):
 		b = Color.WHITE if a.get_luminance() < 0.5 else Color.BLACK
-	var text := "WELCOME TO " + home_name
+	var text := String(Adverts.WELCOME.get(language, "WELCOME TO")) + " " + home_name
 	var w := _width(text, FONT5, 1) + 24
 	var img := Image.create(w, H, false, Image.FORMAT_RGBA8)
 	img.fill(a.darkened(0.15))

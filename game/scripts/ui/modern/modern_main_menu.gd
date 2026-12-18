@@ -9,9 +9,9 @@ signal activated(id: String)
 ## [id, words (text.eng MainMenu), group]
 const ITEMS := [
 	["single", "Single Match", 0], ["league", "League", 0], ["cup", "Cup", 0], ["intl", "International", 0], ["career", "Career", 0],
-	["practice", "Practice", 0], ["arcade", "Arcade Challenge", 0],
+	["quit", "Quit", 0],   # andre, 18 Dec: under Career, with a yes or no (main.gd _quit_question)
 	["replays", "Action Replays", 1], ["edit", "Edit Teams", 1], ["options", "Options", 1],
-	["extras", "Extras", 1],
+	["extras", "Extras", 1], ["practice", "Practice", 1], ["arcade", "Arcade Challenge", 1],
 ]
 
 var _labels := {}
@@ -85,19 +85,9 @@ func _draw() -> void:
 	if lit_i >= 0 and lit_i < _faces.size() and ModernStyle.animated():
 		_glow = ModernStyle.glide(_glow, _faces[lit_i][1])
 		ModernStyle.box(self, _glow.grow(4 * u), Color(0, 0, 0, 0), 11 * u, Color(ModernStyle.ACCENT, 0.55), 2 * u)
-	# Now and then a ball rolls along the bottom of the page.
-	if _ball and ModernStyle.animated():
-		var period := 16.0
-		var t := fmod(ModernStyle.clock() - _born + 3.0, period)
-		if t < 5.0:
-			var d := 34 * u
-			var x := -d + (size.x + 2 * d) * (t / 5.0)
-			var bounce := absf(sin(t * 3.2)) * 18 * u * maxf(0.0, 1.0 - t / 4.0)
-			var y := size.y - 70 * u - bounce
-			draw_set_transform(Vector2(x, y), x / (d / 2.0), Vector2.ONE * (d / _ball.get_width()))
-			draw_texture(_ball, -_ball.get_size() / 2.0)
-			draw_set_transform(Vector2.ZERO)
-			draw_circle(Vector2(x, size.y - 70 * u + d / 2.0), d * 0.35 * (1.0 - bounce / (40 * u)), Color(0, 0, 0, 0.25))
+	# Every so often a ball crosses the page (MenuBalls: from any side, another ball each time).
+	if ModernStyle.animated():
+		MenuBalls.draw(self, size, u, ModernStyle.clock() - _born + 3.0, _ball)
 	ModernStyle.text(self, Rect2(0, size.y - 40 * u, size.x - 24 * u, 24 * u), GameData.TITLE.to_upper() + " " + GameData.version() + "  ·  A FAN-MADE PORT  ·  F10 EXTRAS", 14 * u, ModernStyle.DIM, 2)
 
 

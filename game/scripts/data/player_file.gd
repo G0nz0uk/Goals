@@ -140,8 +140,8 @@ static func import(csv_path: String) -> Dictionary:
 	out.close()
 	Settings.set_value("teams", "player_file", true)
 	_loaded = ""
-	C26Teams.reload()
-	ClubStrength.reload()
+	C26Teams.reread()
+	ClubStrength.reread()
 	return {"ok": true, "players": rows.size(), "error": ""}
 
 

@@ -40,6 +40,11 @@ uniform float time = 0.0;
 uniform float level = 0.3;
 uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
+uniform float flag_big = 1.0;   // above 1: more of the big flags, below 1: more small (v2_crowd.gd flag_share)
+uniform bool home_national = false;
+uniform bool away_national = false;
+uniform sampler2D home_flag : filter_nearest;   // the countries' flags at an international
+uniform sampler2D away_flag : filter_nearest;
 uniform vec2 leave = vec2(0.0);   // v2: the share of the home / away fans gone home (CrowdAtmosphere.leave)
 // Stairs (owner, 28 Nov: "stairs in between sections and the odd person walking up and down
 // them with refreshments"): a gangway every aisle_period along the stand, aisle_width wide,
@@ -118,11 +123,12 @@ void seat(inout vec3 col, vec2 q) {
 // inside the slot's reach, so no more drawing) and its design: two halves, three stripes, a
 // badge (a ring and its middle in the second colour) or a band with the name across it (dark
 // strokes: too small for real letters).
-void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph, float seed) {
+void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph, float seed, int section) {
 	if (distance(a, b) < 0.3) b = distance(a, vec3(0.95)) < 0.3 ? vec3(0.1) : vec3(0.95);   // a club whose two colours are alike
-	float size = fract(seed * 7.13);
-	vec2 half_size = size < 0.3 ? vec2(2.2, 1.4) : (size < 0.75 ? vec2(2.8, 1.8) : vec2(3.3, 2.4));
-	float pole = size < 0.75 ? 6.5 : 8.0;
+	float size = pow(fract(seed * 7.13), 1.0 / max(flag_big, 0.1));
+	vec2 half_size = size < 0.25 ? vec2(1.7, 1.1) : (size < 0.5 ? vec2(2.3, 1.5) : (size < 0.78 ? vec2(2.9, 2.0) : vec2(3.6, 2.7)));
+	float pole = size < 0.25 ? 5.2 : (size < 0.78 ? 6.5 : 8.4);
+	bool national = (section == 1 ? away_national : home_national) && fract(seed * 3.7) < 0.85;
 	vec2 top = hand + vec2(0.0, -pole);
 	paint(col, sd_capsule(q, hand + vec2(0.0, 1.2), top, 0.3), POLE);
 	float x = q.x - top.x;
@@ -147,6 +153,11 @@ void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph, float see
 				if (stroke) cloth = mix(b, OUTLINE, 0.85);
 			}
 		}
+		if (national) {
+			vec2 uv = clamp(r / (half_size * 2.0) + 0.5, 0.02, 0.98);
+			if (mirror) uv.x = 1.0 - uv.x;
+			cloth = section == 1 ? texture(away_flag, uv).rgb : texture(home_flag, uv).rgb;
+		}
 		paint(col, d, tone(cloth, t));
 	}
 }
@@ -159,7 +170,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	int state = bits & 3;
 	if (state == 0) return;
 	bool has_flag = (bits & 8) != 0;
-	if (q.y > 11.5 || q.y < (has_flag ? -12.0 : -6.0) || q.x < -4.8 || q.x > (has_flag ? 9.5 : 4.8)) return;
+	if (q.y > 11.5 || q.y < (has_flag ? -12.0 : -6.0) || q.x < -4.8 || q.x > (has_flag ? 10.4 : 4.8)) return;
 	if (state == 1) {
 		seat(col, q);
 		return;
@@ -255,7 +266,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		if (cheer) paint(col, sd_circle(f, nc + vec2(1.05, 0.9), 0.3), MOUTH);
 		paint(col, sd_capsule(f, vec2(0.0, 4.5), hand, 0.7), tone(sleeve, 0.0));
 		paint(col, sd_circle(f, hand, 0.7), skin);
-		if (has_flag) flag(col, f, hand, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453));
+		if (has_flag) flag(col, f, hand, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453), section);
 		return;
 	}
 
@@ -317,7 +328,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), ta);
 	paint(col, sd_circle(f, hl, 0.68), skin);
 	paint(col, sd_circle(f, hr, 0.68), skin);
-	if (has_flag) flag(col, f, hr, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453));
+	if (has_flag) flag(col, f, hr, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453), section);
 }
 
 float hash1(float n) {

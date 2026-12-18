@@ -20,6 +20,8 @@ const BUTTONS := [
 	["cup", "Cup", Rect2(20, 56, 88, 22)],
 	# v2 (6 Dec): International (the World Cup and the Euros), centred below the bottom row.
 	["intl", "International", Rect2(111, 212, 95, 16)],
+	# v2 (andre, 18 Dec): Quit, with a yes or no; the bottom right corner.
+	["quit", "Quit", Rect2(212, 212, 84, 16)],
 ]
 const PANEL_RECT := Rect2(9, 43, 303, 189)
 const BALL_CENTRE := Vector2(162, 137)
@@ -106,9 +108,16 @@ func _hit(p: Vector2) -> int:
 func _turn(stick: Vector2) -> void:
 	if stick == Vector2.ZERO:
 		return
+	# Quit lies almost the same way from the ball as Edit Teams: it is reached from the buttons
+	# beside it (right from International, down from Edit Teams).
+	var here: String = BUTTONS[_selected][0]
+	if (here == "intl" and stick.x > 0.5) or (here == "edit" and stick.y > 0.5):
+		_selected = BUTTONS.size() - 1
+		queue_redraw()
+		return
 	var best := _selected
 	var best_angle := INF
-	for i in BUTTONS.size():
+	for i in BUTTONS.size() - 1:
 		var to: Vector2 = (BUTTONS[i][2] as Rect2).get_center() - BALL_CENTRE
 		var a := absf(stick.angle_to(to))
 		if a < best_angle:

@@ -7,6 +7,10 @@ extends RefCounted
 ##                             teams go into a round of 32; a third-place match; the final.
 ##   European Championship     24 teams, 6 groups of 4; the top two and the 4 best third-placed
 ##                             teams go into a round of 16; no third-place match.
+##   Africa Cup of Nations     24 teams, as the Euros but with a third-place match (andre, 18 Dec:
+##                             "add the African nations as an international tournament").
+## Injuries and bans carry over to the next matches (andre, 18 Dec: "player got injured in the
+## game ... but he was available for the next game"): see _after_match.
 ## Group matches: 3 points a win; ties split by points, goal difference, goals scored, then name
 ## (the real tie-breakers' head-to-head and fair play aren't used: v2 simplification). Knockout
 ## matches: extra time then penalties. The draw: teams in pots by strength (League._strength),
@@ -19,7 +23,8 @@ static var CURRENT := "user://intl_current.json"
 
 const KINDS := {
 	"world": {"name": "WORLD CUP", "teams": 48, "groups": 12, "thirds": 8, "third_place": true},
-	"euro": {"name": "EUROPEAN CHAMPIONSHIP", "teams": 24, "groups": 6, "thirds": 4, "third_place": false},
+	"euro": {"name": "EUROPEAN CHAMPIONSHIP", "teams": 24, "groups": 6, "thirds": 4, "third_place": false, "conf": "UEFA"},
+	"africa": {"name": "AFRICA CUP OF NATIONS", "teams": 24, "groups": 6, "thirds": 4, "third_place": true, "conf": "CAF"},
 }
 const STAGE_NAMES := {"group": "GROUP STAGE", "r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINALS",
 	"sf": "SEMI-FINALS", "third": "THIRD-PLACE MATCH", "final": "FINAL"}
@@ -55,6 +60,10 @@ var last_result := ""
 var last_details := {}
 var last_index := -1          # v2: the fixture last played (the hub shows it large); -1 none
 var stats := {}
+## Players who miss their nation's next matches: team index (as text) -> {name: [matches left,
+## "INJURED" or "SUSPENDED"]}; REST means the rest of the tournament.
+var out := {}
+const REST := 99
 
 
 # ---- the nations and the fields ----
@@ -72,12 +81,15 @@ static func nations() -> Array:
 	return out
 
 
-## The nations a tournament may have: all for the World Cup, Europe's for the Euros.
+## The nations a tournament may have: all for the World Cup, one confederation's for the others.
+## Russia only with Options teams/russia.
 static func eligible(k: String) -> Array:
-	return nations().filter(func(n): return k == "world" or n.conf == "UEFA")
+	var conf := String(KINDS[k].get("conf", ""))
+	var russia: bool = Settings.get_value("teams", "russia")
+	return nations().filter(func(n): return (conf == "" or n.conf == conf) and (russia or String(n.name) != "Russia"))
 
 
-## The default field (see WORLD_FIELD; the Euros: Europe's strongest 24 by squad, v2's pick:
+## The default field (see WORLD_FIELD; the Euros and the Africa Cup: the continent's strongest 24 by squad, v2's pick:
 ## Euro 2028's qualifying isn't played yet). Nations missing from the lists are skipped and the
 ## field filled up with the strongest left.
 static func default_field(k: String) -> Array:
@@ -146,6 +158,7 @@ func start(new_seed := 0) -> void:
 	last_details = {}
 	last_index = -1
 	stats = {}
+	out = {}
 	var n_groups: int = KINDS[kind].groups
 	var order: Array = range(teams.size())
 	order.sort_custom(func(a, b): return League._strength(teams[a].spec) > League._strength(teams[b].spec))
@@ -211,7 +224,7 @@ func stage_name(i: int) -> String:
 
 ## The match as the walk-out announces it: "WORLD CUP GROUP C", "EUROS QUARTER-FINAL" ...
 func occasion(i: int) -> String:
-	var short := "EUROS" if name.begins_with("EUROPEAN") else name
+	var short: String = {"euro": "EUROS", "africa": "AFRICA CUP"}.get(kind, name)
 	var f: Dictionary = fixtures[i]
 	var stage := String(f.stage)
 	if stage == "group":
@@ -259,19 +272,113 @@ func record(i: int, hg: int, ag: int, et := false, pens := [], details := {}, ft
 	last_details = details
 	last_index = i
 	MatchDetails.tally(stats, details, team_name(f.home), team_name(f.away))
+	_after_match(i, details)
 	last_result = "%s %d %s %d%s%s" % [team_name(f.home).to_upper(), hg, team_name(f.away).to_upper(), ag, " A.E.T." if et else "",
 		(" (PENS %d-%d)" % [int(pens[0]), int(pens[1])]) if pens.size() == 2 else ""]
 	_advance()
 
 
-## A quick result: the League's (the original's computer v computer result) and, in a knockout
+## Injuries and bans after match i (v2's figures). Those out serve this match, then this match's
+## are added: a knock ("IS HURT", "PULLS UP") 1 match, a serious injury ("IS INJURED") 2 matches or,
+## nearly half the time, the rest of the tournament; a second yellow card 1 match, a straight red 2.
+## A quick result makes up its injuries at the career's rate (C26Career.INJURY_CHANCE).
+func _after_match(i: int, details: Dictionary) -> void:
+	var f: Dictionary = fixtures[i]
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([draw_seed, i, "injuries"])
+	for side in 2:
+		var ti := int(f.home) if side == 0 else int(f.away)
+		var mine: Dictionary = out.get(str(ti), {})
+		for name in mine.keys():
+			if int(mine[name][0]) >= REST:
+				continue
+			mine[name][0] = int(mine[name][0]) - 1
+			if int(mine[name][0]) <= 0:
+				mine.erase(name)
+		if details.has("injuries"):
+			for e in details.injuries:
+				if int(e[0]) == side:
+					_miss(mine, String(e[1]), (2 if r.randf() < 0.55 else REST) if bool(e[2]) else 1, "INJURED")
+		elif r.randf() < C26Career.INJURY_CHANCE:
+			var xi := MatchDetails._eleven(String(teams[ti].spec))
+			if not xi.is_empty():
+				_miss(mine, String(xi[r.randi() % xi.size()].name), [1, 1, 2, 2, 3, REST][r.randi() % 6], "INJURED")
+		var cards: Array = (details.get("cards", []) as Array).filter(func(c): return int(c[0]) == side)
+		var bans := C26Career.sent_off_bans(cards)
+		for name in bans:
+			_miss(mine, String(name), 1 if int(bans[name]) == C26Career.SECOND_YELLOW_BAN else 2, "SUSPENDED")
+		if mine.is_empty():
+			out.erase(str(ti))
+		else:
+			out[str(ti)] = mine
+
+
+static func _miss(mine: Dictionary, name: String, matches: int, why: String) -> void:
+	for k in mine:
+		if String(k).to_upper() == name.to_upper():
+			if int(mine[k][0]) < matches:
+				mine[k] = [matches, why]
+			return
+	mine[name] = [matches, why]
+
+
+## Team ti's players who can't play its next match: NAME (capitals) -> "INJURED 1", "SUSPENDED 2" or
+## "OUT" (the rest of the tournament); for PICK/VIEW TEAMS (OriginalAssets.unavailable).
+func unavailable(ti: int) -> Dictionary:
+	var why := {}
+	var mine: Dictionary = out.get(str(ti), {})
+	for name in mine:
+		var n := int(mine[name][0])
+		why[String(name).to_upper()] = "INJURED: OUT" if n >= REST else "%s %d" % [String(mine[name][1]), n]
+	return why
+
+
+## Team ti's absent players in words: "KONSA INJURED, MISSES 1 MATCH" ...; [] when all are fit.
+func absent_lines(ti: int) -> Array:
+	var lines := []
+	var mine: Dictionary = out.get(str(ti), {})
+	for name in mine:
+		var n := int(mine[name][0])
+		lines.append("%s %s, %s" % [String(name).to_upper(), String(mine[name][1]),
+			"OUT OF THE TOURNAMENT" if n >= REST else "MISSES %d MATCH%s" % [n, "" if n == 1 else "ES"]])
+	return lines
+
+
+## v2's means for an International quick result (andre, 18 Dec): the two teams' overall ratings
+## (PlayerRating.team_overall, the number on the team's card), each point between them worth
+## MEANS_STEP. Level teams 1.2 goals each; 5 points apart about 1.7 v 0.8; 10 apart 2.4 v 0.6; 20
+## apart 4.5 v 0.3. Figures v2's own (unverified, set to look like real finals).
+const MEANS_LEVEL := 1.2
+const MEANS_STEP := 0.07
+static func means(home_overall: int, away_overall: int) -> Vector2:
+	var gap := float(home_overall - away_overall) * MEANS_STEP
+	return Vector2(clampf(MEANS_LEVEL * exp(gap), 0.2, 4.5), clampf(MEANS_LEVEL * exp(-gap), 0.2, 4.5))
+
+
+static var _overalls := {}
+static func _overall(spec: String) -> int:
+	if not _overalls.has(spec):
+		var t: TeamFile.Team = Teams.find(spec)
+		_overalls[spec] = PlayerRating.team_overall(t) if t else 60
+	return int(_overalls[spec])
+
+
+## A quick result: v2's from the teams' overall ratings (means, above; each absent player takes a
+## point off), or the League's (Options teams/intl_results "original": the original's computer v
+## computer result) and, in a knockout
 ## match left level, extra time (a third of the goals' rate) then penalties (C26Season.shootout).
 func quick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 	var f: Dictionary = fixtures[i]
 	var l := League.new()
 	l.teams = teams
 	l.fixtures = [{"home": int(f.home), "away": int(f.away), "played": false, "home_goals": 0, "away_goals": 0}]
-	var g := l.quick_result(0, rng, true)   # neutral grounds
+	var g: Vector2i
+	if str(Settings.get_value("teams", "intl_results")) == "original":
+		g = l.quick_result(0, rng, true)   # neutral grounds
+	else:
+		l.last_means = means(_overall(String(teams[f.home].spec)) - (out.get(str(f.home), {}) as Dictionary).size(),
+			_overall(String(teams[f.away].spec)) - (out.get(str(f.away), {}) as Dictionary).size())
+		g = Vector2i(League._goals(l.last_means.x, rng), League._goals(l.last_means.y, rng))
 	var hg := g.x
 	var ag := g.y
 	var et := false
@@ -408,7 +515,7 @@ func _group_of(team: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"kind": kind, "name": name, "teams": teams, "groups": groups, "fixtures": fixtures, "computer_level": computer_level,
-		"human_level": human_level, "seed": draw_seed, "last_result": last_result, "last_details": last_details, "last_index": last_index, "stats": stats}
+		"human_level": human_level, "seed": draw_seed, "last_result": last_result, "last_details": last_details, "last_index": last_index, "stats": stats, "out": out}
 
 
 static func from_dict(d: Dictionary) -> Tournament:
@@ -435,6 +542,11 @@ static func from_dict(d: Dictionary) -> Tournament:
 	t.last_details = League._ints(d.get("last_details", {}))
 	t.last_index = int(d.get("last_index", -1))
 	t.stats = League._counts(d.get("stats", {}))
+	for ti in d.get("out", {}):   # the file's numbers come back as decimals
+		var mine: Dictionary = d.out[ti]
+		t.out[ti] = {}
+		for name in mine:
+			t.out[ti][name] = [int(mine[name][0]), String(mine[name][1])]
 	return t
 
 

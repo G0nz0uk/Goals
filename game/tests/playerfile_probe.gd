@@ -27,7 +27,7 @@ func _row(id: int, common: String, first: String, last: String, overall: int, po
 func _init() -> void:
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://playerfile_probe_settings.cfg"
-	Settings.reload()
+	Settings.reread()
 	PlayerFile.path = "user://playerfile_probe/players.json"
 	var csv := "user://playerfile_probe/players.csv"
 	DirAccess.make_dir_recursive_absolute("user://playerfile_probe")
@@ -111,6 +111,6 @@ func _init() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	PlayerFile.path = PlayerFile.PATH
 	Settings.PATH = real_settings
-	Settings.reload()
+	Settings.reread()
 	print("PLAYER FILE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

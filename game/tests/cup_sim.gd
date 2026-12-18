@@ -9,7 +9,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var n := int(args[0]) if not args.is_empty() else 150
 	Settings.PATH = "user://cup_sim_settings.cfg"   # the player's settings stay untouched
-	Settings.reload()
+	Settings.reread()
 	var pids := C26Pack.installed().keys()
 	pids.sort()
 	var pack := C26Pack.load_pack(pids[0])

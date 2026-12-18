@@ -66,6 +66,12 @@ var shadow_px := SHADOW
 const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
 const PUDDLE := 0x56697a
 const PUDDLE_LIGHT := 0x9fb2c2
+## v2 (andre, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
+## 50s but not all"): a really small ground: its rusty roof covers only the middle of each stand
+## (TINY_ROOF of its length), with sheets missing; the rest is open concrete steps. v2's look.
+var tiny := false
+const TINY_ROOF := 0.36
+const HOLE := 0x24262c
 var club_colour := Color8(0x8a, 0x90, 0x9a)
 
 var kind := Kind.ORIGINAL
@@ -98,7 +104,11 @@ func choose(club: String, level: int, colour: Color) -> void:
 		roof_style = "sheet" if h % 3 != 0 else "colour"
 		weathered = true
 		rust_from = 60.0
-	skylights = roof_style in ["sheet", "colour"] and (h >> 8) % 3 == 0
+	tiny = level >= 3
+	if tiny:
+		roof_style = "sheet"
+		rust_from = 46.0
+	skylights = not tiny and roof_style in ["sheet", "colour"] and (h >> 8) % 3 == 0
 	shadow_px = [4, 6, 6, 9, 12][(h >> 10) % 5]
 
 
@@ -109,7 +119,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%d|%s|%s|%d|%s|%d|%s|%s|%d|%d" % [horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px, int(rust_from)]
+	var key := "%s|%s|%d|%s|%s|%d|%s|%d|%s|%s|%d|%d" % [tiny, horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px, int(rust_from)]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -471,6 +481,17 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# The roof along the back, and its shadow on the stand in front.
 	var tint := club_colour.to_rgba32() >> 8
 	for y in h:
+		if tiny and absf(float(y) / h - 0.5) > TINY_ROOF / 2.0:
+			# Open to the sky: bare steps, weeds in the joints, a low wall at the back.
+			for x in _roof:
+				var k := (_roof - 1 - x) % TERRACE_STEP
+				var c: int = STEP_FACE if k == TERRACE_STEP - 1 else (STEP_TREAD if k > 0 else STEP_LIP)
+				if k == TERRACE_STEP - 1 and _hash(x, y / 2) % 9 == 0:
+					c = 0x4e6a3a
+				elif _hash(x / 3, y / 5) % 11 == 0:
+					c = _mix(c, 0x50525a, 0.35)
+				_put(d, w, x, y, BACK_WALL[x] if x < BACK_WALL.size() else c)
+			continue
 		var bay := y % ROOF_BAY < 2
 		for x in _roof:
 			var c: int
@@ -493,6 +514,8 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 					c = 0xd8e0e6
 			elif weathered and x < _roof - 3:
 				c = _weather_roof(c, x, y)
+				if tiny and x > 6 and x < _roof - 8 and _hash(x / 18, y / 12) % 13 == 0 and y % 12 < 10:
+					c = HOLE if x % 18 < 15 else FRAME   # a sheet gone, the frame under it
 			if x == _roof - 1:
 				c = ROOF_EDGE
 			elif x >= _roof - 3:

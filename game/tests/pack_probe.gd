@@ -37,7 +37,7 @@ func _init() -> void:
 		return
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://pack_probe_settings.cfg"
-	Settings.reload()
+	Settings.reread()
 	GraphicsPack.root = "user://pack_probe/graphics"
 	_remove("user://pack_probe")
 	OriginalAssets.select_teams("english.tms:Arsenal", "english.tms:Liverpool")
@@ -82,6 +82,6 @@ func _init() -> void:
 	GraphicsPack.root = GraphicsPack.ROOT
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real_settings
-	Settings.reload()
+	Settings.reread()
 	print("PACK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

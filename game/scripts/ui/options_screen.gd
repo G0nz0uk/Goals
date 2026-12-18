@@ -60,9 +60,14 @@ func _ready() -> void:
 		maxi(0, results.find(str(Settings.get_value("teams", "career_results")))),
 		func(i): Settings.set_value("teams", "career_results", results[i]))
 	var quick := ["original", "v2"]
-	_choice(team_lists, "League, Cup and International results for matches nobody plays (original: the original's computer-match formula, no home advantage, frequent upsets; v2: the same team ratings with a home advantage, a wider gap between strong and weak teams and fewer freak scores)", PackedStringArray(["Original", "v2"]),
+	_choice(team_lists, "League and Cup results for matches nobody plays (original: the original's computer-match formula, no home advantage, frequent upsets; v2: the same team ratings with a home advantage, a wider gap between strong and weak teams and fewer freak scores)", PackedStringArray(["Original", "v2"]),
 		maxi(0, quick.find(str(Settings.get_value("teams", "quick_results")))),
 		func(i): Settings.set_value("teams", "quick_results", quick[i]))
+	var intl := ["v2", "original"]
+	_choice(team_lists, "International results for matches nobody plays (v2: from the two teams' overall ratings, so a much better side nearly always wins; original: the original's computer-match formula, with frequent upsets)", PackedStringArray(["v2", "Original"]),
+		maxi(0, intl.find(str(Settings.get_value("teams", "intl_results")))),
+		func(i): Settings.set_value("teams", "intl_results", intl[i]))
+	_check(team_lists, "Russia in International tournaments (off: left out, as in real competitions at present; tournaments already started keep their teams)", "teams", "russia")
 	_check(team_lists, "Edited squads in the career (new 2026/27 careers start with your team editor and CSV changes to the 2026/27 teams; careers already started keep theirs)", "teams", "career_edits")
 	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
 	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
@@ -139,6 +144,12 @@ func _ready() -> void:
 		PackedStringArray(["Off (printed boards)", "Big clubs' grounds", "Every ground"]),
 		2 if (led_now is String and led_now == "all") else (1 if (led_now is bool and led_now) else 0),
 		func(i): Settings.set_value("match", "led_boards", [false, true, "all"][i]))
+	_check(looks, "Printed adverts at the other grounds (made-up shops and firms; worn or blank boards at really small grounds)", "match", "ground_adverts")
+	_check(looks, "The referee holds up his yellow and red cards", "match", "referee_cards")
+	var evenings := ["off", "sometimes", "always"]
+	_choice(looks, "Evening matches (experimental: floodlights, dark stands and roofs)", PackedStringArray(["Off", "Now and then (one in four)", "Always"]),
+		maxi(0, evenings.find(str(Settings.get_value("match", "evening")))),
+		func(i): Settings.set_value("match", "evening", evenings[i]))
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
 	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
 	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
@@ -198,13 +209,22 @@ func _ready() -> void:
 	_check(rules, "Off the bar: a ball that hits the crossbar and bounces back out is no goal, nor is one the keeper catches on the line (the original gives both)", "match", "bar_rebound")
 	_check(rules, "Best eleven: each side plays its best players in its best formation (the original plays the team file's first eleven in its own tactic)", "match", "best_eleven")
 	_check(rules, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner (the original's stays on his line until the ball is in his box)", "match", "keeper_rush")
+	_check(looks, "Shirt numbers by position (defenders from 2, then midfielders, forwards up to 11, and team lists in that order; off: the team file's shirts)", "match", "position_numbers")
 	_check(rules, "Curl shots: hold the stick to one side after a shot and it curls in a smooth arc, as a free kick does (up to about 20 degrees), in place of the original's short sideways push", "match", "shot_bend")
 	_check(rules, "Keeper rolls it out (while your keeper holds the ball, fire rolls it to the team-mate you point at; v2, not in the original)", "match", "keeper_roll")
 	_check(rules, "Highlights: every goal again in slow motion at full time (Enter: next goal, Esc: skip them)", "match", "highlights")
+	var hl_views := ["same", "other", "both"]
+	_choice(rules, "Highlights' view", PackedStringArray(["As the match was played", "The other view (up the screen or across it)", "Both, one after the other"]),
+		maxi(0, hl_views.find(str(Settings.get_value("match", "highlights_view")))),
+		func(i): Settings.set_value("match", "highlights_view", hl_views[i]))
+	_check(rules, "Bumpy pitches at small grounds (v2: you can't see the bumps; a pass along the ground may bobble up. Not in LAN matches)", "match", "small_ground_bumps")
 	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
 	_check(rules, "Penalty keepers guess: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often (the original's waits and follows the ball)", "match", "penalty_guess")
 	_check(rules, "Corner aim colours: the aim dots at your corners turn green when the cross drops into the box, white if short, red if too long", "match", "corner_aim_colours")
-	_check(rules, "Free-kick bend and dip: the stick bends and dips your free kicks twice as much, for longer (the original's aftertouch otherwise)", "match", "free_kick_aftertouch")
+	_choice(rules, "Free kicks at goal, yours and the computer's (mark: put a mark in the goal, hold fire for the power bar, curl it with the stick, B or L to cross instead; original: the angle, loft and power by the dots)", PackedStringArray(["Mark and power bar (v2)", "Original aim"]),
+		0 if Settings.get_value("match", "free_kick_aim") == "target" else 1,
+		func(i): Settings.set_value("match", "free_kick_aim", ["target", "dots"][i]))
+	_check(rules, "Free-kick bend and dip (original aim): the stick bends and dips your free kicks twice as much, for longer (the original's aftertouch otherwise)", "match", "free_kick_aftertouch")
 	_check(rules, "Free kicks: the other side stands 10 yards back, and your free kick waits a moment with the taker at the ball (off: v2 1.2.9, play on at once)", "match", "free_kick_distance")
 	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
 	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
@@ -212,7 +232,7 @@ func _ready() -> void:
 	_check(rules, "Defenders step out to meet the man on the ball (in the original only the player nearest the ball chases it)", "match", "close_down")
 	_check(rules, "Injured players hobble off and are replaced, hurt ones too, while there are substitutes (the original replaces only the badly injured, where he lies)", "match", "injury_subs")
 	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
-	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long as the original's)", "match", "added_time")
+	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long; off: the clock stops, as the original's does)", "match", "added_time")
 	_check(rules, "Short kick-off passes to the team-mate beside you (the original taps it square, loose, and keeps you on the taker)", "match", "kickoff_pass")
 	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
 	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")

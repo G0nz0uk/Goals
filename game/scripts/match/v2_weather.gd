@@ -132,6 +132,27 @@ func ground_look(seed: int) -> void:
 			at = to
 
 
+## v2 (andre, 18 Dec: "look at the stadium shadows in respect to the size and type of stadium"): the
+## reach goes with the stand's height: a big ground's by its levels, a middling one's shorter, a
+## small ground's low roof only a strip, a run-down one's the least. The style goes with the roof:
+## glass lets the sun through in bars, the others are solid; a small ground's is always plain. The
+## name still varies it a little (within a tenth). v2's figures. level: 0 big, 1 middling, 2 small, 3 tiny.
+func ground_size(level: int, tiers: int, roof: String, seed: int) -> void:
+	var tall: float = [0.95 + 0.25 * (tiers - 1), 0.65 + 0.15 * (tiers - 1), 0.38, 0.24][clampi(level, 0, 3)]
+	var reach := tall * (0.9 + 0.2 * _hash(seed, 21))
+	if level >= 2:
+		shadow_style = "plain"
+	elif roof == "glass":
+		shadow_style = "bars"
+	elif shadow_style == "bars":
+		shadow_style = "steps" if seed % 2 == 0 else "plain"
+	if shadow_style != "steps":
+		_steps.clear()
+	elif _steps.is_empty():
+		_steps = [[0.0, 0.3, 0.85], [0.3, 0.7, 1.1], [0.7, 1.0, 0.9]]
+	shadow_reach = reach
+
+
 ## The stand's sections: Vector3(from, to along the stand, reach across), drawn pixels.
 func _segments(across: bool) -> Array:
 	var length := FIELD.x if across else FIELD.y

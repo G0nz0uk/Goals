@@ -5,7 +5,7 @@ func _init() -> void:
 	var fails := 0
 	for l in C26Bundled.import_if_needed():
 		print("import: ", l)
-	C26Teams.reload()
+	C26Teams.reread()
 	var pl := C26Teams.teams(C26Teams.file_for("Premier League"))
 	var want := {"BUKAYO SAKA": [3, 4], "MARTIN ODEGAARD": [0, 0], "DECLAN RICE": [0, 1], "WILLIAM SALIBA": [3, 4]}
 	for t in pl:
@@ -23,7 +23,7 @@ func _init() -> void:
 	print("best overall: ", best.slice(0, 15))
 	# CSV round trip.
 	Teams.EDITS = "user://csv_test/edits.json"
-	Teams.reload()
+	Teams.reread()
 	var path := "user://csv_test/teams.csv"
 	var files := [[C26Teams.file_for("Premier League"), "Premier League"]]
 	var r := TeamCsv.export_all(files, path)
@@ -40,7 +40,7 @@ func _init() -> void:
 	f.close()
 	var r2 := TeamCsv.import_file(path)
 	print("import: ", r2)
-	Teams.reload()
+	Teams.reread()
 	var team := Teams.load_file(files[0][0])[0]
 	var p0 := team.players[0]
 	var ok2: bool = p0.name == "TEST PLAYER" and p0.skills[0] == 150 and int(p0.look.get("hair", -1)) == 4 and team.manager == "A MANAGER" and r2.teams == 1
@@ -64,7 +64,7 @@ func _init() -> void:
 ".join(vl))
 	vf.close()
 	var r4 := TeamCsv.import_file(path)
-	Teams.reload()
+	Teams.reread()
 	var p1 := Teams.load_file(files[0][0])[0].players[1]
 	var ok4: bool = r4.errors.is_empty() and p1.value_set == 12000000 and PlayerRating.value_of(p1) == 12000000 and PlayerRating.value_why_of(p1).contains("set by hand")
 	ok4 = ok4 and C26Market.parse_money("£15.5M") == 15500000 and C26Market.parse_money("500k") == 500000 and C26Market.parse_money("x") == -1

@@ -186,6 +186,10 @@ func _draw_card(side: int) -> void:
 	var text_x := kit_at.x + kit_size + 16 * u if side == 0 else r.position.x + 24 * u
 	var text_w := r.size.x - kit_size - 64 * u
 	ModernStyle.text(self, Rect2(text_x, r.position.y + 60 * u, text_w, 34 * u), _team_name(side), 28 * u, ModernStyle.TEXT, 0 if side == 0 else 2)
+	# The manager (andre, 18 Dec: "no manager listed"), giving way to the hint on the lit card.
+	var t := OriginalAssets.side_team(side)
+	if t and t.manager.strip_edges() != "" and not lit:
+		ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u), "Manager: " + t.manager.capitalize(), 15 * u, ModernStyle.DIM, 0 if side == 0 else 2)
 	ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u),
 		"Click to view the team" if state == State.TOSS else "", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0 if side == 0 else 2)
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 128 * u, r.size.x, 64 * u), str(score[side]), 56 * u, ModernStyle.TEXT, 1)
@@ -279,7 +283,7 @@ func _draw_referee_list() -> void:
 	var u := _u
 	var m := 40 * u
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), _t("PickRef", 0, "Select Referee").capitalize(), 36 * u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "Choose who referees the match", 18 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "Each referee: how many fouls he gives, then how strict he is with yellow and red cards", 18 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
 	for i in referees.size():
 		var id := "ref%d" % i
@@ -287,9 +291,24 @@ func _draw_referee_list() -> void:
 		var current := i == referee
 		ModernStyle.box(self, r, ModernStyle.BUTTON_HOVER if _on(id) else ModernStyle.ROW, 8 * u,
 			ModernStyle.ACCENT if _on(id) or current else Color(0, 0, 0, 0), 1.5 * u if _on(id) or current else 0.0)
-		ModernStyle.text(self, r.grow_individual(-16 * u, 0, -16 * u, 0), String(referees[i].name).to_upper(), 18 * u,
+		ModernStyle.text(self, r.grow_individual(-16 * u, 0, -170 * u, 0), String(referees[i].name).to_upper(), 18 * u,
 			ModernStyle.ACCENT if current else ModernStyle.TEXT, 0)
+		_referee_stats(Rect2(r.end.x - 164 * u, r.position.y, 152 * u, r.size.y), i)
 	ModernStyle.button(self, _rects.ref_random, _t("PickRef", 1, "Random").to_upper(), u, _on("ref_random"), true)
+
+
+## v2 (andre, 18 Dec: "where can you look at the referee stats and attributes?"): the disk's own
+## figures for a referee (Referees): the share of fouls he gives, and his yellow and red cards
+## against the sixteen referees' average (C26Referees.strictness), as a bar of one to five.
+func _referee_stats(r: Rect2, i: int) -> void:
+	var u := _u
+	var strict := C26Referees.strictness(i)
+	ModernStyle.text(self, Rect2(r.position.x, r.position.y, 54 * u, r.size.y), "%d%%" % clampi(int(referees[i].values[0]), 0, 100), 16 * u, ModernStyle.TEXT, 2)
+	for k in 2:
+		var n := clampi(roundi((strict.x if k == 0 else strict.y) * 2.5), 1, 5)
+		for j in 5:
+			var pip := Rect2(r.position.x + 70 * u + j * 16 * u, r.get_center().y + (-12 * u if k == 0 else 3 * u), 11 * u, 9 * u)
+			draw_rect(pip, (Color8(0xf4, 0xd0, 0x2c) if k == 0 else Color8(0xd8, 0x30, 0x2c)) if j < n else Color(1, 1, 1, 0.1))
 
 
 func focus_rect() -> Rect2:

@@ -52,6 +52,24 @@ static func pick(clubs: Array, kit_colours: Array) -> Array:
 	return chosen
 
 
+## Both keepers' colours for the match being set up or played: pick() with the kits each side wears
+## (OriginalAssets.side_kit), or the original's green with the option off. The pitch, the line-ups
+## and the menus all use this (andre, 18 Dec: "when the teams are displayed before a game and at
+## half time the keeper kit colours are wrong": the menus drew the keeper in the team's shirt).
+static func for_match() -> Array:
+	if str(Settings.get_value("match", "keeper_kits")) != "varied":
+		return [ORIGINAL_GREEN, ORIGINAL_GREEN]
+	var pal := Kits.palette(OriginalBinary.file("master.dex"))
+	var clubs := []
+	var worn := []
+	for side in 2:
+		var team := OriginalAssets.side_team(side)
+		var kit := OriginalAssets.side_kit(side)
+		clubs.append(team.name if team else str(side))
+		worn.append([] if kit.is_empty() or pal.size() != Kits.COLOURS else [pal[kit.main & 15].colour, pal[kit.second & 15].colour])
+	return pick(clubs, worn)
+
+
 ## Also a clash: two strong colours (saturation and value over 0.3) within HUE of each other,
 ## so pale yellow counts against a yellow kit (distance 0.61, but they read as one colour).
 const HUE := 1.0 / 12.0

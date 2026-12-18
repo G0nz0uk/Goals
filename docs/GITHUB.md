@@ -258,22 +258,68 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
+### Removing old releases (a decision for andre: not done)
+
+andre, 18 Dec: "maybe we can remove all the releases and start with version 1.0 again?" It can be
+done, but **it can't be undone**: the files and notes are deleted from GitHub for good.
+
+```
+gh release list --limit 100
+gh release delete v1.2.5 --cleanup-tag
+git fetch --prune --prune-tags
+```
+
+- `gh release list --limit 100` lists every release, so you can see what would go.
+- `gh release delete v1.2.5 --cleanup-tag` deletes one release, its downloads and its tag on GitHub;
+  it asks first. Repeat it for each version.
+- `git fetch --prune --prune-tags` removes the tags GitHub no longer has from this computer. It also
+  removes any tag you made here and never pushed, so run `git tag` first and check.
+
+What to weigh up:
+
+- Links to old versions, and the player file attached to a release, stop working. Download the player
+  file first if you have no other copy.
+- There has already been a v1.0.0. Anyone with 1.2.29 would see 1.0 as older, not newer.
+- The commits stay: only releases and tags go.
+
+Gentler ways: delete only the old ones and keep the newest two or three; or keep them all and give
+the next big version a fresh number such as 2.0.0. To hide a release without losing it:
+
+```
+gh release edit v1.2.5 --draft
+```
+
+- `--draft` turns it back into a draft only you can see; `--draft=false` shows it again.
+
 ### Adding the player file to a release
 
 To put your player ratings spreadsheet on a release page as a download (the README's "Player
 ratings file" tells players how to import it):
 
 ```
-gh release upload v1.2.29 "C:\path\to\your players file.csv"
-gh release view v1.2.29 --web
+gh release upload v1.3.0 "C:\path\to\your players file.csv"
+gh release view v1.3.0 --web
 ```
 
 - `gh release upload` adds a file to a release that already exists. Put the file's full path in
   quotes if it has spaces. To replace it later with a newer one of the same name, add
   `--clobber`.
-- `gh release view v1.2.29 --web` opens the release page in the browser, so you can check the
+- `gh release view v1.3.0 --web` opens the release page in the browser, so you can check the
   file is there.
-- Use the newest release's number in place of `v1.2.29`.
+- Use the newest release's number in place of `v1.3.0`.
+
+### Making the v1.3.0 release
+
+Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+it, send the name, make the release page:
+
+```
+git push
+git tag -a v1.3.0 -m "Goals! 1.3.0"
+git push origin v1.3.0
+gh release create v1.3.0 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.0" --notes-file docs/release-notes-v1.3.0.md --prerelease
+gh release list
+```
 
 ### Making the v1.2.29 release
 

@@ -52,6 +52,7 @@ static var c26_match := {}
 ## v2 (andre, 13 Dec): the Practice menu's choice for the next match ("" a normal match): "keeper",
 ## "penalty", "free_kick", "corner" or "throw_in" (MatchView, MatchFlow.practice).
 static var practice := ""
+static var c26_country := ""   # the career's country (C26World), for its grounds' adverts and flags
 static var c26_swapped := false
 ## v2 International (tournament.gd): the fixture in play (-1 when not one), and whether the human
 ## team is its away side (the human is always side 0).
@@ -210,7 +211,7 @@ static func save_lineup(side: int) -> void:
 		return
 	var t: TeamFile.Team = match_team[side]
 	var all: Dictionary = (Settings.get_value("match", "lineups") as Dictionary).duplicate(true)
-	all[spec] = {"tactic": t.default_tactic, "players": t.players.map(func(p): return [p.name, p.shirt, p.role])}
+	all[spec] = {"seated": true, "tactic": t.default_tactic, "players": t.players.map(func(p): return [p.name, p.shirt, p.role])}
 	Settings.set_value("match", "lineups", all)
 
 
@@ -230,6 +231,9 @@ static func _remembered(spec: String, t: TeamFile.Team) -> TeamFile.Team:
 	for i in rows.size():
 		c.players[i].shirt = int(rows[i][1])
 		c.players[i].role = int(rows[i][2])
+	# Saved before 18 Dec, when choosing another tactic left players in other lines' places.
+	if not saved.get("seated", false) and Settings.get_value("match", "best_eleven"):
+		BestLineup.reseat(c)
 	return c
 
 

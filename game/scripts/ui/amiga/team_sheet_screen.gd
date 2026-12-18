@@ -13,7 +13,6 @@ var _kits: Array = [null, null]
 var _tactics := ["", ""]
 var _age := 0.0
 var _shirts := [Color.WHITE, Color.WHITE]   # each side's match shirt, for the heads (PlayerFaces)
-const TACTIC_NAMES := ["4-4-2", "5-3-2", "4-2-4", "4-3-3"]   # TeamFile default_tactic order
 
 
 func _ready() -> void:
@@ -24,7 +23,7 @@ func _ready() -> void:
 		_teams[side] = OriginalAssets.match_team_copy(side)
 		var t: TeamFile.Team = _teams[side]
 		if t != null:
-			_tactics[side] = TACTIC_NAMES[clampi(t.default_tactic, 0, 3)]
+			_tactics[side] = TeamFile.TACTICS[clampi(t.default_tactic, 0, 3)]
 		_shirts[side] = PlayerFaces.side_shirt(side)
 		var kit := OriginalAssets.side_kit(side)
 		if kit.is_empty() or pal.size() != Kits.COLOURS:
@@ -82,21 +81,21 @@ func draw_screen() -> void:
 			draw_texture_rect(k, Rect2(r.position.x + 5, r.position.y + 4, 24, 22), false)
 		var name_box := Rect2(r.position.x + 36, r.position.y + 4, r.size.x - 64, 12)
 		label(name_box, t.name.to_upper() if t else "", GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
-		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 64, 10), _tactics[side], GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 64, 10), _tactics[side] + ("  " + t.manager.to_upper() if t and t.manager.strip_edges() != "" else ""), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
 		if t:   # v2 (andre, 8 Dec): the team's overall in a badge
 			PlayerFaces.team_badge(self, Vector2(r.end.x - 14, r.position.y + 15), 24, PlayerRating.team_overall(t))
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 29, r.size.x - 8, 1), DARK)
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 30, r.size.x - 8, 1), LIGHT)
 		if t == null:
 			continue
-		var xi := t.lineup()
+		var xi := BestLineup.by_number(t).slice(0, 11)
 		for i in xi.size():
 			var y := r.position.y + 34 + i * 16
 			if i % 2 == 1:
 				fill_rect(Rect2(r.position.x + 3, y - 1, r.size.x - 6, 15), Color(0, 0, 0, 0.12))
-			label(Rect2(r.position.x + 4, y, 18, 13), str(xi[i].shirt), GoalFont.Style.BIG_ORANGE, Color.WHITE, true)
+			label(Rect2(r.position.x + 4, y, 18, 13), str(BestLineup.number(xi[i], t)), GoalFont.Style.BIG_ORANGE, Color.WHITE, true)
 			# v2 (andre, 8 Dec): his head and, at 85 and over, his rating star (PlayerFaces).
-			var head := PlayerFaces.head(xi[i], _shirts[side], t.name, side)
+			var head := PlayerFaces.head(xi[i], PlayerFaces.keeper_shirt(side) if xi[i].shirt == 1 else _shirts[side], t.name, side)
 			if head:
 				draw_texture_rect(head, Rect2(r.position.x + 24, y, 16, 13), false)
 			var overall := PlayerRating.of(xi[i])

@@ -539,7 +539,7 @@ static func team_skill(t: TeamFile.Team) -> float:
 
 
 ## Forgets the ratings (after the setting or the reference changes).
-static func reload() -> void:
+static func reread() -> void:
 	_ref = {}
 	_values = {}
-	C26Teams.reload()
+	C26Teams.reread()

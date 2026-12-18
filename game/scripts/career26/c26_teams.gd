@@ -101,7 +101,7 @@ static func adjusted_borns() -> Dictionary:
 
 
 ## Drops the cache (after an import).
-static func reload() -> void:
+static func reread() -> void:
 	_stamp = ""
 
 
@@ -166,7 +166,7 @@ static func import_world(path: String, palette: Array) -> Dictionary:
 	f.store_string(JSON.stringify(lists))
 	f.close()
 	Nations.build(texts, NATIONS.keys())
-	reload()
+	reread()
 	return {"ok": true, "errors": [], "teams": count, "lists": lists.size()}
 
 

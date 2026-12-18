@@ -100,7 +100,7 @@ func draw_screen() -> void:
 			draw_texture(_kits[side], KIT_AT[side])
 		_inset(NAME_BOX[side], BLACK)
 		label(NAME_BOX[side], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
-		_inset(SCORE_BOX[side], BLACK)
+		_inset(SCORE_BOX[side], BEST_BOX if int(score[side]) > int(score[1 - side]) else BLACK)
 		label(SCORE_BOX[side], str(score[side]), GoalFont.Style.SMALL_ORANGE)
 		_inset(SCORERS[side], BLACK)
 		label(SCORERS[side].grow(-3), scorers[side], GoalFont.Style.SMALL_SILVER)
@@ -110,20 +110,48 @@ func draw_screen() -> void:
 		var y: float = ROW_Y[r]
 		var key: String = ROWS[r][1]
 		var values: Array = stats.get(key, ["-", "-"])
-		_inset(Rect2(34, y, 43, 7), BLACK)
-		label(Rect2(34, y, 43, 8), str(values[0]), GoalFont.Style.SMALL_SILVER)
-		_inset(Rect2(258, y, 42, 7), BLACK)
-		label(Rect2(258, y, 42, 8), str(values[1]), GoalFont.Style.SMALL_SILVER)
+		var better := better_side(key, values)
+		for side in 2:
+			var box := Rect2(34, y, 43, 7) if side == 0 else Rect2(258, y, 42, 7)
+			_inset(box, BEST_BOX if better == side else BLACK)
+			label(Rect2(box.position, Vector2(box.size.x, 8)), str(values[side]), GoalFont.Style.SMALL_ORANGE if better == side and modern() else GoalFont.Style.SMALL_SILVER, BEST_TEXT if better == side else Color.WHITE)
 		if r != 0 and r != 7:
 			fill_rect(Rect2(80, y - 1, 174, 1), DARK)
 		label(Rect2(80, y, 174, 8), _word(ROWS[r][0], key.to_upper()), GoalFont.Style.SMALL_SILVER)
 	# The modern style: CONTINUE, the only choice, is highlighted (no ball; fire or A goes on).
-	var lit := _hover or modern()
-	button(CONTINUE_B, false, FIELD.lightened(0.15) if lit else FIELD)
-	if modern() and lit:
-		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
+	_continue_button(_word(0, "CONTINUE"), _hover or modern())
+
+
+## CONTINUE and BACK (andre, 18 Dec: "fully highlighted and not just the edge"): chosen, the whole
+## button lights up: white with dark words as the modern menus' buttons, or the original
+## style's blue turned light.
+func _continue_button(words: String, lit: bool) -> void:
+	if lit and modern():
+		ModernStyle.box(self, CONTINUE_B.grow(3.0), Color(0, 0, 0, 0), 5.0, ModernStyle.ACCENT, 1.2)
+		ModernStyle.box(self, CONTINUE_B.grow(1.0), ModernStyle.ACCENT_HOVER, 3.5)
+		label(CONTINUE_B, words, GoalFont.Style.BIG_ORANGE, Color(0.08, 0.08, 0.14))
+		return
+	button(CONTINUE_B, false, FIELD_HI if lit else FIELD)
 	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
-	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
+	label(CONTINUE_B, words, GoalFont.Style.BIG_ORANGE)
+
+
+## v2 (andre, 18 Dec: "highlight the best values so you can see what team did better"): which side
+## did better in a row: 0, 1, or -1 (level, not counted, or a row that says nothing about who
+## did better: throw-ins, goal kicks, penalties, substitutions). For fouls, cards and injuries
+## fewer is better.
+const MORE_IS_BETTER := ["corners", "saves", "shots", "percentage"]
+const FEWER_IS_BETTER := ["fouls", "red_cards", "yellow_cards", "injuries"]
+const BEST_BOX := Color8(0x14, 0x5a, 0x28)
+const BEST_TEXT := Color(0.6, 1.0, 0.6)
+static func better_side(key: String, values: Array) -> int:
+	if values.size() != 2 or not (values[0] is int or values[0] is float) or not (values[1] is int or values[1] is float) or values[0] == values[1]:
+		return -1
+	if key in MORE_IS_BETTER:
+		return 0 if values[0] > values[1] else 1
+	if key in FEWER_IS_BETTER:
+		return 0 if values[0] < values[1] else 1
+	return -1
 
 
 static func _thousands(n: int) -> String:
@@ -299,7 +327,8 @@ func _draw_ratings() -> void:
 			var hit := Rect2(x, y, 111, 7)
 			_row_hits.append([hit, r])
 			var chosen := (_row_hits.size() - 1 == _sel) if modern() else (_row_hits.size() - 1 == _hover_row)
-			_inset(hit, FIELD if chosen else BLACK)
+			# 18 Dec: each side's best rating stands out (the list is in order of rating).
+			_inset(hit, FIELD if chosen else (BEST_BOX if i == 0 else BLACK))
 			if chosen and modern():
 				ModernStyle.box(self, hit.grow(1.5), Color(0, 0, 0, 0), 2.0, ModernStyle.ACCENT, 1.0)
 			# 17 Dec (andre: "add the players' faces and positions", "see who was subbed on or
@@ -317,11 +346,7 @@ func _draw_ratings() -> void:
 				label(Rect2(x + 76, y, 16, 8), sub, GoalFont.Style.SMALL_ORANGE, _sub_colour(r), true)
 			var v := float(r.rating)
 			label(Rect2(x + 94, y, 16, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, _rating_tint(v), true)
-	button(CONTINUE_B, false, FIELD.lightened(0.15) if (_sel < 0 if modern() else _hover) else FIELD)
-	if modern() and _sel < 0:
-		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
-	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
-	label(CONTINUE_B, _word(0, "CONTINUE"), GoalFont.Style.BIG_ORANGE)
+	_continue_button(_word(0, "CONTINUE"), _sel < 0 if modern() else _hover)
 
 
 ## v2 (17 Dec): each side's players (MatchFlow.squads) and team names, for the heads.
@@ -344,7 +369,7 @@ func _face(r: Dictionary) -> Texture2D:
 	if not _faces.has(key):
 		var p := _player(r)
 		var side := int(r.get("side", 0))
-		_faces[key] = PlayerFaces.head(p, _kit_colour[side], String(team_names[side]), side) if p else null
+		_faces[key] = PlayerFaces.head(p, PlayerFaces.keeper_shirt(side) if p.position == 0 else _kit_colour[side], String(team_names[side]), side) if p else null
 	return _faces[key]
 
 
@@ -433,16 +458,29 @@ func _draw_detail() -> void:
 	tiles.append(["LOST THE BALL", str(int(r.get("lost", 0)))])
 	if int(r.get("own_goals", 0)) > 0:
 		tiles[0][1] += " (%d OG)" % int(r.own_goals)
+	# 18 Dec (andre: "highlight the best values ... in the player stats too"): a figure that is the
+	# best of all the players in the match is green.
+	var figure := {"SAVES": func(o): return int(o.get("saves", 0)), "GOALS": func(o): return int(o.get("goals", 0)), "SHOTS": func(o): return int(o.get("shots", 0)),
+		"TIME ON THE BALL": func(o): return int(o.get("on_ball_seconds", int(o.get("on_ball", 0)) / 50)), "TIMES ON THE BALL": func(o): return int(o.get("touches", 0)),
+		"PASSES COMPLETED": func(o): return int(o.get("passes_ok", 0)), "WON THE BALL": func(o): return int(o.get("won", 0)),
+		"PASSES, PER CENT": func(o): return float(o.get("passes_ok", 0)) / int(o.passes) if int(o.get("passes", 0)) >= 5 else 0.0}
+	var any_best := false
 	for i in tiles.size():
+		var best: bool = figure.has(tiles[i][0]) and _is_best(r, figure[tiles[i][0]])
+		any_best = any_best or best
 		var t := Rect2(36 + (i % 3) * 89, 84 + (i / 3) * 34, 84, 29)
-		_inset(t, BLACK)
+		_inset(t, BEST_BOX if best else BLACK)
 		label(Rect2(t.position.x, t.position.y + 3, t.size.x, 12), tiles[i][1], GoalFont.Style.BIG_ORANGE)
-		label(Rect2(t.position.x, t.position.y + 17, t.size.x, 9), tiles[i][0], GoalFont.Style.SMALL_SILVER)
-	button(CONTINUE_B, false, FIELD.lightened(0.15))
-	if modern():
-		ModernStyle.box(self, CONTINUE_B.grow(1.5), Color(0, 0, 0, 0), 4.0, ModernStyle.ACCENT, 1.0)
-	fill_rect(Rect2(CONTINUE_B.position - Vector2(2, 2), Vector2(CONTINUE_B.size.x + 4, 2)), FIELD_HI)
-	label(CONTINUE_B, "BACK", GoalFont.Style.BIG_ORANGE)
+		label(Rect2(t.position.x, t.position.y + 17, t.size.x, 9), tiles[i][0], GoalFont.Style.SMALL_ORANGE if best and modern() else GoalFont.Style.SMALL_SILVER, BEST_TEXT if best else Color.WHITE)
+	if any_best:
+		label(Rect2(196, 200, 104, 9), "GREEN: BEST IN THE MATCH", GoalFont.Style.SMALL_ORANGE if modern() else GoalFont.Style.SMALL_SILVER, BEST_TEXT, true)
+	_continue_button("BACK", true)
+
+
+## Whether a figure is the best of everyone in the match (ties count; nought never does).
+func _is_best(r: Dictionary, value: Callable) -> bool:
+	var v := float(value.call(r))
+	return v > 0.0 and not ratings.any(func(o): return float(value.call(o)) > v)
 
 
 ## Minutes he played: from the minute he came on, to the minute he went off (90 a match, 120

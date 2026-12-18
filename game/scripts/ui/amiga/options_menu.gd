@@ -175,7 +175,7 @@ func _press(at: Vector2i, step := 1) -> void:
 		match BOTTOM_IDS[at.y]:
 			"save": Settings.cfg().save(Settings.PATH)
 			"load":
-				Settings.reload()
+				Settings.reread()
 				OriginalAssets.pitch_surface = Settings.get_value("match", "pitch") if Settings.get_value("match", "pitch") != "random" else "norm"
 			"clear":
 				Settings.set_value("display", "menu_style", "modern")

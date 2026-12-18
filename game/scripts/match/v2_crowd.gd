@@ -35,8 +35,24 @@ const NEUTRAL := [Color8(0xee, 0xee, 0xee), Color8(0xaa, 0xaa, 0xaa), Color8(0x5
 const HOME_COLOURS := 80     # % of the home sections in the home team's colours
 const AWAY_COLOURS := 90     # % of the away section in the away team's
 const FLAG := 3              # % of team-coloured fans with a flag
-const FLAG_TOURNAMENT := 12  # at the World Cup and the Euros (v2, 11 Dec)
+const FLAG_TOURNAMENT := 18  # (12 before 18 Dec) at the World Cup and the Euros (v2, 11 Dec)
 static var flags := FLAG
+## v2 (andre, 18 Dec: "the crowds should have more flags and different sizes depending on the team and
+## country. The international crowds' flags should be the national flags"): flag_share() for a
+## club's ground by its country and size; flag_big: above 1 more big ones, below 1 more small;
+## nations: the two countries at an international, whose flags most of the flags are. v2's figures.
+static var flag_big := 1.0
+static var nations := ["", ""]
+const FLAG_COUNTRY := {"es": [7, 1.1], "it": [10, 1.6], "pt": [9, 1.3], "tr": [12, 1.6], "pl": [9, 1.4], "de": [9, 1.5], "fr": [7, 1.2],
+	"nl": [6, 1.0], "sv": [6, 1.0], "da": [6, 1.0], "en": [4, 0.8]}
+
+
+## [share in %, flag_big] for a home ground: its language (v2_adverts.gd), its size (0 big ... 3 tiny) and name.
+static func flag_share(language: String, level: int, club: String) -> Array:
+	var f: Array = FLAG_COUNTRY.get(language, [6, 1.0])
+	var own := 0.75 + 0.5 * float(absi(hash(club)) % 100) / 100.0
+	var size: float = [1.15, 1.0, 0.7, 0.45][clampi(level, 0, 3)]
+	return [maxi(1, roundi(float(f[0]) * own * size)), float(f[1]) * (0.8 + 0.4 * own) * size]
 const SCARF := 14            # % with a scarf (held up while the home end sings, and after goals)
 const HAT := 8               # % in a bobble hat
 const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the crowd with hats or caps")
@@ -179,6 +195,15 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	mat.set_shader_parameter("grid", Vector2i(cols, rows))
 	mat.set_shader_parameter("view", 2 if side else (0 if view == View.FRONT else 1))
 	mat.set_shader_parameter("mirror", mirror)
+	mat.set_shader_parameter("flag_big", flag_big)
+	for k in 2:
+		var has: bool = nations[k] != "" and NationFlags.has_design(nations[k])
+		mat.set_shader_parameter("home_national" if k == 0 else "away_national", has)
+		if has:
+			var fi: Image = NationFlags.texture(nations[k]).get_image().duplicate()
+			fi.clear_mipmaps()
+			fi.resize(30, 20, Image.INTERPOLATE_LANCZOS)
+			mat.set_shader_parameter("home_flag" if k == 0 else "away_flag", ImageTexture.create_from_image(fi))
 	mat.set_shader_parameter("px", 1.0 / SCALE)
 	mat.set_shader_parameter("shadow", Vector4(shadow.position.x, shadow.position.y, shadow.size.x, shadow.size.y))
 	# Depth shade: 0 at the back row, 1 at the front.

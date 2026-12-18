@@ -4,6 +4,10 @@ param(
     [string]$Godot = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64_console.exe"
 )
 $game = Join-Path $PSScriptRoot '..\game'
+# The player's options must come through untouched (18 Dec: until then three tests deleted them and one
+# wrote test values, because Settings.reload() called Godot's own Script.reload()).
+$settings = Join-Path $env:APPDATA 'Godot\app_userdata\Goal! v2\settings.cfg'
+$settingsBefore = if (Test-Path $settings) { [IO.File]::ReadAllBytes($settings) } else { $null }
 # Every Godot run has a --quit-after frame limit: a script error inside a test's _init would
 # otherwise leave Godot idling forever.
 & $Godot --headless --path $game --import | Out-Null
@@ -119,6 +123,13 @@ if ($corner -match 'SCRIPT ERROR' -or $corner -notmatch 'CORNER: \d+ checks, 0 f
 # a pack's changed file is used, a wrong-sized one ignored.
 $pack = & $Godot --headless --path $game --quit-after 900000 --script res://tests/pack_probe.gd 2>&1 | Out-String
 if ($pack -match 'SCRIPT ERROR' -or $pack -notmatch 'PACK: \d+ checks, 0 failures') { Write-Output "FAIL graphics packs:`n$pack"; $code = 1 } else { Write-Output 'graphics packs: template, replacement, wrong size ignored' }
+# Free kicks at goal (tests/free_kick_probe.gd): the mark, the bar, the curl; better takers score more.
+$fk = & $Godot --headless --path $game --quit-after 900000 --script res://tests/free_kick_probe.gd 2>&1 | Out-String
+if ($fk -match 'SCRIPT ERROR' -or $fk -notmatch 'FREE KICKS: \d+ checks, 0 failures') { Write-Output "FAIL free kicks:`n$fk"; $code = 1 } else { Write-Output 'free kicks: mark, power bar, curl, better takers OK' }
+# Grounds (tests/grounds_probe.gd): adverts, shadows, small grounds' bumps, the career's new seats.
+$grounds = & $Godot --headless --path $game --quit-after 900000 --script res://tests/grounds_probe.gd 2>&1 | Out-String
+if ($grounds -match 'SCRIPT ERROR' -or $grounds -notmatch 'GROUNDS: \d+ checks, 0 failures') { Write-Output "FAIL grounds:`n$grounds"; $code = 1 } else { Write-Output 'grounds: adverts, shadows, bumps, career seats OK' }
+
 # andre's player file (tests/playerfile_probe.gd): only Goal!'s attributes kept, names and clubs
 # matched, missing players moved with their team-mates, ratings from the skills.
 $pfile = & $Godot --headless --path $game --quit-after 900000 --script res://tests/playerfile_probe.gd 2>&1 | Out-String
@@ -142,4 +153,9 @@ if ($watch -notmatch 'replay watched: 1[2-9]\d ticks' -or $save -match 'SCRIPT E
 else { Write-Output 'saved replay: saved and watched back (120+ ticks: kick-off updates do not advance the frame)' }
 $testDir = Join-Path $env:APPDATA 'Godot\app_userdata\Goal! v2\replays_test'
 Remove-Item -Recurse -Force $testDir -ErrorAction SilentlyContinue
+$settingsAfter = if (Test-Path $settings) { [IO.File]::ReadAllBytes($settings) } else { $null }
+if (($null -eq $settingsBefore) -ne ($null -eq $settingsAfter) -or ($settingsBefore -and [BitConverter]::ToString($settingsBefore) -ne [BitConverter]::ToString($settingsAfter))) {
+    if ($settingsBefore) { [IO.File]::WriteAllBytes($settings, $settingsBefore) } else { Remove-Item $settings }
+    Write-Output "FAIL the tests changed the player's options (put back as they were)"; $code = 1
+} else { Write-Output "player's options: untouched" }
 exit $code

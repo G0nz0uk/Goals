@@ -16,11 +16,13 @@ const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 ## v2 rows: [key, label, choice words, values].
 const V2_ROWS := [["menu_style", "Menu style", ["MODERN", "ORIGINAL"], ["modern", "original"]],
 	["menu_animation", "Menu animation", ["OFF", "ON"], [false, true]],
+	["menu_background", "Menu background", ["PITCH", "STADIUM"], ["pitch", "stadium"]],
 	["currency", "Money", ["£", "€", "$"], ["gbp", "eur", "usd"]],
 	["disk_teams", "Disk teams", ["OFF", "ON"], [false, true]],
 	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]],
 	["career_results", "Career results", ["V2", "ORIGINAL"], ["v2", "original"]],
 	["quick_results", "League/Cup results", ["ORIGINAL", "V2"], ["original", "v2"]],
+	["russia", "Russia in tournaments", ["OFF", "ON"], [false, true]],
 	["computer_transfers", "Computer transfers", ["OFF", "ON"], [false, true]],
 	["career_edits", "Edited squads in career", ["OFF", "ON"], [false, true]]]
 
@@ -60,11 +62,13 @@ func _value(row: Dictionary) -> Variant:
 	match row.key:
 		"menu_style": return str(Settings.get_value("display", "menu_style"))
 		"menu_animation": return bool(Settings.get_value("display", "menu_animation"))
+		"menu_background": return str(Settings.get_value("display", "menu_background"))
 		"currency": return str(Settings.get_value("display", "currency"))
 		"disk_teams": return bool(Settings.get_value("teams", "disk_teams"))
 		"club_strengths": return bool(Settings.get_value("teams", "club_strengths"))
 		"career_results": return str(Settings.get_value("teams", "career_results"))
 		"quick_results": return str(Settings.get_value("teams", "quick_results"))
+		"russia": return bool(Settings.get_value("teams", "russia"))
 		"computer_transfers": return bool(Settings.get_value("teams", "computer_transfers"))
 		"career_edits": return bool(Settings.get_value("teams", "career_edits"))
 	return AmigaOptions.value(row.key)
@@ -77,17 +81,21 @@ func _apply(row: Dictionary, v: Variant) -> void:
 			restyle.emit()
 		"menu_animation":
 			Settings.set_value("display", "menu_animation", v)
+		"menu_background":
+			Settings.set_value("display", "menu_background", v)
 		"currency":
 			Settings.set_value("display", "currency", v)
 		"disk_teams":
 			Settings.set_value("teams", "disk_teams", v)
 		"club_strengths":
 			Settings.set_value("teams", "club_strengths", v)
-			ClubStrength.reload()
+			ClubStrength.reread()
 		"career_results":
 			Settings.set_value("teams", "career_results", v)
 		"quick_results":
 			Settings.set_value("teams", "quick_results", v)
+		"russia":
+			Settings.set_value("teams", "russia", v)
 		"computer_transfers":
 			Settings.set_value("teams", "computer_transfers", v)
 		"career_edits":

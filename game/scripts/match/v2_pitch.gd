@@ -50,6 +50,20 @@ func setup(p_condition: int, seed_text: String) -> void:
 		bumps[c] = 120 + _next() % 136
 
 
+## v2 (andre, 18 Dec: really small grounds' "pitch has the odd bump in it too you can't really see so if
+## you pass it bobbles up"): no mud, nothing to see; scattered bumps that make a rolling ball hop and
+## turn a little (GENTLE_TURN at most). Option match/small_ground_bumps, off unless chosen (it
+## changes how the original plays). The same bumps at the same ground every time.
+const GENTLE_TURN := 0.07        # radians, about 4 degrees
+var gentle := false
+func setup_gentle(level: int, seed_text: String) -> void:
+	setup(Condition.GOOD, seed_text)
+	condition = Condition.WORN
+	gentle = true
+	for i in (260 if level >= 3 else 120):
+		bumps[(_next() % ROWS) * COLS + _next() % COLS] = 110 + _next() % 146
+
+
 ## An uneven, roughly oval patch of mud.
 func _patch(centre: Vector2, radius: Vector2, strength: int) -> void:
 	for row in ROWS:
@@ -95,9 +109,9 @@ func after_tick(ball: OriginalBallMotion) -> void:
 		v = Vector2i(int(v.x * keep), int(v.y * keep))
 	if bumps[i] > 0 and i != _last_cell and maxi(absi(v.x), absi(v.y)) >= BUMP_SPEED:
 		# Up to about 15 degrees either way, scaled by the bump.
-		var turn := (float(_next() % 2001) - 1000.0) / 1000.0 * 0.26 * bumps[i] / 255.0
+		var turn := (float(_next() % 2001) - 1000.0) / 1000.0 * (GENTLE_TURN if gentle else 0.26) * bumps[i] / 255.0
 		v = Vector2i(Vector2(v).rotated(turn))
-		if _next() % 3 == 0:
+		if gentle or _next() % 3 == 0:
 			ball.vertical_velocity_fixed += int(Vector2(v).length() * 0.35)
 	ball.velocity_fixed = v
 	_last_cell = i

@@ -38,6 +38,9 @@ static func font() -> Font:
 
 ## The page behind every modern menu: a gradient, mown stripes and a halfway line with its circle.
 static func page(ci: CanvasItem, size: Vector2) -> void:
+	if str(Settings.get_value("display", "menu_background")) == "stadium" or "--menu-background=stadium" in OS.get_cmdline_user_args():
+		ci.draw_texture_rect(StadiumPage.texture(), Rect2(Vector2.ZERO, size), false)
+		return
 	var steps := 24
 	for i in steps:
 		var t := float(i) / (steps - 1)

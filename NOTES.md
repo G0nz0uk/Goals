@@ -4020,6 +4020,71 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **1.3.0 (18 Dec; andre's list after 1.2.29; andre: "commit and release"):**
+  - **The tests were wiping the player's options (old bug, fixed).** Settings.reload() (and the same
+    in Teams, C26Teams, ClubStrength) called Godot's own Script.reload(), which put Settings.PATH back
+    to the real settings.cfg: the pack, player file and market tests then deleted it and the menu test
+    wrote test values into it. Renamed reread(). run_tests.ps1 now compares settings.cfg before and
+    after, puts it back and fails if a test touched it. Careers, cups and replays weren't affected.
+  - Report and ratings: the better figure in each row lit; CONTINUE / BACK filled. Managers and the
+    right keeper kits on the line-ups, half time and report. The ball on the radar.
+  - Squads sorted G, D, M, F and numbered by position (BestLineup.number_of), in the career too.
+    The career had the Konsa problem for real: every club of the 92 had two starters in each other's
+    line (squads made with shirts 2-5 as defenders, but the tactic files have a midfielder at 4).
+    C26Market.seat puts them right; a saved career's own eleven once, when next opened.
+  - International: Africa Cup of Nations; Russia out by default (teams/russia); quick results from
+    the squads' overalls (World Cup: the stronger side wins 72%, draws 17%, 2.7 goals a match); a side
+    that concedes heavily is likelier to show a red card (the card is fitted to the score, not drawn
+    first); injuries and bans carry into the next tournament matches.
+  - Menus: Practice and Arcade under Extras, QUIT under Career (yes / no), the ball from every side in
+    several styles; Menu background PITCH / STADIUM (StadiumPage, drawn by v2; modern style).
+  - Match (presentation; Options > MORE OPTIONS): referee holds up cards; evening matches
+    (match/evening, off); highlights in the other view or both (match/highlights_view); LED adverts
+    brighter, weighted, some scrolling all the way round; printed adverts elsewhere, worn or blank at
+    tiny grounds; adverts in the home language; more flags, sizes by ground, national flags at
+    internationals; shadows by ground size; referee never in a keeper's colour; saved-goals folder
+    button (Replays > OPEN FOLDER). Curl shots on by default.
+  - Grounds: a fourth, tiny size (under 9,000 seats, and some of the clubs rated under 60). 18 English
+    clubs' real capacities weren't found under their short names (Stadiums.SHORT): Accrington's
+    5,450 counted as 15,980.
+  - Gameplay, off by default: bumpy pitches at small grounds (match/small_ground_bumps): the same
+    bumps every time for a club, about 3 or 4 hops over the length of the pitch, turned 8 degrees at most; not in LAN matches.
+  - Career > STADIUM (C26Stadium): 10, 25 or 50% more seats, paid at once, open next season, gate
+    money from the extra seats at home matches, bigger and louder crowds. 1,200 a seat, 30 a ticket
+    (a stand pays back in about 4 seasons at Accrington): v2's own figures, to judge.
+  - New tests: grounds_probe (in run_tests.ps1), intl_scores_probe and lineup_probe (by hand).
+    Screenshots: --show-card=1|2, --test-highlights, --menu-background=stadium.
+  - Tests: 1031 checks, menu flow 204, world 17, grounds 263, v1 equivalence PASS. "FAIL run through"
+    remains: it failed the same way before these changes (defenders stepping out don't stop more
+    straight runs than the original's on that seed); to look at. run_tests.gd also wrote into the
+    player's options; it now uses its own file.
+  - Free kicks at goal (andre: "we should be able to aim and play with the colour bar and power and
+    the shot is fast, plus you can curve it. Better players can shoot faster and have a better chance
+    of scoring"): option match/free_kick_aim, "target" by default ("dots": the original's aim).
+    v2_free_kick.gd: a mark in the goal (a front view of it on the screen), fire held fills the bar
+    in a second, let go in the green; the stick curls it (no lift or dip from the stick). Shooting
+    sets the pace (7.6-11 px an update; the original's hardest 8.4), the green's width, the stray
+    (20-6.5 px), the dip that brings it down over the wall, the curl and the keeper's reach
+    (17-10.5 px). The best shooter takes it. B / L: the original's aim, for a cross; first beyond
+    330 px or at a tight angle. Player 2's kick is curled by player 2's stick. All figures v2's. tests/free_kick_probe.gd, aimed at a corner in the
+    green, 48 kicks each: shooting 50 scores 10%, 70 33%, 90 65%; at the keeper, soft or too hard,
+    hardly ever. Tests after it and the clock change: 1033 checks, menu flow 204, free kicks 11, v1
+    equivalence PASS ("FAIL run through" as before). Not tried by hand, nor the aim itself over LAN.
+    Pictures: --practice=free_kick --human-set-pieces --aim-hold.
+  - The computer shoots from free kicks too (andre: "yes"), with the same option: always within 250 px,
+    less often out to 330, its best shooter, the same kick (pace, stray, dip, curl, keeper's reach).
+    Its own are its aim (anywhere in the goal) and its eye for the bar (FreeKick.computer,
+    COMPUTER_SLIP). First figures scored about half; now about 7, 17 and 21 in 100 free kicks at
+    shooting 50, 70 and 90 (96 at each end in free_kick_probe.gd, 4 checks; -- human / -- computer
+    runs half of it). Off ("dots"): it passes, as the original's.
+  - Tiny, run-down grounds for the listed clubs under 6,000 seats, whatever their rating (andre:
+    "yes"): Stadiums.ground_level, TINY_SEATS; in the 2026/27 leagues Accrington, Crawley, Fleetwood and Salford. No English
+    club had one: the rule wanted under 60 and a hash of the name, and only Newport (58) and York
+    (59) were under 60. A career club that builds past 6,000 gets the ordinary small ground.
+  - Tests after both: 1033 checks, menu flow 204, v1 equivalence PASS, "FAIL run through" as before.
+  - andre decided (18 Dec): the clock stops when the ball is out, "like original" (match/added_time
+    now off by default; still in Options > Rules); bumps stay off by default; the old releases are
+    kept; no Amiga 1200 version for now.
 - **1.2.29 (17 Dec; andre: "commit and release"):**
   - Small grounds' sound "cut off sharply" (andre: the save applause and goal): at -23 dB for 500
     people the background all but went, so each recorded one-shot ended in near silence. Now

@@ -16,6 +16,36 @@ const YELLOW_MEAN := 1.8     # v2 figure (unverified): yellow cards a side in a 
 const RED_CHANCE := 0.05     # v2 figure (unverified): a side's chance of a red card
 
 
+## v2 (andre, 18 Dec: "if a team has a red card in a game the opposition has a much better chance of
+## scoring after"): a side down to ten concedes RED_AGAINST times as often for the rest of the match
+## and scores RED_FOR times as often (v2 figures, unverified). A quick result's score is drawn
+## first, so the red card is drawn to fit it (Bayes' rule): more likely for a side that let in goals,
+## less for one that scored, which gives the same football as drawing the card first. minute 0: no
+## red card. chance: the side's chance of a red in any match.
+const RED_AGAINST := 1.9
+const RED_FOR := 0.65
+const USUAL_GOALS := 1.35
+static func red_minute(scored: int, conceded: int, r: RandomNumberGenerator, chance := RED_CHANCE) -> int:
+	var at := r.randi_range(20, 88)
+	var left := (90.0 - at) / 90.0
+	var against := 1.0 + (RED_AGAINST - 1.0) * left
+	var own := 1.0 + (RED_FOR - 1.0) * left
+	var fit := pow(against, conceded) * exp(-USUAL_GOALS * (against - 1.0)) * pow(own, scored) * exp(-USUAL_GOALS * (own - 1.0))
+	return at if r.randf() < chance * fit else 0
+
+
+## A goal's time when a side was down to ten from minute red: the goals against it come mostly
+## after the card (for_ten: the goal is the ten men's own).
+static func goal_time(r: RandomNumberGenerator, extra: bool, red: int, for_ten: bool) -> Vector2i:
+	if extra or red <= 0:
+		return C26Career.goal_time(r, extra)
+	var rate := RED_FOR if for_ten else RED_AGAINST
+	var after := (90.0 - red) * rate
+	if r.randf() < after / (after + red):
+		return Vector2i(r.randi_range(mini(red + 1, 90), 90), 0)
+	return Vector2i(r.randi_range(1, red), 0)
+
+
 ## The details of a match just played (flow: MatchFlow); swapped: the human side was the away team.
 static func from_flow(flow, swapped: bool) -> Dictionary:
 	var s := func(side: int) -> int: return 1 - side if swapped else side
@@ -29,7 +59,10 @@ static func from_flow(flow, swapped: bool) -> Dictionary:
 		cards.append([s.call(int(c.side)), String(c.name), int(c.minute), bool(c.red)])
 	var best: Dictionary = flow.man_of_the_match()
 	var motm := [s.call(int(best.side)), String(best.name)] if not best.is_empty() else []
-	return _sorted({"goals": goals, "cards": cards, "motm": motm})
+	var injuries := []
+	for e in flow.injury_log:
+		injuries.append([s.call(int(e.side)), String(e.name), bool(e.serious)])
+	return _sorted({"goals": goals, "cards": cards, "motm": motm, "injuries": injuries})
 
 
 ## Made-up details for a quick result. ft: each side's goals after 90 minutes (the rest came in
@@ -42,14 +75,16 @@ static func made_up(home_spec: String, away_spec: String, hg: int, ag: int, ft :
 	var elevens := [_eleven(home_spec), _eleven(away_spec)]
 	var goals := []
 	var cards := []
+	var reds := [red_minute(int(ft[0]), int(ft[1]), r), red_minute(int(ft[1]), int(ft[0]), r)]
 	for side in 2:
 		var xi: Array = elevens[side]
+		var red: int = reds[1 - side] if reds[1 - side] > 0 else reds[side]
 		if xi.is_empty():
 			continue
 		for g in (hg if side == 0 else ag):
 			var n := C26Career._pick_scorer(xi, r)
 			if n != "":
-				var t: Vector2i = C26Career.goal_time(r, g >= int(ft[side]))
+				var t: Vector2i = goal_time(r, g >= int(ft[side]), red, reds[1 - side] <= 0)
 				goals.append([side, n, t.x, t.y, false])
 		var outfield := xi.filter(func(p): return int(p.position) != 0)
 		if outfield.is_empty():
@@ -61,8 +96,8 @@ static func made_up(home_spec: String, away_spec: String, hg: int, ag: int, ft :
 				continue
 			booked[p.name] = true
 			cards.append([side, String(p.name), r.randi_range(10, 90), false])
-		if r.randf() < RED_CHANCE:
-			cards.append([side, String(outfield[r.randi() % outfield.size()].name), r.randi_range(30, 90), true])
+		if reds[side] > 0:
+			cards.append([side, String(outfield[r.randi() % outfield.size()].name), reds[side], true])
 	var motm := C26Career.pick_motm(elevens, goals, hg, ag, r)
 	return _sorted({"goals": goals, "cards": cards, "motm": motm})
 

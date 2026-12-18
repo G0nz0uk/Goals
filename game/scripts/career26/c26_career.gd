@@ -38,6 +38,8 @@ var rng := RandomNumberGenerator.new()
 ## The transfer market (C26Market, v2): money, the squads the career has changed (club id ->
 ## squad, over the pack's squads.json) and every transfer made.
 var budget := 0
+var seated := false      # your eleven put into its own lines (C26Market.seat; careers before 18 Dec once)
+var stadium := {}   # the player's club's building work (C26Stadium, 18 Dec)
 var squads := {}
 var transfers: Array = []
 var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
@@ -134,6 +136,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	var own: Dictionary = c.squads.get(club_id, squads.get(club_id, {}))
 	if not own.is_empty():
 		c.squads[club_id] = C26Market.best_eleven(own, {})
+		c.seated = bool(Settings.get_value("match", "best_eleven"))
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := top.slice(0, int(c.rules.european_places.count))
@@ -335,6 +338,7 @@ func next_season() -> Dictionary:
 			"points": season.table(di).map(func(r): return r.pts)})
 	for id in s.cups:
 		entry.cups[id] = _cup_winner(s.cups[id])
+	C26Stadium.new_season(self)
 	# Prize money for every club: the league place, then the cups (C26Market.cup_prize).
 	var cup_money := C26Market.cup_prize(s.cups)
 	for di in finals.size():
@@ -410,6 +414,8 @@ const INJURY_CHANCE := 0.07
 const INJURY_MATCHES := [1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 8]
 
 func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
+	if club != "" and String(m.get("home", "")) == club:
+		C26Stadium.home_match(self)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([str(rng.seed), String(season.s.label), String(m.kind), m.ref, hg, ag])
 	var comp := competition_of(m)
@@ -417,6 +423,13 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	var cards := []           # [side, name, minute, red]
 	var elevens := [[], []]
 	var referee := C26Referees.of(self, m)
+	# Straight red cards that go with the score (MatchDetails.red_minute), from a stream of their own.
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash([r.seed, "reds"])
+	var ninety: Array = m.get("ft", [hg, ag])
+	var red_chance: float = MatchDetails.RED_CHANCE * C26Referees.strictness(referee).y
+	var reds := [0, 0] if m.has("cards") else [MatchDetails.red_minute(int(ninety[0]), int(ninety[1]), rr, red_chance),
+		MatchDetails.red_minute(int(ninety[1]), int(ninety[0]), rr, red_chance)]
 	for side in 2:
 		var id: String = m.home if side == 0 else m.away
 		# The matches the injured have now missed.
@@ -441,7 +454,8 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 				var n := _pick_scorer(xi, r)
 				names.append(n)
 				if n != "":
-					var t: Vector2i = goal_time(r, g >= int(ft[side]))
+					var red: int = reds[1 - side] if reds[1 - side] > 0 else reds[side]
+					var t: Vector2i = MatchDetails.goal_time(r, g >= int(ft[side]), red, reds[1 - side] <= 0)
 					events.append([side, n, t.x, t.y, false])
 		if comp != "":
 			var table: Dictionary = season.s.get_or_add("scorers", {}).get_or_add(comp, {})
@@ -466,7 +480,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 			banned[name] = int(banned[name]) - 1
 			if int(banned[name]) <= 0:
 				banned.erase(name)
-		var side_cards: Array = m.cards.filter(func(e): return int(e[0]) == side) if m.has("cards") else _made_up_cards(side, xi, r, C26Referees.strictness(referee))
+		var side_cards: Array = m.cards.filter(func(e): return int(e[0]) == side) if m.has("cards") else _made_up_cards(side, xi, r, C26Referees.strictness(referee), reds[side])
 		cards.append_array(side_cards)
 		for name in sent_off_bans(side_cards):
 			banned[name] = maxi(int(banned.get(name, 0)), int(sent_off_bans(side_cards)[name]))
@@ -502,7 +516,7 @@ static func sent_off_bans(cards: Array) -> Dictionary:
 
 ## A made-up result's cards for one side (its eleven xi): MatchDetails' yellows and straight reds,
 ## and now and then a second yellow for a booked player.
-func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator, strict := Vector2.ONE) -> Array:
+func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator, strict := Vector2.ONE, red := 0) -> Array:
 	var outfield := xi.filter(func(p): return int(p.position) != 0)
 	if outfield.is_empty():
 		return []
@@ -520,10 +534,10 @@ func _made_up_cards(side: int, xi: Array, r: RandomNumberGenerator, strict := Ve
 			continue
 		booked[p.name] = false
 		out.append([side, String(p.name), minute, false])
-	if r.randf() < MatchDetails.RED_CHANCE * strict.y:
-		var p: Dictionary = outfield[r.randi() % outfield.size()]
-		if not booked.has(p.name):
-			out.append([side, String(p.name), r.randi_range(30, 90), true])
+	if red > 0:
+		var fresh := outfield.filter(func(p): return not booked.has(p.name))
+		if not fresh.is_empty():
+			out.append([side, String(fresh[r.randi() % fresh.size()].name), red, true])
 	out.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
 	return out
 
@@ -752,7 +766,7 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
+		"budget": budget, "seated": seated, "stadium": stadium, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
 		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused}
 
@@ -769,6 +783,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.season = C26Season.from_dict(d.get("season", {}))
 	c.season.on_result = c._on_result
 	c.budgets = d.get("budgets", {})
+	c.stadium = d.get("stadium", {})
 	c.injuries = d.get("injuries", {})
 	c.suspensions = d.get("suspensions", {})
 	c.referees = d.get("referees", {})
@@ -790,6 +805,11 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.
 	c.budget = int(d.get("budget", C26Market.starting_budget(c) if c.club != "" else 0))
+	# Careers saved before 18 Dec: your eleven into the places that suit them, once (C26Market.seat).
+	c.seated = bool(d.get("seated", false))
+	if not c.seated and c.club != "" and not C26Market.squad(c, c.club).is_empty() and Settings.get_value("match", "best_eleven"):
+		C26Market.seat(C26Market._own(c, c.club))
+		c.seated = true
 	# Careers saved before the leagues abroad (13 Dec) get them now, caught up to today.
 	if c.season and c.club != "" and not c.season.s.has("abroad") and not c.strength_base.is_empty():
 		C26Europe.add_leagues(c)

@@ -18,6 +18,12 @@ var last_bend := 0
 ## counts (the original stops the effect instead). 1 is the original; MatchFlow sets it for a
 ## direct free kick (option free_kick_aftertouch) and it goes back to 1 when the touch ends.
 var boost := 1.0
+## v2 (andre, 18 Dec), free kicks aimed at a mark in the goal (scripts/match/v2_free_kick.gd): the
+## stick only curls the ball (no lift), and the kick's own topspin pulls it down by `dip` an update
+## for dip_ticks updates. 0 and false are the original.
+var curl_only := false
+var dip := 0
+var dip_ticks := 0
 ## v2 (andre, 14 Dec, after watching the recordings: "bending the ball needs to be realistic, not
 ## crazy bending/curving"): with boost above 1 the bend is spin, not the original's push. The
 ## original pushes the ball sideways hardest straight after the kick, fading to nothing (times the
@@ -33,13 +39,19 @@ const SPIN_SHARE := [0, 3, 4, 3, 0, -3, -4, -3]   # quarters, by the stick's eig
 
 func begin(direction: int) -> void:
 	boost = 1.0
+	curl_only = false
+	dip_ticks = 0
 	remaining = 25
 	cutoff = 0
 	shot_direction = direction & 7
 
 func tick(ball: OriginalBallMotion, joystick_direction: int) -> void:
+	if dip_ticks > 0:
+		dip_ticks -= 1
+		ball.vertical_velocity_fixed = Motion.signed_long(ball.vertical_velocity_fixed - dip)
 	if remaining <= cutoff:
 		boost = 1.0
+		curl_only = false
 		return
 	remaining -= 1
 	if joystick_direction < 0:
@@ -47,7 +59,7 @@ func tick(ball: OriginalBallMotion, joystick_direction: int) -> void:
 		last_bend = 0
 		return
 	var relative := (joystick_direction-shot_direction) & 7
-	var lift: int = LIFT[relative]
+	var lift: int = 0 if curl_only else LIFT[relative]
 	if remaining >= 15 or boost > 1.0:
 		last_lift = lift
 	elif lift != last_lift:

@@ -149,6 +149,13 @@ const FK_TOUCH := 35
 const FK_REACH := 36
 const FK_SCREENED := 75
 var _fk_screened := 0
+## v2 option match/free_kick_aim "target" (andre, 18 Dec): free kicks at goal with a mark in the goal
+## and a power bar (v2_free_kick.gd). The lob button changes to the original's aim, for a cross or a
+## pass, and back; from far out or a tight angle that comes first. The side's best shooter takes it.
+## The computer shoots too, by the same rules (andre, 18 Dec); off, it passes as the original's does.
+var free_kick_target := false
+const FreeKick = preload("res://scripts/match/v2_free_kick.gd")
+var input_lob := [false, false]      # this update's lob button, by side
 ## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
 ## walk-out shows it first ("WORLD CUP FINAL", Tournament.occasion); "" for none.
 var occasion := ""
@@ -632,6 +639,7 @@ func before_tick(model: GoalSimulation) -> bool:
 ## football's: the clock shown runs on through stoppages, and the time it would have lost comes
 ## back at the end of the half as added time (45+1, 45+2 ...), with "ADDED TIME +n" on the board.
 ## The half still ends when the original's clock runs out: only the clock shown changes.
+## Off by default from 18 Dec (andre: the clock stops at a stoppage, "like original").
 var added_time := false
 var _stopped := 0               # updates the clock stood still this half (while it was running)
 var _added_shown := false
@@ -1270,10 +1278,11 @@ func aggregate_text() -> String:
 func after_tick(model: GoalSimulation) -> void:
 	if _fk_screened > 0:
 		_fk_screened -= 1
-		var touched := not (model.keeper_events.is_empty() and model.v2_home_keeper_events.is_empty()) or model.has_ball
+		var touched := not (model.keeper_events.is_empty() and model.v2_home_keeper_events.is_empty()) or model.has_ball or (model.opponents_enabled and model.opponents.owner > 0)
 		if _fk_screened == 0 or touched or state != State.PLAY:
 			_fk_screened = 0
 			model.v2_reach_override = 0
+			model.aftertouch.dip_ticks = 0
 	sounds.append_array(model.v2_sounds)
 	model.v2_sounds.clear()
 	var events: Array = model.v2_events.duplicate()
@@ -2467,9 +2476,37 @@ func human_aiming() -> bool:
 	return state in [State.THROW_IN, State.FREE_KICK] and _set_piece.get("aim") != null
 
 
+## The v2 free kick being aimed at goal (v2_free_kick.gd), or null; side: only that side's.
+func free_kick_shot(side := -1):
+	if state != State.FREE_KICK or _set_piece.get("shot") == null or not bool(_set_piece.get("shooting", false)) or int(_set_piece.timer) > 0:
+		return null
+	return _set_piece.shot if side < 0 or int(_set_piece.team) == side else null
+
+
+## True when the taker can change between shooting and the original's aim.
+func free_kick_switch() -> bool:
+	return state == State.FREE_KICK and _set_piece.get("shot") != null
+
+
+func _shooting_skill(model: GoalSimulation, team: int, index: int) -> int:
+	var skills: Array = model.shooting_skills if team == 0 else model.opponents.sample.shooting_skills
+	return clampi(int(skills[index + 1]), 0, 100) if index + 1 < skills.size() else 60
+
+
+func _wall_spots(model: GoalSimulation, team: int) -> Array:
+	var out := []
+	var movers := _side_movers(model, 1 - team)
+	for i in movers.size():
+		if not sent_off(1 - team).has(i + 1):
+			out.append(movers[i].position_pixels())
+	return out
+
+
 ## The human corner or throw-in aim's four preview marks (original: eight ball updates
 ## apart), or [].
 func aim_preview(model: GoalSimulation) -> Array:
+	if free_kick_shot() != null:
+		return _set_piece.shot.preview(model.ball_motion, _goal_y(int(_set_piece.team)), _wall_spots(model, int(_set_piece.team)))
 	if state == State.CORNER and _aim != null and int(_corner.get("timer", 1)) == 0:
 		return _aim.preview(model.ball_motion)
 	if state in [State.THROW_IN, State.FREE_KICK] and _set_piece.get("aim") != null:
@@ -2494,6 +2531,9 @@ const FK_WINDOW_GOOD := 30.0
 const FK_GREEN := Color(0.35, 1.0, 0.35)
 const FK_RED := Color(1.0, 0.25, 0.2)
 func free_kick_hint(model: GoalSimulation) -> Color:
+	if free_kick_shot() != null:
+		var shot = _set_piece.shot
+		return shot.colour(shot.power()) if shot.held >= FreeKick.TAP else Color.WHITE
 	if not free_kick_aftertouch or state != State.FREE_KICK or _set_piece.get("aim") == null:
 		return Color(0, 0, 0, 0)
 	var team := int(_set_piece.get("team", 0))
@@ -2926,6 +2966,16 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		sounds.append([3, 6])
 		return
 	var idx := _taker(model, team, Vector2(foul))
+	var aimed := free_kick_target and direct and human
+	var computer_shot := false
+	if free_kick_target and direct and FreeKick.suits(Vector2(foul), goal_y):
+		var best := idx
+		for i in _side_movers(model, team).size():   # the best shooter (the nearest, among equals)
+			if not sent_off(team).has(i + 1) and _shooting_skill(model, team, i) > _shooting_skill(model, team, best):
+				best = i
+		computer_shot = not human and FreeKick.computer_shoots(Vector2(foul), goal_y, _shooting_skill(model, team, best), model.shooting)
+		if aimed or computer_shot:
+			idx = best
 	var wall_input := {}
 	if direct:
 		var sector := OriginalTactics.ball_sector(foul * 65536)
@@ -2979,6 +3029,13 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	_set_piece = {"kind": "free_kick", "team": team, "index": idx, "movement": taker, "direct": direct,
 		"human": human, "timer": 55, "aim": null, "held": 20000, "was_fire": false, "ticks": 0,
 		"ai_wait": FreeKickAIWait.new(), "ai_shot": FreeKickAIShot.new(), "wall": wall_input}
+	if computer_shot:
+		_set_piece.computer_shot = FreeKick.new()
+		_set_piece.computer_shot.skill = _shooting_skill(model, team, idx)
+	if aimed:
+		_set_piece.shot = FreeKick.new()
+		_set_piece.shot.skill = _shooting_skill(model, team, idx)
+		_set_piece.shooting = FreeKick.suits(Vector2(foul), goal_y)
 	sounds.append([3, 6])
 
 
@@ -3066,6 +3123,33 @@ func wall_setting() -> Array:
 	return [int(_set_piece.wall.count), int(_set_piece.wall.timer)]
 
 
+## The v2 free kick struck (v2_free_kick.gd), with the stick's curl and the kick's own dip to follow.
+## computer: FreeKick.computer()'s bar and curl, or {} for a human's.
+func _strike_free_kick(model: GoalSimulation, shot, team: int, computer := {}) -> void:
+	var p: int = computer.get("power", shot.power())
+	var k: Dictionary = shot.kick(model.ball_motion, _goal_y(team), _wall_spots(model, team), p, model.shooting)
+	DirectShot.finish(model.ball_motion, model.aftertouch, k.velocity, int(k.vertical))
+	model.v2_lob_flight = false
+	model.automatic_aftertouch = not computer.is_empty()   # the computer's own curl, not the player's stick
+	model.automatic_aftertouch_direction = int(computer.get("curl", -1))
+	model.aftertouch.boost = shot.curl()
+	model.aftertouch.curl_only = true
+	model.v2_player2_touch = team == 1 and computer.is_empty()
+	model.aftertouch.remaining = FK_TOUCH
+	model.aftertouch.dip = int(k.dip)
+	model.aftertouch.dip_ticks = int(k.ticks)
+	if model.v2_reach_override == 0:
+		model.v2_reach_override = shot.keeper_reach(p)
+		_fk_screened = FK_SCREENED
+	if team == 0:
+		model.player_contact_cooldowns[int(_set_piece.index)] = 10
+		model.contact_cooldown = 10
+	else:
+		model.opponents.actors[int(_set_piece.index)].cooldown = 10
+	sounds.append([3, 28])
+	_end_set_piece(model, team)
+
+
 func _free_kick_tick(model: GoalSimulation) -> void:
 	_hold_pins()
 	var sp := _set_piece
@@ -3090,6 +3174,18 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		sp.timer -= 1
 		return
 	if sp.human:
+		if sp.get("shot") != null and input_lob[team]:
+			sp.shooting = not sp.shooting
+			sp.aim = null
+			sp.held = 20000
+			sp.was_fire = true
+			sp.shot.held = 0
+			return
+		if sp.get("shot") != null and sp.shooting:
+			sp.shot.step(_dir_of(team), _fire_of(team))
+			if sp.shot.done:
+				_strike_free_kick(model, sp.shot, team)
+			return
 		if sp.aim == null:
 			sp.aim = ModalAim.new()
 			sp.aim.begin(DirectShot.aim_parameters(_pitch_side(team)))
@@ -3128,6 +3224,11 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 	# Computer taker: $1ce3a wait (25), then the $1cf86 pass to a free team-mate.
 	if not sp.ai_wait.step(model.ball_motion, m):
 		sp.ai_wait.animate(m)
+		return
+	if sp.get("computer_shot") != null:
+		var keeper = model.opposing_keeper if team == 0 else model.v2_keeper
+		var choice: Dictionary = sp.computer_shot.computer(model.ball_motion, _goal_y(team), _wall_spots(model, team), keeper.movement.position_pixels().x, model.shooting)
+		_strike_free_kick(model, sp.computer_shot, team, choice)
 		return
 	var context := _throw_context(model, team, int(sp.index))
 	var passed: bool = sp.ai_shot.step(model.ball_motion, m, context.teammates, context.opponents, _goal_y(team), int(sp.index) + 1)

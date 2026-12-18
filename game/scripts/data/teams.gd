@@ -34,7 +34,9 @@ static func pack() -> Dictionary:
 	return _pack
 
 
-static func reload() -> void:
+## Not called reload: Godot's own Script.reload() would run instead and put the static variables
+## back to their defaults, so a test's PATH went back to the player's own file (18 Dec).
+static func reread() -> void:
 	_loaded = false
 
 

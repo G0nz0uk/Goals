@@ -179,7 +179,7 @@ func _init() -> void:
 	# for the matches nobody plays; a whole season still plays out to its end.
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://market_probe_settings.cfg"
-	Settings.reload()
+	Settings.reread()
 	Settings.set_value("teams", "career_results", "original")
 	var o := C26Career.start(pack, club, 11, squads)
 	var f := o.figures_for(o.season.matches_on(1))
@@ -228,7 +228,7 @@ func _init() -> void:
 	# The team editor's and CSV edits start a new career (Settings teams/career_edits).
 	var real_edits := Teams.EDITS
 	Teams.EDITS = "user://market_probe_edits.json"
-	Teams.reload()
+	Teams.reread()
 	var team_def: Dictionary = pack.teams.filter(func(t): return t.id == other)[0]
 	var key := C26Teams.file_for(team_def.division) + ":" + C26Teams.team_name(team_def, squads[other])
 	Teams.pack().teams[key] = {"manager": "A. Tester", "players": {"0": {"name": "EDITED KEEPER", "skills": [200, 200, 200, 200, 200, 200, 200, 200]}}}
@@ -245,10 +245,10 @@ func _init() -> void:
 	check(C26Squads.to_team(sq_ed).players[0].skills[0] == 200, "the match team has the edited skills")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Teams.EDITS))
 	Teams.EDITS = real_edits
-	Teams.reload()
+	Teams.reread()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real_settings
-	Settings.reload()
+	Settings.reread()
 	# Offers for the player's players (C26Market.make_offer, 7 Dec): at a strong club, some club
 	# bids within a few window days; accepting moves the player and pays the fee; turning it down
 	# stops that club asking again for him this window.
