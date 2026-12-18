@@ -1,7 +1,7 @@
 extends Control
 ## Edits one team: names, kits, default tactic and the squad. Saves only the changes to
-## user://packs/edits.json (see Teams); "Export CSV" writes the team for a spreadsheet. (An
-## "Export .tms" for the Amiga game was taken out, 7 Dec: andre, this is a PC/Linux/Deck port.)
+## user://packs/edits.json (see Teams). Spreadsheets are on Extras > Import and export only (andre,
+## 18 Dec: "too many areas to export and import data"; this page had its own EXPORT CSV).
 
 signal closed
 
@@ -29,7 +29,11 @@ var _cols: Array = []
 var _view_button: Button
 
 
-func setup(p_file: String, p_original_name: String) -> void:
+var start_player := -1   # the player to begin on (the search's), -1 the first
+
+
+func setup(p_file: String, p_original_name: String, p_player := -1) -> void:
+	start_player = p_player
 	file_name = p_file
 	original_name = p_original_name
 
@@ -123,7 +127,6 @@ func _ready() -> void:
 	_set_view(_view)
 	_button(buttons, "Save", _save)
 	_button(buttons, "Revert to original", _revert)
-	_button(buttons, "Export CSV", _export_csv)
 	_button(buttons, "Close", func(): closed.emit())
 	_changed()
 	_grid_start.call_deferred()
@@ -139,9 +142,13 @@ var _adjusting := false
 
 func _grid_start() -> void:
 	var first := _grid.get_root().get_first_child() if _grid.get_root() else null
+	for i in start_player:
+		if first and first.get_next():
+			first = first.get_next()
 	if first:
 		_grid.set_selected(first, maxi(_tc(1), 0))   # the Pos column (the flag beside the name is read-only)
 	_grid.grab_focus()
+	_grid.ensure_cursor_is_visible()
 
 
 func _input(event: InputEvent) -> void:
@@ -443,14 +450,3 @@ func _revert() -> void:
 			_kit_controls[k][part].select(_team.kit[k * 3 + part])
 	_fill_grid()
 	_changed()
-
-
-## This team as a CSV (TeamCsv.export_team), for a spreadsheet.
-func _export_csv() -> void:
-	var list := file_name
-	for entry in Teams.match_files():
-		if String(entry[0]) == file_name:
-			list = String(entry[1])
-	var path := TeamCsv.folder().path_join("%s.csv" % _team.name.to_lower().replace(" ", "_").replace("/", "_").replace(".", ""))
-	var r := TeamCsv.export_team(list, file_name, original_name, _team, path)
-	_status.text = ("Exported %s (CSV, for a spreadsheet; to edit teams and read them back, use Extras > Export and import teams). " % r.path) if r.ok else String(r.error) + ". "

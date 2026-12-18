@@ -4020,6 +4020,20 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **1.3.1 (18 Dec; andre: "commit and release"):**
+  - andre's teams.csv comes with the game ("this file is what needs to be included in the game"):
+    TeamBase, data/football/teams_2627.json (git-ignored, 1.9 MB), what differs from the imported
+    squads, applied in C26Teams._rate under the player's own edits; careers too. A ratings file
+    imported before it is passed over, one imported since is used instead. To put a newer spreadsheet
+    in: `tools/export.ps1 -Teams <teams.csv>`. Checked: exporting again gives all 36,289 rows the
+    same; without a ratings file 8,281 values and 661 wages differ (worked out from birth dates,
+    which aren't in teams.csv). Also on the v1.3.0 release page as a download.
+  - The squads that come with the game are read at the start, not on the first visit to the career.
+  - One place to import and export (andre: "too many areas ... it's confusing"): Extras > Import and
+    export; Import tells teams.csv, a ratings file, the pack and the squads apart. Gone: Export and
+    import teams, the buttons on Edit Teams, in the team editor (one team's CSV) and in Options, and
+    the career menu's Import data once the pack is there.
+  - Edit Teams: search for a team or a player (TeamSearch), Y / Ctrl+F; opens on his row.
 - **1.3.0 (18 Dec; andre's list after 1.2.29; andre: "commit and release"):**
   - **The tests were wiping the player's options (old bug, fixed).** Settings.reload() (and the same
     in Teams, C26Teams, ClubStrength) called Godot's own Script.reload(), which put Settings.PATH back

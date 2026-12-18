@@ -257,6 +257,11 @@ static func load_squads(pack_id: String) -> Dictionary:
 				players[i].overall = int(rated[i])   # the player file's (PlayerRating, 7 Dec)
 			if i < born.size() and int(born[i]) > 0:
 				players[i].born = int(born[i])       # the player file's birthdate (C26Market.age_factor)
+	for t in C26Pack.load_pack(pack_id).get("teams", []) if TeamBase.active() else []:
+		if squads.has(t.id) and t.division in C26Teams.DIVISIONS:
+			var e := TeamBase.of(C26Teams.file_for(t.division) + ":" + C26Teams.team_name(t, squads[t.id]))
+			if TeamBase.more(e):
+				squads[t.id] = apply_edits(squads[t.id], e)
 	return squads
 
 

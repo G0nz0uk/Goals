@@ -66,20 +66,6 @@ static func export_all(files: Array, path := "") -> Dictionary:
 	return {"ok": true, "path": ProjectSettings.globalize_path(path), "teams": teams, "players": players}
 
 
-## One team (the team editor's Export CSV, andre 7 Dec), in export_all's columns, for a
-## spreadsheet. {ok, path, players, error}.
-static func export_team(list: String, file: String, key: String, t: TeamFile.Team, path: String) -> Dictionary:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return {"ok": false, "error": "can't write %s" % ProjectSettings.globalize_path(path)}
-	f.store_csv_line(PackedStringArray(HEADER))
-	for k in t.players.size():
-		f.store_csv_line(PackedStringArray(_row(list, file, key, t, k)))
-	f.close()
-	return {"ok": true, "path": ProjectSettings.globalize_path(path), "players": t.players.size()}
-
-
 static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: int) -> Array:
 	var p := t.players[k]
 	var row := [list, file, key, t.name, t.manager, TeamFile.TACTICS[clampi(t.default_tactic, 0, TeamFile.TACTICS.size() - 1)]]
@@ -101,31 +87,6 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 ## Reads a CSV written by export_all (columns found by their header names, so a spreadsheet may
 ## reorder them or leave some out) and saves the differences as edits.
 ## {ok, teams (changed), rows, errors: ["line 12: ..."]}.
-## v2 (andre, 13 Dec: the team editor exports one CSV a team; "mass export and import"): every
-## .csv in the folder (teams.csv, the editor's one-team files, files someone sent), oldest first so
-## the newest edit of a team wins. {ok, files, teams, rows, errors}.
-static func import_folder() -> Dictionary:
-	var dir := folder()
-	var names := Array(DirAccess.get_files_at(dir)).filter(func(n): return String(n).to_lower().ends_with(".csv"))
-	if names.is_empty():
-		return import_file()
-	var paths := names.map(func(n): return dir.path_join(String(n)))
-	paths.sort_custom(func(a, b): return FileAccess.get_modified_time(a) < FileAccess.get_modified_time(b))
-	var out := {"ok": true, "files": 0, "teams": 0, "rows": 0, "errors": []}
-	for path in paths:
-		var r := import_file(path)
-		if not r.ok:
-			out.errors.append("%s: %s" % [String(path).get_file(), "; ".join(r.errors)])
-			continue
-		out.files += 1
-		out.teams += int(r.teams)
-		out.rows += int(r.rows)
-		for e in r.errors:
-			out.errors.append("%s: %s" % [String(path).get_file(), e])
-	out.ok = out.files > 0
-	return out
-
-
 static func import_file(path := "") -> Dictionary:
 	if path == "":
 		path = default_path() if FileAccess.file_exists(default_path()) or not FileAccess.file_exists(PATH) else PATH

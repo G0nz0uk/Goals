@@ -193,6 +193,9 @@ static func squads(pack_id: String) -> Dictionary:
 						sq.players[i].overall = q.overall
 					if q.born > 0:
 						sq.players[i].born = q.born
+				var e := TeamBase.of(String(l.file) + ":" + C26Squads.to_team(sq).name)
+				if TeamBase.more(e):
+					sq = C26Squads.apply_edits(sq, e)
 			if k < ids.size():
 				out[ids[k]] = sq
 			k += 1

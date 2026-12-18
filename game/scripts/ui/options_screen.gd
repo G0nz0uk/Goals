@@ -389,28 +389,9 @@ func _graphics_pack(parent: Node) -> void:
 	buttons.add_child(open)
 
 
-## andre's player file (PlayerFile): import a CSV, and use it or not.
+## The ratings file (PlayerFile), used or not; it is imported on Extras > Import and export.
 func _player_file(parent: Node) -> void:
-	_check(parent, "Your player file (v2: players' skills from your own CSV, only the attributes Goal! has: sprint speed, stamina, strength, aggression, passing, finishing, tackling, keeping; off: the squads' own)", "teams", "player_file")
-	var n := PlayerFile.count()
-	var row := _row(parent, "Import a player file", "A CSV with a row a player (first_name, last_name, club, attributes 0-99). Kept on this computer only")
-	var b := Button.new()
-	b.text = ("%d players imported: import again" % n) if n > 0 else "Choose a CSV file"
-	b.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
-	b.size_flags_vertical = SIZE_SHRINK_BEGIN
-	b.pressed.connect(func():
-		var dlg := FileDialog.new()
-		dlg.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-		dlg.access = FileDialog.ACCESS_FILESYSTEM
-		dlg.filters = PackedStringArray(["*.csv ; Player files"])
-		dlg.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
-		dlg.file_selected.connect(func(path: String):
-			b.text = "Reading..."
-			var r := PlayerFile.import(path)
-			b.text = ("%d players imported: import again" % int(r.players)) if r.ok else String(r.error))
-		add_child(dlg)
-		dlg.popup_centered_ratio(0.7))
-	row.add_child(b)
+	_check(parent, "Your own player ratings file (one you have imported on Extras > Import and export; off: the ratings that come with the game)", "teams", "player_file")
 
 
 func _check(parent: Node, text: String, section: String, key: String) -> void:

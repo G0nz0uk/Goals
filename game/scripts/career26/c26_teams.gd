@@ -212,7 +212,7 @@ static func _refresh() -> void:
 	ids.sort()
 	var pack_id: String = ids[0] if not ids.is_empty() else ""
 	var squads_path := C26Pack.DIR.path_join(pack_id).path_join("squads.json") if pack_id != "" else ""
-	var stamp := "%s:%s:%s:%d:%d" % [ClubStrength.enabled(), PlayerFile.stamp(), pack_id, FileAccess.get_modified_time(squads_path) if squads_path != "" and FileAccess.file_exists(squads_path) else 0,
+	var stamp := "%s:%s:%s:%s:%d:%d" % [TeamBase.stamp(), ClubStrength.enabled(), PlayerFile.stamp(), pack_id, FileAccess.get_modified_time(squads_path) if squads_path != "" and FileAccess.file_exists(squads_path) else 0,
 		FileAccess.get_modified_time(WORLD) if FileAccess.file_exists(WORLD) else 0]
 	if stamp == _stamp:
 		return
@@ -238,7 +238,7 @@ static func _refresh() -> void:
 			list.sort_custom(func(a, b): return a.name < b.name)
 			if not list.is_empty():
 				var title := "%s %s" % [d, String(pack.get("season", ""))]
-				ClubStrength.adjust(title, list)
+				_rate(file_for(d), title, list)
 				for team in list:
 					_skills[club_id[team]] = team.players.map(func(p): return p.skills)
 					_overalls[club_id[team]] = team.players.map(func(p): return p.overall)
@@ -252,9 +252,28 @@ static func _refresh() -> void:
 				var list: Array[TeamFile.Team] = []
 				for sq in l.squads:
 					list.append(C26Squads.to_team(sq))
-				ClubStrength.adjust(String(l.title), list)
+				_rate(String(l.file), String(l.title), list)
 				_cache[String(l.file)] = list
 				_files.append([String(l.file), String(l.title)])
+
+
+## A list's ratings: the game's own (TeamBase), else the ratings file and the clubs' strengths
+## (ClubStrength.adjust). Either way the ratings file gives the years of birth.
+static func _rate(file: String, title: String, list: Array) -> void:
+	if TeamBase.mode == "raw":
+		return
+	if not TeamBase.active():
+		ClubStrength.adjust(title, list)
+		return
+	var was := []
+	for t in list:
+		was.append(t.players.map(func(p): return [p.skills.duplicate(), p.overall]))
+	PlayerFile.apply(list, title.contains(" Nations"))
+	for i in list.size():
+		for k in list[i].players.size():
+			list[i].players[k].skills = was[i][k][0]
+			list[i].players[k].overall = was[i][k][1]
+		Teams.apply(list[i], TeamBase.of(file + ":" + list[i].name))
 
 
 ## A pack club's name in its division's list (the key of its edits: file_for(division):name).

@@ -35,10 +35,13 @@ func _ready() -> void:
 	title.text = "Edit teams" if editing else "Choose teams"
 	title.theme_type_variation = "Title"
 	root.add_child(title)
+	if editing:
+		_make_search(root)
 	var cols := HBoxContainer.new()
 	cols.size_flags_vertical = SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 16)
 	root.add_child(cols)
+	_cols_box = cols
 	for side in (1 if editing else 2):
 		_columns.append(_make_column(cols, side))
 	var pitch_row := HBoxContainer.new()
@@ -64,7 +67,7 @@ func _ready() -> void:
 	_summary.visible = not editing
 	root.add_child(_summary)
 	var note := Label.new()
-	note.text = ("Choose a team and press A (Enter, or double-click) to edit it. In the editor: move with the stick, A on a number to change it (left/right 1, up/down 10), A or B when done; B closes the editor." if editing
+	note.text = ("Choose a team, or search for one or for a player (Y on a pad, then the Deck's keyboard with STEAM + X; Ctrl+F on a keyboard), and press A (Enter, or double-click) to edit. In the editor: move with the stick, A on a number to change it (left/right 1, up/down 10), A or B when done; B closes the editor." if editing
 		else "Kits, names and player abilities come from the team files on your disks. Each side's starting XI is shirts 1-11; speeds use the original formula at match speed 250.")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.theme_type_variation = "Note"
@@ -84,35 +87,14 @@ func _ready() -> void:
 	play.pressed.connect(_play)
 	play.visible = not editing
 	buttons.add_child(play)
-	# v2 (owner, 5 Dec): every team and player to a CSV file for a spreadsheet, and back (TeamCsv).
-	var csv := HBoxContainer.new()
-	csv.add_theme_constant_override("separation", 16)
-	csv.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.add_child(csv)
-	var csv_note := Label.new()
-	csv_note.theme_type_variation = "Note"
-	csv_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	csv_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	csv_note.text = "Teams and players as a spreadsheet: EXPORT writes %s; edit it, then IMPORT applies the changes as edits (the editor's Revert undoes them)." % TeamCsv.default_path()
-	for b in [["Export CSV", func():
-			var r := TeamCsv.export_all(Teams.match_files())
-			csv_note.text = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)],
-		["Import CSV", func():
-			var r := TeamCsv.import_folder()
-			csv_note.text = ("Imported %d rows: %d teams changed.%s" % [r.rows, r.teams, ("  Problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok 				else "Import failed: " + "; ".join(r.errors)
-			for col in _columns:
-				_fill(col, col.files.selected)],
-		["Open folder", func(): DirAccess.make_dir_recursive_absolute(TeamCsv.folder()); OS.shell_open(TeamCsv.folder())]]:
-		var btn := Button.new()
-		btn.text = b[0]
-		btn.custom_minimum_size = Vector2(180, 0)
-		btn.pressed.connect(b[1])
-		csv.add_child(btn)
-	root.add_child(csv_note)
 	_preselect(0, OriginalAssets.side_spec(0))
 	if not editing:
 		_preselect(1, OriginalAssets.side_spec(1))
 	(_columns[0].list as ItemList).grab_focus.call_deferred()
+	for a in OS.get_cmdline_user_args():   # screenshots: --search=saka
+		if a.begins_with("--search=") and editing:
+			_search.text = a.get_slice("=", 1)
+			_look_for(_search.text)
 
 
 func _make_column(parent: Node, side: int) -> Dictionary:
@@ -200,13 +182,98 @@ func _selected_name(side: int) -> String:
 const TeamEditor := preload("res://scripts/ui/team_editor.gd")
 
 
+# ---- search (andre, 18 Dec: "quickly find and edit a team or player"; TeamSearch) ----
+var _cols_box: Control
+var _search: LineEdit
+var _results: ItemList
+var _found := []
+var _index: TeamSearch
+
+
+func _make_search(root: Node) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	root.add_child(row)
+	var label := Label.new()
+	label.text = "Search"
+	row.add_child(label)
+	_search = LineEdit.new()
+	_search.placeholder_text = "A team or a player"
+	_search.size_flags_horizontal = SIZE_EXPAND_FILL
+	_search.text_changed.connect(_look_for)
+	_search.text_submitted.connect(func(_t):
+		if not _found.is_empty():
+			_results.grab_focus())
+	row.add_child(_search)
+	_results = ItemList.new()
+	_results.size_flags_vertical = SIZE_EXPAND_FILL
+	_results.visible = false
+	_results.item_activated.connect(_edit_found)
+	root.add_child(_results)
+
+
+## The teams and players found take the team lists' place while there is something to look for.
+func _look_for(text: String) -> void:
+	var looking := PlayerFile.norm(text).replace(" ", "").length() >= 2
+	if looking and _index == null:
+		_index = TeamSearch.new(FILES)   # every squad read: once a visit
+	_found = _index.find(text) if looking else []
+	_cols_box.visible = not looking
+	_results.visible = looking
+	_results.clear()
+	for r in _found:
+		_results.add_item("%s   %d   TEAM, %s" % [r.name, r.overall, r.list] if int(r.player) < 0 else "%s   %d   %s, %s" % [r.name, r.overall, r.team, r.list])
+	if looking and _found.is_empty():
+		_results.add_item("Nobody found", null, false)
+	elif looking:
+		_results.select(0)
+
+
+func _edit_found(i: int) -> void:
+	if i >= _found.size():
+		return
+	var r: Dictionary = _found[i]
+	_open_editor(r.file, r.key, int(r.player), func():
+		_index.again(r.file, r.list)
+		_look_for(_search.text)
+		if i < _found.size():
+			_results.select(i)
+			_results.ensure_current_is_visible()
+		_results.grab_focus())
+
+
+func _input(event: InputEvent) -> void:
+	if not editing or _search == null or not _search.is_visible_in_tree():
+		return
+	var find_key: bool = event is InputEventKey and event.pressed and event.keycode == KEY_F and event.ctrl_pressed
+	var find_pad: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y
+	if find_key or find_pad:
+		_search.grab_focus()
+		_search.select_all()
+		get_viewport().set_input_as_handled()
+	elif _search.has_focus() and event.is_action_pressed("ui_down") and not _found.is_empty():
+		_results.grab_focus()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and (_search.has_focus() or _search.text != ""):
+		# B or Escape leaves the search first, then the page.
+		_search.text = ""
+		_look_for("")
+		(_columns[0].list as ItemList).grab_focus()
+		get_viewport().set_input_as_handled()
+
+
 func _edit(col: Dictionary) -> void:
 	var sel: PackedInt32Array = col.list.get_selected_items()
 	if sel.is_empty():
 		return
-	var file: String = FILES[col.files.selected][0]
+	_index = null   # what the search knows may change
+	_open_editor(FILES[col.files.selected][0], col.originals[sel[0]].name, -1, func(): (col.list as ItemList).grab_focus())
+
+
+## The editor over this page, on a player's row if one is given; then `after` back here.
+func _open_editor(file: String, key: String, player: int, after: Callable) -> void:
 	var editor := TeamEditor.new()
-	editor.setup(file, col.originals[sel[0]].name)
+	editor.setup(file, key, player)
 	# Only the page's own controls (7 Dec: the menu's ModernAnimator node is a child too, and
 	# setting its visible stopped the editor opening: "edit teams goes wrong").
 	var shown := get_children().filter(func(c): return c is CanvasItem and c.visible)
@@ -223,7 +290,7 @@ func _edit(col: Dictionary) -> void:
 		Teams.reread()
 		for side in _columns.size():
 			_preselect(side, keep[side])
-		(col.list as ItemList).grab_focus())
+		after.call())
 
 
 func _play() -> void:

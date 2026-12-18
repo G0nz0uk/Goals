@@ -1,4 +1,7 @@
+# -Teams <teams.csv>: first make the teams and players that come with the game from this spreadsheet
+# (exported on the game's Import and export page); without it, the ones made last time go in.
 param(
+    [string]$Teams = '',
     [string]$Godot = "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64_console.exe"
 )
 # Builds build\Goal-v2.exe (and the Linux binary) and smoke-tests the Windows build.
@@ -7,6 +10,12 @@ $root = Join-Path $PSScriptRoot '..'
 $game = Join-Path $root 'game'
 New-Item -ItemType Directory -Force (Join-Path $root 'build') | Out-Null
 & $Godot --headless --path $game --import | Out-Null
+$base = Join-Path $game 'data\football\teams_2627.json'
+if ($Teams) {
+    $made = & $Godot --headless --path $game --quit-after 90000 --script res://tests/make_team_base.gd -- (Resolve-Path $Teams).Path $base 2>&1 | Out-String
+    if ($made -notmatch 'TEAM BASE: ok') { Write-Output "FAIL the teams weren't made:`n$made"; exit 1 }
+}
+if (-not (Test-Path $base)) { Write-Output 'Note: no data\football\teams_2627.json, so this build has the squads without andre''s ratings' }
 & $Godot --headless --path $game --export-release 'Windows Desktop' (Join-Path $root 'build\Goal-v2.exe') | Out-Null
 & $Godot --headless --path $game --export-release 'Linux' (Join-Path $root 'build\Goal-v2.x86_64') | Out-Null
 $exe = Join-Path $root 'build\Goal-v2.exe'

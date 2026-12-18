@@ -130,6 +130,53 @@ func _edit_teams_pad() -> void:
 	_check(closed[0] and main._current == "edit_teams" and not _find_text(page, "Kick off"), "B closes the editor, back on EDIT TEAMS (no kick-off)")
 
 
+## EDIT TEAMS' search (andre, 18 Dec) and the one import: a player found by name opens the editor on
+## his row; the import tells a teams.csv from a ratings file.
+func _search_and_import() -> void:
+	if C26Teams.files().is_empty():
+		return
+	var page := await _show("edit_teams")
+	var t0 := Time.get_ticks_msec()
+	page._search.grab_focus()
+	page._search.text = "saka arsenal"
+	page._look_for(page._search.text)
+	print("  search: %d ms the first time" % (Time.get_ticks_msec() - t0))
+	_check(page._found.size() == 1 and String(page._found[0].name).contains("SAKA") and page._results.visible and not page._cols_box.visible, "search: \"saka arsenal\" finds him alone")
+	await _press("ui_down")
+	_check(page._results.has_focus(), "down goes to what was found")
+	page._results.item_activated.emit(0)
+	await _frames(3)
+	var editor: Node = null
+	for c in page.get_children():
+		if c.get_script() == page.TeamEditor:
+			editor = c
+	_check(editor != null and editor._grid.get_selected() != null and editor._grid.get_selected().get_text(0).contains("SAKA"), "the editor opens on his row")
+	if editor:
+		editor.closed.emit()
+		await _frames(3)
+	_check(page._results.has_focus() and page._found.size() == 1, "and back to the search after")
+	await _press("ui_cancel")
+	_check(page._search.text == "" and page._cols_box.visible and main._current == "edit_teams", "B clears the search, the page stays")
+	page._look_for("arsenal")
+	_check(int(page._found[0].player) < 0 and page._found[0].name == "Arsenal", "a team's name finds the team first")
+	page._look_for("zzzzq")
+	_check(page._found.is_empty(), "nobody found")
+	_check(not _find_text(page, "Export CSV") and not _find_text(page, "Import CSV"), "no spreadsheet buttons here")
+	var csv := DIR + "/one_team.csv"
+	var out := FileAccess.open(csv, FileAccess.WRITE)
+	out.store_string("list,file,team,player,manager\nx,c26_premier_league.tms,Arsenal,0,T. Ester\n")
+	out.close()
+	var said: String = main._import_any(csv)
+	_check(Teams.find("c26_premier_league.tms:Arsenal").manager == "T. Ester" and said.contains("1 team changed"), "import knows a teams.csv (%s)" % said)
+	out = FileAccess.open(csv, FileAccess.WRITE)
+	out.store_string("colour,size\nred,3\n")
+	out.close()
+	said = main._import_any(csv)
+	_check(said.begins_with("Not imported"), "and says when a file isn't one it knows (%s)" % said)
+	Teams.pack().teams.erase("c26_premier_league.tms:Arsenal")
+	Teams.write()
+
+
 func _find_text(node: Node, text: String) -> bool:
 	for c in node.get_children():
 		if c is Button and c.text == text and c.is_visible_in_tree():
@@ -148,6 +195,7 @@ func _run() -> void:
 	await _goal_career()
 	await _career_2026()
 	await _edit_teams_pad()
+	await _search_and_import()
 	await _replays()
 	await _options()
 	await _modern_match_screen()

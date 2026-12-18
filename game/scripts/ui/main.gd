@@ -98,6 +98,9 @@ func _ready() -> void:
 			get_tree().quit()
 
 
+static var _bundled_read := false
+
+
 func _show(screen_name: String) -> void:
 	ModernStyle.calm = screen_name == _current
 	if screen_name not in ["teams", "practice", "single"]:
@@ -106,6 +109,9 @@ func _show(screen_name: String) -> void:
 		_screen.queue_free()
 	if not GameData.ready_to_play():
 		screen_name = "import"
+	elif not _bundled_read:
+		_bundled_read = true   # the 2026/27 teams that come with the game are there from the start (18 Dec; before, after a visit to the career)
+		C26Bundled.import_if_needed()
 	match screen_name:
 		"import":
 			var importer := ImportScreen.new()
@@ -279,8 +285,8 @@ func _title() -> Control:
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
 			{"id": "lan", "text": "LAN friendly", "detail": "Play someone on another computer on the same network"},
 			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
-			{"id": "import_data", "text": "Import data", "detail": "The 2026/27 pack, the squads and your player file"},
-			{"id": "sheet", "text": "Export and import teams", "detail": "Every club and player to a spreadsheet (CSV) to edit, and back again"},
+			{"id": "edit_teams", "text": "Edit teams and players", "detail": "Search for a team or a player, and change names, skills, kits and looks"},
+			{"id": "import_data", "text": "Import and export", "detail": "Teams and players to a spreadsheet and back, and your own ratings"},
 			{"id": "browser", "text": "Asset browser", "detail": "Look through the pictures, sounds and data on your Goal! disks"},
 			{"id": "lab", "text": "v1 research lab", "detail": "The first port's test bench"},
 			{"id": "files", "text": "Change game files", "detail": "Import your Goal! disks again"},
@@ -293,9 +299,8 @@ func _title() -> Control:
 					GameData.forget()
 					_show("import")
 				"quit": _show("quit")
-				"import_data", "sheet":
+				"import_data":
 					_data_return = "extras"
-					_data_page = id
 					_data_message = ""
 					_show("import_data")
 				"exit": _show("title")
@@ -334,8 +339,8 @@ func _title() -> Control:
 			["Replays", func(): _show("replays")],
 			["LAN friendly", func(): _show("lan")],
 			["Options", func(): _show("options")],
-			["Import data", func(): _data_return = "extras"; _data_page = "import_data"; _show("import_data")],
-			["Export and import teams", func(): _data_return = "extras"; _data_page = "sheet"; _show("import_data")],
+			["Edit teams and players", func(): _show("edit_teams")],
+			["Import and export", func(): _data_return = "extras"; _data_message = ""; _show("import_data")],
 			["Asset browser", func(): _show("browser")],
 			["v1 research lab", func(): get_tree().change_scene_to_file("res://v1/play.tscn")],
 			["Change game files", func(): GameData.forget(); _show("import")],
@@ -1688,53 +1693,40 @@ func _replace(screen: Control) -> void:
 	_animate(_screen)
 
 
-# ---- Import Data (v2, owner 6 Dec: "move the importing out of the Career menu into its own Import
-# Data section, with a CSV export of everything in it") ----
+# ---- Import and export: the one page for it (andre, 18 Dec: "too many areas to export and import
+# data, it's confusing"; before, Import data, Export and import teams, and buttons in Options, the
+# career menu, Edit Teams and the team editor) ----
 
 var _data_message := ""
 var _data_return := "title"
 
 
-## Everything imported in one place: the 2026/27 pack (England's clubs and rules), the OpenSWOS
-## squads (England and the rest of Europe, and the national teams), andre's player file, and every
-## team and player as a CSV to edit in a spreadsheet and import again (TeamCsv). All kept on this
-## computer (user://), never in the project.
-var _data_page := "import_data"   # "import_data" or "sheet" (Export and import teams)
-
-
+## EXPORT writes every team and player to a spreadsheet (TeamCsv); IMPORT takes any file the game
+## knows and tells them apart by what is in them (_import_any). All kept on this computer (user://).
 func _import_data() -> Control:
-	var pack_id := _c26_pack_id()
-	var pack := C26Pack.load_pack(pack_id) if pack_id != "" else {}
-	var squads := C26Squads.load_squads(pack_id) if pack_id != "" else {}
-	var countries := C26World.countries().size()
+	C26Bundled.import_if_needed()
 	var players := PlayerFile.count()
+	var own := players > 0 and not TeamBase.active() and PlayerFile.enabled()
+	var teams: int = Teams.pack().teams.size()
+	var now := ("Ratings: your own file, %d players" % players if own else "Ratings: the ones that come with the game") \
+		+ (". Your changes: %d team%s" % [teams, "" if teams == 1 else "s"] if teams > 0 else "")
 	var items := [
-		{"id": "pack", "text": "2026/27 pack", "detail": ("Imported: %s, %d clubs. Choose the zip to import it again" % [String(pack.get("season", pack_id)), pack.teams.size()]) if not pack.is_empty()
-			else "Not imported: choose the 2026/27 zip (England's clubs, divisions and cups)"},
-		{"id": "squads", "text": "Squads", "detail": ("Imported: %d English clubs, %d countries' leagues and the national teams" % [squads.size(), countries]) if not squads.is_empty() or countries > 0
-			else "Not imported: the OpenSWOS World 2026-27 zip (the pack first)"},
-		{"id": "players", "text": "Player file", "detail": ("Imported: %d players. Choose a CSV to import it again" % players) if players > 0
-			else "Not imported: a CSV with a row a player (names, club, overall, attributes 0-99, birthdate)"},
-		{"id": "export", "text": "Export teams to CSV", "detail": "Every club and player, skills, values and your edits, to " + TeamCsv.default_path()},
-		{"id": "import", "text": "Import teams from CSV", "detail": "Your changes to teams.csv in that folder, as edits (the team editor's Revert undoes them)"},
+		{"id": "import", "text": "Import", "primary": true, "detail": "Choose a file: teams.csv, a player ratings file, or the 2026/27 pack or squads (zip). The game works out which it is"},
+		{"id": "export", "text": "Export", "detail": "Every team and player, with your changes, to " + TeamCsv.default_path()},
 		{"id": "folder", "text": "Open the folder", "detail": TeamCsv.folder()},
 		{"id": "exit", "text": "Back"},
 	]
-	# Two pages (andre, 7 Dec: "a new section for importing and exporting"): the files the game
-	# reads (pack, squads, player file), and the teams to and from a spreadsheet.
-	var sheet := _data_page == "sheet"
-	items = items.filter(func(it): return String(it.id) == "exit" or (String(it.id) in ["export", "import", "folder"]) == sheet)
 	var menu
 	if _modern():
 		var m := ModernMenu.new()
-		m.title = "Export and import teams" if sheet else "Import data"
-		m.subtitle = _data_message if _data_message != "" else ("Edit clubs and players in a spreadsheet: export, edit teams.csv, import" if sheet
-			else "Your own files, read on this computer and kept with your saves")
+		m.title = "Import and export"
+		m.subtitle = _data_message if _data_message != "" else now
 		m.items = items
 		menu = m
 	else:
 		menu = _c26_list()
-		menu.title = "EXPORT AND IMPORT TEAMS" if sheet else "IMPORT DATA"
+		menu.title = "IMPORT AND EXPORT"
+		menu.rows.append({"text": now.to_upper()})
 		for it in items.filter(func(it): return String(it.id) != "exit"):
 			menu.rows.append({"text": String(it.text).to_upper(), "heading": true})
 			menu.rows.append({"text": String(it.detail).to_upper()})
@@ -1742,45 +1734,16 @@ func _import_data() -> Control:
 			menu.rows.append({"text": "LAST", "heading": true})
 			for line in _data_message.split("\n"):
 				menu.rows.append({"text": line.to_upper()})
-		menu.buttons = [["export", "EXPORT"], ["import", "IMPORT"], ["exit", "EXIT"]] if sheet else [["pack", "PACK"], ["squads", "SQUADS"], ["players", "PLAYERS"], ["exit", "EXIT"]]
+		menu.buttons = [["import", "IMPORT"], ["export", "EXPORT"], ["folder", "FOLDER"], ["exit", "EXIT"]]
 	menu.chosen.connect(func(id: String):
 		match id:
-			"pack":
-				_c26_pick_file("Choose the 2026/27 pack (zip)", func(path: String):
-					var p := C26Pack.import(path)
-					_data_message = ("Pack imported: %d clubs" % p.teams.size()) if p.ok else "Pack not imported: " + "; ".join(p.errors)
-					_show("import_data"))
-			"squads":
-				if pack.is_empty():
-					_data_message = "Import the pack first"
-					_show("import_data")
-					return
-				_c26_pick_file("Choose the OpenSWOS World 2026-27 zip", func(path: String):
-					var r := C26Squads.import(path, pack, Kits.palette(OriginalBinary.file("master.dex")))
-					if r.ok:
-						_data_message = "Squads imported: %d clubs" % r.matched
-						var w := C26Teams.import_world(path, Kits.palette(OriginalBinary.file("master.dex")))
-						if w.ok:
-							_data_message += "; European teams: %d in %d lists" % [w.teams, w.lists]
-						if not r.unmatched.is_empty():
-							_data_message += "; not matched: %s" % ", ".join(r.unmatched)
-					else:
-						_data_message = "Squads not imported: " + "; ".join(r.errors)
-					_show("import_data"))
-			"players":
-				_c26_pick_file("Choose your player file (CSV)", func(path: String):
-					var r := PlayerFile.import(path)
-					_data_message = ("Player file imported: %d players" % int(r.players)) if r.ok else "Player file not imported: " + String(r.error)
-					_show("import_data"), "*.csv ; Player files")
+			"import":
+				_c26_pick_file("Choose the file to import", func(path: String):
+					_data_message = _import_any(path)
+					_show("import_data"), "*.csv, *.zip ; Spreadsheets and zips", TeamCsv.folder())
 			"export":
 				var r := TeamCsv.export_all(Teams.match_files())
 				_data_message = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)
-				_show("import_data")
-			"import":
-				var r := TeamCsv.import_folder()
-				_data_message = ("Imported %d file%s, %d rows: %d teams changed%s" % [int(r.get("files", 1)), "" if int(r.get("files", 1)) == 1 else "s", r.rows, r.teams,
-					("; problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]) if r.ok \
-					else "Import failed: " + "; ".join(r.errors)
 				_show("import_data")
 			"folder":
 				DirAccess.make_dir_recursive_absolute(TeamCsv.folder())
@@ -1793,6 +1756,37 @@ func _import_data() -> Control:
 				_show(_data_return)
 		pass)
 	return menu
+
+
+## Imports a file of any kind the game reads; what happened, in words.
+func _import_any(path: String) -> String:
+	if path.to_lower().ends_with(".zip"):
+		if C26Pack.read(path).ok:
+			var p := C26Pack.import(path)
+			return ("2026/27 pack imported: %d clubs" % p.teams.size()) if p.ok else "Pack not imported: " + "; ".join(p.errors)
+		var pack := C26Pack.load_pack(_c26_pack_id()) if _c26_pack_id() != "" else {}
+		if pack.is_empty():
+			return "Not imported: this isn't the 2026/27 pack, and squads need the pack first"
+		var palette := Kits.palette(OriginalBinary.file("master.dex"))
+		var r := C26Squads.import(path, pack, palette)
+		if not r.ok:
+			return "Not imported: " + "; ".join(r.errors)
+		var w := C26Teams.import_world(path, palette)
+		return "Squads imported: %d clubs%s%s" % [r.matched, ("; other countries: %d teams in %d lists" % [w.teams, w.lists]) if w.ok else "",
+			("; not matched: " + ", ".join(r.unmatched)) if not r.unmatched.is_empty() else ""]
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return "Can't open " + path.get_file()
+	var columns := Array(f.get_csv_line()).map(func(c): return String(c).strip_edges().trim_prefix("\ufeff").to_lower())
+	f.close()
+	if ["file", "team", "player"].all(func(c): return c in columns):
+		var r := TeamCsv.import_file(path)
+		if not r.ok:
+			return "Not imported: " + "; ".join(r.errors)
+		return "%s: %d players read, %s%s" % [path.get_file(), r.rows, "%d team%s changed" % [r.teams, "" if int(r.teams) == 1 else "s"] if int(r.teams) > 0 else "nothing different from the game",
+			("; problems: " + "; ".join(r.errors.slice(0, 4))) if not r.errors.is_empty() else ""]
+	var r := PlayerFile.import(path)
+	return ("Player ratings file imported: %d players, used in place of the game's own ratings (Options, Teams, turns it off)" % int(r.players)) if r.ok else "Not imported: " + String(r.error)
 
 
 # ---- the 2026/27 career (scripts/career26, docs/CAREER_2026_PLAN.md E) ----
@@ -1887,7 +1881,9 @@ func _c26_menu() -> Control:
 		menu.rows.append({"text": "IMPORT", "heading": true})
 		for line in _c26_message.split("\n"):
 			menu.rows.append({"text": line.to_upper()})
-	menu.buttons = [["new", "NEW"], ["continue", "CONTINUE"], ["data", "IMPORT DATA"], ["exit", "EXIT"]]
+	menu.buttons = [["new", "NEW"], ["continue", "CONTINUE"], ["data", "IMPORT"], ["exit", "EXIT"]]
+	if not pack.is_empty():   # only while there's something missing (18 Dec: one place to import)
+		menu.buttons = menu.buttons.filter(func(b): return b[0] != "data")
 	if _modern():
 		var m := ModernMenu.new()
 		m.title = "Career 2026/27"
@@ -1898,20 +1894,21 @@ func _c26_menu() -> Control:
 				"detail": ("%s, %s, day %d" % [saved.name_of(saved.club).capitalize(), saved.season.s.label, int(saved.season.s.day)]) if saved else "No career saved yet"},
 			{"id": "new", "text": "New career", "primary": saved == null and not pack.is_empty(), "enabled": not pack.is_empty() or not C26World.countries().is_empty(),
 				"detail": "Choose a country, a league and a club (replaces the saved career)" if not pack.is_empty() else "Import the 2026/27 pack first"},
-			{"id": "data", "text": "Import data", "detail": "The 2026/27 pack, the squads and your player file"},
+			{"id": "data", "text": "Import", "detail": "The 2026/27 pack and squads"},
 			{"id": "exit", "text": "Back"},
 		]
+		if not pack.is_empty():
+			m.items = m.items.filter(func(it): return it.id != "data")
 		menu.queue_free()
 		menu = m
 	menu.chosen.connect(func(id: String):
 		match id:
 			"data":
 				_data_return = "c26_menu"
-				_data_page = "import_data"
 				_show("import_data")
 			"new":
 				if pack.is_empty() and C26World.countries().is_empty():
-					_c26_message = "Import the pack or the squads first (Import data)"
+					_c26_message = "Import the pack or the squads first (Import)"
 					_show("c26_menu")
 				else:
 					_show("c26_club")
@@ -1924,13 +1921,15 @@ func _c26_menu() -> Control:
 	return menu
 
 
-func _c26_pick_file(title: String, done: Callable, filter := "*.zip ; Zip files") -> void:
+func _c26_pick_file(title: String, done: Callable, filter := "*.zip ; Zip files", folder := "") -> void:
 	var d := FileDialog.new()
 	d.title = title
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	d.access = FileDialog.ACCESS_FILESYSTEM
 	d.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
 	d.filters = PackedStringArray([filter])
+	if folder != "" and DirAccess.dir_exists_absolute(folder):
+		d.current_dir = folder
 	d.file_selected.connect(func(path: String):
 		d.queue_free()
 		done.call(path))
@@ -1986,7 +1985,7 @@ func _c26_club() -> Control:
 			"mine": c[0] == _c26_country, "cells": [{"icon": NationFlags.texture(String(c[0])), "flag": true, "text": String(c[0]), "bold": true},
 				{"text": str(int(c[1])), "dim": true}, {"text": str(int(c[2])), "dim": true}]})
 	if C26World.countries().is_empty():
-		list.footer = ["OTHER COUNTRIES: IMPORT THE OPENSWOS SQUADS (IMPORT DATA)"]
+		list.footer = ["OTHER COUNTRIES: IMPORT THE OPENSWOS SQUADS (IMPORT)"]
 	list.selectable = true
 	list.buttons = [["exit", "EXIT"]]
 	list.chosen.connect(func(_id): _show("c26_menu"))

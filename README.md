@@ -42,9 +42,9 @@ release has:
 |---|---|
 | `Goal-v2.exe` | the game for Windows |
 | `Goal-v2.x86_64` | the game for Linux and the Steam Deck |
-| the player file (`.csv`), when there is one | real players' ratings for the 2026/27 squads: optional, see [Player ratings file](#player-ratings-file-optional) |
+| `teams.csv`, when there is one | every team and player as a spreadsheet. The same ratings are already in the game: you only need it to look at or change them, see [Editing teams and players](#editing-teams-and-players) |
 
-You only need the game file and your Goal! disks; the player file is an extra.
+You only need the game file and your Goal! disks.
 
 **Windows:** put `Goal-v2.exe` in a folder of its own and double-click it. Windows may warn
 that it doesn't know the program: More info > Run anyway.
@@ -94,33 +94,34 @@ Desktop, Documents, your home folder and SD cards), choose a file or folder your
 the files onto the window. The disks are checked and copied into the game's own data folder,
 so you only do this once.
 
-## Player ratings file (optional)
+## Editing teams and players
 
-The 2026/27 squads come with the game. A player ratings file makes each player play more like
-the real one: his speed, passing, shooting, tackling and so on come from the file's ratings.
-When the Releases page has one (a `.csv` spreadsheet), you can import it like this:
+The 2026/27 squads and their ratings come with the game.
 
-1. **Download it** from the same release as the game.
-   - Windows: anywhere is fine, such as your Downloads folder.
-   - Steam Deck: in Desktop Mode, download it with the browser and move it into your `goals`
-     folder, next to `Goal-v2.x86_64`.
-2. **Start the game** and open **Extras** (Start on a pad, F10 on the keyboard, or Extras on the
-   main menu), then **Import data** > **Player file**.
-3. **Choose the file.** The game reads it and says how many players it imported. It is kept with
-   your saves, so you only do this once on each computer (on the Deck too, if you play on both).
+**In the game:** choose **Edit teams** (main menu, or Extras > Edit teams and players).
 
-Players are matched to the squads by name and club; anyone not in the file keeps the game's own
-ratings. To bring in a newer file later, import it again the same way. Nothing from the file is
-sent anywhere.
+1. Type a team's or a player's name in **Search**. Several words narrow it down: `saka arsenal`.
+   On a pad press Y to go to the search (on the Deck, STEAM + X brings up the keyboard); on a
+   keyboard, Ctrl+F. Or choose a league and a team from the lists.
+2. Press A (Enter, or double-click). The editor opens, on that player if you searched for one.
+3. Change what you like and press **Save**. **Revert to original** goes back to the game's own
+   figures for that team.
 
-**Your own file:** any CSV with a row a player works. Each row needs a player's first name, last
-name, common name, club, position, overall rating, and these 0-99 attributes: sprint speed,
-stamina, strength, aggression, short passing, long passing, finishing, standing tackle, sliding
-tackle, and the keepers' diving, handling, positioning and reflexes. Column names such as
-`sprint_speed`, `stamina` and `overall_rating` (or `ability_rating`) are understood; a
-`birthdate` column (27/05/2002) is used for ages.
+**In a spreadsheet:** everything is on one page, Extras > **Import and export**.
 
-## Checking and editing players
+1. **Export** writes `teams.csv` to a **Goals** folder in your Documents (`Documents\Goals` on
+   Windows, `~/Documents/Goals` on Linux and the Steam Deck), with every team and player:
+   - `pace, stamina, resilience, aggression, passing, shooting, tackling, keeping`: the eight
+     skills the matches use (Goal!'s scale, 0-200).
+   - `overall`: worked out again if you change the skills; type a figure of your own to set it.
+   - `value`: `15m`, `500k` or a plain figure; leave it empty and the game works it out.
+   - name, position, shirt, kits, manager and looks. `weekly_wage` is for reading only.
+2. Change it in Excel or LibreOffice and save it as CSV. Leave the `list`, `file`, `team` and
+   `player` columns as they are: they say which player each row is.
+3. **Import** and choose the file. Only what you changed is kept, on top of the game's squads.
+
+New 2026/27 careers start from your changes when Options > Edited squads in the career is on; a
+career already started keeps its own squads.
 
 **Values:** the team editor (Teams > Edit team) shows every player's value and weekly wage, with
 his skills and overall; a player's statistics page in Pick/View Teams and the 2026/27 career's
@@ -129,31 +130,13 @@ about £90K), lower from 34; a player valued over £100M earns at least £250K. 
 an outfield player of the same rating, and clubs below the top division pay less (55% in the
 second, 30% in the third, 18% in the fourth and below).
 
-**Editing in a spreadsheet:** import the player file first, if you use one (Extras > **Import
-data** > Player file, above); then Extras > **Export and import teams**:
-
-1. **Export teams to CSV**: writes `teams.csv` to a **Goals** folder in your Documents
-   (`Documents\Goals` on Windows, `~/Documents/Goals` on Linux and the Steam Deck), with every
-   club and player and the game's own figures:
-   - `pace, stamina, resilience, aggression, passing, shooting, tackling, keeping`: the eight
-     skills the matches use (Goal!'s scale, 0-200). Editable.
-   - `value`: editable (`15m`, `500k` or a plain figure); leave it empty and the game works it
-     out.
-   - name, position, shirt, kits, manager: editable.
-   - `overall` and `weekly_wage`: for reading only; the game works them out again from the
-     skills and the value.
-2. Edit `teams.csv` in Excel or LibreOffice (**Open the folder** opens it on a PC; on the Deck,
-   copy it to a PC or edit it in Desktop Mode) and save it as CSV. Leave the `list`, `team`
-   and `player` columns as they are: they say which player each row is.
-3. **Import teams from CSV**: your changes are kept as edits on top of the squads (and your player
-   file, if any), so they survive importing a player file again. In the team editor, **Revert
-   to original** undoes a team's edits.
-
-Changing a player's skills changes his overall: it always follows the skills. Your player file
-(0-99 attributes) and `teams.csv` (the eight Goal! skills made from them) are separate: change
-your file and import it again for new source data, or edit `teams.csv` for single players.
-New 2026/27 careers start from the edited squads when Options > Edited squads in the career is
-on; a career already started keeps its own squads.
+**Your own player ratings (optional):** Extras > **Import and export** > **Import** also takes a
+ratings file of your own, used in place of the game's ratings (Options > Teams turns it off): any CSV with a row a player works. Each row needs a player's first name, last
+name, common name, club, position, overall rating, and these 0-99 attributes: sprint speed,
+stamina, strength, aggression, short passing, long passing, finishing, standing tackle, sliding
+tackle, and the keepers' diving, handling, positioning and reflexes. Column names such as
+`sprint_speed`, `stamina` and `overall_rating` (or `ability_rating`) are understood; a
+`birthdate` column (27/05/2002) is used for ages.
 
 ## How to play
 
@@ -242,7 +225,7 @@ interpolation and F3 the original look (whole pixels at 50 Hz) in a match.
 Teams > **Edit team** changes names, kits, the default tactic and the squad (positions,
 shirts, formation roles, the 8 skills). Saving writes only your changes to
 `user://packs/edits.json` (in Godot's user data folder). The file contains no original data, so
-you can share it. **Export CSV** saves the team for a spreadsheet.
+you can share it. Extras > Import and export makes a spreadsheet of every team.
 
 ### Bringing in v1 updates
 
