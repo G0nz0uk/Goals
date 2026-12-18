@@ -15,8 +15,9 @@ extends RefCounted
 ##    (points, goal difference, goals scored, head to head); one national cup (id "CUP", every
 ##    club in the first round, byes for the strongest to make the numbers up, single matches,
 ##    extra time and penalties); a super cup (id "CS", from the second season: champions v cup
-##    winners); the top EUROPE_PLACES of the first division "in Europe"; league days 2 x (clubs
-##    - 1) of the biggest division; cup rounds spread over the season.
+##    winners); the top EUROPE_PLACES of the first division "in Europe"; the league
+##    spread over 46 match days, as England's; cup rounds on CUP_CALENDAR; a league cup (id "LC") in
+##    Scotland and Portugal (LEAGUE_CUPS).
 ## Squads (squads()): the world file's, with the skills as the team lists have them (andre's
 ## player file, ClubStrength's reference strengths). All v2 choices, marked "assumed" unless
 ## noted; andre can change the career's copy of the rules.
@@ -31,6 +32,14 @@ const DEFAULT_EXCHANGE := 2
 const CUP_NAMES := {"Spain": "COPA DEL REY", "France": "COUPE DE FRANCE", "Germany": "DFB-POKAL",
 	"Italy": "COPPA ITALIA", "Netherlands": "KNVB BEKER", "Portugal": "TACA DE PORTUGAL",
 	"Scotland": "SCOTTISH CUP", "Turkey": "TURKISH CUP", "Belgium": "BELGIAN CUP"}
+## The second domestic cup where a country has one (18 Dec; andre: "other countries career mode should
+## include their cups"): its name and the divisions in it. Every round a single match here; the
+## real ones have groups (Scotland) or only the top clubs (Portugal).
+const LEAGUE_CUPS := {"Scotland": ["SCOTTISH LEAGUE CUP", 4], "Portugal": ["TACA DA LIGA", 1]}
+## Match days for the rounds, the last ones used for a short cup; clear of each other and of
+## C26Calendar.MIDWEEK.
+const CUP_CALENDAR := [1, 6, 10, 14, 18, 24, 33, 41, 47]
+const LEAGUE_CUP_CALENDAR := [2, 5, 8, 12, 17, 23, 31]
 const EUROPE_PLACES := 4
 const SEASON := "2026/27"
 
@@ -119,10 +128,8 @@ static func pack_for(country: String) -> Dictionary:
 			"points": [3, 1, 0], "up": range(1, up_n + 1), "playoff": [], "playoff_winners": 0,
 			"down": range(count - down_n + 1, count + 1), "notes": "v2 from the OpenSWOS world file"})
 	var cup := _cup_rounds(teams.size())
-	var days := 2 * (biggest - 1) + (2 if biggest % 2 == 1 else 0)
-	var cal := {}
-	for i in cup.size():
-		cal[cup[i].round_name] = 2 + int(round(float(i) * (days - 4) / maxf(cup.size() - 1, 1)))
+	var days := maxi(C26Calendar.FULL, 2 * (biggest - 1) + (2 if biggest % 2 == 1 else 0))   # a season's Saturdays, as England's (18 Dec)
+	var cups := {"CUP": _cup_days(cup, CUP_CALENDAR), "CS": {"Final": 0}}
 	var rules := {
 		"about": "v2: a %s career from the OpenSWOS world file (C26World); assumed rules, editable in the career" % country,
 		"tie_breaks": {"default": {"order": ["points", "goal_difference", "goals_scored", "head_to_head_points", "head_to_head_goal_difference"], "status": "assumed"}},
@@ -136,15 +143,24 @@ static func pack_for(country: String) -> Dictionary:
 		},
 		"shield_cup": "CUP",
 		"european_places": {"count": EUROPE_PLACES, "status": "assumed"},
-		"calendar": {"status": "assumed", "league_matchdays": days, "cup_rounds": {"CUP": cal, "CS": {"Final": 0}}},
+		"calendar": {"status": "assumed", "league_matchdays": days, "cup_rounds": cups},
 	}
+	if LEAGUE_CUPS.has(country):
+		var lc: Array = LEAGUE_CUPS[country]
+		var tiers := mini(int(lc[1]), divisions.size())
+		var second := _cup_rounds(teams.filter(func(t): return int(t.tier) <= tiers).size(), "LC")
+		rules.cups["LC"] = {"name": String(lc[0]), "status": "assumed: single matches, penalties when level",
+			"entry": {String(second[0].round_name): range(1, tiers + 1)},
+			"settle": {"default": "penalties", "Final": "extra_time_penalties"}}
+		cups["LC"] = _cup_days(second, LEAGUE_CUP_CALENDAR)
+		cup.append_array(second)
 	return {"ok": true, "errors": [], "id": id, "season": SEASON, "country": country, "teams": teams,
 		"divisions": divisions, "cup_rules": [], "cup_rounds": cup, "rules": rules, "readme": ""}
 
 
 ## Round rows (C26Pack's Cup_Rounds shape) for a cup of n clubs: Round 1 ... Quarter-final,
 ## Semi-final, Final.
-static func _cup_rounds(n: int) -> Array:
+static func _cup_rounds(n: int, id := "CUP") -> Array:
 	var count := maxi(1, ceili(log(maxf(n, 2)) / log(2.0)))
 	var names := []
 	for i in count:
@@ -152,7 +168,15 @@ static func _cup_rounds(n: int) -> Array:
 		names.append("Final" if left == 1 else "Semi-final" if left == 2 else "Quarter-final" if left == 3 else "Round %d" % (i + 1))
 	var out := []
 	for i in names.size():
-		out.append({"cup_id": "CUP", "round_order": str(i + 1), "round_name": names[i], "legs": "1"})
+		out.append({"cup_id": id, "round_order": str(i + 1), "round_name": names[i], "legs": "1"})
+	return out
+
+
+## Round name -> match day, the final on the calendar's last.
+static func _cup_days(rounds: Array, calendar: Array) -> Dictionary:
+	var out := {}
+	for i in rounds.size():
+		out[rounds[i].round_name] = int(calendar[maxi(calendar.size() - rounds.size() + i, 0)])
 	return out
 
 

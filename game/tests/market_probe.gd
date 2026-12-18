@@ -201,7 +201,7 @@ func _init() -> void:
 	# Computer clubs trade among themselves in the windows (Settings teams/computer_transfers).
 	var cpu: Array = o.transfers.filter(func(t): return t.from != o.club and t.to != o.club)
 	var summer := cpu.filter(func(t): return int(t.day) <= 3).size()
-	var january := cpu.filter(func(t): return int(t.day) >= 22 and int(t.day) <= 26).size()
+	var january := cpu.filter(func(t): return int(t.day) >= 24 and int(t.day) <= 28).size()
 	print("computer deals in a season: %d (summer %d, January %d)" % [cpu.size(), summer, january])
 	check(summer > 0 and january > 0 and summer + january == cpu.size(), "computer clubs buy and sell in both windows, and only then")
 	var sizes_ok := true

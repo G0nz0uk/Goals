@@ -4020,6 +4020,24 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **1.3.2 (18 Dec; andre: "commit and release"):**
+  - The career's board (C26Board; andre: "the board have to agree"; Options > MORE OPTIONS > "The
+    board", on): each window they set aside 80 / 60 / 35% of the money for players (delighted /
+    satisfied / unhappy: the place against the one expected from the club's strength); every sale adds
+    its fee. Money under 4% of the squad's value is low: nothing until you sell. Building work needs
+    them too. BOARD on the career hub. v2's figures, to judge.
+  - Who'd join whom (C26Moves.move_refusal), for every move, the computer clubs' too: regulars better
+    than your eleven won't drop down; those who hardly play (under 35% of matches) may, if not too good
+    for you; nobody joins a much weaker club unless he's keen. His page says what he thinks, and
+    FILTERS has "Would join you". Your own substitutes who never play ask to leave more often.
+  - Dates instead of "day 12" (C26Calendar; andre: "why do the fixtures say day?"): Saturdays from
+    August to mid-May, five midweek league rounds, cups Tuesday to Thursday. The second window is now
+    in January (match days 24-28, was 22-26). Pitches and monthly awards follow the dates.
+  - Other countries: 46 match days as England's, so their windows and European rounds fit; league cups
+    for Scotland and Portugal (single matches; the real ones have groups or fewer clubs). Careers
+    already begun get these from their next season.
+  - Tests: 1033, menu flow 216, world 21, board 64 (new, in run_tests.ps1), others as before; "FAIL
+    run through" still there from before. Not played by hand.
 - **1.3.1 (18 Dec; andre: "commit and release"):**
   - andre's teams.csv comes with the game ("this file is what needs to be included in the game"):
     TeamBase, data/football/teams_2627.json (git-ignored, 1.9 MB), what differs from the imported

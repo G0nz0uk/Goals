@@ -101,6 +101,11 @@ $market = & $Godot --headless --path $game --quit-after 900000 --script res://te
 if ($market -match 'SCRIPT ERROR' -or $market -notmatch 'MARKET: \d+ checks, 0 failures') { Write-Output "FAIL 2026/27 market:`n$market"; $code = 1 }
 else { Write-Output 'market: search, budgets, bids, prizes, scorers, injuries OK' }
 
+# The career's board and who'd join whom (tests/board_probe.gd).
+$board = & $Godot --headless --path $game --quit-after 900000 --script res://tests/board_probe.gd 2>&1 | Out-String
+if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }
+else { Write-Output 'the board: money for players and the ground, sell first, who joins whom OK' }
+
 # Other countries' careers (tests/world_probe.gd; C26World): from the imported world file (skipped
 # without it): Spain, Scotland and Italy's divisions, a season, promotion and relegation, the cups.
 $world = & $Godot --headless --path $game --quit-after 900000 --script res://tests/world_probe.gd 2>&1 | Out-String

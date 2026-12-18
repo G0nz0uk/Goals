@@ -5,7 +5,7 @@ extends RefCounted
 ##  - Values from the OpenSWOS price index (0-49): 25,000 x 1.2 ^ index, rounded (v2 scale:
 ##    index 38 about 25 million, 49 about 190 million). Players without one (older imports) are
 ##    valued from their skills.
-##  - Windows: summer (days 0-3, before the league's first rounds) and January (days 22-26).
+##  - Windows: summer (days 0-3, before the league's first rounds) and January (days 24-28).
 ##  - Budget: a fifth of the club's squad value at the start; prize money at each season's end
 ##    (season_income); fees in and out.
 ##  - Buying: any player of another club in the career's divisions, at an asking price of his
@@ -30,7 +30,7 @@ extends RefCounted
 
 const MIN_SQUAD := 16
 const MAX_SQUAD := 30
-const WINDOWS := [[0, 3], [22, 26]]
+const WINDOWS := [[0, 3], [24, 28]]   # match days; January is 24-28 by the dates (C26Calendar, 18 Dec; was 22-26)
 
 
 static func value_of_price(price: int) -> int:
@@ -253,14 +253,15 @@ static func window_open(day: int) -> bool:
 	return false
 
 
-## "OPEN UNTIL DAY 3" / "OPENS ON DAY 22" / "CLOSED UNTIL NEXT SEASON".
-static func window_text(day: int) -> String:
+## "TRANSFER WINDOW OPEN UNTIL SAT 22 AUG" / "OPENS SAT 2 JAN" / "CLOSED UNTIL NEXT SEASON".
+static func window_text(c: C26Career) -> String:
+	var day := int(c.season.s.day)
 	for w in WINDOWS:
 		if day >= int(w[0]) and day <= int(w[1]):
-			return "TRANSFER WINDOW OPEN UNTIL DAY %d" % int(w[1])
+			return "TRANSFER WINDOW OPEN UNTIL " + C26Calendar.text(c.season.s, int(w[1]))
 	for w in WINDOWS:
 		if day < int(w[0]):
-			return "TRANSFER WINDOW OPENS ON DAY %d" % int(w[0])
+			return "TRANSFER WINDOW OPENS " + C26Calendar.text(c.season.s, int(w[0]))
 	return "TRANSFER WINDOW CLOSED UNTIL NEXT SEASON"
 
 
@@ -523,6 +524,9 @@ static func bid(c: C26Career, club: String, index: int, fee: int) -> Dictionary:
 	var key := _talk_key(c, club, String(p.name))
 	if int(c.talks.get(key, 0)) >= PATIENCE:
 		return {"ok": false, "error": "%s HAVE BROKEN OFF TALKS ABOUT %s UNTIL THE NEXT WINDOW" % [c.name_of(club), String(p.name).to_upper()], "wanted": 0}
+	var board := C26Board.fee_refusal(c, fee)   # before the club hears of it (18 Dec)
+	if board != "":
+		return {"ok": false, "error": board, "wanted": 0}
 	var least := minimum(c, club, index, int(st.asking))
 	if fee < least:
 		c.talks[key] = int(c.talks.get(key, 0)) + 1
@@ -551,23 +555,17 @@ static func _tier_of(c: C26Career, id: String) -> int:
 
 
 ## Whether the player agrees to join the player's club once the fee is agreed: "" yes, else why
-## not. A good player (rated 80+) won't drop down a division, nor go to a club much weaker
-## than his own (strength under 85% of it), a star (85+) not under 95%; otherwise one in eight
-## can't agree personal terms. Fixed for the player, the club he'd join and the season (asking
-## again doesn't change his mind). v2's rule and figures.
+## not: the move itself (C26Moves.move_refusal: the division, the club's level, his games), then one
+## in eight can't agree personal terms, unless he's keen to go. Fixed for the player, the club he'd
+## join and the season (asking again doesn't change his mind). v2's rule and figures.
 static func player_says(c: C26Career, club: String, p: Dictionary) -> String:
-	var rating := PlayerRating.of_dict(p)
-	var name := String(p.name).to_upper()
-	var mine := float(c.strength.get(c.club, 0.0))
-	var theirs := float(c.strength.get(club, 0.0))
-	if rating >= 80 and _tier_of(c, c.club) > _tier_of(c, club):
-		return "%s WON'T DROP DOWN A DIVISION" % name
-	if C26Moves.wants_to_leave(c, club, p):
+	var no := C26Moves.move_refusal(c, club, c.club, p)
+	if no != "":
+		return no
+	if C26Moves.keen(c, club, p):
 		return ""   # he wants out: he'll agree terms
-	if theirs > 0.0 and mine < theirs * (0.95 if rating >= 85 else 0.85) and rating >= 75:
-		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
 	if (hash("terms:%s:%s:%s" % [c.club, String(p.name), c.season.s.label]) & 0x7fffffff) % 8 == 0:
-		return "%s COULDN'T AGREE PERSONAL TERMS (WAGES)" % name
+		return "%s COULDN'T AGREE PERSONAL TERMS (WAGES)" % String(p.name).to_upper()
 	return ""
 
 
@@ -619,7 +617,7 @@ static func computer_deals(c: C26Career) -> Array:
 			if (first and closed) or C26Moves.on_loan(p):
 				continue
 			var star := i in top
-			pool.append({"club": id, "name": String(p.name), "position": int(p.position), "rating": PlayerRating.of_dict(p),
+			pool.append({"club": id, "name": String(p.name), "player": p, "position": int(p.position), "rating": PlayerRating.of_dict(p),
 				"star": star, "asking": int(asking(p) * (1.3 if star else 1.0) / 1000) * 1000})
 	var touched := {}   # clubs whose squads changed today: their entries in the pool are stale
 	var out := []
@@ -658,7 +656,7 @@ static func computer_deals(c: C26Career) -> Array:
 			if e.star and float(c.strength.get(e.club, 0.0)) > mine:
 				continue
 			var score := float(int(e.rating) - weak_r) / sqrt(maxf(float(e.asking), 100000.0))
-			if score > best_score:
+			if score > best_score and C26Moves.move_refusal(c, e.club, id, e.player) == "":
 				best_score = score
 				best = e
 		if best.is_empty():
@@ -733,7 +731,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 				if fee > int(cash * BUY_SHARE) or fee <= 0:
 					continue
 				var score := float(pr - weak_r) / sqrt(float(fee))
-				if score > best_score:
+				if score > best_score and C26Moves.move_refusal(c, c.club, id, p) == "":
 					best_score = score
 					best = {"season": c.season.s.label, "day": day, "club": id, "player": String(p.name), "fee": fee, "replace": weak}
 			if not best.is_empty():
@@ -837,7 +835,7 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 ## 1; EFL Cup 2, 1, 0.5. {club id -> amount}.
 static func cup_prize(cups: Dictionary) -> Dictionary:
 	var out := C26Europe.prizes(cups)   # v2: the European competitions (13 Dec)
-	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000], "CUP": [5000000, 2500000, 1000000]}   # CUP: another country's (C26World)
+	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000], "CUP": [5000000, 2500000, 1000000], "LC": [2000000, 1000000, 500000]}   # CUP, LC: another country's (C26World)
 	for id in prizes:
 		if not cups.has(id) or cups[id].rounds.is_empty():
 			continue
@@ -864,6 +862,7 @@ static func cup_prize(cups: Dictionary) -> Dictionary:
 ##   min_rating   overall at least this (PlayerRating);
 ##   max_price    asking at most this (-1 any; "budget": the player's budget);
 ##   available    true: only players their club will sell (stance());
+##   joins        true: only players who'd come to your club (C26Moves.move_refusal);
 ##   eleven       1: first eleven only (shirts 1-11), 2: the rest only;
 ##   sort         SORTS: "dearest" (default), "cheapest", "rating", "value" (rating for the money), "name".
 const SORTS := ["dearest", "cheapest", "rating", "value", "name"]
@@ -871,9 +870,10 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 	var min_rating := int(filters.get("min_rating", 0))
 	var max_price: int = filters.get("max_price", -1) if filters.get("max_price", -1) is int else -1
 	if str(filters.get("max_price", "")) == "budget":
-		max_price = c.budget
+		max_price = C26Board.allowance(c)
 	var available := bool(filters.get("available", false))
 	var eleven := int(filters.get("eleven", 0))
+	var joins := bool(filters.get("joins", false))
 	var out := []
 	search = search.strip_edges().to_upper()
 	for di in c.season.s.divisions.size():
@@ -904,6 +904,8 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 				if max_price >= 0 and ask > max_price:
 					continue
 				if available and not stance(c, id, i).for_sale:
+					continue
+				if joins and C26Moves.move_refusal(c, id, c.club, p) != "":
 					continue
 				out.append({"club": id, "index": i, "player": p, "asking": ask, "rating": rating})
 	match String(filters.get("sort", "dearest")):
@@ -969,6 +971,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	# The buyer: a club in the same division with room and the money (the lowest squad value),
 	# else the same from the other divisions.
 	var buyer := ""
+	var unwilling := false
 	for pass_no in 2:
 		var lowest := 0x7fffffff
 		for dj in c.season.s.divisions.size():
@@ -980,12 +983,17 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 				var sq := squad(c, id)
 				if sq.get("players", []).is_empty() or sq.players.size() >= MAX_SQUAD or budget_of(c, id) < fee:
 					continue  # no squad (none imported), full, or can't pay
+				if C26Moves.move_refusal(c, c.club, id, p, true) != "":
+					unwilling = true
+					continue
 				var v := squad_value(sq)
 				if v < lowest:
 					lowest = v
 					buyer = id
 		if buyer != "":
 			break
+	if buyer == "" and unwilling:
+		return {"ok": false, "error": "%s WON'T GO TO ANY CLUB THAT CAN PAY %s" % [String(p.name).to_upper(), money(fee)]}
 	if buyer == "":
 		return {"ok": false, "error": "NO CLUB CAN AFFORD HIM (%s) OR HAS ROOM" % money(fee)}
 	mine.players.remove_at(index)

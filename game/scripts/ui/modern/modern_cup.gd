@@ -146,7 +146,7 @@ func _status() -> String:
 		return "Won by " + career.name_of(w)
 	for rd in cup.rounds:
 		if rd.ties.is_empty():
-			return "%s: drawn on day %d" % [rd.name, maxi(int(rd.day) - 3, 0)]
+			return "%s: to be played %s" % [rd.name, C26Calendar.text(career.season.s, int(rd.day), cup_id).capitalize()]
 		if not rd.ties.all(func(t): return String(t.get("winner", "")) != ""):
 			var you: bool = rd.ties.any(func(t): return t.a == career.club or t.b == career.club)
 			return String(rd.name) + (", you're in it" if you else "")
@@ -229,7 +229,7 @@ func _last_match(r: Rect2, l: Dictionary, info: Array, mine: bool) -> void:
 func _next_match(r: Rect2, l: Dictionary, info: Array, mine: bool) -> void:
 	var mid := r.get_center()
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 8 * _u, r.size.x, 22 * _u),
-		("YOUR NEXT MATCH" if mine else "NEXT MATCH") + "  ·  " + _round_text(info) + "  ·  DAY %d" % int(l.day), 14 * _u, Color(1, 1, 1, 0.75), 1)
+		("YOUR NEXT MATCH" if mine else "NEXT MATCH") + "  ·  " + _round_text(info) + "  ·  " + C26Calendar.text(career.season.s, int(l.day), cup_id), 14 * _u, Color(1, 1, 1, 0.75), 1)
 	var fw := 56 * _u
 	var gap := 40 * _u
 	var fy := mid.y - fw / 2 + 8 * _u
@@ -282,7 +282,7 @@ func _draw_rounds(area: Rect2) -> void:
 	var c := body.get_center()
 	_trophy(Vector2(fx + fw / 2, c.y - 92 * _u), 80 * _u)
 	var fr: Dictionary = rounds[final_i]
-	ModernStyle.text(self, Rect2(fx, c.y - 52 * _u, fw, 20 * _u), "FINAL" + ("  ·  DAY %d" % int(fr.day) if fr.ties.is_empty() else ""), 14 * _u, GOLD, 1)
+	ModernStyle.text(self, Rect2(fx, c.y - 52 * _u, fw, 20 * _u), "FINAL" + ("  ·  " + C26Calendar.text(career.season.s, int(fr.day), cup_id) if fr.ties.is_empty() else ""), 14 * _u, GOLD, 1)
 	_tie(Rect2(fx, c.y - 30 * _u, fw, 60 * _u), fr.ties[0] if not fr.ties.is_empty() else {}, true)
 
 

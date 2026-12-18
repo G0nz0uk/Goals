@@ -13,27 +13,32 @@ static func fixtures(c: C26Career) -> Array:
 	for d in s.divisions:
 		for r in d.rounds:
 			for m in r.matches:
-				out.append({"day": int(r.day), "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
+				out.append({"day": int(r.day), "cup": "", "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
 					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": [],
 					"goals": m.get("goals", []), "motm": m.get("motm", [])})
 	for id in s.cups:
 		var cup: Dictionary = s.cups[id]
 		for r in cup.rounds:
 			for t in r.ties:
-				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()])
+				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()], String(id))
 	for name in s.playoffs:
 		for st in s.playoffs[name].stages:
 			for t in st.ties:
 				_tie_legs(out, t, "%s %s" % [String(name).to_upper(), String(st.name).to_upper()])
-	out.sort_custom(func(a, b): return a.day < b.day)
+	out.sort_custom(func(a, b): return a.day < b.day or (a.day == b.day and int(C26Calendar.CUP_DAYS.get(a.cup, 0)) < int(C26Calendar.CUP_DAYS.get(b.cup, 0))))
 	return out
 
 
-static func _tie_legs(out: Array, t: Dictionary, comp: String) -> void:
+## A fixture's date, "SAT 15 AUG".
+static func date(c: C26Career, f: Dictionary) -> String:
+	return C26Calendar.text(c.season.s, int(f.day), String(f.get("cup", "")))
+
+
+static func _tie_legs(out: Array, t: Dictionary, comp: String, cup := "") -> void:
 	for li in t.legs.size():
 		var l: Dictionary = t.legs[li]
 		var last: bool = li == t.legs.size() - 1
-		out.append({"day": int(l.day), "kind": "tie", "comp": comp + (" LEG %d" % (li + 1) if t.legs.size() > 1 else ""),
+		out.append({"day": int(l.day), "cup": cup, "kind": "tie", "comp": comp + (" LEG %d" % (li + 1) if t.legs.size() > 1 else ""),
 			"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
 			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t,
 			"goals": l.get("goals", []), "motm": l.get("motm", [])})
@@ -68,7 +73,7 @@ static func club_next(c: C26Career, count: int) -> Array:
 	for f in fixtures(c):
 		if f.played or (f.home != c.club and f.away != c.club):
 			continue
-		out.append({"day": f.day, "comp": f.comp, "home": f.home == c.club, "opponent": c.name_of(f.away if f.home == c.club else f.home)})
+		out.append({"day": f.day, "cup": f.cup, "comp": f.comp, "home": f.home == c.club, "opponent": c.name_of(f.away if f.home == c.club else f.home)})
 		if out.size() >= count:
 			break
 	return out
@@ -103,7 +108,7 @@ static func day_rows(c: C26Career, day: int) -> Array:
 			continue
 		if f.comp != comp:
 			comp = f.comp
-			rows.append({"text": comp, "heading": true, "mine": false})
+			rows.append({"text": "%s  (%s)" % [comp, date(c, f)], "heading": true, "mine": false})
 		var mine: bool = f.home == c.club or f.away == c.club
 		rows.append({"text": score_line(c, f), "heading": false, "mine": mine})
 		var d := details_line(f)
@@ -203,7 +208,7 @@ static func competition_rows(c: C26Career, id: String) -> Array:
 		return rows
 	var cup: Dictionary = c.season.s.cups[id]
 	for r in cup.rounds:
-		rows.append({"text": "%s  (DAY %d)" % [String(r.name).to_upper(), int(r.day)], "heading": true, "mine": false})
+		rows.append({"text": "%s  (%s)" % [String(r.name).to_upper(), C26Calendar.text(c.season.s, int(r.day), id)], "heading": true, "mine": false})
 		if not bool(r.drawn):
 			var n: int = r.entrants.size()
 			# Marked (the club's colour) when the club enters here: say so (owner, 7 Dec: "why is

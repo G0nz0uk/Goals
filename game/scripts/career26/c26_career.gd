@@ -40,6 +40,7 @@ var rng := RandomNumberGenerator.new()
 var budget := 0
 var seated := false      # your eleven put into its own lines (C26Market.seat; careers before 18 Dec once)
 var stadium := {}   # the player's club's building work (C26Stadium, 18 Dec)
+var board := {}     # what the club's board have decided (C26Board, 18 Dec)
 var squads := {}
 var transfers: Array = []
 var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
@@ -347,6 +348,7 @@ func next_season() -> Dictionary:
 			C26Market.add_budget(self, id, C26Market.season_income(int(s.divisions[di].tier), pos + 1, finals[di].order.size()) + int(cup_money.get(id, 0)))
 	if club != "":
 		entry.club = _club_record(finals)
+		C26Board.season_end(self, String(entry.club.get("outcome", "")))
 		for di in finals.size():
 			var pos: int = finals[di].order.find(club)
 			if pos >= 0:
@@ -389,12 +391,26 @@ func next_season() -> Dictionary:
 	var fa: String = entry.cups.get(String(rules.get("shield_cup", "FA")), "")
 	var shield := [champions, fa if fa != "" and fa != champions else top[1]]
 	year += 1
+	_world_rules()
 	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
 	season.on_result = _on_result
 	C26Europe.add(self)   # this season's European places from last season's table
 	C26Europe.add_leagues(self)
 	return entry
 
+
+
+## Another country's career begun before 18 Dec gets the dates and cups C26World gives now, from its
+## next season.
+func _world_rules() -> void:
+	if not pack_id.begins_with(C26World.PREFIX) or int(rules.calendar.league_matchdays) == C26Calendar.FULL:
+		return
+	var now := C26World.pack_for(country())
+	if now.is_empty():
+		return
+	rules.calendar = now.rules.calendar
+	rules.cups = now.rules.cups
+	_pack.cup_rounds = now.cup_rounds
 
 
 # ---- v2: scorers and injuries (owner, 5 Dec) ----
@@ -579,9 +595,8 @@ func country() -> String:
 
 ## The month (8 August ... 12, 1 ... 5 May) of a season day.
 func month_of(day: int) -> int:
-	var last := maxi(int(season.s.get("last_day", 46)), 1)
-	var m := 8 + int(floor(10.0 * clampf(float(day) / float(last + 1), 0.0, 0.999)))
-	return m if m <= 12 else m - 12
+	var m := int(C26Calendar.of(season.s, day).month)   # by the date (18 Dec)
+	return 5 if m in [6, 7] else m
 
 
 static func season_part(month: int) -> String:
@@ -766,7 +781,7 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "seated": seated, "stadium": stadium, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
+		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
 		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused}
 
@@ -784,6 +799,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.season.on_result = c._on_result
 	c.budgets = d.get("budgets", {})
 	c.stadium = d.get("stadium", {})
+	c.board = d.get("board", {})
 	c.injuries = d.get("injuries", {})
 	c.suspensions = d.get("suspensions", {})
 	c.referees = d.get("referees", {})

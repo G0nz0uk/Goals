@@ -120,6 +120,8 @@ const DEFAULTS := {
 		"computer_transfers": true,
 		# computer_bids (v2, 7 Dec): computer clubs bid for the player's own players (C26Market.make_offer).
 		"computer_bids": true,
+		# board (andre, 18 Dec): the career club's board agree to what you spend (C26Board).
+		"board": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},

@@ -44,12 +44,13 @@ static func plans(c: C26Career) -> Array:
 	return out
 
 
-## Orders a job: false if one is under way, the id isn't on offer or the budget won't cover it.
+## Orders a job: false if one is under way, the id isn't on offer, the budget won't cover it or the
+## board say no (C26Board).
 static func build(c: C26Career, id: String) -> bool:
 	if int(c.stadium.get("building", 0)) > 0:
 		return false
 	for p in plans(c):
-		if p.id == id and c.budget >= int(p.cost):
+		if p.id == id and c.budget >= int(p.cost) and C26Board.ground_refusal(c, int(p.cost)) == "":
 			c.budget -= int(p.cost)
 			c.stadium["building"] = int(p.seats)
 			return true

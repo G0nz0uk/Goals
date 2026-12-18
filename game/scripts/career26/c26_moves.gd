@@ -8,8 +8,8 @@ extends RefCounted
 ## Loans (C26Career.loans: [{player, from, to, until "jan" or "end", season}]):
 ##  - In a window, from a club in the career's divisions: only a substitute or reserve (not in
 ##    their first eleven), not a star; their squad above MIN_SQUAD, yours under MAX_SQUAD. A loan
-##    fee of LOAN_FEE (to January) or 2 x LOAN_FEE (to the season's end) of his value. A player
-##    rated 80+ won't drop down a division for it.
+##    fee of LOAN_FEE (to January) or 2 x LOAN_FEE (to the season's end) of his value. He has to
+##    want to come (move_refusal, as a player keen to go).
 ##  - Out: one of your substitutes or reserves to the club with the fewest players in your
 ##    division or the one below that has room; no fee (they pay his wages).
 ##  - He wears the player dict's "loan" {from, until}; he can't be sold or bought while on loan;
@@ -17,16 +17,31 @@ extends RefCounted
 ## Wish list (C26Career.wishlist: [name]): watched players, found by name wherever they are.
 ## Wanting to leave (C26Career.unhappy: {name: reason}, your club; decided on each window's
 ## first day, at most UNHAPPY_MAX): a substitute rated UNHAPPY_GAIN over your first eleven's
-## average wants first-team football; a player rated 80+ at a club outside the top division
+## average, or within UNHAPPY_NEAR of it but hardly playing, wants first-team football; a player rated 80+ at a club outside the top division
 ## wants a higher level. While unhappy his match ratings are UNHAPPY_RATING lower (C26Stats).
 ## A first-team player picked in the eleven gets over it. At other clubs (wants_to_leave): about
 ## one in LEAVE_ONE of the players rated over their eleven's average + 3 or on their bench rated
-## over it, fixed for the season: he always agrees terms with you (but a star still won't drop a
-## division), while his club may still refuse to sell him.
+## over it, fixed for the season: he always agrees terms with you, while his club may still refuse
+## to sell him.
+## Going to another club (move_refusal; andre, 18 Dec: "players in higher leagues may not want to
+## join teams in lower leagues or rated much lower, however if a player isn't getting much time on
+## the pitch and always a sub they might want to go"): every move in the career, yours and the
+## computer clubs'. "Above" is his rating less the average of the eleven he'd join.
+##  - Not playing (benched): he started under BENCH_SHARE of his club's matches (this season once it
+##    has played BENCH_MIN, else last season; with neither, others in his position are better). Two in three of them
+##    want games (wants_games), fixed for the season.
+##  - Keen (wants games, or wants to leave): goes down a division if at most KEEN_ABOVE above, by
+##    how far down; in the same division or higher, to any
+##    club whose eleven he isn't more than KEEN_ABOVE[0] above.
+##  - Settled: goes down one division only if no better than that eleven, and one in SETTLED_ONE of
+##    those; never two. In the same division, not to a club much weaker than his own (strength under
+##    STRONG of it; rated 85 and over, STAR).
+##  All v2's figures.
 
 const LOAN_FEE := 0.05
 const UNHAPPY_MAX := 2
 const UNHAPPY_GAIN := 2
+const UNHAPPY_NEAR := 4    # 18 Dec: one nearly good enough who hardly plays
 const UNHAPPY_RATING := 5   # tenths
 const LEAVE_ONE := 6
 
@@ -74,9 +89,13 @@ static func loan_in(c: C26Career, club: String, index: int, until: String) -> Di
 		return {"ok": false, "error": "YOUR SQUAD IS FULL (%d)" % C26Market.MAX_SQUAD}
 	var theirs := C26Market._own(c, club)
 	var p: Dictionary = theirs.players[index]
-	if PlayerRating.of_dict(p) >= 80 and C26Market._tier_of(c, c.club) > C26Market._tier_of(c, club):
-		return {"ok": false, "error": "%s WON'T DROP DOWN A DIVISION, EVEN ON LOAN" % String(p.name).to_upper()}
+	var unwilling := move_refusal(c, club, c.club, p, true)
+	if unwilling != "":
+		return {"ok": false, "error": unwilling + ", EVEN ON LOAN"}
 	var fee := loan_fee(p, until)
+	var board := C26Board.fee_refusal(c, fee)
+	if board != "":
+		return {"ok": false, "error": board}
 	if fee > c.budget:
 		return {"ok": false, "error": "NOT ENOUGH MONEY FOR THE LOAN FEE (%s)" % C26Market.money(fee)}
 	theirs.players.remove_at(index)
@@ -202,13 +221,133 @@ static func decide_unhappy(c: C26Career) -> void:
 		if on_loan(p):
 			continue
 		var r := PlayerRating.of_dict(p)
-		if int(p.shirt) > 11 and r >= avg + UNHAPPY_GAIN:
+		if int(p.shirt) > 11 and (r >= avg + UNHAPPY_GAIN or (r >= avg - UNHAPPY_NEAR and not games(c, c.club, p).is_empty() and wants_games(c, c.club, p))):
 			cands.append([r, String(p.name), "WANTS FIRST-TEAM FOOTBALL"])
 		elif not top and r >= 80:
 			cands.append([r, String(p.name), "WANTS TO PLAY AT A HIGHER LEVEL"])
 	cands.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for e in cands.slice(0, UNHAPPY_MAX):
 		c.unhappy[e[1]] = e[2]
+
+
+## The average rating of a squad's first eleven (0: none).
+static func eleven_average(sq: Dictionary) -> float:
+	var total := 0
+	var n := 0
+	for p in sq.get("players", []):
+		if int(p.shirt) >= 1 and int(p.shirt) <= 11:
+			total += PlayerRating.of_dict(p)
+			n += 1
+	return float(total) / n if n > 0 else 0.0
+
+
+# ---- games, and who goes where ----
+
+const BENCH_SHARE := 0.35
+const BENCH_MIN := 5
+const KEEN_ABOVE := [10, 10, 4, 0]   # by divisions down
+const SETTLED_ONE := 4
+const STRONG := 0.85
+const STAR := 0.95
+
+
+## Matches he started and his club played (the most any team-mate started): [his, the club's,
+## "THIS" or "LAST" season], or [] when neither season says.
+static func games(c: C26Career, club: String, p: Dictionary) -> Array:
+	var players: Array = C26Market.squad(c, club).get("players", [])
+	var now: Dictionary = c.season.s.get("pstats", {})
+	var most := 0
+	for q in players:
+		most = maxi(most, int(now.get("%s|%s" % [club, String(q.name)], {}).get("a", 0)))
+	if most >= BENCH_MIN:
+		return [int(now.get("%s|%s" % [club, String(p.name)], {}).get("a", 0)), most, "THIS"]
+	if c.history.is_empty():
+		return []
+	var label := String(c.history[-1].season)
+	var his := -1
+	most = 0
+	for q in players:
+		for h in c.player_history.get(String(q.name), []):
+			if String(h[0]) == label and String(h[1]) == club:
+				most = maxi(most, int(h[2]))
+				if String(q.name) == String(p.name):
+					his = int(h[2])
+	return [maxi(his, 0), most, "LAST"] if most >= BENCH_MIN else []
+
+
+## Whether he hardly plays at his club. Not someone who's injured or only just joined.
+static func benched(c: C26Career, club: String, p: Dictionary) -> bool:
+	var name := String(p.name)
+	if (club == c.club and int(p.shirt) >= 1 and int(p.shirt) <= 11) or c.injured_for(club, name) > 0:
+		return false
+	var label := String(c.season.s.label)
+	var window := C26Market.window_of(int(c.season.s.day))
+	for t in c.transfers:
+		if t.to == club and String(t.player) == name and String(t.season) == label and (int(t.day) > 3 or window == 0):
+			return false
+	var g := games(c, club, p)
+	if not g.is_empty():
+		return int(g[0]) < int(g[1]) * BENCH_SHARE
+	if club == c.club:
+		return true   # out of your eleven, above
+	# No matches to go by yet: not among the best in his position, as C26Market.best_eleven picks.
+	var better := 0
+	var places := 0
+	var rating := PlayerRating.of_dict(p)
+	for q in C26Market.squad(c, club).get("players", []):
+		if int(q.position) == int(p.position):
+			places += int(int(q.shirt) >= 1 and int(q.shirt) <= 11)
+			better += int(PlayerRating.of_dict(q) > rating)
+	return better >= places
+
+
+static func wants_games(c: C26Career, club: String, p: Dictionary) -> bool:
+	return not on_loan(p) and (hash("games:%s:%s:%s" % [club, String(p.name), c.season.s.label]) & 0x7fffffff) % 3 != 0 and benched(c, club, p)
+
+
+static func keen(c: C26Career, club: String, p: Dictionary) -> bool:
+	if club == c.club:
+		return c.unhappy.has(String(p.name)) or wants_games(c, club, p)
+	return wants_to_leave(c, club, p) or wants_games(c, club, p)
+
+
+## Whether he'd go from one club to another: "" yes, else why not. pushed: his club want him to
+## go, or it's a loan, so he's as ready as a keen player.
+static func move_refusal(c: C26Career, from: String, to: String, p: Dictionary, pushed := false) -> String:
+	var name := String(p.name).to_upper()
+	var down := C26Market._tier_of(c, to) - C26Market._tier_of(c, from)
+	var rating := PlayerRating.of_dict(p)
+	if down > 0:
+		var above := rating - eleven_average(C26Market.squad(c, to))
+		var divisions := "A DIVISION" if down == 1 else "%d DIVISIONS" % down
+		# The quick answers first: whether he's keen takes longer to work out.
+		if above > float(KEEN_ABOVE[mini(down, KEEN_ABOVE.size() - 1)]):
+			return "%s WON'T DROP DOWN %s" % [name, divisions]
+		if pushed or keen(c, from, p):
+			return ""
+		if down > 1 or above > 0.0 or (hash("down:%s:%s:%s" % [to, name, c.season.s.label]) & 0x7fffffff) % SETTLED_ONE != 0:
+			return "%s IS PLAYING AND WON'T DROP DOWN %s" % [name, divisions] if not benched(c, from, p) else "%s WON'T DROP DOWN %s" % [name, divisions]
+		return ""
+	if pushed:
+		return ""
+	if rating - eleven_average(C26Market.squad(c, to)) > float(KEEN_ABOVE[0]):
+		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
+	if down < 0:
+		return ""
+	if float(c.strength.get(to, 0.0)) < float(c.strength.get(from, 0.0)) * (STAR if rating >= 85 else STRONG) and not keen(c, from, p):
+		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
+	return ""
+
+
+## What he thinks of joining you, for his page.
+static func interest(c: C26Career, club: String, p: Dictionary) -> String:
+	var no := move_refusal(c, club, c.club, p)
+	if no != "":
+		return "NOT INTERESTED: " + no
+	if wants_games(c, club, p):
+		var g := games(c, club, p)
+		return "HE WANTS MORE GAMES%s: HE'D TALK TO YOU" % ("" if g.is_empty() else " (%d OF %d %s SEASON)" % [int(g[0]), int(g[1]), g[2]])
+	return "HE'D TALK TO YOU"
 
 
 ## A rating's change for an unhappy player of yours (C26Stats.record), in tenths; a first-team

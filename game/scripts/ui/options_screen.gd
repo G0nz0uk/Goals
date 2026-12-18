@@ -71,6 +71,7 @@ func _ready() -> void:
 	_check(team_lists, "Edited squads in the career (new 2026/27 careers start with your team editor and CSV changes to the 2026/27 teams; careers already started keep theirs)", "teams", "career_edits")
 	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
 	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
+	_check(team_lists, "The board (v2: in the 2026/27 career your club's board decide how much you may spend on players and the ground, and may want players sold first; off: spend the whole budget as you like)", "teams", "board")
 
 	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()

@@ -91,6 +91,26 @@ func _init() -> void:
 	var sc := C26Career.start(scot, scot.teams[0].id, 99)
 	sc.simulate_season()
 	var e2 := sc.next_season()
+	check(String(sc.history[0].cups.get("CUP", "")) != "" and String(sc.history[0].cups.get("LC", "")) != "" and String(sc.season.s.cups.LC.name) == "SCOTTISH LEAGUE CUP",
+		"the Scottish Cup (%s) and League Cup (%s) won" % [sc.name_of(sc.history[0].cups.get("CUP", "")), sc.name_of(sc.history[0].cups.get("LC", ""))])
+	var bare := []
+	for ctry in names:
+		var pk := C26World.pack_for(ctry)
+		if not pk.rules.cups.has("CUP") or pk.rules.calendar.league_matchdays != 46 or pk.rules.calendar.cup_rounds.CUP.values().max() != 47:
+			bare.append(ctry)
+	check(bare.is_empty(), "every country has its cup (%d countries; not: %s)" % [names.size(), bare])
+	# Dates (andre, 18 Dec): in order, never two of one club's matches on a date, a week apart or less.
+	for cc in [sc, back]:
+		var by := {}
+		for f in C26View.fixtures(cc):
+			for cid in [f.home, f.away]:
+				by.get_or_add(cid, []).append(C26Calendar.of(cc.season.s, int(f.day), String(f.cup)))
+		var clash := 0
+		for cid in by:
+			for k in range(1, by[cid].size()):
+				if Time.get_unix_time_from_datetime_dict(by[cid][k]) <= Time.get_unix_time_from_datetime_dict(by[cid][k - 1]):
+					clash += 1
+		check(clash == 0, "%s: every club's matches on different dates, in order (%d clashes)" % [cc.country(), clash])
 	check(scot.divisions.size() == 4 and e2.errors.is_empty(), "Scotland: four divisions, a season and the next (%s)" % [e2.errors])
 	# Pitches by the time of year (owner, 7 Dec): Scottish winters wet and muddy, Spanish summers dry.
 	var count := func(career: C26Career, month: int) -> Dictionary:

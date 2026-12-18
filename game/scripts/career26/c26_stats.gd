@@ -45,11 +45,7 @@ static func rating(p: Dictionary, side: int, hg: int, ag: int, events: Array, ca
 
 
 static func month_of(c: C26Career, day: int) -> int:
-	var last := 1
-	for d in c.season.s.divisions:
-		if not d.rounds.is_empty():
-			last = maxi(last, int(d.rounds[-1].day))
-	return clampi(day * MONTHS.size() / (last + 1), 0, MONTHS.size() - 1)
+	return clampi(posmod(int(C26Calendar.of(c.season.s, day).month) - 8, 12), 0, MONTHS.size() - 1)   # by the date (18 Dec)
 
 
 ## One result (C26Career._on_result): every player in the two elevens.
@@ -357,7 +353,7 @@ static func player_rows(c: C26Career, club: String, name: String) -> Array:
 	if not moves.is_empty():
 		rows.append({"text": "TRANSFERS", "heading": true})
 		for t in moves:
-			rows.append({"text": "%s DAY %d  %s TO %s  %s%s" % [t.season, int(t.day), c.name_of(t.from), c.name_of(t.to),
+			rows.append({"text": "%s %s  %s TO %s  %s%s" % [t.season, C26Calendar.season_text(String(t.season), int(t.day)), c.name_of(t.from), c.name_of(t.to),
 				("ON LOAN %s, " % String(t.loan)) if t.has("loan") else "", C26Market.money(int(t.fee))]})
 	if e.is_empty() and past.is_empty():
 		rows.append({"text": "NO MATCHES YET"})

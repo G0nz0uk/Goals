@@ -84,7 +84,7 @@ func _draw() -> void:
 	ModernStyle.text(self, Rect2(tx, 22 * _u, size.x * 0.6, 44 * _u), c.name_of(c.club), 34 * _u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, 64 * _u, size.x * 0.6, 22 * _u), _season_line(), 17 * _u, ModernStyle.DIM, 0)
 	ModernStyle.text(self, Rect2(size.x * 0.55, 26 * _u, size.x * 0.45 - m, 30 * _u), "BUDGET " + C26Market.money(c.budget), 22 * _u, ModernStyle.ACCENT, 2)
-	ModernStyle.text(self, Rect2(size.x * 0.55, 60 * _u, size.x * 0.45 - m, 22 * _u), C26Market.window_text(int(s.day)), 15 * _u, ModernStyle.DIM, 2)
+	ModernStyle.text(self, Rect2(size.x * 0.55, 60 * _u, size.x * 0.45 - m, 22 * _u), C26Market.window_text(c), 15 * _u, ModernStyle.DIM, 2)
 	var banner := Rect2(m, 102 * _u, size.x - 2 * m, 124 * _u)
 	_banner(banner)
 	# The three panels.
@@ -117,7 +117,7 @@ func _draw() -> void:
 func _season_line() -> String:
 	var c := career
 	var s := c.season.s
-	var line := "%s  ·  DAY %d" % [s.label, int(s.day)]
+	var line := "%s  ·  %s" % [s.label, C26Calendar.today(c)]
 	var di := c.division_index()
 	if di >= 0:
 		var tb := c.season.table(di)
@@ -221,7 +221,7 @@ func _next(r: Rect2, f: Dictionary) -> void:
 	var mid := r.get_center()
 	var today := int(f.day) == int(career.season.s.day)
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 8 * _u, r.size.x, 22 * _u),
-		("TODAY" if today else "NEXT MATCH  ·  DAY %d" % int(f.day)) + "  ·  " + String(f.comp), 14 * _u, ModernStyle.ACCENT if today else Color(1, 1, 1, 0.75), 1)
+		("TODAY, " if today else "NEXT MATCH  ·  ") + C26View.date(career, f) + "  ·  " + String(f.comp), 14 * _u, ModernStyle.ACCENT if today else Color(1, 1, 1, 0.75), 1)
 	var fw := 54 * _u
 	var gap := 40 * _u
 	var fy := mid.y - fw / 2 + 8 * _u
@@ -297,6 +297,9 @@ func _news(r: Rect2) -> void:
 	if not c.offers.is_empty():
 		var o: Dictionary = c.offers[0]
 		items.append(["OFFER: %s BID %s FOR %s" % [c.name_of(o.club), C26Market.money(int(o.fee)), String(o.player)], ModernStyle.ACCENT])
+	var board := C26Board.news(c)
+	if board != "":
+		items.append([board, ModernStyle.ACCENT if C26Market.window_open(int(c.season.s.day)) else ModernStyle.TEXT])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
 	var banned: Dictionary = c.suspensions.get(c.club, {})
@@ -332,7 +335,7 @@ func _news(r: Rect2) -> void:
 	# Always-there lines after the news (andre, 13 Dec, a new career's empty panel: "what news
 	# will be here"): the window, the club's competitions, its stars and its budget.
 	var day := int(s.get("day", 0))
-	items.append([C26Market.window_text(day), ModernStyle.ACCENT if C26Market.window_open(day) else ModernStyle.TEXT])
+	items.append([C26Market.window_text(c), ModernStyle.ACCENT if C26Market.window_open(day) else ModernStyle.TEXT])
 	var comps := []
 	for id in s.cups:
 		if id == "CS":
@@ -383,7 +386,7 @@ func _fixtures(r: Rect2) -> void:
 		if k:
 			draw_texture_rect(k, Rect2(inner.position.x + 2 * _u, y + 4 * _u, 24 * _u, 24 * _u), false)
 		ModernStyle.text(self, Rect2(inner.position.x + 32 * _u, y, inner.size.x - 32 * _u, lh * 0.55), "%s  %s" % [c.name_of(opp), "(H)" if home else "(A)"], 13 * _u, ModernStyle.TEXT, 0)
-		ModernStyle.text(self, Rect2(inner.position.x + 32 * _u, y + lh * 0.5, inner.size.x - 32 * _u, lh * 0.45), "DAY %d  ·  %s" % [int(f.day), String(f.comp)], 11 * _u, ModernStyle.DIM, 0)
+		ModernStyle.text(self, Rect2(inner.position.x + 32 * _u, y + lh * 0.5, inner.size.x - 32 * _u, lh * 0.45), "%s  ·  %s" % [C26View.date(c, f), String(f.comp)], 11 * _u, ModernStyle.DIM, 0)
 		y += lh
 		shown += 1
 	if shown == 0:
