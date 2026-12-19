@@ -48,6 +48,8 @@ func setup(big_ground: bool, seed: int, _v2_ground := false) -> void:
 func tick(_away := false) -> void:
 	for p in people:
 		p.hidden = false
+		if p.has("busy"):
+			continue   # after the fans at the boards (v2_pitch_fans.gd)
 		if float(p.walk) > 0.0:
 			p.at.y += float(p.heading) * SPEED
 			p.walk = float(p.walk) - SPEED
@@ -69,6 +71,8 @@ func tick(_away := false) -> void:
 ## The sprite cell: walking (8 + facing * 8 + frame) while he walks, else standing facing the
 ## crowd (left side 6, right side 2). Facing 0 is up the screen, 4 down.
 static func cell(p: Dictionary) -> int:
+	if p.has("busy"):
+		return preload("res://scripts/match/v2_pitch_fans.gd").cell(p.get("way", Vector2.ZERO), int(p.step), 6 if float(p.lane) < 0.0 else 2)
 	if float(p.walk) > 0.0:
 		var facing := 4 if float(p.heading) > 0.0 else 0
 		return 8 + facing * 8 + (int(p.step) / 6) % 8

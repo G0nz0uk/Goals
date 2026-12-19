@@ -154,10 +154,11 @@ tackle, and the keepers' diving, handling, positioning and reflexes. Column name
 - **Free kicks, corners and throw-ins:** the stick aims (left and right turn the aim, up and
   down the power); hold fire and push up or down to change the loft; tap fire to take it.
   Corner aim dots turn green when the cross will drop into the box.
-- **Free kicks at goal:** the stick moves a mark in the goal. Hold fire to fill the power bar and
-  let go in the green; white is too soft, red flies over. Then hold the stick to one side to curl
-  it. Your best shooter takes it: a better one hits it harder and straighter, has more green to
-  aim for and scores more often. Press B (L) to cross or pass instead, with the aim above; from
+- **Free kicks at goal:** the stick moves a mark in the goal. A line runs along
+  the bar: press fire as it crosses the green. Grey is a weak shot at the keeper, red flies over.
+  Then hold the stick to one side to curl it. Your best shooter takes it: a better one hits it
+  harder and straighter, with more green and a slower line. A poor or tired one has less green and a
+  quicker, uneven line. Press B (L) to cross or pass instead, with the aim above; from
   far out or a tight angle that comes first. The computer shoots from
   free kicks near goal too, by the same rules. Options > Rules brings back the original aim for all
   (and the computer passes again).
@@ -171,7 +172,10 @@ tackle, and the keepers' diving, handling, positioning and reflexes. Column name
 
 ## Controls
 
-A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
+A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard. The same picture is in the game:
+Options > Controls, where you can also add your own keys and change the pad's fire button.
+
+![What each button of the pad does in a match](docs/images/controller.png)
 
 **In a match**
 
@@ -185,7 +189,8 @@ A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard.
 | Action replay (again to leave it) | Y | Enter |
 | Save the replay (while replaying) | X | S |
 | Replay speed | L1 / R1 | 1, 2, 3 (full, half, quarter) |
-| Zoom out / in | L1 / R1 | - / = |
+| Zoom out / in | L1 / R1 or L2 / R2 | - / = |
+| Zoom out / in during a replay or the highlights | L2 / R2 | - / = |
 | Radar size | R3 | R |
 | Pitch across or up the screen | | H |
 | Leave the match: asks "QUIT THE MATCH?" first; A (fire) leaves, B or View again carries on | View | Esc |
@@ -195,8 +200,8 @@ pads, each has their own. On one keyboard, player 1 has W A S D and Space or K, 
 arrow keys and Numpad 0 or /.
 
 **In the menus:** stick or d-pad to move, A to choose, B to go back. Start (or F10) opens the
-Extras page: Options, LAN friendly, the asset browser and more. Options > Set pad fire button
-changes the fire button.
+Extras page: Options, LAN friendly, the asset browser and more. Options > Controls >
+Set fire button changes the fire button.
 
 **LAN friendly** (Extras): two computers on the same network, such as a PC and the Deck, one
 each. The host plays the home side with its Single Match teams, and its screen shows its
@@ -204,8 +209,21 @@ address; on the other computer type that address and press Join. Both need the s
 
 ## Credits
 
+- The original Goal! (1993) was created by [Dino Dini](https://en.wikipedia.org/wiki/Dino_Dini%27s_Goal)
+  and published by Virgin Games. Neither has any part in this port.
 - Written by Claude (Anthropic's AI) using Claude Code: a fan-made, unofficial port of Goal!
   (Amiga, 1993).
+- More crowd recordings in the builds, from Freesound, cut, layered, faded and changed in volume and speed for the game:
+  - [Football-crowd-near-miss-from-freekick](https://freesound.org/s/196464/),
+    [Football-crowd-GOAL](https://freesound.org/s/196461/) and
+    [Football-crowd-Cheer+Jeers](https://freesound.org/s/196463/) by paulw2k, and
+    [Crowd reactions in little stadium Nantes France MS](https://freesound.org/s/778329/) by
+    YannSauvin: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  - [Football Crowd - Near miss Ooh 3 - Southampton Vs Hull at Saint Mary's Stadium](https://freesound.org/s/237682/)
+    by Quistard: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  - [Efx gol](https://freesound.org/s/182799/) by audiosmedia,
+    [Crowd screaming GOAL during the soccer game Mexico-Holland](https://freesound.org/s/241630/) by
+    felix.blume and [noise#01](https://freesound.org/s/39733/) by huubjeroen: public domain (CC0).
 - Crowd recordings in the builds: sound effects obtained from ZapSplat (https://www.zapsplat.com).
   Their licence doesn't allow sharing the sound files themselves, so they are only inside the
   builds, not in this repository; built from source, the game uses its own generated crowd.

@@ -38,4 +38,5 @@ game/data/football/
 # committed (their licences don't allow sharing the raw files)
 crowd sounds/
 game/audio/crowd/
+game/audio/crowd_new/
 game/audio/music/

@@ -22,6 +22,7 @@ const ModernMatchScreen := preload("res://scripts/ui/modern/modern_match_screen.
 const ModernDesignLeague := preload("res://scripts/ui/modern/modern_design_league.gd")
 const ModernMenu := preload("res://scripts/ui/modern/modern_menu.gd")
 const ModernOptions := preload("res://scripts/ui/modern/modern_options.gd")
+const ModernControls := preload("res://scripts/ui/modern/modern_controls.gd")
 ## Where v2's Options page goes back to: the extras page, or the modern OPTIONS it was opened from.
 var _options_return := "extras"
 ## DESIGN LEAGUE's choices while OPTIONS is open from it.
@@ -34,6 +35,12 @@ const AmigaMatchScreen := preload("res://scripts/ui/amiga/match_screen.gd")
 
 var _screen: Control
 var _current := ""
+
+## The recorded crowd's credits (ZapSplat's licence; Freesound's CC BY: in full in README.md).
+const CROWD_CREDIT := "Crowd recordings: ZapSplat (zapsplat.com) and, from freesound.org,\npaulw2k, YannSauvin (CC BY 4.0), Quistard (CC BY 3.0),\naudiosmedia, felix.blume, huubjeroen. Full credits in the README."
+
+## andre, 18 Dec: "in the games credits mention it was created by Dino Dini".
+const GOAL_CREDIT := "The original Goal! (1993) was created by Dino Dini\nand published by Virgin Games."
 
 
 func _ready() -> void:
@@ -122,6 +129,12 @@ func _show(screen_name: String) -> void:
 			teams.editing = screen_name == "edit_teams"
 			teams.back.connect(func(): _show("title"))
 			_screen = teams
+		"controls":
+			var controls := ModernControls.new()
+			var to := _options_return if _options_return != "extras" else "original_options"
+			_options_return = "extras"
+			controls.back.connect(func(): _show(to))
+			_screen = controls
 		"replays":
 			_screen = _replays()
 		"options":
@@ -137,6 +150,7 @@ func _show(screen_name: String) -> void:
 				var modern := ModernOptions.new()
 				modern.back.connect(func(): _show(back_to))
 				modern.more.connect(func(): _options_return = this; _show("options"))
+				modern.controls.connect(func(): _options_return = this; _show("controls"))
 				modern.restyle.connect(func(): _show.call_deferred(this))
 				_screen = modern
 			else:
@@ -280,6 +294,18 @@ func _title() -> Control:
 		var m := ModernMenu.new()
 		m.title = "Extras"
 		m.subtitle = "v2's own pages.  F10 or Start goes back to the main menu."
+		var by := Label.new()
+		by.name = "Credits"
+		by.text = GOAL_CREDIT
+		if ResourceLoader.exists("res://audio/crowd/bed_1.ogg"):   # 18 Dec: the modern menus had no credit
+			by.text += "\n" + CROWD_CREDIT
+		by.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		by.modulate = Color(1, 1, 1, 0.75)
+		by.add_theme_font_size_override("font_size", 13)
+		by.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 24)
+		by.grow_horizontal = GROW_DIRECTION_BEGIN
+		by.mouse_filter = MOUSE_FILTER_IGNORE
+		m.add_child(by)
 		m.items = [
 			{"id": "teams", "text": "Play match", "detail": "Two teams side by side with their kits, the pitch and the length", "primary": true},
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
@@ -328,10 +354,14 @@ func _title() -> Control:
 	sub.text = "A fan-made port of Goal! (Amiga, 1993), written by Claude"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
+	var made := Label.new()
+	made.text = GOAL_CREDIT
+	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(made)
 	# The recorded crowd's licence asks for this credit (ZapSplat Standard licence, free account).
 	if ResourceLoader.exists("res://audio/crowd/bed_1.ogg"):
 		var credit := Label.new()
-		credit.text = "Crowd recordings: ZapSplat (zapsplat.com)"
+		credit.text = CROWD_CREDIT
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		credit.modulate = Color(1, 1, 1, 0.6)
 		box.add_child(credit)
@@ -1644,6 +1674,8 @@ func _match_screen() -> Control:
 								"shots": 3, "won": 4, "lost": 2, "keeper": i == 0, "saves": 3 if i == 0 else 0, "motm": i == 0 and side == 0}
 							if i == 9:
 								e["sub_off"] = 67
+							if i in [6, 8, 9, 10]:   # goals, penalties and cards to look at
+								e.merge({"goals": [2, 0, 5, 0, 1][i - 6], "penalties": [1, 0, 2, 0, 0][i - 6], "yellow": [0, 0, 1, 1, 1][i - 6], "red": i == 10, "own_goals": 1 if i == 9 else 0}, true)
 							report.ratings.append(e)
 						var bench := t.players.filter(func(p): return int(p.shirt) >= 12)
 						if not bench.is_empty():
@@ -1805,7 +1837,7 @@ func _c26_pack_id() -> String:
 
 func _c26_screen(screen_name: String) -> Control:
 	var c: C26Career = null
-	if not screen_name in ["c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview"]:
+	if not screen_name in ["c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "c26_club_ground"]:
 		c = C26Career.load_slot(C26Career.slot)
 		if c == null:
 			screen_name = "c26_menu"
@@ -1818,6 +1850,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_club_list()
 		"c26_club_preview":
 			return _c26_club_preview()
+		"c26_club_ground":
+			return _c26_club_ground()
 		"c26":
 			return _c26_hub(c)
 		"c26_table":
@@ -1848,6 +1882,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_wishlist(c)
 		"c26_stadium":
 			return _c26_stadium(c)
+		"c26_ground":
+			return _c26_ground(c)
 		"c26_board":
 			var b = _c26_list()
 			b.title = "%s BOARD" % c.name_of(c.club)
@@ -2119,6 +2155,21 @@ func _c26_club_list() -> Control:
 	return list
 
 
+## Its ground (v2, andre, 18 Dec).
+func _c26_club_ground() -> Control:
+	var list = _c26_list()
+	var pack := _c26_country_pack(_c26_country)
+	var name := _c26_preview
+	for t in pack.get("teams", []):
+		if t.id == _c26_preview:
+			name = String(t.name)
+	_c26_ground_title(list, name)
+	_c26_ground_rows(list, C26Squads.team_for(_c26_preview, name, C26Squads.load_squads(String(pack.get("id", "")))))
+	list.buttons = [["exit", "BACK"]]
+	list.chosen.connect(func(_id: String): _show("c26_club_preview"))
+	return list
+
+
 ## A club before taking the job: its budget, squad value and squad (first eleven first).
 func _c26_club_preview() -> Control:
 	var list = _c26_list()
@@ -2153,9 +2204,11 @@ func _c26_club_preview() -> Control:
 		list.rows.append({"text": _c26_player_line(players[i]), "cells": _c26_player_cells(players[i])})
 	if players.is_empty():
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
-	list.buttons = [["take", "TAKE THE JOB"], ["exit", "BACK"]]
+	list.buttons = [["take", "TAKE THE JOB"], ["ground", "STADIUM"], ["exit", "BACK"]]
 	list.chosen.connect(func(id: String):
-		if id == "take" and not pack.is_empty():
+		if id == "ground":
+			_show("c26_club_ground")
+		elif id == "take" and not pack.is_empty():
 			var c := C26Career.start(pack, _c26_preview)
 			c.save(C26Career.slot)
 			_c26_day = -1
@@ -2304,29 +2357,76 @@ func _c26_hub(c: C26Career) -> Control:
 	return hub
 
 
+## Another club's ground (v2, andre, 18 Dec), from its page.
+var _c26_ground_id := ""
+func _c26_ground(c: C26Career) -> Control:
+	var list = _c26_list()
+	var name := c.name_of(_c26_ground_id)
+	_c26_ground_title(list, name)
+	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.all_squads(c)))
+	list.buttons = [["exit", "BACK"]]
+	list.chosen.connect(func(_id: String): _show("c26_clubview"))
+	return list
+
+
+## The ground's own name over the club's, where it is known (StadiumNames).
+func _c26_ground_title(list: Control, club: String) -> void:
+	var ground := StadiumNames.of(club)
+	if ground == "":
+		list.title = "%s STADIUM" % club.to_upper()
+	elif "subtitle" in list:
+		list.title = ground
+		list.subtitle = club
+	else:
+		list.title = "%s, %s" % [ground.to_upper(), club.to_upper()]
+
+
+func _c26_ground_rows(list: Control, team: TeamFile.Team) -> void:
+	if team == null:
+		return
+	var seats := Stadiums.capacity(team.name)
+	var listed := seats > 0
+	if not listed:
+		seats = Stadiums.estimate(team)
+	if "picture" in list:
+		list.picture = StadiumPicture.for_team(team)
+	list.rows.append({"text": "THE GROUND", "heading": true})
+	list.rows.append({"text": "CAPACITY %s%s SEATS" % ["" if listed else "ABOUT ", C26View.thousands(seats)]})
+	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(seats * Stadiums.usual_share(seats) / 100.0) * 100)})
+
+
 ## The 2026/27 career's STADIUM page (v2, andre, 18 Dec; C26Stadium): the ground now, the jobs on
 ## offer with their cost, and a second press to agree to one.
 var _c26_plan := ""
 func _c26_stadium(c: C26Career) -> Control:
 	var list = _c26_list()
-	list.title = "%s STADIUM" % c.name_of(c.club)
+	_c26_ground_title(list, c.name_of(c.club))
 	var now := C26Stadium.capacity(c)
 	var building := int(c.stadium.get("building", 0))
+	if "picture" in list:
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
+		list.picture_note = "Orange: what you have built" if not C26Stadium.jobs(c).is_empty() else ""
+		if building > 0:
+			list.picture_note += ("  ·  " if list.picture_note != "" else "") + "The crane: opens next season"
 	list.rows.append({"text": "THE GROUND", "heading": true})
 	list.rows.append({"text": "CAPACITY %s SEATS" % C26View.thousands(now)})
 	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(now * Stadiums.usual_share(now) / 100.0) * 100)})
 	if int(c.stadium.get("extra", 0)) > 0:
-		list.rows.append({"text": "SEATS YOU BUILT: %s.  THEY TAKE ABOUT %s A HOME MATCH, %s THIS SEASON" % [C26View.thousands(int(c.stadium.extra)), C26Market.money(C26Stadium.gate(c)), C26Market.money(int(c.stadium.get("earned", 0)))]})
+		list.rows.append({"text": "SEATS YOU BUILT: %s" % C26View.thousands(int(c.stadium.extra))})
+		list.rows.append({"small": true, "text": "They take about %s a home match, %s this season" % [C26Market.money(C26Stadium.gate(c)), C26Market.money(int(c.stadium.get("earned", 0)))]})
 	list.rows.append({"text": "BUDGET %s" % C26Market.money(c.budget)})
 	list.rows.append({"text": "BUILDING WORK", "heading": true})
 	if building > 0:
-		list.rows.append({"text": "%s NEW SEATS ARE BEING BUILT.  THEY OPEN NEXT SEASON" % C26View.thousands(building), "mine": true})
+		list.rows.append({"text": "%s NEW SEATS ARE BEING BUILT" % C26View.thousands(building), "mine": true})
+		list.rows.append({"small": true, "text": "They open next season"})
 	else:
 		for p in C26Stadium.plans(c):
 			var enough := c.budget >= int(p.cost)
 			var no := C26Board.ground_refusal(c, int(p.cost)) if enough else "TOO DEAR"
 			enough = no == ""
-			list.rows.append({"text": "%s: %s SEATS FOR %s%s" % [p.text, C26View.thousands(int(p.seats)), C26Market.money(int(p.cost)), "" if enough else ("  (%s)" % no if no == "TOO DEAR" else "  (THE BOARD SAY NO.  %s)" % no)], "mine": p.id == _c26_plan})
+			list.rows.append({"text": "%s: %s SEATS, %s" % [p.text, C26View.thousands(int(p.seats)), C26Market.money(int(p.cost))], "mine": p.id == _c26_plan})
+			if not enough:
+				list.rows.append({"small": true, "text": "Too dear for the budget" if no == "TOO DEAR" else "The board say no: %s" % no.to_lower()})
 			if enough:
 				list.top_buttons.append([p.id, "AGREE: %s" % C26Market.money(int(p.cost)) if p.id == _c26_plan else String(p.text)])
 	list.footer = ["Paid at once from the budget, open from next season: bigger crowds, more noise and more money at home matches"]
@@ -2506,7 +2606,7 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
-	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0))]}
+	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), "rebuild" in C26Stadium.jobs(c)]}
 	for k in 2:
 		var id: String = c.club if k == 0 else other
 		var why := {}
@@ -3078,7 +3178,7 @@ func _c26_clubview(c: C26Career) -> Control:
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
 	list.selectable = true
 	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(c)], "CHOOSE A PLAYER TO SEE HIM"]
-	list.buttons = [["clubs", "CLUBS"], ["players", "PLAYERS"], ["exit", "EXIT"]]
+	list.buttons = [["clubs", "CLUBS"], ["players", "PLAYERS"], ["ground", "STADIUM"], ["exit", "EXIT"]]
 	list.row_chosen.connect(func(r: int):
 		if r < map.size() and int(map[r]) >= 0:
 			_c26_open_player(c, id, int(map[r]), "c26_clubview"))
@@ -3088,6 +3188,9 @@ func _c26_clubview(c: C26Career) -> Control:
 				_show("c26_clubs")
 			"players":
 				_show("c26_transfers")
+			"ground":
+				_c26_ground_id = id
+				_show("c26_stadium" if id == c.club else "c26_ground")
 			_:
 				_show("c26")
 		pass)

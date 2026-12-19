@@ -93,7 +93,7 @@ func shadow_polygons(across := false) -> Array:
 		return []
 	var out := []
 	var segs := _segments(across)
-	var base := SHADE * (SEE_THROUGH if shadow_style == "bars" else 1.0)
+	var base := SHADE
 	for si in segs.size():
 		var seg: Vector3 = segs[si]
 		for band in SOFT + 1:
@@ -101,8 +101,6 @@ func shadow_polygons(across := false) -> Array:
 			var pts := _segment(across, seg.x, seg.y, e, si == 0, si == segs.size() - 1)
 			var alpha := base if band == 0 else base / float(SOFT + 1)
 			out.append([pts, alpha * sun])
-	if shadow_style == "bars":
-		out.append_array(_bars(across, segs[0].z - SOFT * SOFT_WIDTH))
 	return out
 
 
@@ -110,17 +108,14 @@ func shadow_polygons(across := false) -> Array:
 ## through its frame in slanting bars, or a big shadow with a stepped edge): each ground's own
 ## shadow, from its club's name (ground_look()): how far it reaches (shadow_reach x REACH), and
 ## its style: "plain" (a straight edge, as before), "steps" (roof sections of different heights:
-## a stepped edge, the steps slanting the sun's way) or "bars" (a see-through roof, SEE_THROUGH of
-## the shade, its frame's shadow in bars slanting the sun's way). v2's figures.
+## a stepped edge, the steps slanting the sun's way). v2's figures. The third style, sun in slanting
+## bars through a see-through roof, is gone (andre, 18 Dec: "shadows look terrble, why strippy?").
 var shadow_style := "plain"
 var shadow_reach := 1.0
 var _steps: Array = []          # "steps": [[from, to (0-1 along the stand), reach x]]
-const SEE_THROUGH := 0.45
-const BAR_EVERY := 46.0
-const BAR_WIDE := 0.55          # of BAR_EVERY
 
 func ground_look(seed: int) -> void:
-	shadow_style = ["plain", "steps", "bars"][posmod(seed, 3)]
+	shadow_style = ["plain", "steps", "plain"][posmod(seed, 3)]
 	shadow_reach = 0.8 + 1.0 * _hash(seed, 21)
 	_steps.clear()
 	if shadow_style == "steps":
@@ -135,17 +130,13 @@ func ground_look(seed: int) -> void:
 ## v2 (andre, 18 Dec: "look at the stadium shadows in respect to the size and type of stadium"): the
 ## reach goes with the stand's height: a big ground's by its levels, a middling one's shorter, a
 ## small ground's low roof only a strip, a run-down one's the least. The style goes with the roof:
-## glass lets the sun through in bars, the others are solid; a small ground's is always plain. The
+## all are solid; a small ground's is always plain. The
 ## name still varies it a little (within a tenth). v2's figures. level: 0 big, 1 middling, 2 small, 3 tiny.
-func ground_size(level: int, tiers: int, roof: String, seed: int) -> void:
+func ground_size(level: int, tiers: int, seed: int) -> void:
 	var tall: float = [0.95 + 0.25 * (tiers - 1), 0.65 + 0.15 * (tiers - 1), 0.38, 0.24][clampi(level, 0, 3)]
 	var reach := tall * (0.9 + 0.2 * _hash(seed, 21))
 	if level >= 2:
 		shadow_style = "plain"
-	elif roof == "glass":
-		shadow_style = "bars"
-	elif shadow_style == "bars":
-		shadow_style = "steps" if seed % 2 == 0 else "plain"
 	if shadow_style != "steps":
 		_steps.clear()
 	elif _steps.is_empty():
@@ -206,28 +197,6 @@ func _segment(across: bool, from: float, to: float, e: float, first: bool, last:
 	if first:
 		pts.append(Vector2(0, w - far))
 	return pts
-
-
-## The see-through roof's frame: bars of shade slanting the sun's way across the shadow.
-func _bars(across: bool, e: float) -> Array:
-	var out := []
-	var far := -400.0
-	var k := -SUN.y / SUN.x
-	var wide := BAR_EVERY * BAR_WIDE
-	var alpha := SHADE * (1.0 - SEE_THROUGH) * 1.4 * sun
-	if not across:
-		var c := -300.0 + 2.0 * e
-		while c < FIELD.y - wide:
-			out.append([PackedVector2Array([Vector2(maxf(far, 0.0 - 0.0), c), Vector2(e, c - k * e),
-				Vector2(e, c + wide - k * e), Vector2(0.0, c + wide)]), alpha])
-			c += BAR_EVERY
-		return out
-	var w := FIELD.x
-	var c2 := 0.0
-	while c2 < FIELD.y + 300.0:
-		out.append([PackedVector2Array([Vector2(c2, w), Vector2(c2 + wide, w), Vector2(c2 + wide + e / k, w - e), Vector2(c2 + e / k, w - e)]), alpha])
-		c2 += BAR_EVERY
-	return out
 
 
 ## Draws the rain or snow over the screen (screen pixels; frame: a running count, fractional

@@ -290,7 +290,7 @@ static func _counts(d: Dictionary) -> Dictionary:
 static func _ints(d: Dictionary) -> Dictionary:
 	var out := {"goals": [], "cards": [], "motm": []}
 	for g in d.get("goals", []):
-		out.goals.append([int(g[0]), String(g[1]), int(g[2]), int(g[3]), bool(g[4])])
+		out.goals.append([int(g[0]), String(g[1]), int(g[2]), int(g[3]), bool(g[4])] + ([bool(g[5])] if g.size() > 5 else []))
 	for c in d.get("cards", []):
 		out.cards.append([int(c[0]), String(c[1]), int(c[2]), bool(c[3])])
 	var m: Array = d.get("motm", [])

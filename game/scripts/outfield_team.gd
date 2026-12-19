@@ -23,6 +23,7 @@ var tired_errors: Array = []  # v2 (MatchFlow.tired_effects): extra stray degree
 var rough := false           # this side goes in harder when well behind (about half the teams)
 var behind := 0              # goals this side is behind by
 var rough_on := false        # the option itself
+var derby := 0               # v2 (MatchFlow.derby_mood): 1 more fouls, 2 lots, in a derby
 var difficulty := 25 # Captured chip-wet A5-$2db6.
 ## v2 option match/close_down (andre, 12 Dec: "from kickoff I can run in a straight line to the
 ## keeper and shoot, no midfielder or defender tries to block me"). In the original only the
@@ -49,6 +50,9 @@ var collisions: Array = []
 var human: Dictionary = {}
 var controlled := -1
 var _fire_was := false
+## v2 option match/no_double_touch (GoalSimulation.v2_barred): the player (1-10) who may not play the
+## ball until someone else has, -1 no one. He goes back to his place; the next nearest goes for it.
+var barred := -1
 
 func _init(formation_roles: Array, statistics: Dictionary) -> void:
 	roles = formation_roles
@@ -120,6 +124,16 @@ func _goal_side(own: Array, ball: Vector2i) -> int:
 			pick = index
 	return pick
 
+func _nearest_but(own: Array, not_him: int) -> int:
+	var pick := nearest
+	var best := 4000000
+	for index in range(1, 11):
+		if index != not_him and actors[index-1].action_state() == 0 and int(own[index].distance_squared) < best:
+			best = int(own[index].distance_squared)
+			pick = index
+	return pick
+
+
 func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAftertouch, context: Dictionary) -> void:
 	events.clear()
 	deferred.clear()
@@ -128,6 +142,9 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 	elif owner == 0 or bool(context.opponent_owner): owner = -1
 	var ball_xy := Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
 	var own := records(ball_xy,context.keeper_position)
+	if barred > 0:
+		if owner == barred: owner = -1
+		if nearest == barred: nearest = _nearest_but(own, barred)
 	var next_nearest := nearest
 	var best := 4000000
 	var moved := 0
@@ -143,10 +160,11 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 	for index in range(1,11):
 		var actor: OriginalOutfieldActor = actors[index-1]
 		if actor.cooldown > 0: actor.cooldown -= 1
+		if index == barred: actor.cooldown = maxi(actor.cooldown, 2)
 		ball_xy = Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
 		own[index] = record(actor.movement,index,ball_xy,actor.cooldown,actor.action_state())
 		own[index].receive_timer = actor.receive_countdown
-		if actor.action_state() == 0 and int(own[index].distance_squared) < best:
+		if index != barred and actor.action_state() == 0 and int(own[index].distance_squared) < best:
 			best = int(own[index].distance_squared)
 			next_nearest = index
 		var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
@@ -164,6 +182,8 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			var route: String = selected.route
 			if index == closer and route in ["formation","secondary_pursuit"]:
 				route = "primary_pursuit"
+			if index == barred:
+				route = "formation"
 			if route == "primary_pursuit":
 				var enemy: Dictionary = {}
 				if int(context.opponent_index) >= 0: enemy = context.opponents[int(context.opponent_index)]
@@ -224,7 +244,7 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 					actor.requested_speed = 0
 			# Player 2's fire off the ball: a slide tackle (as player 1's tap, v2_slide), run by
 			# the computer's slides (v2_ai_slide: contact, fouls) as its own "aerial_kick" is.
-			if p2 and fire_edge and owner != index and route != "aerial_kick" and (ball.height_fixed>>16) < 12:
+			if p2 and fire_edge and index != barred and owner != index and route != "aerial_kick" and (ball.height_fixed>>16) < 12:
 				deferred.append({"kind":"aerial_kick","player":index})
 		if not skip_action: actor.tick_action(ball,random,touch,env)
 		owner = actor.owner

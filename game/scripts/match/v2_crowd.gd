@@ -43,6 +43,17 @@ static var flags := FLAG
 ## nations: the two countries at an international, whose flags most of the flags are. v2's figures.
 static var flag_big := 1.0
 static var nations := ["", ""]
+## Each end's faces, home and away (v2_crowd_faces.gd, by the side's country).
+const Faces := preload("res://scripts/match/v2_crowd_faces.gd")
+static var faces := ["west", "west"]
+## A snowy pitch (andre, 18 Dec: "crowds in snowy games some should have hats and scarfs and all wearing
+## coats"): everyone in a coat, CLUB_COAT % of those in colours in a club one, WINTER_HAT % in bobble hats;
+## crowd.gdshader (winter) lengthens the coats and puts scarves round necks.
+static var winter := false
+const COATS := [Color8(0x24, 0x28, 0x38), Color8(0x30, 0x30, 0x34), Color8(0x1c, 0x34, 0x5c), Color8(0x4c, 0x34, 0x22), Color8(0x2c, 0x44, 0x2c),
+	Color8(0x5c, 0x5c, 0x64), Color8(0x8c, 0x6c, 0x44), Color8(0x6c, 0x1c, 0x2c), Color8(0xa8, 0x50, 0x1c), Color8(0x3c, 0x6c, 0x7c)]
+const CLUB_COAT := 35
+const WINTER_HAT := 45
 const FLAG_COUNTRY := {"es": [7, 1.1], "it": [10, 1.6], "pt": [9, 1.3], "tr": [12, 1.6], "pl": [9, 1.4], "de": [9, 1.5], "fr": [7, 1.2],
 	"nl": [6, 1.0], "sv": [6, 1.0], "da": [6, 1.0], "en": [4, 0.8]}
 
@@ -176,8 +187,16 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 					bits |= 64
 			if bits & 32 == 0 and (hs >> 9) % 100 < CAP:
 				bits |= 128
+			if winter:
+				var cold := _hash(c + 311, r + 577, seed) & 0x7fffffff
+				if not colours or cold % 100 >= CLUB_COAT:
+					shirt = COATS[(cold / 100) % COATS.size()]
+				bits &= ~(32 | 64 | 128)   # no caps, and sleeves as the coat
+				if (cold / 1000) % 100 < WINTER_HAT:
+					bits |= 32
 			a.set_pixel(c, r, Color8(shirt.r8, shirt.g8, shirt.b8, bits))
-			var looks: int = ((hs >> 16) % 4) | (((hs >> 19) % 5) << 2) | (((hs >> 13) % 4) << 5)
+			var face: Vector2i = Faces.pick(faces[1 if section == 1 else 0], _hash(c + 977, r + 131, seed) & 0x7fffffff)
+			var looks: int = (face.x & 3) | (face.y << 2) | (((hs >> 13) % 4) << 5) | ((face.x >> 2) << 7)
 			# Standing threshold: a few always up, the rest as the swell passes their own level.
 			var thr := 0.1 if (hs >> 21) % 100 < 7 else 0.4 + float((hs >> 8) % 60) / 100.0
 			var who := _who(side, c, r, seed, hs)
@@ -196,6 +215,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	mat.set_shader_parameter("view", 2 if side else (0 if view == View.FRONT else 1))
 	mat.set_shader_parameter("mirror", mirror)
 	mat.set_shader_parameter("flag_big", flag_big)
+	mat.set_shader_parameter("winter", winter)
 	for k in 2:
 		var has: bool = nations[k] != "" and NationFlags.has_design(nations[k])
 		mat.set_shader_parameter("home_national" if k == 0 else "away_national", has)

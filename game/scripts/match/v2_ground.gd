@@ -45,33 +45,29 @@ const STEP := Color8(0x00, 0x11, 0x11)
 ## v2 (owner, 6 Dec: "the tops of the stadiums different too and some stadiums should have more
 ## levels and amount of fans"): each club's ground has its own roof and number of levels,
 ## fixed by its name (choose()). Roofs: "sheet" (grey corrugated, as before), "colour" (sheeting
-## in the club's colour), "glass" (panes in frames, a lighter shadow), "white" (a membrane over
-## ribs). Levels: a big club's stand has 2 or 3, a middling club's 1 or 2, each upper level's
+## in the club's colour), "white" (a membrane over ribs). No glass, skylights or missing sheets, and
+## every roof runs the whole length of its stand (andre, 18 Dec: "keep it constent all the way round
+## and remove the windows"). Levels: a big club's stand has 2 or 3, a middling club's 1 or 2, each upper level's
 ## front a balcony wall; more levels come with a shallower roof, so more of the stand (and more
 ## fans) shows. Choices and colours are v2's.
-const ROOFS := ["sheet", "colour", "glass", "white"]
+const ROOFS := ["sheet", "colour", "sheet", "white"]   # twice sheet: the third was glass, so the others keep theirs
 const ROOF_BY_TIERS := [52, 52, 38, 26]   # roof depth for 1, 2 or 3 levels (index = levels)
 const BALCONY := 6                         # px of each upper level's front wall
 var roof_style := "sheet"
 var tiers := 1
 ## v2 (andre, 13 Dec: "on some of the older smaller grounds, make the metal roofs have rusty areas
-## and small patches of water. Some can have glass windows. Make some of the shadows of the
+## and small patches of water ... Make some of the shadows of the
 ## stadiums varied"): set by choose() from the club's name. weathered: rust patches and puddles
-## (sheet and colour roofs of middling and small grounds, about two in three); skylights: a strip
-## of glass panes in each bay of a metal roof; shadow_px: the roof's shadow on the stand.
+## (sheet and colour roofs of middling and small grounds, about two in three); shadow_px: the roof's shadow on the stand.
 var weathered := false
 var rust_from := 72.0   # the patch noise (0-100) above which a weathered roof rusts: lower, more rust
-var skylights := false
 var shadow_px := SHADOW
 const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
 const PUDDLE := 0x56697a
 const PUDDLE_LIGHT := 0x9fb2c2
 ## v2 (andre, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
-## 50s but not all"): a really small ground: its rusty roof covers only the middle of each stand
-## (TINY_ROOF of its length), with sheets missing; the rest is open concrete steps. v2's look.
+## 50s but not all"): a really small ground: the rustiest roof. v2's look.
 var tiny := false
-const TINY_ROOF := 0.36
-const HOLE := 0x24262c
 var club_colour := Color8(0x8a, 0x90, 0x9a)
 
 var kind := Kind.ORIGINAL
@@ -108,8 +104,14 @@ func choose(club: String, level: int, colour: Color) -> void:
 	if tiny:
 		roof_style = "sheet"
 		rust_from = 46.0
-	skylights = not tiny and roof_style in ["sheet", "colour"] and (h >> 8) % 3 == 0
 	shadow_px = [4, 6, 6, 9, 12][(h >> 10) % 5]
+
+
+## A career club that has rebuilt its two sides (C26Stadium): new roofs, no rust.
+func renew() -> void:
+	weathered = false
+	tiny = false
+	rust_from = 72.0
 
 
 ## The pitch picture with this ground. horizontal: the picture is the horizontal view's.
@@ -119,7 +121,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%s|%d|%s|%s|%d|%s|%d|%s|%s|%d|%d" % [tiny, horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, skylights, shadow_px, int(rust_from)]
+	var key := "%s|%s|%d|%s|%s|%d|%s|%d|%s|%d|%d" % [tiny, horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, shadow_px, int(rust_from)]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -481,51 +483,29 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# The roof along the back, and its shadow on the stand in front.
 	var tint := club_colour.to_rgba32() >> 8
 	for y in h:
-		if tiny and absf(float(y) / h - 0.5) > TINY_ROOF / 2.0:
-			# Open to the sky: bare steps, weeds in the joints, a low wall at the back.
-			for x in _roof:
-				var k := (_roof - 1 - x) % TERRACE_STEP
-				var c: int = STEP_FACE if k == TERRACE_STEP - 1 else (STEP_TREAD if k > 0 else STEP_LIP)
-				if k == TERRACE_STEP - 1 and _hash(x, y / 2) % 9 == 0:
-					c = 0x4e6a3a
-				elif _hash(x / 3, y / 5) % 11 == 0:
-					c = _mix(c, 0x50525a, 0.35)
-				_put(d, w, x, y, BACK_WALL[x] if x < BACK_WALL.size() else c)
-			continue
 		var bay := y % ROOF_BAY < 2
 		for x in _roof:
 			var c: int
 			match roof_style:
 				"colour":
 					c = _mix(tint, SHEET[y % 4], 0.35)
-				"glass":
-					c = 0xa8bccb if (y / 4) % 2 == 0 else 0x98adbd
-					if y % 24 < 2 or x % 14 == 0:
-						c = 0xe6ecf0
 				"white":
 					c = 0xb4b8c0 if y % 18 < 2 else (0xeceef2 if (y % 18) < 9 else 0xdcdfe5)
 				_:
 					c = SHEET[y % 4]
 					if bay:
 						c = FRAME
-			if skylights and roof_style in ["sheet", "colour"] and y % ROOF_BAY >= 20 and y % ROOF_BAY < 44 and x > _roof / 4 and x < _roof * 3 / 4:
-				c = 0xa8bccb if (y / 4) % 2 == 0 else 0x98adbd   # glass panes in the bay
-				if x % 8 == 0 or y % 8 == 0:
-					c = 0xd8e0e6
-			elif weathered and x < _roof - 3:
+			if weathered and x < _roof - 3:
 				c = _weather_roof(c, x, y)
-				if tiny and x > 6 and x < _roof - 8 and _hash(x / 18, y / 12) % 13 == 0 and y % 12 < 10:
-					c = HOLE if x % 18 < 15 else FRAME   # a sheet gone, the frame under it
 			if x == _roof - 1:
 				c = ROOF_EDGE
 			elif x >= _roof - 3:
 				c = FASCIA if roof_style != "white" else 0x40444c
 			_put(d, w, x, y, c)
-		var glass := roof_style == "glass"   # glass lets some light through: a quarter darker, not half
 		for x in range(_roof, mini(w, _roof + shadow_px)):
 			var o := (y * w + x) * 4
 			for k in 3:
-				d[o + k] = d[o + k] - (d[o + k] >> 2) if glass else d[o + k] >> 1
+				d[o + k] = d[o + k] >> 1
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 
 

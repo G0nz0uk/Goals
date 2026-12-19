@@ -667,9 +667,68 @@ func _options() -> void:
 	o._press("button:more")
 	await _frames(2)
 	_check(main._current == "options", "MORE OPTIONS opens v2's Options page")
+	# Its groups, search and explanations (andre, 18 Dec: "hard to read and find anything").
+	var more = main._screen
+	var showing := func() -> Array: return more._sections.filter(func(x): return x.panel.visible).map(func(x): return x.name)
+	var total := 0
+	for k in more._sections.size():
+		more._open(k)
+		total += more._sections[k].rows.size()
+		_check(showing.call() == [more._sections[k].name], "only the group %s shows" % more._sections[k].name)
+	_check(total >= 110, "every option is in a group (%d)" % total)
+	more._open(2)
+	await _frames(2)
+	var tab: Button = more._tabs.get_child(2)
+	tab.grab_focus()
+	var beside := tab.find_valid_focus_neighbor(SIDE_RIGHT)
+	_check(beside != null and more._sections[2].panel.is_ancestor_of(beside), "pad: right goes from the group to its options")
+	_check(beside != null and beside.find_valid_focus_neighbor(SIDE_LEFT) == tab, "and left back to the group")
+	var out: CheckBox = more._sections[2].rows[0].row.find_children("*", "CheckBox", true, false)[0]
+	out.grab_focus()
+	_check(more._help.text.begins_with("Keepers come out. A keeper runs"), "the option in hand is explained")
+	var was := bool(Settings.get_value("match", "keeper_rush"))
+	out.button_pressed = not was
+	_check(bool(Settings.get_value("match", "keeper_rush")) != was, "and changes its setting")
+	out.button_pressed = was
+	more._search.text = "keepers penalties"
+	more._filter()
+	_check(showing.call() == ["Keepers"] and more._sections[2].rows.filter(func(r): return r.row.visible).size() == 1, "search finds one option by two words")
+	_check(more._sections[2].panel.is_ancestor_of(more._search.find_valid_focus_neighbor(SIDE_BOTTOM)), "down from the search goes to what was found")
+	more._search.text = "zzz"
+	more._filter()
+	_check(showing.call().is_empty() and more._none.visible, "and says when nothing is found")
+	more._open(0)
 	main._screen.back.emit()
 	await _frames(2)
 	_check(main._current == "original_options", "and back to OPTIONS")
+	# CONTROLS (18 Dec): its button, a key of the player's own added and cleared, and back.
+	main._screen._press("button:controls")
+	await _frames(2)
+	_check(main._current == "controls", "CONTROLS opens the controls page")
+	for want in [KEY_T, KEY_BACKSPACE]:
+		main._screen._press("up")
+		var k := InputEventKey.new()
+		k.physical_keycode = want
+		k.pressed = true
+		main._screen._input(k)
+		_check(Settings.get_value("keys", "up") == ([KEY_T] if want == KEY_T else []), "a key added, then cleared (%s)" % [Settings.get_value("keys", "up")])
+	main._screen._press("back")
+	await _frames(2)
+	_check(main._current == "original_options", "and back to OPTIONS from the controls")
+	var pictures := StadiumPage.all()
+	_check(pictures.size() >= 20 and pictures.all(func(n): return ResourceLoader.exists("res://art/menu/%s.png" % n)), "%d backgrounds, each with its picture" % pictures.size())
+	for hour in [6, 13, 18, 23]:
+		var seen := {}
+		for turn in 6:
+			seen[StadiumPage.which("stadium", turn * StadiumPage.CHANGE + 1.0, hour)] = true
+		_check(seen.size() >= 5 and seen.keys().all(func(n): return n in StadiumPage.TIMES[StadiumPage.time_of_day(hour)]), "the clock's pictures at %d o'clock, one after another" % hour)
+	for pair in [["Arsenal", "Emirates Stadium"], ["Wolves", "Molineux"], ["QPR", "Loftus Road"], ["Crawley Town", "Broadfield Stadium"], ["Nowhere Town", ""]]:
+		_check(StadiumNames.of(pair[0]) == pair[1], "%s play at %s" % pair)
+	for key in [1, 1, -1, -1]:
+		for i in main._screen._rows.size():
+			if main._screen._rows[i].key == "menu_background":
+				main._screen._step(i, key)
+	_check(str(Settings.get_value("display", "menu_background")) == "pitch", "the background steps there and back")
 	var rows: Array = main._screen._rows
 	var strengths_row := -1
 	var style_row := -1

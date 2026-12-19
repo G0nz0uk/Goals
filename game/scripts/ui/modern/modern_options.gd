@@ -10,13 +10,14 @@ extends Control
 
 signal back
 signal more
+signal controls   # the CONTROLS page (ModernControls, andre, 18 Dec)
 signal restyle   # the menu style was changed: main.gd shows the screen again in the new style
 
 const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")
 ## v2 rows: [key, label, choice words, values].
 const V2_ROWS := [["menu_style", "Menu style", ["MODERN", "ORIGINAL"], ["modern", "original"]],
 	["menu_animation", "Menu animation", ["OFF", "ON"], [false, true]],
-	["menu_background", "Menu background", ["PITCH", "STADIUM"], ["pitch", "stadium"]],
+	["menu_background", "Menu background", [], []],
 	["currency", "Money", ["£", "€", "$"], ["gbp", "eur", "usd"]],
 	["disk_teams", "Disk teams", ["OFF", "ON"], [false, true]],
 	["club_strengths", "Club strengths", ["SKILLS", "REFERENCE"], [false, true]],
@@ -35,7 +36,7 @@ var _arrows: Array = []      # [[row, step, Rect2]]
 var _buttons: Array = []     # [[id, Rect2]]
 var _row_rects: Array = []
 var _focus := 0              # row; rows.size() = the buttons
-var _button := 1
+var _button := 2
 var _hover := ""
 
 
@@ -51,6 +52,9 @@ func _ready() -> void:
 			"values": r[3], "v2": false})
 	for r in V2_ROWS:
 		_rows.append({"key": r[0], "label": String(r[1]).to_upper(), "words": r[2], "values": r[3], "v2": true})
+		if r[0] == "menu_background":      # too many for pills: < > (StadiumPage)
+			_rows[-1].words = ["PITCH", "ALL, CHANGING", "BY THE CLOCK"] + StadiumPage.all().map(func(n): return String(n).to_upper())
+			_rows[-1].values = ["pitch", "mix", "stadium"] + StadiumPage.all()
 	grab_focus.call_deferred()
 
 
@@ -105,6 +109,15 @@ func _apply(row: Dictionary, v: Variant) -> void:
 	queue_redraw()
 
 
+## A row with < >: the next or last of its choices, round and round.
+func _step(i: int, d: int) -> void:
+	var row: Dictionary = _rows[i]
+	if row.key == "referee":
+		_referee_step(d)
+		return
+	_apply(row, row.values[posmod(maxi(row.values.find(_value(row)), 0) + d, row.values.size())])
+
+
 func _referee_step(d: int) -> void:
 	var ref := int(Settings.get_value("match", "referee")) + d
 	if ref >= _referees.size():
@@ -121,7 +134,7 @@ func _draw() -> void:
 	ModernStyle.page(self, size)
 	var m := 40 * u
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), _w(0, "GOAL! OPTIONS").capitalize(), 36 * u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "MENU STYLE ORIGINAL: to come back, choose MODERN at the bottom of the original OPTIONS.  MORE OPTIONS: display, sound, keys.", 17 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), "MENU STYLE ORIGINAL: to come back, choose MODERN at the bottom of the original OPTIONS.  CONTROLS: the pad and keys.  MORE OPTIONS: display, sound.", 17 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
 	var cols := 2
 	var per := ceili(_rows.size() / float(cols))
@@ -139,15 +152,15 @@ func _draw() -> void:
 		_row_rects.append(r)
 		var focused := _focus == i and has_focus()
 		ModernStyle.box(self, r, ModernStyle.BUTTON_HOVER if focused else Color(1, 1, 1, 0.045), 10 * u, ModernStyle.ACCENT if focused else Color(0, 0, 0, 0), 1.5 * u if focused else 0.0)
-		var lw := cw * 0.33
-		ModernStyle.text(self, Rect2(r.position.x + 16 * u, r.position.y, lw - 16 * u, r.size.y), String(row.label).capitalize().replace("Fx", "FX"),
+		var lw := cw * (0.4 if row.v2 else 0.33)      # the V2 tag after the words, not on them (18 Dec)
+		ModernStyle.text(self, Rect2(r.position.x + 16 * u, r.position.y, lw - (66 if row.v2 else 16) * u, r.size.y), String(row.label).capitalize().replace("Fx", "FX"),
 			17 * u, ModernStyle.TEXT, 0)
 		if row.v2:
 			ModernStyle.tag(self, Rect2(r.position.x + lw - 44 * u, r.get_center().y - 10 * u, 34 * u, 20 * u), "V2", u, Color(1, 1, 1, 0.1), ModernStyle.DIM)
 		var area := Rect2(r.position.x + lw, r.position.y + 7 * u, r.size.x - lw - 8 * u, r.size.y - 14 * u)
-		if row.key == "referee":
+		if row.key in ["referee", "menu_background"]:
 			var ref := int(Settings.get_value("match", "referee"))
-			var name := _w(6, "RANDOM") if ref < 0 or ref >= _referees.size() else String(_referees[ref].name).to_upper()
+			var name: String = String(row.words[maxi(row.values.find(_value(row)), 0)]) if row.key != "referee" else _w(6, "RANDOM") if ref < 0 or ref >= _referees.size() else String(_referees[ref].name).to_upper()
 			var aw := area.size.y
 			var left := Rect2(area.position.x, area.position.y, aw, aw)
 			var right := Rect2(area.end.x - aw, area.position.y, aw, aw)
@@ -172,7 +185,9 @@ func _draw() -> void:
 	var bw := 240 * u
 	var bh := 52 * u
 	var by := size.y - 84 * u
-	_buttons = [["more", Rect2(size.x / 2.0 - bw - 12 * u, by, bw, bh), "MORE OPTIONS", false], ["back", Rect2(size.x / 2.0 + 12 * u, by, bw, bh), "BACK", true]]
+	var x0 := size.x / 2.0 - bw * 1.5 - 24 * u
+	_buttons = [["controls", Rect2(x0, by, bw, bh), "CONTROLS", false], ["more", Rect2(x0 + bw + 24 * u, by, bw, bh), "MORE OPTIONS", false],
+		["back", Rect2(x0 + (bw + 24 * u) * 2, by, bw, bh), "BACK", true]]
 	for k in _buttons.size():
 		var b: Array = _buttons[k]
 		ModernStyle.button(self, b[1], b[2], u, _hover == "button:" + b[0] or (_focus == _rows.size() and _button == k and has_focus()), b[3])
@@ -197,11 +212,13 @@ func _press(h: String) -> void:
 		"button":
 			if parts[1] == "more":
 				more.emit()
+			elif parts[1] == "controls":
+				controls.emit()
 			else:
 				back.emit()
 		"arrow":
 			_focus = int(parts[1])
-			_referee_step(int(parts[2]))
+			_step(_focus, int(parts[2]))
 		"pill":
 			_focus = int(parts[1])
 			var row: Dictionary = _rows[_focus]
@@ -230,8 +247,8 @@ func _gui_input(event: InputEvent) -> void:
 		var d := 1 if event.is_action_pressed("ui_right") else -1
 		if _focus == _rows.size():
 			_button = posmod(_button + d, _buttons.size())
-		elif _rows[_focus].key == "referee":
-			_referee_step(d)
+		elif _rows[_focus].key in ["referee", "menu_background"]:
+			_step(_focus, d)
 		else:
 			var row: Dictionary = _rows[_focus]
 			var k: int = row.values.find(_value(row))

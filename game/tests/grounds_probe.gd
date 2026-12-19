@@ -40,13 +40,66 @@ func _init() -> void:
 			var text := String(ad.name) + String(ad.line)
 			check(Led.clean(text) == text, "the boards' fonts have every letter of %s" % text)
 			check(Color.hex(int(ad.bg[0]) << 8 | 0xff).get_luminance() > 0.04, "%s isn't on black" % ad.name)
+	# A goal's net isn't taken for a board (it was on snow): a side's board and a goal below it.
+	var pic := Image.create(1360, 200, false, Image.FORMAT_RGB8)
+	pic.fill_rect(Rect2i(208, 34, 944, 14), Color8(0xcc, 0xcc, 0xee))
+	pic.fill_rect(Rect2i(631, 66, 97, 13), Color8(0xcc, 0xcc, 0xee))
+	var looked = Led.new("en")
+	looked.find(pic)
+	check(looked.boards.size() == 1 and looked.boards[0].rect == Rect2i(208, 34, 944, 14), "the net is no advertising board")
+	# A snowy day's crowd (18 Dec): coats on everyone, hats on many; other days as they were.
+	var Crowd := preload("res://scripts/match/v2_crowd.gd")
+	var stand := Image.create(300, 200, false, Image.FORMAT_RGBA8)
+	stand.fill(Color8(60, 20, 20))
+	var all_of_it := PackedInt32Array(range(300 * 200))
+	var counts := {}
+	var plain_day := PackedByteArray()
+	for cold in [false, true, false]:
+		Crowd.winter = cold
+		var made: Dictionary = Crowd.band(stand, all_of_it, Crowd.View.FRONT, [Color.RED, Color.WHITE], [Color.BLUE, Color.WHITE], Color.GRAY, 1.0, 5)
+		var mat: ShaderMaterial = made.material
+		check(bool(mat.get_shader_parameter("winter")) == cold, "the shader is told of the snow (%s)" % cold)
+		var fans: Image = (mat.get_shader_parameter("fans_a") as Texture2D).get_image()
+		var n := [0, 0, 0, 0]      # fans, bobble hats, caps, in a coat's or the club's colour
+		for y in fans.get_height():
+			for x in fans.get_width():
+				var p := fans.get_pixel(x, y)
+				if p.a8 & 3 != 2:
+					continue
+				n[0] += 1
+				n[1] += 1 if p.a8 & 32 else 0
+				n[2] += 1 if p.a8 & 128 else 0
+				n[3] += 1 if Color(p, 1.0) in Crowd.COATS + [Color.RED, Color.WHITE] else 0
+		counts[cold] = n
+		if not cold:
+			check(plain_day.is_empty() or plain_day == fans.get_data(), "a dry day's crowd isn't changed by a snowy one")
+			plain_day = fans.get_data()
+	check(counts[true][0] > 300 and counts[true][0] == counts[false][0], "as many fans in the snow %s" % [counts])
+	check(counts[true][3] == counts[true][0] and counts[true][2] == 0, "all in coats, no caps")
+	check(absf(counts[true][1] / float(counts[true][0]) - 0.45) < 0.08 and counts[false][1] < counts[true][1] / 2, "nearly half in bobble hats")
+	# The fans' faces by country (v2_crowd_faces.gd).
+	var Faces := preload("res://scripts/match/v2_crowd_faces.gd")
+	for pair in [["c26_premier_league.tms:Arsenal", "west"], ["c26_w_spain_1.tms:Barcelona", "west"], ["c26_w_italy_1.tms:Perugia", "south"], ["c26_w_poland.tms:Rakow", "europe"],
+			["c26_w_african_nations_1of2.tms:Ghana", "africa"], ["c26_w_african_nations_1of2.tms:Egypt", "africa"], ["c26_w_south_american_nations.tms:Brazil", "south_america"],
+			["c26_w_north_american_nations.tms:Jamaica", "caribbean"], ["c26_w_european_nations_1of2.tms:Norway", "europe"], ["c26_w_european_nations_1of2.tms:France", "west"], ["c26_w_asian_nations.tms:Japan", "east_asia"]]:
+		check(Faces.of(pair[0]) == pair[1], "faces at %s: %s" % [pair[0], Faces.of(pair[0])])
+	var seen := {}
+	for mix in Faces.MIXES:
+		check(Faces.MIXES[mix].reduce(func(a, b): return a + b) == 100, "%s adds up" % mix)
+		seen[mix] = [0, 0, 0, 0, 0, 0]
+		for n in 4000:
+			seen[mix][Faces.pick(mix, hash(n) & 0x7fffffff).x] += 1
+	check(seen.africa[0] + seen.africa[1] + seen.africa[2] + seen.africa[3] == 0, "in Africa every fan is black")
+	check(seen.europe[0] + seen.europe[1] > 3600 and seen.west[3] + seen.west[4] + seen.west[5] > 400, "Europe mostly white, the west more mixed")
+	check(seen.south_america[0] + seen.south_america[1] > 1200 and seen.south_america[4] + seen.south_america[5] > 800, "South America a mixture")
 	# The shadow: shorter the smaller the ground, for any name.
 	for seed in [3, 77, 1234, 99991]:
 		var reach := []
 		for level in 4:
 			var w = Weather.new()
 			w.ground_look(seed)
-			w.ground_size(level, 2 if level == 0 else 1, "sheet", seed)
+			w.ground_size(level, 2 if level == 0 else 1, seed)
+			check(w.shadow_style in ["plain", "steps"], "a solid shadow, no stripes")
 			reach.append(w.shadow_reach)
 		check(reach[0] > reach[1] and reach[1] > reach[2] and reach[2] > reach[3], "smaller grounds cast shorter shadows (%s)" % [reach])
 	# Bumps: the same ball over the same ground twice goes the same way, hops, and turns only a little.
@@ -142,6 +195,26 @@ func _career() -> void:
 	check(far == 0, "no career player two lines from his own")
 	OriginalAssets.c26_match = {"home": c.club}
 	var t := C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c))
+	# The ground's picture (18 Dec): the jobs are remembered in order, shown as new or being built, and a
+	# career from before they were written down is judged by its seats.
+	check(C26Stadium.jobs(c) == ["stand"] and C26Stadium.job(c) == "", "the stand is remembered (%s)" % [C26Stadium.jobs(c)])
+	var old := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	old.stadium.erase("jobs")
+	old.stadium.erase("job")
+	check(C26Stadium.jobs(old) == ["stand"], "an older career's stand is known by its seats (%s)" % [C26Stadium.jobs(old)])
+	var pic := StadiumPicture.new()
+	pic.setup("Testham", 9000, 2, Color.RED, ["corner", "stand"], "stand")
+	check(pic.fresh.has(StadiumPicture.NW) and pic.fresh.has(StadiumPicture.N) and pic.work.has(StadiumPicture.S) and not pic.fresh.has(StadiumPicture.W), "new seats and building work in their places")
+	for look in 4:
+		for done in [[], ["rebuild"]]:
+			var one := StadiumPicture.new()
+			one.setup("Testham", [60000, 20000, 8000, 4000][look], look, Color.RED, done, "")
+			var match_ground = preload("res://scripts/match/v2_ground.gd").new()
+			match_ground.choose("Testham", look, Color.RED)
+			check(one.tiers == match_ground.tiers and one.ground.roof_style == match_ground.roof_style, "look %d: the match's levels and roof" % look)
+			check(one.ground.weathered == (match_ground.weathered and done.is_empty()), "look %d: rust unless rebuilt" % look)
+			var img := one.draw()
+			check(img.get_width() > 300 and img.get_pixel(0, 0).a == 0.0, "look %d: drawn, clear round it" % look)
 	Stadiums.bonus = {t.name: [C26Stadium.base(c), int(c.stadium.extra)]}
 	check(int(Stadiums.crowd(t, null).capacity) == C26Stadium.capacity(c), "the match's crowd counts the new seats")
 	OriginalAssets.c26_match = {}

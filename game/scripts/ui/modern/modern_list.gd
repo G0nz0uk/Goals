@@ -35,6 +35,10 @@ var _drop_focus := 0
 var _drop_hover := -1
 var selectable := false
 var footer: Array = []
+## v2 (andre, 18 Dec): a picture beside the rows (a club's ground, StadiumPicture), with a line under it.
+var picture: Texture2D = null
+var picture_note := ""
+var _picture := Rect2()
 var buttons: Array = []
 var top_buttons: Array = []
 var picked := ""            # v2: the top button of the view on show (drawn in the accent; the rest plain)
@@ -77,7 +81,7 @@ func _process(_delta: float) -> void:
 
 func _layout() -> void:
 	_u = ModernStyle.unit(size)
-	var w := minf(size.x - 80 * _u, 1100 * _u)
+	var w := minf(size.x - 80 * _u, (1100 if picture == null else 1260) * _u)
 	var x := (size.x - w) / 2.0
 	var top := 110 * _u
 	var bar_h := 64 * _u
@@ -87,6 +91,10 @@ func _layout() -> void:
 	top += tool_h
 	var bottom := size.y - 40 * _u - bar_h - (24 * _u * footer.size() if not footer.is_empty() else 0.0)
 	_card = Rect2(x, top, w, bottom - top - 16 * _u)
+	_picture = Rect2()
+	if picture != null:
+		_card.size.x = w * 0.46
+		_picture = Rect2(_card.end.x + 16 * _u, top, w - _card.size.x - 16 * _u, _card.size.y)
 	# Result cards get taller rows and bigger text (andre, 13 Dec: World Cup scores "too small").
 	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 34) * _u
 	_faces = []
@@ -128,11 +136,16 @@ func _draw() -> void:
 		_want_row = -1
 	ModernStyle.page(self, size)
 	# Title bar.
-	ModernStyle.text(self, Rect2(_card.position.x, 22 * _u, _card.size.x, 44 * _u), title, 36 * _u, ModernStyle.TEXT, 0)
+	var wide := _card.size.x if picture == null else _picture.end.x - _card.position.x
+	ModernStyle.text(self, Rect2(_card.position.x, 22 * _u, wide, 44 * _u), title, 36 * _u, ModernStyle.TEXT, 0)
 	if subtitle != "":
 		ModernStyle.text(self, Rect2(_card.position.x, 64 * _u, _card.size.x, 24 * _u), _nice(subtitle, false), 18 * _u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(_card.position.x, 94 * _u, 64 * _u, 3 * _u), ModernStyle.ACCENT)
 	ModernStyle.box(self, _card, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
+	if picture != null:
+		ModernStyle.box(self, _picture, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
+		ModernStyle.fit(self, picture, _picture.grow_individual(-14 * _u, -14 * _u, -14 * _u, (-14 if picture_note == "" else -44) * _u))
+		ModernStyle.text(self, Rect2(_picture.position.x + 14 * _u, _picture.end.y - 38 * _u, _picture.size.x - 28 * _u, 26 * _u), picture_note, 16 * _u, ModernStyle.DIM, 1)
 	var inner := _card.grow_individual(-16 * _u, 0, -28 * _u, 0)
 	var cols := _columns(inner)
 	if table:
@@ -199,7 +212,7 @@ func _draw() -> void:
 		var y := track.position.y + (track.size.y - h) * scroll / maxf(rows.size() - n, 1)
 		ModernStyle.box(self, Rect2(track.position.x, y, track.size.x, h), Color(1, 1, 1, 0.35), 3 * _u)
 	for i in footer.size():
-		ModernStyle.text(self, Rect2(_card.position.x, _card.end.y + 10 * _u + i * 24 * _u, _card.size.x, 22 * _u), _nice(String(footer[i]), false), 16 * _u, ModernStyle.DIM, 1)
+		ModernStyle.text(self, Rect2(_card.position.x, _card.end.y + 10 * _u + i * 24 * _u, wide, 22 * _u), _nice(String(footer[i]), false), 16 * _u, ModernStyle.DIM, 1)
 	var glow_to := Rect2()
 	for i in _faces.size():
 		var f: Array = _faces[i]

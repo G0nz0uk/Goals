@@ -44,6 +44,39 @@ const ADS := [
 	{"name": "OLD ANVIL", "line": "LAGER", "bg": [0x1e6a3c, 0x165030], "ink": 0xf2c230, "ink2": 0xffffff, "anim": "pint"},
 	{"name": "BYTEWAVE", "line": "MOBILE", "bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xffffff, "anim": "signal", "slots": 2},
 	{"name": "TURBO", "line": "ENERGY", "bg": [0xff7a1a, 0xe05808], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "bolt", "slots": 2},
+	# andre, 18 Dec: "create lots more advertisers too".
+	{"name": "SKYWADDLE", "line": "LOW FARES", "bg": [0x18a0c8, 0x0e7098], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "plane", "slots": 2},
+	{"name": "ZIPPADEE", "line": "TAXIS", "bg": [0xf4c21a, 0xe0a010], "ink": 0x1c1c5c, "ink2": 0xb01020, "anim": "car", "slots": 2},
+	{"name": "GRUMBLEBEAN", "line": "COFFEE", "bg": [0x6a3a1a, 0x4e2810], "ink": 0xffe0a0, "ink2": 0xffffff, "anim": "coffee", "slots": 2},
+	{"name": "CAPTAIN CRUMB", "line": "FISH BAR", "bg": [0x1c4fa0, 0x143c80], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "fish"},
+	{"name": "GLOOPERS", "line": "BUBBLE GUM", "bg": [0xff5ab0, 0xd83a90], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "bubbles"},
+	{"name": "KRAKENFUL", "line": "SEAFOOD GRILL", "bg": [0x0c6a70, 0x08505a], "ink": 0xffb43c, "ink2": 0xffffff, "anim": "fish"},
+	{"name": "SNOOZLEBURY", "line": "BEDS AND SOFAS", "bg": [0x3a2a8c, 0x2a1c6c], "ink": 0xc0d0ff, "ink2": 0xffe04a, "anim": "stars"},
+	{"name": "WIBBLE", "line": "JELLY SWEETS", "bg": [0x2ea83c, 0x1f8a2c], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "bubbles"},
+	{"name": "QUIRKBOX", "line": "GAMES CONSOLE", "bg": [0xd82028, 0xa8141c], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "hero", "slots": 3},
+	{"name": "PENGUIN BAY", "line": "FROZEN FOOD", "bg": [0xa0e0ff, 0x60c0f0], "ink": 0x10306c, "ink2": 0xc8202a, "anim": "drop"},
+	{"name": "TOFFEE LANE", "line": "SWEET SHOP", "bg": [0xf0a020, 0xd88008], "ink": 0x5a1a0a, "ink2": 0x7a1060, "anim": "shine"},
+	{"name": "ROCKET SOCKS", "line": "FEET FIRST", "bg": [0xe8481c, 0xc03410], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "stripe"},
+	{"name": "SPLOSHLEYS", "line": "RAINCOATS", "bg": [0x2a56b8, 0x1c3f90], "ink": 0xa0f0ff, "ink2": 0xffffff, "anim": "drop"},
+	{"name": "HONKERS", "line": "USED CARS", "bg": [0x1f8a3c, 0x14702c], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "car"},
+	{"name": "NIBBLEGOAT", "line": "CHEESE", "bg": [0xf2e6c9, 0xdcc9a0], "ink": 0x2c5a2c, "ink2": 0x9b2d20, "anim": "shine"},
+	{"name": "MISTY MOOR", "line": "SPRING WATER", "bg": [0x40b8e0, 0x1c90c0], "ink": 0xffffff, "ink2": 0x0a2a60, "anim": "drop"},
+	{"name": "SPUDDLESTONE", "line": "CRISPS", "bg": [0xe8a010, 0xc88008], "ink": 0x8a1410, "ink2": 0x1c1c5c, "anim": "stars", "slots": 2},
+	{"name": "WHIRLYDROME", "line": "FUNFAIR", "bg": [0xc8105c, 0x980a44], "ink": 0xffe45a, "ink2": 0x60f0ff, "anim": "sun"},
+	{"name": "TWO LEFT BOOTS", "line": "FOOTBALL SHOP", "bg": [0x14702c, 0x0e5820], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "ball", "slots": 2},
+	{"name": "THE LAST WHISTLE", "line": "NEW FILM", "bg": [0x5a1a90, 0x40106c], "ink": 0xffc040, "ink2": 0xffffff, "anim": "stars"},
+	{"name": "NOODLE COMET", "line": "HOT IN TWO MINUTES", "bg": [0xf26400, 0xd04c00], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "pizza"},
+	{"name": "HUMBUZZLE", "line": "RADIO", "bg": [0x00808a, 0x006068], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "eq"},
+	{"name": "BISCUIT TIN BOYS", "line": "ON TOUR", "bg": [0x1c2c80, 0x141f60], "ink": 0xff9ad0, "ink2": 0x60f0ff, "anim": "eq"},
+	{"name": "FROGGATT AND FINN", "line": "SUITS", "bg": [0x24508c, 0x183a6c], "ink": 0xf0d890, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "DRAGON ALLEY", "line": "NEW COMIC", "bg": [0xb01824, 0x881018], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "book"},
+	{"name": "PLONKPAY", "line": "SEND MONEY FAST", "bg": [0x6cc820, 0x4ea010], "ink": 0x14304c, "ink2": 0x0c5010, "anim": "signal", "slots": 2},
+	{"name": "OVER THE BAR", "line": "SPORTS CAFE", "bg": [0x8a1c6c, 0x6a1050], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "ball"},
+	{"name": "SIR LOIN", "line": "STEAK HOUSE", "bg": [0x8c1c14, 0x6c120c], "ink": 0xffd890, "ink2": 0xffffff, "anim": "pizza"},
+	{"name": "WOBBLY WHEEL", "line": "CIDER", "bg": [0xc84c14, 0xa0380c], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "pint"},
+	{"name": "MR EKE'S BARBERS", "line": "SHORT BACK AND SIDES", "bg": [0x0c3c9c, 0x082c78], "ink": 0xffffff, "ink2": 0xff6a60, "anim": "stripe"},
+	{"name": "ARTHERY'S BAKERY", "line": "BAKED THIS MORNING", "bg": [0xb4500c, 0x8c3c08], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "JETPACK JIM", "line": "GAME OF THE YEAR", "bg": [0x2038b0, 0x14288c], "ink": 0xffa030, "ink2": 0xffffff, "anim": "bolt"},
 ]
 
 ## The faces, in picture pixels: {rect: Rect2i, along_x: bool}.
@@ -67,7 +100,8 @@ var ads: Array = []
 var language := "en"
 
 
-func _init(p_language := "en") -> void:
+## p_seed: the match's, so the adverts come in another order each time (18 Dec).
+func _init(p_language := "en", p_seed := 0) -> void:
 	language = p_language
 	ads = ADS + Adverts.LOCAL.get(language, [])
 	# An advertiser with more slots comes round more often; one with 3 also has the boards to
@@ -76,8 +110,7 @@ func _init(p_language := "en") -> void:
 	for i in ads.size():
 		for k in int(ads[i].get("slots", 1)):
 			turns.append([i, k])
-	# A fixed but shuffled order (no random numbers: the same every match).
-	turns.sort_custom(func(a, b): return hash(a[0] * 7919 + a[1] * 104729) < hash(b[0] * 7919 + b[1] * 104729))
+	turns.sort_custom(func(a, b): return hash(a[0] * 7919 + a[1] * 104729 + p_seed * 31) < hash(b[0] * 7919 + b[1] * 104729 + p_seed * 31))
 	var round := range(ads.size()).filter(func(i): return int(ads[i].get("slots", 1)) >= 3)
 	var pairs := 0
 	while turns.size() >= 2:
@@ -111,7 +144,9 @@ func find(img: Image) -> void:
 	# A band's rows can group twice (one run per section, and the whole length): keep the
 	# largest, not the parts inside it.
 	for b in found:
-		var inside := false
+		# A goal is no board (andre, 18 Dec: "nets on a snowy pitch it shows advertising in the net"): the
+		# snow in the net is a board's colour. Boards run the length of a side; a goal is about 97 px wide.
+		var inside: bool = b.along_x and b.rect.size.x < 150 and absi((b.rect as Rect2i).get_center().x - w / 2) < 60
 		for o in found:
 			if o != b and (o.rect as Rect2i).grow(2).encloses(b.rect) and (o.rect as Rect2i).get_area() > (b.rect as Rect2i).get_area():
 				inside = true
@@ -177,57 +212,51 @@ func _bands(face: PackedByteArray, w: int, h: int, along_x: bool) -> Array:
 
 
 ## v2 printed boards (18 Dec), for a ground without LEDs: each board a row of painted panels, still,
-## with no grid. wear: 0 a tidy ground; 1 a small one, now and then a faded panel; 2 a really small,
-## run-down one, with panels nobody has bought (blank) and others worn, their paint flaking.
+## with no grid. wear: 0 a middling ground; 1 a small one; 2 a really small one. The small ones' are in
+## bold colours (Adverts.bold()), unfaded, with no blank panels, some of them with runs of damp (andre, 18 Dec:
+## "too light and pastally, they need to be bold colours"; they were faded by up to 45%, flaking and part blank).
 ## seed: the ground's, so it always has the same boards. Made once, drawn as a picture each.
 var _printed: Array = []      # a texture a board; empty: LEDs
 func print_boards(wear: int, seed: int) -> void:
 	var pool: Array = Adverts.LOCAL.get(language, Adverts.TOWN)
 	if wear == 0:
-		pool = pool + ADS.filter(func(a): return int(a.get("slots", 1)) < 3)
-	elif language != "en":
-		pool = pool + Adverts.TOWN.slice(0, 2)
+		var there := pool.map(func(a): return a.name)
+		pool = pool + ADS.filter(func(a): return int(a.get("slots", 1)) < 3 and not a.name in there)
+	else:
+		pool = pool + Adverts.TOWN.slice(0, 2 if language == "en" else 4)
 	_printed.clear()
 	var n := 0
 	for b in boards:
 		var length: int = b.rect.size.x if b.along_x else b.rect.size.y
 		var img := Image.create(length, H, false, Image.FORMAT_RGBA8)
 		var x := 0
-		var last := -1
+		var last := ""
 		while x < length:
 			var h := _mix_hash(seed, n)
 			n += 1
 			var pick := h % pool.size()
-			if pick == last:
+			while pool[pick].name == last:
 				pick = (pick + 1) % pool.size()
-			last = pick
+			last = pool[pick].name
 			var r := (h >> 9) % 100
-			var panel: Image
-			if wear >= 2 and r < 30:
-				panel = Image.create(64, H, false, Image.FORMAT_RGBA8)
-				panel.fill(Color.hex(int(Adverts.BLANK[h % Adverts.BLANK.size()]) << 8 | 0xff))
-			else:
-				var ad: Dictionary = (pool[pick] as Dictionary).duplicate()
-				ad.anim = ""
-				panel = _make_ad(ad, 0)
-			var worn := (wear >= 2 and r < 75) or (wear == 1 and r < 20)
-			_paint_age(panel, 0.10 if not worn else (0.45 if wear >= 2 else 0.25), h if worn else -1)
+			var ad: Dictionary = (pool[pick] as Dictionary).duplicate() if wear == 0 else Adverts.bold(pool[pick])
+			ad.anim = ""
+			var panel := _make_ad(ad, 0)
+			var worn := r < (45 if wear >= 2 else 20) and wear > 0
+			_paint_age(panel, 0.10 if wear == 0 else 0.0, h if worn else -1)
 			panel.fill_rect(Rect2i(0, 0, 1, H), Color8(0x50, 0x50, 0x58))   # the panel's join
 			img.blit_rect(panel, Rect2i(0, 0, mini(panel.get_width(), length - x), H), Vector2i(x, 0))
 			x += panel.get_width()
 		_printed.append(ImageTexture.create_from_image(img))
 
 
-## Paint gone pale (share of a dull grey) and, with a seed of 0 or more, flaked off in spots and runs of damp.
+## Paint gone pale (share of a dull grey) and, with a seed of 0 or more, runs of damp.
 func _paint_age(img: Image, pale: float, seed: int) -> void:
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y).lerp(Color8(0xb8, 0xb8, 0xb0), pale)
 			if seed >= 0:
-				var spot := _mix_hash(seed + (x / 5) * 31, y / 4) % 100
-				if spot < 14 and _mix_hash(seed + x, y) % 3 != 0:
-					c = c.lerp(Color8(0x9a, 0x94, 0x84), 0.75)
-				elif _mix_hash(seed, x / 2) % 23 == 0 and y > 3:
+				if _mix_hash(seed, x / 2) % 23 == 0 and y > 3:
 					c = c.darkened(0.14)
 			img.set_pixel(x, y, c)
 
@@ -536,6 +565,58 @@ func _icon(img: Image, kind: String, at: Vector2i, f: int, ink: Color, ink2: Col
 					for y in range(4 - k * 1, 6 + k * 1):
 						put.call(12 + k * 1 + 1, y - 2, Color.WHITE)
 						put.call(4 - k * 1 - 1, y - 2, Color.WHITE)
+		"plane":
+			var x := (f * 2 + 2) % 16 - 2                      # flying through, its trail behind
+			box.call(0, 7, maxi(x, 0), 1, Color(1, 1, 1, 0.5))
+			box.call(x, 6, 8, 2, Color.WHITE)
+			box.call(x, 3, 2, 3, ink2)
+			box.call(x + 3, 8, 2, 3, Color(0.85, 0.9, 0.95))
+			box.call(x + 3, 4, 2, 2, Color(0.85, 0.9, 0.95))
+			put.call(x + 7, 6, Color(0.2, 0.4, 0.7))
+		"car":
+			var y := 5 - int(f % 4 == 0)                       # bumping along
+			box.call(4, y, 7, 3, Color(0.8, 0.95, 1.0))
+			box.call(7, y, 1, 3, ink2)
+			box.call(1, y + 3, 14, 4, ink2)
+			for wheel in [3, 10]:
+				box.call(wheel, 11, 3, 3, Color(0.08, 0.08, 0.1))
+				put.call(wheel + (1 if f % 2 == 0 else 2), 12, Color.WHITE)
+			for k in 3:
+				put.call((15 - f * 2 + k * 6) % 16, 13, Color(1, 1, 1, 0.6))
+		"coffee":
+			box.call(3, 6, 9, 7, Color(0.97, 0.95, 0.9))
+			box.call(12, 7, 2, 1, Color(0.97, 0.95, 0.9))
+			box.call(13, 8, 1, 2, Color(0.97, 0.95, 0.9))
+			box.call(12, 10, 2, 1, Color(0.97, 0.95, 0.9))
+			box.call(4, 6, 7, 1, Color(0.3, 0.15, 0.05))
+			for k in 3:
+				for y in 4:
+					put.call(5 + k * 2 + (y + f / 2 + k) % 2, 1 + y, Color(1, 1, 1, 0.75 if (y + f) % 4 != 0 else 0.2))
+		"fish":
+			var x := 1 + absi(f - 4)                           # to and fro
+			box.call(x + 3, 4, 6, 6, ink)
+			box.call(x + 2, 5, 8, 4, ink)
+			box.call(x, 3, 2, 3, ink)
+			box.call(x, 8, 2, 3, ink)
+			box.call(x + 1, 5, 2, 4, ink)
+			put.call(x + 8, 6, Color(0.05, 0.05, 0.1))
+			put.call(14, 8 - f, Color(1, 1, 1, 0.9))
+			put.call(13, 12 - f, Color(1, 1, 1, 0.7))
+		"drop":
+			for k in 3:
+				var y := (f * 2 + k * 5) % 16 - 3
+				var x := 2 + k * 5
+				put.call(x + 1, y, Color.WHITE)
+				box.call(x, y + 1, 3, 2, Color(0.75, 0.93, 1.0))
+				put.call(x + 1, y + 3, Color(0.3, 0.6, 0.95))
+		"ball":
+			var y := 1 + roundi(absf(f - 4.0) * -1.25 + 5.0)   # bouncing
+			box.call(5, y + 1, 7, 5, Color.WHITE)
+			box.call(6, y, 5, 7, Color.WHITE)
+			box.call(8 - f % 2, y + 2, 2, 3, Color(0.08, 0.08, 0.1))
+			put.call(5 + f % 3, y + 5, Color(0.08, 0.08, 0.1))
+			put.call(11 - f % 3, y + 1, Color(0.08, 0.08, 0.1))
+			box.call(0, 13, 16, 1, Color(0.2, 0.55, 0.15))
 		"bolt":
 			var c := ink if f % 2 == 0 else ink2
 			var pts := [Vector2i(9, 1), Vector2i(8, 2), Vector2i(7, 3), Vector2i(6, 4), Vector2i(5, 5), Vector2i(6, 6),
@@ -558,12 +639,12 @@ func _text(img: Image, x: int, y: int, text: String, font: Dictionary, scale: in
 					var py := y + ry * scale
 					if px >= 0 and py >= 0 and px + scale <= img.get_width() and py + scale <= img.get_height():
 						img.fill_rect(Rect2i(px, py, scale + (1 if bold else 0), scale), c)
-		x += (gw + 1) * scale + (1 if bold else 0)
+		x += ((gw if ch != "'" else 2) + 1) * scale + (1 if bold else 0)
 
 
 func _width(text: String, font: Dictionary, scale: int) -> int:
 	var gw: int = 5 if font == FONT5 else 3
-	return text.length() * ((gw + 1) * scale + (1 if font == FONT5 and scale == 1 else 0))
+	return text.length() * ((gw + 1) * scale + (1 if font == FONT5 and scale == 1 else 0)) - text.count("'") * (gw - 2) * scale
 
 
 ## Upper-case text the fonts have; anything else as a space.
@@ -612,10 +693,11 @@ const FONT5 := {
 	"7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
 	"8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
 	"9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."],
+	"'": [".#...", ".#...", "#....", ".....", ".....", ".....", "....."],
 	"-": [".....", ".....", ".....", ".###.", ".....", ".....", "....."],
 	"!": ["..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."],
 	".": [".....", ".....", ".....", ".....", ".....", ".....", "..#.."],
-	"'": ["..#..", "..#..", ".....", ".....", ".....", ".....", "....."],
+
 	"&": [".##..", "#..#.", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"],
 }
 
@@ -639,6 +721,6 @@ const FONT3 := {
 	"5": ["###", "#..", "##.", "..#", "##."], "6": [".##", "#..", "###", "#.#", "###"],
 	"7": ["###", "..#", ".#.", ".#.", ".#."], "8": ["###", "#.#", "###", "#.#", "###"],
 	"9": ["###", "#.#", "###", "..#", "##."], "-": ["...", "...", "###", "...", "..."],
-	"!": [".#.", ".#.", ".#.", "...", ".#."], ".": ["...", "...", "...", "...", ".#."],
-	"'": [".#.", ".#.", "...", "...", "..."], "&": [".#.", "#.#", ".#.", "#.#", ".##"],
+	"!": [".#.", ".#.", ".#.", "...", ".#."], "'": [".#.", "#..", "...", "...", "..."], ".": ["...", "...", "...", "...", ".#."],
+ "&": [".#.", "#.#", ".#.", "#.#", ".##"],
 }

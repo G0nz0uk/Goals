@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
 		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
 		"menu_animation": true,
-		# v2 (andre, 18 Dec): the modern menus' background: "pitch" or "stadium" (StadiumPage).
+		# v2 (andre, 18 Dec): the modern menus' background: "pitch", "mix" (all in turn), "stadium" (by the clock) or one picture's name (StadiumPage).
 		"menu_background": "pitch",
 		# v2 (owner, 7 Dec): money shown in pounds ("gbp"), euros ("eur") or dollars ("usd").
 		"currency": "gbp",
@@ -46,7 +46,7 @@ const DEFAULTS := {
 		# (the original's bottom bar).
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
-		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "best_eleven": true, "position_numbers": true, "keeper_rush": false, "highlights": true, "star_control": true, "free_kick_distance": true, "free_kick_aftertouch": true, "free_kick_aim": "target", "corner_aim_colours": true, "led_boards": true, "ground_adverts": true, "referee_cards": true, "small_ground_bumps": false, "evening": "off", "highlights_view": "same", "keeper_roll": true, "shot_bend": true, "weather_changes": true, "penalty_guess": true, "levels": "v2", "career_level": 2, "touchline_people": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
+		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "best_eleven": true, "position_numbers": true, "keeper_rush": true, "highlights": true, "star_control": true, "free_kick_distance": true, "free_kick_aftertouch": true, "free_kick_aim": "target", "corner_aim_colours": true, "led_boards": true, "ground_adverts": true, "referee_cards": true, "small_ground_bumps": false, "evening": "off", "highlights_view": "same", "keeper_roll": true, "shot_bend": true, "weather_changes": true, "penalty_guess": true, "levels": "v2", "career_level": 2, "touchline_people": true, "derbies": true, "pitch_fans": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
 		# v2 (andre, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
 		# team spec (OriginalAssets.save_lineup); the Single Match screen's J/C for each side.
 		"lineups": {}, "controllers": ["J", "C"],
@@ -72,8 +72,9 @@ const DEFAULTS := {
 		"condition_marks": true,
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players
 		"tuning": "v2",   # v2 (owner, 7 Dec): "v2" (GoalSimulation.v2_tuning: better keepers, passes can go astray) or "original"
+		"no_double_touch": true,   # v2 (andre, 18 Dec): the taker of a throw-in, free kick, corner, goal kick or kick-off can't play it again until someone else has (MatchFlow.no_double_touch)
 		"tap_buffer": true,   # v2 (andre, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
-		"crowd_style": "stadium",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
+		"crowd_style": "stadium", "crowd_recordings": "mixed",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
 		"lob": "hold",   # v2 (andre, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
 		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
 		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches

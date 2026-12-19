@@ -94,9 +94,10 @@ const ROUGH_REACH := 28
 const ROUGH_TIRED := 40
 const ROUGH_LOSING := 45
 const ROUGH_BEHIND := 3
+const ROUGH_DERBY := [0, 45, 110]   # v2 (andre, 18 Dec), by OutfieldTeam.derby: both sides, however the match stands
 func _rough_slides(sim) -> void:
 	var team = _team(sim)
-	if team == null or not team.rough_on:
+	if team == null or not (team.rough_on or int(team.derby) > 0):
 		return
 	var target: OriginalLocomotion = null
 	if team_side == 1:
@@ -109,7 +110,7 @@ func _rough_slides(sim) -> void:
 	if target == null:
 		return
 	var at := Vector2i(target.fixed_position.x >> 16, target.fixed_position.y >> 16)
-	var losing := ROUGH_LOSING if team.rough and int(team.behind) >= ROUGH_BEHIND else 0
+	var losing := ROUGH_LOSING if team.rough_on and team.rough and int(team.behind) >= ROUGH_BEHIND else 0
 	for i in team.actors.size():
 		if slides.has(i):
 			continue
@@ -121,7 +122,7 @@ func _rough_slides(sim) -> void:
 		if (at - here).length_squared() > ROUGH_REACH * ROUGH_REACH or here.x < -1000:
 			continue
 		var tired: int = int(team.tired_errors[i + 1]) if i + 1 < team.tired_errors.size() else 0
-		var chance := losing + roundi(ROUGH_TIRED * clampf(tired / 14.0, 0.0, 1.0))
+		var chance: int = losing + (roundi(ROUGH_TIRED * clampf(tired / 14.0, 0.0, 1.0)) if team.rough_on else 0) + int(ROUGH_DERBY[int(team.derby)])
 		if chance <= 0 or posmod(hash(["rough", sim.frame, team_side, i]), 10000) >= chance:
 			continue
 		m.direction = BallControl.direction_sector(at - here)

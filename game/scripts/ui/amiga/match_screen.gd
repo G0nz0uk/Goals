@@ -28,6 +28,8 @@ signal start_match
 signal quit
 signal report          # BREAK: MATCH REPORT
 signal resume          # BREAK: CONTINUE
+signal heatmap         # BREAK, v2 (andre, 19 Dec): where both teams have played
+signal changes         # BREAK, v2: substitutions and the tactic at half time
 
 const GREY := Color8(0x55, 0x55, 0x55)       # $555 panel and fields
 const EDGE := Color8(0xaa, 0xbb, 0xaa)       # $ABA bevel light
@@ -56,8 +58,10 @@ const CONTINUE_B := Rect2(116, 203, 84, 11)
 const FIRE_B := [Rect2(59, 192, 92, 14), Rect2(172, 192, 92, 14)]
 const FIRE_LINE := Rect2(56, 213, 97, 5)
 ## BREAK buttons (session 4 frame 10800): $458 faces, $78C top and $ADD left, 3 pixels each.
-const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20)]
-const BREAK_IDS := ["resume", "report", "quit"]
+const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20), Rect2(26, 224, 79, 14), Rect2(122, 224, 80, 14)]
+const BREAK_IDS := ["resume", "report", "quit", "heatmap", "changes"]   # the last two v2's, under the others
+var can_change := false             # BREAK: TEAM CHANGES is there (half time, not in LAN or computer games)
+var can_heat := false
 
 ## SELECT REFEREE, measured from session 4 frame 944.
 const BLUE := Color8(0x11, 0x55, 0x99)       # $159
@@ -197,7 +201,7 @@ func draw_screen() -> void:
 		State.FIRE: _draw_fire()
 		State.BREAK: _draw_break()
 	if state == State.BREAK and motm != "":
-		label(Rect2(10, 225, 302, 9), motm, GoalFont.Style.SMALL_ORANGE)  # v2: under the panel
+		label(Rect2(10, 244, 302, 9), motm, GoalFont.Style.SMALL_ORANGE)  # v2: under the panel
 
 
 ## The pitch's name: the original's from text.eng, v2's surfaces their own (V2Surfaces).
@@ -208,20 +212,26 @@ func _surface_name() -> String:
 
 func _draw_break() -> void:
 	var words := [_t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
+	words += ["Heatmap", "Team changes"]
 	for i in _break_count():
-		var face: Rect2 = BREAK_B[i]
+		var face: Rect2 = BREAK_B[BREAK_IDS.find(_break_ids()[i])]
 		var o := face.grow(3)
 		fill_rect(Rect2(o.position + Vector2(2, 2), o.size), BLACK)
 		fill_rect(o, DARK)
 		fill_rect(Rect2(o.position, Vector2(o.size.x - 1, 3)), FIELD_HI)
 		fill_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), LIGHT)
-		var lit: bool = _hover == BREAK_IDS[i] or (_hover == "" and i == 0)   # CONTINUE lit until another is chosen
+		var lit: bool = _hover == _break_ids()[i] or (_hover == "" and i == 0)   # CONTINUE lit until another is chosen
 		fill_rect(face, FIELD.lightened(0.15) if lit else FIELD)
-		label(face, fit_lines(String(words[i]).to_upper(), face.size.x - 4), GoalFont.Style.BIG_ORANGE)
+		label(face, fit_lines(String(words[BREAK_IDS.find(_break_ids()[i])]).to_upper(), face.size.x - 4) if i < 3 and _break_ids()[i] in ["resume", "report", "quit"] else String(words[BREAK_IDS.find(_break_ids()[i])]).to_upper(), GoalFont.Style.BIG_ORANGE)
 
 
 func _break_count() -> int:
-	return 2 if full_time else 3
+	return _break_ids().size()
+
+
+## The break's buttons, in order along the row.
+func _break_ids() -> Array:
+	return ["resume", "report"] + (["heatmap"] if can_heat else []) + (["changes"] if can_change and not full_time else []) + ([] if full_time else ["quit"])
 
 
 func _draw_toss() -> void:
@@ -381,7 +391,7 @@ func _areas() -> Array:
 	if state == State.BREAK:
 		var out := []
 		for i in _break_count():
-			out.append([BREAK_B[i], BREAK_IDS[i]])
+			out.append([BREAK_B[BREAK_IDS.find(_break_ids()[i])], _break_ids()[i]])
 		return out
 	if locked:
 		return [[SIDE_B[0], "side0"], [PICK_B, "pick"], [SIDE_B[1], "side1"], [CONTINUE_B, "continue"]]
@@ -430,9 +440,9 @@ func _gui_input(event: InputEvent) -> void:
 	elif state == State.BREAK:
 		for action in ["ui_left", "ui_right", "ui_up", "ui_down"]:
 			if event.is_action_pressed(action):
-				var i := BREAK_IDS.find(_hover)
+				var i := _break_ids().find(_hover)
 				i = (i + (1 if action in ["ui_right", "ui_down"] else -1)) if i >= 0 else 0
-				_hover = BREAK_IDS[posmod(i, _break_count())]
+				_hover = _break_ids()[posmod(i, _break_count())]
 				queue_redraw()
 				accept_event()
 				return
@@ -501,6 +511,8 @@ func _press(id: String, step: int) -> void:
 		match id:
 			"resume": resume.emit()
 			"report": report.emit()
+			"heatmap": heatmap.emit()
+			"changes": changes.emit()
 			"quit":
 				if not full_time:
 					quit.emit()

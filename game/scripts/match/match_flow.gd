@@ -163,6 +163,14 @@ const OCCASION_TICKS := 75        # updates the occasion shows before the names 
 const TEN_YARDS := 105
 const FK_PAUSE := 55
 const FK_GUARD := 250
+## v2 option match/no_double_touch (andre, 18 Dec: "you can't throw the ball and the same player can run
+## with it, it has to be another player. same for the opposition. same for a free kick"): the taker of
+## a throw-in or free kick, on either side, may not play the ball again until someone else has (the laws
+## of the game; unverified whether the original had it: its taker only waits ten updates). A free kick
+## your player takes from his feet is played from the spot: he turns there, and can't run with it.
+var no_double_touch := false
+var _taken := {}                   # {side, slot, frame}: the taker barred since that frame
+var _fk_hold := {}                 # {slot, spot, frame}: your taker at the ball until he plays it
 var _fk_guard := {}                # {spot, team, ticks} while the other side is kept back
 var _thrown := {}                  # the last throw-in, until the ball comes onto the pitch
 var _penalty_keeper := {}
@@ -234,14 +242,22 @@ var practice := ""
 ## v2 option match/rough_play (OutfieldTeam.rough_on, V2AiSlide._rough_slides): which sides go in
 ## harder when well behind: about half the teams, the same ones every match (from the name).
 var rough_play := false
+## v2 option match/derbies (Derbies): how fierce the fixture is (0: no derby), and what sort of game it is today: 0
+## fine, 1 more fouls, 2 lots, from the match's own toss, wind and seed, so both computers in a LAN game agree.
+var derby := 0.0
+var derby_seed := 0
+var derby_mood := -1
 
 
 func _rough_setup(model: GoalSimulation) -> void:
+	if derby_mood < 0:
+		derby_mood = Derbies.mood(derby, hash([derby_seed, toss_winner, wind.x, wind.y]))
 	for side in 2:
 		var team = model.home_cpu if side == 0 else model.opponents   # OutfieldTeam
 		if team == null:
 			continue
 		team.rough_on = rough_play
+		team.derby = derby_mood
 		team.rough = posmod(hash(["rough", String(names[side])]), 2) == 0
 		team.behind = maxi(score[1 - side] - score[side], 0)
 const TIRED_MISTAKES := 0.8
@@ -1339,16 +1355,20 @@ func after_tick(model: GoalSimulation) -> void:
 	if not _penalty_keeper.is_empty():
 		_penalty_keeper_tick(model)
 	if state != State.PLAY:
+		_free_taker(model)
 		_stats_stop()
 		return
 	if "foul" in events:
 		_fk_guard = {}
+		_free_taker(model)
 		_foul(model)
 		return
 	if not _fk_guard.is_empty():
 		_guard_free_kick(model)
 	_track_toucher(model)
+	_taker_rule(model)
 	_track_stats(model)
+	_track_heat(model)
 	_track_saves(model, events)
 	if not _thrown.is_empty():
 		_thrown.ticks += 1
@@ -1370,6 +1390,10 @@ func after_tick(model: GoalSimulation) -> void:
 		poss_side = int(_stat_prev[0])
 	if poss_side >= 0:
 		possession[poss_side] += 1
+	# A penalty until anyone but the keeper plays the ball, or the taker strikes it again.
+	if not _penalty_kick.is_empty() and ((int(last_toucher[1]) > 0 and [int(last_toucher[0]), int(last_toucher[1])] != [int(_penalty_kick.side), int(_penalty_kick.slot)] and model.frame - int(_penalty_kick.frame) > 2)
+			or (model.last_kick_frame > int(_penalty_kick.frame) + 2 and int(last_toucher[1]) > 0)):
+		_penalty_kick = {}
 	if "goal" in events:
 		var side := 0 if int(model.v2_boundary.status) == 3 else 1
 		if in_shootout():
@@ -1392,7 +1416,9 @@ func after_tick(model: GoalSimulation) -> void:
 				scorer = int(attacker[1])
 		goals.append({"side": side, "half": half, "shootout": in_shootout(), "elapsed": period_length() - int(clock.elapsed_counter),
 			"scorer": scorer, "scorer_side": scorer_side if scorer >= 0 else side,
-			"name": _player_name(scorer_side, scorer) if scorer >= 0 else "", "trail": touch_trail.duplicate(true), "frame": model.frame})
+			"name": _player_name(scorer_side, scorer) if scorer >= 0 else "", "trail": touch_trail.duplicate(true), "frame": model.frame,
+			"penalty": not _penalty_kick.is_empty() and int(_penalty_kick.side) == side and scorer_side == side and scorer == int(_penalty_kick.slot)})
+		_penalty_kick = {}
 		sounds.append([2, 0])
 		sounds.append([3, 1])
 		state = State.GOAL
@@ -1851,6 +1877,22 @@ func _stats_stop() -> void:
 	_contest = {}
 
 
+## Where each side has played (v2_heatmap.gd), for the half-time and full-time pages.
+var heat = preload("res://scripts/match/v2_heatmap.gd").new()
+
+
+func _track_heat(model: GoalSimulation) -> void:
+	if state != State.PLAY or model.frame % heat.EVERY != 0:
+		return
+	for side in 2:
+		var movers := _side_movers(model, side)
+		var off := sent_off(side)
+		for i in movers.size():
+			if not off.has(i + 1):
+				var at: Vector2 = movers[i].position_pixels()
+				heat.add(side, at, int(last_toucher[0]) == side and int(last_toucher[1]) == i + 1 and at.distance_squared_to(model.ball) < 24.0 * 24.0)
+
+
 func _track_stats(model: GoalSimulation) -> void:
 	# Who has the ball now.
 	var owner := []
@@ -1912,7 +1954,7 @@ func _track_stats(model: GoalSimulation) -> void:
 			if absf(mover.position_pixels().y - _goal_y(int(who[0]))) <= SHOT_RANGE and v.length() >= SHOT_SPEED and v.y * goal_way > 0.0:
 				if not (_last_shot.get("key", "") == key and model.frame - int(_last_shot.get("frame", -100)) < 15):
 					_stat(key).shots += 1
-					_last_shot = {"key": key, "frame": model.frame}
+					_last_shot = {"key": key, "frame": model.frame, "side": int(who[0])}
 					crowd_events.append(["shot", int(who[0])])   # v2: the crowd rises as a shot goes in
 				_release = {"key": key, "side": int(who[0]), "shot": true}
 				continue
@@ -1954,11 +1996,13 @@ func player_ratings() -> Array:
 		var name := String(key).substr(String(key).find("|") + 1)
 		var scored := 0
 		var own := 0
+		var pens := 0
 		for g in goals:
 			if bool(g.get("shootout", false)) or String(g.get("name", "")) != name or int(g.get("scorer_side", -1)) != side:
 				continue
 			if int(g.side) == side:
 				scored += 1
+				pens += int(bool(g.get("penalty", false)))
 			else:
 				own += 1
 		var st: Dictionary = player_stats.get(key, {"on_ball": 0, "passes": 0, "passes_ok": 0, "shots": 0, "won": 0, "lost": 0})
@@ -1982,7 +2026,9 @@ func player_ratings() -> Array:
 			rating += minf(0.2 + 0.15 * int(saves[side]), 1.0) if against == 0 else -0.25 * against
 			rating += 0.2 * int(saves[side])
 		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored,
-			"own_goals": own, "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball),
+			"own_goals": own, "penalties": pens,
+			"yellow": card_log.filter(func(c): return int(c.side) == side and String(c.name) == name and not bool(c.red)).size(),
+			"red": card_log.any(func(c): return int(c.side) == side and String(c.name) == name and bool(c.red)), "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball),
 			"on_ball_seconds": int(st.on_ball) * PERIOD_SECONDS[0] / maxi(duration, 1), "passes": int(st.passes),
 			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
 			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
@@ -2009,6 +2055,7 @@ func player_ratings() -> Array:
 
 
 ## Saves (see saves): side 0's keeper is the simulation's v2_keeper, side 1's its opposing_keeper.
+const SHOT_HELD := 90   # updates after a shot in which the keeper's touch is his stopping it
 func _track_saves(model: GoalSimulation, events: Array) -> void:
 	if "goal" in events:
 		var scored := 0 if int(model.v2_boundary.status) == 3 else 1
@@ -2020,6 +2067,10 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 		var mode := String(keepers[k].mode)
 		if (mode == "save" or _save_open[k]) and ("contact" in touched[k] or "caught" in touched[k]):
 			crowd_events.append(["save"])
+		elif ("contact" in touched[k] or "caught" in touched[k]) and int(_last_shot.get("side", -1)) == 1 - k and model.frame - int(_last_shot.frame) < SHOT_HELD:
+			# v2 (andre, 18 Dec: "no applause when the keeper saves my shot"): a shot he gathers without
+			# a dive. For the crowd with the new recordings only; not counted as a save in the stats.
+			crowd_events.append(["shot_held"])
 		if "contact" in touched[k]:
 			_keeper_touch_frame = model.frame
 		if mode == "save":
@@ -2054,6 +2105,11 @@ func _motm_index(r: Array) -> int:
 	return 0
 
 
+## The penalty just struck, {side, slot, frame}, or {}: a goal from it is marked "penalty" (andre, 19 Dec: "it
+## needs to show here that they were 2 penalties").
+var _penalty_kick := {}
+
+
 ## Each side's scorers as the match report lists them: "NAME(goals)", two to a line, in the
 ## order they first scored (session 4 frame 6600: "S.BOOTH(3) E.JESS(1" / "P.TEN CAAT(1)").
 ## Own goals go under the side that got them as "NAME(1 OG)" (session 6 frame 12214:
@@ -2072,7 +2128,7 @@ func scorers_text(side: int) -> String:
 		if not minutes.has(key):
 			order.append(key)
 			minutes[key] = []
-		minutes[key].append(str(goal_minute(g)))
+		minutes[key].append(str(goal_minute(g)) + (" PEN" if bool(g.get("penalty", false)) else ""))
 	var entries := order.map(func(k): return "%s (%s%s)" % [k[1], ", ".join(minutes[k]), "" if k[0] == side else " OG"])
 	if entries.size() <= 2:
 		return "\n".join(entries)
@@ -2217,6 +2273,8 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 	sounds.append_array(_ko_actor.sounds)
 	if kicking_team == 0 and kickoff_pass and _ko_actor.controlled:
 		_kick_off_pass(model, int(_ko_actor.selected_direction), aim)
+	elif kicking_team == 1 and kickoff_pass and _ko_actor.controlled:
+		_kick_off_pass_away(model, int(_ko_actor.selected_direction), aim)
 	model.ball_motion.wind_fixed = wind  # $9e3c
 	model.last_kick_frame = model.frame
 	if kicking_team == 0:
@@ -2235,6 +2293,7 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 		last_toucher = [1, _ko_index + 1]
 		model.opponents.actors[_ko_index].cooldown = 10
 		model.last_touch_side = 0
+	_bar_taker(model, kicking_team, _ko_index + 1)
 	_ko_actor = null
 	_pins.clear()
 	state = State.PLAY  # "KICK-OFF" keeps its time from the start of the kick-off
@@ -2279,6 +2338,32 @@ func _kick_off_pass(model: GoalSimulation, selected: int, stick := -1) -> void:
 		model.aftertouch.remaining = 0
 
 
+## The same for player 2's kick-off (19 Dec): he can't play his own kick-off again (_bar_taker), so it has to reach
+## someone: a team-mate, who waits for it as for any pass.
+func _kick_off_pass_away(model: GoalSimulation, selected: int, stick := -1) -> void:
+	var table: Array = OriginalKickoffActor.Tables.KICKS[0]
+	if int(table[selected * 3 + 2]) > 150:
+		return
+	var from := Vector2i(_kicker.fixed_position.x >> 16, _kicker.fixed_position.y >> 16)
+	var best: OriginalOutfieldActor = null
+	for strict in [true, false]:   # the way he pushed, else the nearest
+		var best_d := KICKOFF_PASS_REACH * KICKOFF_PASS_REACH
+		for i in model.opponents.actors.size():
+			var a: OriginalOutfieldActor = model.opponents.actors[i]
+			if a.movement == _kicker or sent_off(1).has(i + 1):
+				continue
+			var d := Vector2i(a.movement.fixed_position.x >> 16, a.movement.fixed_position.y >> 16) - from
+			var off := absi(posmod(OriginalBallControl.direction_sector(d) - stick + 4, 8) - 4)
+			if (stick < 0 or off <= 1 or not strict) and d.length_squared() > 256 and d.length_squared() < best_d:
+				best = a
+				best_d = d.length_squared()
+		if best != null:
+			break
+	if best != null and OriginalBallControl.pass_to(model.ball_motion, _kicker.fixed_position, best.movement.fixed_position, 0, 0):
+		best.receive_countdown = 100
+		model.aftertouch.remaining = 0
+
+
 func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
 	# A sent-off player stays where _hold_sent_off keeps him (x SENT_OFF_X): set pieces and
 	# kick-offs put him back on his cell otherwise (owner, 28 Nov: "seemed back on at the
@@ -2289,6 +2374,7 @@ func _place(m: OriginalLocomotion, at: Vector2i, facing: int) -> void:
 	m.fixed_position = at * 65536
 	m.speed_fixed = 0
 	m.direction = facing
+	m.pose = facing   # standing that way: nobody is moved, so redrawn, while a set piece waits (18 Dec)
 	_pins.append([m, m.fixed_position, facing])
 
 
@@ -2462,6 +2548,7 @@ func _corner_kick(model: GoalSimulation, selection: Vector3i) -> void:
 	model.last_kick_frame = model.frame
 	sounds.append([3, 28])  # $1cb48 kick sound
 	model.v2_slide.referee_busy = 0
+	_bar_taker(model, team, int(_corner.index) + 1)
 	_pins.clear()
 	_aim = null
 	_corner = {}
@@ -2491,6 +2578,11 @@ func free_kick_switch() -> bool:
 func _shooting_skill(model: GoalSimulation, team: int, index: int) -> int:
 	var skills: Array = model.shooting_skills if team == 0 else model.opponents.sample.shooting_skills
 	return clampi(int(skills[index + 1]), 0, 100) if index + 1 < skills.size() else 60
+
+
+## How tired a player is for a free kick: 0 fresh, 1 at the tired floor (TIRED_FLOOR).
+func _tiredness(team: int, index: int) -> float:
+	return clampf((1.0 - float(condition(team, index).energy)) / (1.0 - TIRED_FLOOR), 0.0, 1.0)
 
 
 func _wall_spots(model: GoalSimulation, team: int) -> Array:
@@ -2533,7 +2625,7 @@ const FK_RED := Color(1.0, 0.25, 0.2)
 func free_kick_hint(model: GoalSimulation) -> Color:
 	if free_kick_shot() != null:
 		var shot = _set_piece.shot
-		return shot.colour(shot.power()) if shot.held >= FreeKick.TAP else Color.WHITE
+		return shot.colour(shot.power()) if shot.held > 0 else Color.WHITE
 	if not free_kick_aftertouch or state != State.FREE_KICK or _set_piece.get("aim") == null:
 		return Color(0, 0, 0, 0)
 	var team := int(_set_piece.get("team", 0))
@@ -2652,6 +2744,7 @@ func set_piece_anchor(m: OriginalLocomotion) -> Variant:
 ## Ball still, out of anyone's possession, calm ($9e32) while a set piece is set up.
 func _dead_ball(model: GoalSimulation, at: Vector2) -> void:
 	model.clear_ai_slides()
+	_free_taker(model)
 	model.ball = at
 	model.ball_velocity = Vector2.ZERO
 	model.ball_motion.height_fixed = 0
@@ -2676,6 +2769,79 @@ func _hold_pins() -> void:
 			pin[0].direction = int(pin[2])
 
 
+## no_double_touch: the taker has played it; no one's turn but another's. slot 0: the keeper, from a goal
+## kick. Corners, goal kicks and kick-offs too since andre's "yes" (18 Dec), a throw-in and free kick at first.
+func _bar_taker(model: GoalSimulation, side: int, slot: int) -> void:
+	if not no_double_touch:
+		return
+	model.v2_barred = [side, slot]
+	if slot == 0:   # a goal kick
+		(model.v2_keeper if side == 0 else model.opposing_keeper).barred = true
+	_taken = {"side": side, "slot": slot, "frame": model.frame}
+
+
+func _free_taker(model: GoalSimulation) -> void:
+	model.v2_barred = [-1, -1]
+	model.v2_keeper.barred = false
+	model.opposing_keeper.barred = false
+	_taken = {}
+	_fk_hold = {}
+
+
+## no_double_touch, each update of play: the taker is free once anyone else has touched the ball.
+func _taker_rule(model: GoalSimulation) -> void:
+	if not _fk_hold.is_empty():
+		_hold_taker(model)
+	elif not _taken.is_empty() and model.frame > int(_taken.frame) and _another_touched(model, int(_taken.side), int(_taken.slot)):
+		_free_taker(model)
+
+
+## Someone other than that player touched the ball this update (a pass on its way to a team-mate is no
+## touch, though the computer's side already calls him the ball's owner).
+func _another_touched(model: GoalSimulation, side: int, slot: int) -> bool:
+	if model.last_touch_side != (1 if side == 0 else 0) or model.v2_keeper.holds_ball() or model.opposing_keeper.holds_ball():
+		return true
+	for e in model.keeper_events + model.v2_home_keeper_events:
+		if e in ["contact", "clearance", "caught"]:
+			return true
+	if side == 0 and model.home_cpu == null:
+		if (model.has_ball or model.trapped) and model.controlled_index + 1 != slot:
+			return true
+		var sliding: bool = (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched
+		return sliding and model.players.find(model.v2_slide.movement) + 1 != slot
+	for e in (model.home_events if side == 0 else model.opponent_events):
+		if e.kind in ["contact", "acquired", "kick", "pass", "header"] and int(e.get("player", 0)) != slot:
+			return true
+	return false
+
+
+## no_double_touch: your taker with a free kick at his feet (_do_restart) stays at the ball, turning as
+## the stick says, until he shoots, passes or lobs it; he can't dribble away with it.
+func _hold_taker(model: GoalSimulation) -> void:
+	var idx := int(_fk_hold.slot) - 1
+	if model.last_kick_frame >= int(_fk_hold.frame) and model.last_touch_side == 1:
+		_fk_hold = {}
+		_bar_taker(model, 0, idx + 1)
+		return
+	var m: OriginalLocomotion = model.players[idx]
+	if model.last_touch_side != 1 or model.controlled_index != idx or model.player_actors[idx].interruption.mode != "normal":
+		_fk_hold = {}   # someone got to it first
+		return
+	var spot: Vector2 = _fk_hold.spot
+	model.ball = spot
+	model.ball_velocity = Vector2.ZERO
+	model.ball_motion.height_fixed = 0
+	model.ball_motion.vertical_velocity_fixed = 0
+	m.fixed_position = Vector2i((spot - m.facing_vector().normalized() * 8.0) * 65536.0)
+	m.speed_fixed = 0
+	m.phase = 0
+	m.pose = m.direction
+	model.player = m.position_pixels()
+	model.facing = m.facing_vector()
+	model.pose = m.pose
+	model.has_ball = true
+
+
 ## Back to play after a goal kick or throw-in: wind back on the ball ($9e3c), referee free.
 func _end_set_piece(model: GoalSimulation, team: int) -> void:
 	if _set_piece.has("index"):
@@ -2688,6 +2854,10 @@ func _end_set_piece(model: GoalSimulation, team: int) -> void:
 	model.last_kick_frame = model.frame
 	if team == 0 and not scripted:
 		model.use_press()
+	if _set_piece.get("kind", "") in ["throw_in", "free_kick"]:
+		_bar_taker(model, team, int(_set_piece.index) + 1)
+	elif _set_piece.get("kind", "") == "goal_kick":
+		_bar_taker(model, team, 0)
 	_pins.clear()
 	_set_piece = {}
 	_aim = null
@@ -3014,9 +3184,13 @@ func _start_free_kick(model: GoalSimulation) -> void:
 			wall_input["goal_y"] = goal_y
 	var taker: OriginalLocomotion = _side_movers(model, team)[idx]
 	var behind := (Vector2(foul) - Vector2(456, goal_y)).normalized() * 8.0
+	if aimed or computer_shot:   # v2: to one side of the ball, which is drawn over the players, not on his back
+		behind = behind * 1.25 + Vector2(-behind.y, behind.x) * 1.25
 	taker.fixed_position = Vector2i((Vector2(foul) + behind) * 65536.0)
 	taker.direction = 0 if side == 1 else 4
 	taker.speed_fixed = 0
+	# Drawn facing the ball and the goal behind it (andre, 18 Dec: "player not facing the ball").
+	taker.pose = posmod(roundi(atan2(-behind.x, behind.y) / (PI / 4.0)), 8)
 	for pin in _pins:
 		if pin[0] == taker:
 			_pins.erase(pin)
@@ -3024,6 +3198,8 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	if team == 0:
 		model.controlled_index = idx
 		model.movement = taker
+	if direct and (free_kick_target or free_kick_distance):
+		_keeper_home(model, 1 - team)
 	if free_kick_distance and not direct:
 		_push_back(model, 1 - team, Vector2(foul), [])
 	_set_piece = {"kind": "free_kick", "team": team, "index": idx, "movement": taker, "direct": direct,
@@ -3032,11 +3208,28 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	if computer_shot:
 		_set_piece.computer_shot = FreeKick.new()
 		_set_piece.computer_shot.skill = _shooting_skill(model, team, idx)
+		_set_piece.computer_shot.tired = _tiredness(team, idx)
+		_set_piece.computer_shot.keeper = (model.opposing_keeper if team == 0 else model.v2_keeper).skill
 	if aimed:
 		_set_piece.shot = FreeKick.new()
 		_set_piece.shot.skill = _shooting_skill(model, team, idx)
+		_set_piece.shot.tired = _tiredness(team, idx)
+		_set_piece.shot.keeper = (model.opposing_keeper if team == 0 else model.v2_keeper).skill
+		_set_piece.shot.seed = hash([model.frame, foul.x, foul.y])
 		_set_piece.shooting = FreeKick.suits(Vector2(foul), goal_y)
 	sounds.append([3, 6])
+
+
+## v2 (andre, 18 Dec: "why is the keeper not in the goal?"): at a free kick at goal the keeper is on
+## his line, as at a penalty, not where the foul caught him.
+func _keeper_home(model: GoalSimulation, side: int) -> void:
+	var k: OriginalKeeperActor = model.v2_keeper if side == 0 else model.opposing_keeper
+	var top := _goal_y(1 - side) < 696
+	k.mode = "normal_entry"
+	k.save_caught = false
+	_place(k.movement, Vector2i(456, 6 if top else 1386), 4 if top else 0)
+	k.pose = 560 + k.movement.direction
+	k.movement.pose = k.pose
 
 
 ## free_kick_distance: the players of `side` nearer the ball than TEN_YARDS (except those in
@@ -3127,7 +3320,8 @@ func wall_setting() -> Array:
 ## computer: FreeKick.computer()'s bar and curl, or {} for a human's.
 func _strike_free_kick(model: GoalSimulation, shot, team: int, computer := {}) -> void:
 	var p: int = computer.get("power", shot.power())
-	var k: Dictionary = shot.kick(model.ball_motion, _goal_y(team), _wall_spots(model, team), p, model.shooting)
+	var k: Dictionary = shot.kick(model.ball_motion, _goal_y(team), _wall_spots(model, team), p, model.shooting,
+		float((model.opposing_keeper if team == 0 else model.v2_keeper).movement.position_pixels().x))
 	DirectShot.finish(model.ball_motion, model.aftertouch, k.velocity, int(k.vertical))
 	model.v2_lob_flight = false
 	model.automatic_aftertouch = not computer.is_empty()   # the computer's own curl, not the player's stick
@@ -3231,6 +3425,10 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		_strike_free_kick(model, sp.computer_shot, team, choice)
 		return
 	var context := _throw_context(model, team, int(sp.index))
+	if no_double_touch and sp.ai_shot.mode == "retry":
+		sp.no_one = int(sp.get("no_one", 0)) + 1
+		if int(sp.no_one) > NO_ONE_FREE:
+			_pass_anyway(sp.ai_shot, context.teammates, m, int(sp.index) + 1)
 	var passed: bool = sp.ai_shot.step(model.ball_motion, m, context.teammates, context.opponents, _goal_y(team), int(sp.index) + 1)
 	sp.ai_shot.animate(m)
 	if passed:
@@ -3252,6 +3450,24 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 	elif int(sp.ticks) > SET_PIECE_LIMIT:
 		_set_piece = {}
 		_do_restart(model)
+
+
+## no_double_touch: the computer's taker looks for a free man every 25 updates, but v2 holds everyone in
+## place meanwhile, so with all of them marked he stood there for SET_PIECE_LIMIT (30 s) and then ran on
+## with the ball himself (found by taker_probe.gd, 18 Dec). After NO_ONE_FREE updates he passes to the
+## nearest team-mate 50 px off or more. v2's.
+const NO_ONE_FREE := 75
+func _pass_anyway(shot, mates: Array, m: OriginalLocomotion, me: int) -> void:
+	var here := Vector2i(m.fixed_position.x >> 16, m.fixed_position.y >> 16)
+	var best := 0x7fffffff
+	for role in range(1, mates.size()):
+		var d: int = (Vector2i(mates[role].position) - here).length_squared()
+		if role != me and d >= 2500 and d < best and int(mates[role].position.x) > -1000:
+			best = d
+			shot.selected_index = role
+	if best < 0x7fffffff:
+		shot.desired_direction = Formation.word_bearing(here, Vector2i(mates[shot.selected_index].position)).direction
+		shot.mode = "turn"
 
 
 ## Penalty, from v1's ports: $1ddf2 puts the ball on the spot (height 12) and both teams on
@@ -3425,6 +3641,7 @@ func _penalty_tick(model: GoalSimulation) -> void:
 	if actor.struck:
 		if "--log-shootout" in OS.get_cmdline_user_args():
 			print("PENALTY struck: team %d after %d updates" % [team, int(sp.ticks)])
+		_penalty_kick = {"side": team, "slot": int(sp.index) + 1, "frame": model.frame}
 		if team == 0:
 			model.player_contact_cooldowns[int(sp.index)] = actor.cooldown
 			model.contact_cooldown = actor.cooldown
@@ -3543,6 +3760,7 @@ func _do_restart(model: GoalSimulation) -> void:
 	_clear_message()
 	message_timer = 0
 	var spot: Vector2 = _restart.spot
+	_free_taker(model)
 	var inward := (Vector2(456, 696) - spot).normalized()
 	var direction := posmod(roundi(atan2(inward.x, -inward.y) / (PI / 4.0)), 8)  # 0 = up, clockwise
 	model.ball = spot
@@ -3562,6 +3780,9 @@ func _do_restart(model: GoalSimulation) -> void:
 		model.movement = p
 		model.has_ball = true
 		model.last_touch_side = 1
+		if no_double_touch and not scripted and String(_restart.kind) in ["throw_in", "free_kick"]:
+			model.last_kick_frame = mini(model.last_kick_frame, model.frame - 1)
+			_fk_hold = {"slot": idx + 1, "spot": spot, "frame": model.frame}
 	else:
 		var actors: Array = model.opponents.actors
 		var idx := _nearest(actors.map(func(a): return a.movement.position_pixels()), spot)
@@ -3658,9 +3879,9 @@ var _celebration_rng := 0
 ## Not in the original; the numbers are v2's choices.
 var celebrate_to_fans := false
 var fan_spot: Callable          # (side, scorer's position: Vector2i) -> Vector2i, simulation pixels
-const FAN_MATES := 3
+const FAN_MATES := 6            # 3 before 19 Dec (andre: "goal celebrations might be a bit more crazy")
 const FAN_ARRIVED := 20.0       # px from his spot: he has arrived
-const FAN_MATE_OFFSETS := [Vector2i(-22, 10), Vector2i(22, 10), Vector2i(0, 24)]
+const FAN_MATE_OFFSETS := [Vector2i(-22, 10), Vector2i(22, 10), Vector2i(0, 24), Vector2i(-38, 24), Vector2i(38, 24), Vector2i(16, 36)]
 
 
 static func celebration_frame(kind: int, direction: int, phase: int) -> Array:

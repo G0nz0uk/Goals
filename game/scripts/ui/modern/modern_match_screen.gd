@@ -52,7 +52,7 @@ func _areas() -> Array:
 	elif state == State.FIRE:
 		ids = ["fire"]
 	elif state == State.BREAK:
-		ids = BREAK_IDS.slice(0, _break_count())
+		ids = _break_ids()
 	else:
 		ids = ["side0", "pick", "side1", "continue"] if locked else ["side0", "pick", "side1", "referee", "pitch_left", "pitch", "pitch_right", "wind", "continue"]
 	var out := []
@@ -107,11 +107,11 @@ func _lay_out() -> void:
 	_rects.fire = Rect2(cx - 250 * u, by - 10 * u, 240 * u, 60 * u)
 	_rects.computer = Rect2(cx + 10 * u, by - 10 * u, 240 * u, 60 * u)
 	var n := _break_count()
-	var bw := 240 * u
-	var gap := 20 * u
+	var gap := 16 * u
+	var bw := minf(240 * u, (size.x - 2 * m - (n - 1) * gap) / n)
 	var bx := cx - (n * bw + (n - 1) * gap) / 2.0
 	for i in n:
-		_rects[BREAK_IDS[i]] = Rect2(bx + i * (bw + gap), by, bw, 52 * u)
+		_rects[_break_ids()[i]] = Rect2(bx + i * (bw + gap), by, bw, 52 * u)
 	# SELECT REFEREE: two columns of eight, RANDOM below.
 	var pw := minf(size.x - 2 * m, 760 * u)
 	var px := cx - pw / 2.0
@@ -143,7 +143,7 @@ func _draw() -> void:
 	var sub := "Referee, pitch and wind, then continue"
 	if state == State.BREAK:
 		title = break_text.capitalize()
-		sub = "Continue, or see the match report"
+		sub = "Continue, or see how the match is going" if not can_change else "Continue, see how the match is going, or make changes to your team"
 	elif state == State.FIRE:
 		sub = _t("InGameMessages", 34, "Press Fire To Start")
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
@@ -163,9 +163,9 @@ func _draw() -> void:
 		State.FIRE:
 			_draw_fire_buttons()
 		State.BREAK:
-			var words := [_t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
-			for i in _break_count():
-				ModernStyle.button(self, _rects[BREAK_IDS[i]], String(words[i]).to_upper(), u, _on(BREAK_IDS[i]), i == 0)
+			var words := {"resume": _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "changes": "Team changes"}
+			for id in _break_ids():
+				ModernStyle.button(self, _rects[id], String(words[id]).to_upper(), u, _on(id), id == "resume")
 
 
 func _draw_card(side: int) -> void:

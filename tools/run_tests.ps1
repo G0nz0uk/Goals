@@ -56,7 +56,9 @@ if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[
 $sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
 # The crowd: the default Stadium crowd's generator under play (11 Dec; before, the original's
 # murmurs, bongo3, which loop every 0.4 s: andre heard them as a constant high-pitched echo).
-$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'effect:score1', 'crowd bed:generator') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
+$missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'crowd bed:generator') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
+# A goal: the disks' roar, or a recorded one in its place (18 Dec)
+if ($sounds -notmatch 'effect:score1|crowd rec:goal') { $missing = @($missing) + 'a goal' }
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
 # Defenders step out (option close_down, andre 12 Dec: "I can run in a straight line to the keeper"):
 # a runner who only goes straight at goal gets through less often than as the original plays.
@@ -131,6 +133,9 @@ if ($pack -match 'SCRIPT ERROR' -or $pack -notmatch 'PACK: \d+ checks, 0 failure
 # Free kicks at goal (tests/free_kick_probe.gd): the mark, the bar, the curl; better takers score more.
 $fk = & $Godot --headless --path $game --quit-after 900000 --script res://tests/free_kick_probe.gd 2>&1 | Out-String
 if ($fk -match 'SCRIPT ERROR' -or $fk -notmatch 'FREE KICKS: \d+ checks, 0 failures') { Write-Output "FAIL free kicks:`n$fk"; $code = 1 } else { Write-Output 'free kicks: mark, power bar, curl, better takers OK' }
+# The taker of a throw-in or free kick can't play it twice (tests/taker_probe.gd).
+$taker = & $Godot --headless --path $game --quit-after 900000 --script res://tests/taker_probe.gd 2>&1 | Out-String
+if ($taker -match 'SCRIPT ERROR' -or $taker -notmatch 'TAKER: \d+ checks, 0 failures') { Write-Output "FAIL taker:`n$taker"; $code = 1 } else { Write-Output 'throw-ins and free kicks: the taker leaves the ball to another' }
 # The teams and players that come with the game (tests/team_base_probe.gd): everywhere, under the player's edits.
 $base = & $Godot --headless --path $game --quit-after 900000 --script res://tests/team_base_probe.gd 2>&1 | Out-String
 if ($base -match 'SCRIPT ERROR' -or $base -notmatch 'TEAM BASE: \d+ checks, 0 failures') { Write-Output "FAIL team base:`n$base"; $code = 1 } else { Write-Output 'team base: lists, editor, career, own edits and ratings file OK' }
@@ -147,6 +152,10 @@ if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 
 $intl = & $Godot --headless --path $game --quit-after 900000 --script res://tests/intl_probe.gd 2>&1 | Out-String
 if ($intl -match 'SCRIPT ERROR' -or $intl -notmatch 'INTL PROBE: \d+ checks, 0 failures') { Write-Output "FAIL international:`n$intl"; $code = 1 }
 else { Write-Output 'international: World Cup and Euros to a champion, groups, knockouts, saving OK' }
+# Derbies, fans at the boards, penalties in the report, half-time changes (tests/derby_probe.gd).
+$derby = & $Godot --headless --path $game --quit-after 900000 --script res://tests/derby_probe.gd 2>&1 | Out-String
+if ($derby -match 'SCRIPT ERROR' -or $derby -notmatch '\d+ ok, 0 failed') { Write-Output "FAIL derbies:`n$derby"; $code = 1 }
+else { Write-Output 'derbies: lists, fans at the boards, penalties, half-time changes OK' }
 # The Cup (tests/cup_probe.gd): every number of rounds and rule to a winner, legs, away goals,
 # replays, penalties, saving.
 $cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String

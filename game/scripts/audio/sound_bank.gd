@@ -209,6 +209,10 @@ var mute_crowd := false
 ## samples (the roar at a goal, the "oooh"), set by MatchView from the day's crowd: 0 for a big
 ## ground, less in a small one (CrowdAtmosphere.size_db x 0.6: the roar still heard). v2's figure.
 var crowd_db := 0.0
+## v2 (andre, 18 Dec: "the ref whistle is too loud"): the referee's whistle (whistle4) this much quieter than on the
+## disks. v2's figure.
+const REF_SAMPLE := 3
+const REF_DB := -8.0
 
 ## Plays effect `effect` on Paula channel `channel` (0-3), as the original's driver does.
 func play(channel: int, effect: int) -> void:
@@ -314,7 +318,7 @@ func _apply(v: Voice) -> void:
 		return
 	v.player.pitch_scale = pitch_for(v.period, (v.player.stream as AudioStreamWAV).mix_rate)
 	var vol := clampi(v.volume, 0, 64)
-	v.player.volume_db = -80.0 if vol == 0 else linear_to_db(vol / 64.0) + (crowd_db if v.crowd else 0.0)
+	v.player.volume_db = -80.0 if vol == 0 else linear_to_db(vol / 64.0) + (crowd_db if v.crowd else 0.0) + (REF_DB if sample_of(v.effect) == REF_SAMPLE else 0.0)
 
 
 ## The pitch_scale that plays a stream (held HOLD times over, at mix_rate) at Paula's rate for

@@ -40,6 +40,16 @@ uniform float time = 0.0;
 uniform float level = 0.3;
 uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
+// v2 (andre, 18 Dec: more crowd movement): a goal runs through the stands from where the ball went in
+// (ripple_from, this band's px), joy_age seconds ago; then a surge of higher jumps goes round after it.
+uniform vec2 ripple_from = vec2(0.0);
+uniform vec2 joy_age = vec2(100.0);
+const float RIPPLE = 650.0;       // px a second
+const float SURGE = 420.0;
+const float SURGE_EVERY = 1500.0; // px between one surge and the next
+uniform vec2 applaud = vec2(0.0);   // v2 (andre, 18 Dec): the share of the home / away fans on their feet clapping the players off
+uniform int arm_style = 2;   // the raised arms: 0 straight (before 18 Dec), 1 with elbows, 2 the same a game pixel wide, as the players' (andre, 18 Dec: "arms looks too basic ... more pixelated like the players")
+uniform bool winter = false;      // a snowy pitch: coats, scarves round necks, gloves (v2_crowd.gd winter)
 uniform float flag_big = 1.0;   // above 1: more of the big flags, below 1: more small (v2_crowd.gd flag_share)
 uniform bool home_national = false;
 uniform bool away_national = false;
@@ -68,7 +78,7 @@ const vec3 STEP_EDGE = vec3(0.44, 0.44, 0.48);   // owner: "stairs should be mor
 const vec3 JACKET = vec3(0.95, 0.95, 0.9);
 const vec3 CAP = vec3(0.8, 0.12, 0.1);
 const vec3 TRAY = vec3(0.55, 0.35, 0.15);
-const vec3 SKINS[4] = vec3[4](vec3(0.96, 0.74, 0.58), vec3(0.87, 0.6, 0.42), vec3(0.67, 0.43, 0.25), vec3(0.4, 0.24, 0.13));
+const vec3 SKINS[6] = vec3[6](vec3(0.97, 0.77, 0.62), vec3(0.91, 0.67, 0.49), vec3(0.8, 0.56, 0.36), vec3(0.65, 0.42, 0.25), vec3(0.45, 0.28, 0.16), vec3(0.34, 0.2, 0.11));   // v2_crowd_faces.gd
 const vec3 HAIRS[5] = vec3[5](vec3(0.13, 0.08, 0.04), vec3(0.36, 0.22, 0.09), vec3(0.85, 0.65, 0.3), vec3(0.7, 0.3, 0.1), vec3(0.6, 0.6, 0.6));
 const vec3 TROUSERS[4] = vec3[4](vec3(0.15, 0.15, 0.22), vec3(0.22, 0.3, 0.45), vec3(0.3, 0.3, 0.3), vec3(0.35, 0.28, 0.2));
 
@@ -162,8 +172,97 @@ void flag(inout vec3 col, vec2 q, vec2 hand, vec3 a, vec3 b, float ph, float see
 	}
 }
 
+// A raised arm with an elbow: sleeve to the elbow, bare forearm, a fist. out_x: the way the elbow
+// points (-1 left, 1 right). grain: the size of its pixels (the arms are chunkier than the fan).
+void arm(inout vec3 col, vec2 f, vec2 from, vec2 hand, float out_x, vec3 sleeve, vec3 skin, float grain) {
+	if (grain > 0.0) {
+		f = (floor(f / grain) + 0.5) * grain;
+		from = (floor(from / grain) + 0.5) * grain;
+		hand = (floor(hand / grain) + 0.5) * grain;
+	}
+	vec2 d = hand - from;
+	float reach = length(d);
+	vec2 side = reach > 0.01 ? vec2(-d.y, d.x) / reach : vec2(1.0, 0.0);
+	if (side.x * out_x < 0.0) side = -side;
+	if (abs(d.x) > abs(d.y) && side.y < 0.0) side = -side;   // hands in front: the elbow hangs down
+	vec2 elbow = (from + hand) * 0.5 + side * sqrt(max(3.2 * 3.2 - reach * reach * 0.25, 0.0)) * 0.45;
+	float light = out_x < 0.0 ? 0.5 : -0.5;
+	if (winter) skin = sleeve * 0.9;   // a coat's sleeve to the wrist
+	if (grain > 0.0) {
+		// One game pixel wide, as the players' arms: the outline on the shaded side only.
+		elbow = (floor(elbow / grain) + 0.5) * grain;
+		float bare = sd_capsule(f, elbow, hand, 0.55 * grain);
+		float clothed = sd_capsule(f, from, elbow, 0.55 * grain);
+		vec2 g = f - vec2(grain, 0.0);
+		if (min(sd_capsule(g, elbow, hand, 0.55 * grain), sd_capsule(g, from, elbow, 0.55 * grain)) < 0.0) col = OUTLINE;
+		if (bare < 0.0) col = out_x < 0.0 ? skin : skin * 0.85;
+		if (clothed < 0.0) col = tone(sleeve, light);
+		if (abs(f.x - hand.x) < grain * 0.5 && abs(f.y - hand.y) < grain * 0.5) col = min(skin * 1.12, vec3(1.0));
+		return;
+	}
+	float fat = 0.5;
+	paint(col, sd_capsule(f, elbow, hand, fat), out_x < 0.0 ? skin : skin * 0.82);
+	paint(col, sd_capsule(f, from, elbow, fat + 0.25), tone(sleeve, light));
+	if (sd_circle(f, hand, fat + 0.15) < 0.0) col = skin;
+}
+
+// Where a cheering fan's hands are (left xy, right zw), eight drawings a second as the players'
+// animations are, each fan at his own: both arms up, a fist pump, clapping overhead, both fists.
+vec4 cheering(float mine, float ph) {
+	float t = floor(time * 10.0 + ph * 3.0) / 10.0;
+	float s = sin(t * 8.0 + ph);
+	float u = 0.5 + 0.5 * s;
+	if (mine < 0.35) return vec4(-2.6 + 0.5 * s, -1.2 + 0.6 * s, 2.6 + 0.5 * s, -1.2 - 0.6 * s);
+	if (mine < 0.65) return vec4(-2.2, 6.6, 2.6, 1.8 - 3.6 * u);
+	if (mine < 0.8) return vec4(-0.4 - 1.9 * u, -1.6 + 0.6 * u, 0.4 + 1.9 * u, -1.6 + 0.6 * u);
+	return vec4(-2.7, 2.2 - 3.4 * u, 2.7, 2.2 - 3.4 * u);
+}
+
+// A scarf held between two hands, or let fly from one: waves run along it.
+void held_scarf(inout vec3 col, vec2 f, vec2 from, vec2 to, float ph, vec3 a, vec3 b) {
+	vec2 d = to - from;
+	float s = clamp(dot(f - from, d) / max(dot(d, d), 0.01), 0.0, 1.0);
+	float w = sin(s * 7.0 - time * 9.0 + ph);
+	vec2 c = from + d * s + vec2(0.0, w * 0.55 * sin(s * 3.1416 * 0.75));
+	paint(col, length(f - c) - 0.75, tone(fract(s * 3.0) < 0.5 ? a : b, w));
+}
+
+// A jump, -1 to 1: down at the knees, up and over, and a bent landing. beat: 0-1 through it.
+float hop(float beat) {
+	if (beat < 0.22) return -0.55 * sin(beat / 0.22 * 3.1416);
+	if (beat < 0.78) { float t = (beat - 0.22) / 0.56; return 4.0 * t * (1.0 - t); }
+	return -0.4 * sin((beat - 0.78) / 0.22 * 3.1416);
+}
+
+// A scarf round the neck and its end hanging, in the club's two colours. at: the neck.
+void neck_scarf(inout vec3 col, vec2 f, vec2 at, float wide, vec3 a, vec3 b, bool tail) {
+	paint(col, sd_box(f, at, vec2(wide, 0.55), 0.3), fract((f.x - at.x) * 0.55 + 0.25) < 0.5 ? a : b);
+	if (tail) paint(col, sd_box(f, at + vec2(0.9, 1.6), vec2(0.5, 1.4), 0.1), fract(f.y * 0.5) < 0.5 ? b : a);
+}
+
+// A cold day (andre, 19 Dec: "show a little mouth vapour come out of their mouths at times, not everywhere"): about
+// three fans in ten, each every 5 to 8 seconds, breathe out a small cloud that drifts up and away. dir: the way he faces.
+void breath(inout vec3 col, vec2 f, vec2 mouth, float dir, float ph, float kind) {
+	float own = fract(kind * 41.7 + ph * 0.9);
+	if (!winter || own > 0.3) return;
+	float every = 5.0 + own * 10.0;
+	float t = fract(time / every + ph * 0.159) * every / 1.6;
+	if (t > 1.0) return;
+	vec2 c = mouth + vec2(dir * (0.7 + 2.4 * t), 0.1 - 1.9 * t);
+	if (min(sd_circle(f, c, 0.6 + 0.9 * t), sd_circle(f, c + vec2(-0.9 * dir, 0.5), 0.5 + 0.5 * t)) < 0.0) col = mix(col, vec3(0.94, 0.97, 1.0), 0.75 * (1.0 - t * t));
+}
+
+// A hot drink in a paper cup, its steam curling up. at: the cup's middle.
+void hot_cup(inout vec3 col, vec2 f, vec2 at, float ph) {
+	paint(col, sd_box(f, at, vec2(0.65, 0.85), 0.1), f.y > at.y - 0.2 && f.y < at.y + 0.5 ? vec3(0.75, 0.2, 0.12) : vec3(0.97));
+	for (int i = 0; i < 2; i++) {
+		float t = fract(time * 0.55 + ph * 0.31 + float(i) * 0.5);
+		if (sd_circle(f, at + vec2(sin(t * 5.0 + ph) * 0.5, -1.3 - 2.6 * t), 0.35 + 0.35 * t) < 0.0) col = mix(col, vec3(0.95, 0.97, 1.0), 0.65 * (1.0 - t));
+	}
+}
+
 // One fan (or empty seat) in its slot; q from the slot's origin (x its middle, y its top).
-void slot(inout vec3 col, vec2 q, ivec2 id) {
+void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 	if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) return;
 	vec4 a = texelFetch(fans_a, id, 0);
 	int bits = int(round(a.a * 255.0));
@@ -188,7 +287,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	bool woman = who == 1;
 	bool cap = (bits & 128) != 0;
 	int g = int(round(b.g * 255.0));
-	vec3 skin = SKINS[g & 3];
+	vec3 skin = SKINS[(g & 3) | ((g >> 7) << 2)];
 	vec3 hair = HAIRS[((g >> 2) & 7) % 5];
 	vec3 legs = TROUSERS[(g >> 5) & 3];
 	float thr = b.b;
@@ -201,8 +300,30 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	vec3 cap_colour = (bits & 64) != 0 ? tb : ta;
 	float j = section == 1 ? joy.y : joy.x;
 	float sad = section == 1 ? joy.x : joy.y;
+	float mine = fract(kind * 5.31 + ph * 0.7);
+	float away_from = distance(at, vec2(mirror ? band.x - ripple_from.x : ripple_from.x, ripple_from.y));
+	float age = section == 1 ? joy_age.y : joy_age.x;
+	j *= smoothstep(0.0, 0.3, age - away_from / RIPPLE - mine * 0.35);
+	float front = (away_from - mod(age * SURGE, SURGE_EVERY)) / 50.0;
+	float surge = j * exp(-front * front);
 	float ch = section == 1 ? 0.0 : chant;
 	bool scarf = (bits & 16) != 0;
+	float warm = fract(b.a * 97.3 + ph * 1.7);
+	bool wrapped = winter && !scarf && warm < 0.55;          // a scarf round the neck
+	vec3 wrap_a = warm < 0.4 ? ta : vec3(0.75, 0.72, 0.66);   // the club's, or a plain one
+	vec3 wrap_b = warm < 0.4 ? tb : vec3(0.55, 0.5, 0.45);
+
+	// His bobble hat: the club's second colour; in the snow the club's either way round, or plain wool.
+	vec3 wool = tb;
+	vec3 bobble = ta;
+	if (winter) {
+		float knit = fract(b.a * 53.9 + ph * 2.3);
+		if (knit < 0.35) { wool = ta; bobble = tb; }
+		else if (knit >= 0.6) {
+			wool = knit < 0.7 ? vec3(0.16, 0.18, 0.26) : (knit < 0.8 ? vec3(0.42, 0.42, 0.46) : (knit < 0.9 ? vec3(0.2, 0.36, 0.28) : vec3(0.6, 0.42, 0.18)));
+			bobble = wool * 1.35;
+		}
+	}
 
 	// What the fan is doing.
 	float down = smoothstep(0.2, 0.5, sad);
@@ -213,7 +334,9 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	float shout = (kind > 0.6 && kind < 0.667) ? smoothstep(0.0, 0.01, spell) * (1.0 - smoothstep(0.11, 0.12, spell)) : 0.0;
 	shout *= (1.0 - down) * (1.0 - smoothstep(0.2, 0.3, j));
 	float stand = max(smoothstep(thr, thr + 0.08, max(level, j * 1.2)) * (1.0 - down), shout);
-	float jump = j * abs(sin(time * 6.5 + ph)) * 1.4;
+	float leap = j * hop(fract(time * (1.5 + 0.5 * mine) + ph * 0.159));
+	float bend = max(-leap, 0.0);
+	float jump = leap * (1.5 + 0.9 * surge) * (has_flag ? 0.5 : 1.0);
 	float up = j * step(kind, 0.8);
 	float scarf_up = scarf ? max(ch, j) : 0.0;
 	float wave = (kind > 0.8 && kind < 0.9) ? max(j, smoothstep(0.6, 0.8, level)) : 0.0;
@@ -225,6 +348,13 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		clap = 1.0;
 		osc = abs(sin(time * 6.0));
 	}
+	float ovation = 0.0;
+	if (!has_flag && mine < (section == 1 ? applaud.y : applaud.x)) {
+		ovation = 1.0;
+		clap = 1.0;
+		osc = abs(sin(time * (7.5 + mine * 3.0) + ph));   // each at his own pace
+		if (mine < 0.72) stand = 1.0;
+	}
 	float on_head = down * step(kind, 0.45);
 	float lift = stand * 1.6 + jump;
 	float sway = sin(time * 1.1 + ph) * 0.25 + sin(time * 7.0 + ph) * 0.5 * j;
@@ -235,37 +365,78 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 
 	if (view != 1) seat(col, q);
 
+	// Clapping with the new arms: two drawings, hands apart and together.
+	float open = osc > 0.45 ? 1.0 : 0.0;
+	bool clapping = arm_style > 0 && clap > 0.5 && !has_flag && !scarf && on_head < 0.5 && shout < 0.5;
+	bool over = ovation > 0.5 && mine < 0.45;   // some clap above their heads
+	bool flying = scarf && mine < 0.4 && j > 0.3;   // whirls his scarf round his head
+	vec2 whirl = vec2(cos(time * 9.0 + ph) * 3.0, sin(time * 9.0 + ph) * 1.3 - 0.4);
+
+	// A cold day: about one in nine has a hot drink, held at his chest and sipped now and then.
+	bool drinks = winter && !has_flag && !scarf && who != 2 && fract(kind * 67.1 + ph * 1.3) < 0.11
+		&& clap < 0.5 && max(up, wave) < 0.05 && on_head < 0.5 && shout < 0.5;
+	float sip = fract(time / 9.0 + ph * 0.159);
+	sip = smoothstep(0.0, 0.05, sip) * (1.0 - smoothstep(0.2, 0.25, sip));
+
 	if (view == 2) {
 		// Side on, facing +x.
 		vec2 knee = mix(vec2(2.7, 7.9), vec2(0.4, 9.3), stand);
 		vec2 foot = mix(vec2(3.0, 10.3), vec2(0.4, 10.8), stand);
+		knee += vec2(2.2 * bend + 0.8 * max(leap, 0.0), -0.2 * bend) * stand;   // knees bent before and after a jump, drawn up in it
+		foot += vec2(-0.7 * max(leap, 0.0), -bend * 1.5);
 		paint(col, sd_capsule(f, knee, foot, 0.85), legs);
 		paint(col, sd_circle(f, foot + vec2(0.4, 0.0), 0.6), SHOES);
 		paint(col, sd_capsule(f, vec2(0.0, 7.4), knee, 1.0), tone(legs, 0.5));
-		paint(col, sd_box(f, vec2(-0.2, 5.7), vec2(1.5, 2.1), 0.9), tone(shirt, -f.x / 1.5 * 0.2 - (f.y - 5.7) / 2.1 * 0.7));
+		if (winter) paint(col, sd_capsule(f, vec2(0.0, 7.2), knee, 1.25), tone(shirt, -0.5));   // the coat over the lap
+		paint(col, sd_box(f, vec2(-0.2, 5.7), vec2(winter ? 1.75 : 1.5, 2.1), 0.9), tone(shirt, -f.x / 1.5 * 0.2 - (f.y - 5.7) / 2.1 * 0.7));
 		vec2 hand = vec2(1.6, 7.0);
-		hand = mix(hand, vec2(2.3, 4.6 + osc * 0.6), clap);
+		hand = mix(hand, ovation > 0.5 ? vec2(2.5, 2.9 + osc * 1.7) : vec2(2.3, 4.6 + osc * 0.6), clap);
 		hand = mix(hand, vec2(1.0, 0.6), on_head);
 		hand = mix(hand, vec2(1.0 + sin(time * 7.0 + ph) * 0.8, -1.6), max(max(up, scarf_up), wave));
 		if (has_flag) hand = vec2(1.0, -1.6);
 		hand = mix(hand, vec2(3.6 + jab, 2.6), shout);   // pointing out at the pitch
+		if (drinks) hand = mix(vec2(2.6, 5.3), vec2(2.3, 3.9), sip);
+		float raised = max(up, wave);
+		bool jointed = (arm_style > 0 && raised > 0.05 && !has_flag && !scarf) || clapping;
+		float grain = arm_style == 2 ? 1.0 : 0.0;
+		if (jointed) {
+			vec4 hands = cheering(mine, ph);
+			float at_hands = ovation > 0.5 ? 3.2 : 4.6;
+			vec2 low = !clapping ? vec2(1.6, 7.0) : (over ? vec2(1.4 + open * 1.2, -1.2) : vec2(2.7, at_hands + open * 0.8));
+			vec2 low_far = !clapping ? vec2(1.6, 7.0) : (over ? vec2(1.4 - open * 1.2, -1.2) : vec2(2.7, at_hands - open * 0.8));
+			hand = mix(low, vec2(hands.z * 0.8, hands.w), raised);
+			vec2 far = mix(low_far, vec2(1.2 - hands.x * 0.6, hands.y), raised);
+			arm(col, f, vec2(0.7, 4.4), far, 1.0, sleeve * 0.8, skin * 0.85, grain);
+		}
+		if (wrapped) neck_scarf(col, f, vec2(0.5, 4.1), 1.6, wrap_a, wrap_b, true);
 		vec2 nc = vec2(0.4, 2.0);
 		if (woman) paint(col, sd_box(f, nc + vec2(-0.8, 1.4), vec2(0.95, 1.6), 0.7), tone(hair, 0.0));
 		paint(col, sd_circle(f, vec2(1.95, 2.35), 0.45), skin);
 		float dh = sd_circle(f, nc, 1.7);
 		vec2 rel = f - nc;
 		bool face = rel.x > -0.4 && rel.y > -0.5;
-		vec3 hc = (bits & 32) != 0 ? tb : hair;
+		vec3 hc = (bits & 32) != 0 ? wool : hair;
 		paint(col, dh, face ? tone(skin, lit(f, nc, 1.7)) : tone(hc, lit(f, nc, 1.7)));
-		if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(-0.3, -1.8), 0.55), ta);
+		if (winter && (bits & 32) != 0 && dh < 0.0) {   // the hat down to his ears, hair below it
+			if (rel.y < -0.1) col = tone(wool, lit(f, nc, 1.7));
+			else if (!face) col = tone(hair, lit(f, nc, 1.7));
+		}
+		if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(-0.3, -1.8), 0.55), bobble);
 		if (cap) {
 			if (dh < 0.0 && rel.y < -0.45) col = tone(cap_colour, lit(f, nc, 1.7));
 			paint(col, sd_box(f, nc + vec2(1.7, -0.55), vec2(0.9, 0.22), 0.1), cap_colour * 0.75);
 		}
 		if (dh < 0.0 && length(rel - vec2(0.75, -0.1)) < 0.25) col = OUTLINE;
 		if (cheer) paint(col, sd_circle(f, nc + vec2(1.05, 0.9), 0.3), MOUTH);
-		paint(col, sd_capsule(f, vec2(0.0, 4.5), hand, 0.7), tone(sleeve, 0.0));
-		paint(col, sd_circle(f, hand, 0.7), skin);
+		if (jointed) {
+			arm(col, f, vec2(0.0, 4.5), hand, 1.0, sleeve, skin, grain);
+		} else {
+			paint(col, sd_capsule(f, vec2(0.0, 4.5), hand, 0.7), tone(sleeve, 0.0));
+			paint(col, sd_circle(f, hand, 0.7), skin);
+		}
+		if (drinks) hot_cup(col, f, hand + vec2(0.5, -0.9), ph);
+		breath(col, f, nc + vec2(1.7, 0.9), 1.0, ph, kind);
+		if (scarf && scarf_up > 0.5) held_scarf(col, f, hand, hand + (flying ? whirl : vec2(-3.2, 0.5)), ph, ta, tb);
 		if (has_flag) flag(col, f, hand, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453), section);
 		return;
 	}
@@ -273,8 +444,8 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	// Front and back.
 	vec2 rest_l = vec2(-1.9, 7.0);
 	vec2 rest_r = vec2(1.9, 7.0);
-	vec2 hl = mix(rest_l, vec2(-0.35 - 0.6 * osc, 5.0), clap);
-	vec2 hr = mix(rest_r, vec2(0.35 + 0.6 * osc, 5.0), clap);
+	vec2 hl = mix(rest_l, vec2(-0.35 - (0.6 + 1.1 * ovation) * osc, 5.0 - 0.9 * ovation), clap);
+	vec2 hr = mix(rest_r, vec2(0.35 + (0.6 + 1.1 * ovation) * osc, 5.0 - 0.9 * ovation), clap);
 	hl = mix(hl, vec2(-1.5, 0.7), on_head);
 	hr = mix(hr, vec2(1.5, 0.7), on_head);
 	float sw = sin(time * 7.0 + ph) * 0.7;
@@ -284,25 +455,47 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 	hr = mix(hr, scarf ? vec2(2.6, -1.0) + sc : vec2(2.7 + sw, -1.4), ups);
 	hr = mix(hr, vec2(2.5 + sw, -1.6), wave * (1.0 - ups));
 	if (has_flag) hr = vec2(2.4, -1.6);
+	if (flying) {
+		hl = vec2(-2.4, 6.4);
+		hr = vec2(1.5, -1.0);
+	}
 	hr = mix(hr, vec2(3.0, 1.2 + jab), shout);   // one arm out and up, pointing at the pitch
+	bool jointed = (arm_style > 0 && ups > 0.05 && !has_flag && !scarf) || clapping;
+	if (jointed) {
+		vec4 hands = cheering(mine, ph);
+		float high = over ? -1.0 : (ovation > 0.5 ? 3.6 : 5.0);
+		hl = mix(clapping ? vec2(-0.5 - open * 1.4, high) : rest_l, hands.xy, ups);
+		hr = mix(clapping ? vec2(0.5 + open * 1.4, high) : rest_r, hands.zw, ups);
+	}
+	if (drinks && view == 0) {
+		hr = mix(vec2(0.9, 5.6), vec2(0.6, 3.9), sip);
+		hl = vec2(-0.5, 5.8);
+	}
+	float grain = arm_style == 2 ? 1.0 : 0.0;
 	vec2 nc = vec2(0.0, 2.0);
 	vec2 rel = f - nc;
 	if (view == 0) {
 		paint(col, sd_box(f, vec2(0.0, 8.7), vec2(2.0, 1.3), 0.5), legs);
+		if (winter) paint(col, sd_box(f, vec2(0.0, 8.0), vec2(2.5, 1.2), 0.4), tone(shirt, -f.x / 2.5 * 0.8));   // a long coat
 	} else {
 		paint(col, sd_circle(f, nc + vec2(-1.7, 0.2), 0.4), skin);
 		paint(col, sd_circle(f, nc + vec2(1.7, 0.2), 0.4), skin);
 	}
 	paint(col, sd_box(f, vec2(0.0, 5.7), vec2(2.5, 2.1), 1.1), tone(shirt, -f.x / 2.5 * 0.8 - (f.y - 5.7) / 2.1 * 0.5));
-	paint(col, sd_capsule(f, vec2(-2.0, 4.4), hl, 0.72), tone(sleeve, 0.5));
-	paint(col, sd_capsule(f, vec2(2.0, 4.4), hr, 0.72), tone(sleeve, -0.5));
+	if (winter && view == 0 && abs(f.x) < px * 0.6 && f.y > 4.2 && f.y < 9.0) col = shirt * 0.5;   // its zip
+	if (wrapped) neck_scarf(col, f, vec2(0.0, 3.95), 1.75, wrap_a, wrap_b, view == 0);
+	if (jointed) {
+		arm(col, f, vec2(-2.0, 4.4), hl, -1.0, sleeve, skin, grain);
+		arm(col, f, vec2(2.0, 4.4), hr, 1.0, sleeve, skin, grain);
+	} else {
+		paint(col, sd_capsule(f, vec2(-2.0, 4.4), hl, 0.72), tone(sleeve, 0.5));
+		paint(col, sd_capsule(f, vec2(2.0, 4.4), hr, 0.72), tone(sleeve, -0.5));
+	}
 	if (scarf && ups > 0.5) {
-		float d = sd_capsule(f, hl, hr, 0.5);
-		float s = fract((f.x - hl.x) / max(hr.x - hl.x, 0.1) * 3.0);
-		paint(col, d, s < 0.5 ? ta : tb);
+		held_scarf(col, f, flying ? hr : hl, flying ? hr + whirl : hr, ph, ta, tb);
 	}
 	float dh = sd_circle(f, nc, 1.75);
-	vec3 hc = (bits & 32) != 0 ? tb : hair;
+	vec3 hc = (bits & 32) != 0 ? wool : hair;
 	if (woman && view == 0) {
 		// Long hair either side of the face, down to the shoulders (not under the chin).
 		float dl = min(sd_box(f, nc + vec2(-1.45, 1.2), vec2(0.65, 1.6), 0.5), sd_box(f, nc + vec2(1.45, 1.2), vec2(0.65, 1.6), 0.5));
@@ -325,9 +518,15 @@ void slot(inout vec3 col, vec2 q, ivec2 id) {
 		if (cap && dh < 0.0 && rel.y < -0.35) col = tone(cap_colour, lit(f, nc, 1.75));
 		paint(col, sd_box(q, vec2(0.0, 8.1), vec2(3.0, 1.2), 0.4), seat_colour);
 	}
-	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), ta);
-	paint(col, sd_circle(f, hl, 0.68), skin);
-	paint(col, sd_circle(f, hr, 0.68), skin);
+	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), bobble);
+	if (!jointed) {
+		paint(col, sd_circle(f, hl, 0.68), skin);
+		paint(col, sd_circle(f, hr, 0.68), skin);
+	}
+	if (view == 0) {
+		if (drinks) hot_cup(col, f, hr + vec2(-0.4, -0.7), ph);
+		breath(col, f, nc + vec2(0.0, 1.0), ph > 3.1416 ? 1.0 : -1.0, ph, kind);
+	}
 	if (has_flag) flag(col, f, hr, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453), section);
 }
 
@@ -348,8 +547,19 @@ vec2 stair(float along, float across) {
 
 // A seller on gangway k (some gangways only): walking up and down the steps with a tray of
 // drinks, pausing at each end. q from the gangway's middle (across) and the stand's back.
-void seller(inout vec3 col, vec2 q, float k, float along) {
-	if (hash1(k) > 0.55) return;
+// carry: instead, on a cold day, a fan in a coat and hat bringing two hot drinks down to his seat (andre, 19 Dec:
+// "show some drinking hot drinks too and walking down with them"), and going up again without them.
+void seller(inout vec3 col, vec2 q, float k, float along, bool carry) {
+	if (carry ? hash1(k + 11.0) > 0.7 : hash1(k) > 0.55) return;
+	vec3 JACKET_ = JACKET;
+	vec3 CAP_ = CAP;
+	float number = k;
+	if (carry) {
+		float cloth = hash1(k + 13.0);
+		JACKET_ = cloth < 0.3 ? home_a * 0.85 : (cloth < 0.55 ? vec3(0.14, 0.16, 0.24) : (cloth < 0.8 ? vec3(0.3, 0.2, 0.13) : vec3(0.18, 0.3, 0.2)));
+		CAP_ = hash1(k + 17.0) < 0.6 ? home_b : vec3(0.45);
+		k += 41.0;
+	}
 	float span = max(depth_range.y - depth_range.x - 11.0, 1.0);
 	float c = time * (0.035 + 0.02 * hash1(k + 3.0)) + hash1(k + 7.0);
 	float tri = abs(fract(c) * 2.0 - 1.0);
@@ -366,12 +576,20 @@ void seller(inout vec3 col, vec2 q, float k, float along) {
 		if (abs(g.x) > 5.0 || g.y < -1.0 || g.y > 11.5) return;
 		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(walk * 1.2, 10.4), 0.8), TROUSERS[0] * 0.8);
 		paint(col, sd_capsule(g, vec2(0.0, 7.4), vec2(-walk * 1.2, 10.4), 0.8), TROUSERS[0]);
-		paint(col, sd_box(g, vec2(0.0, 5.6), vec2(1.5, 2.1), 0.8), tone(JACKET, -g.x * 0.3));
-		paint(col, sd_box(g, vec2(1.8, 5.0), vec2(1.3, 0.6), 0.2), TRAY);
-		paint(col, sd_circle(g, vec2(1.3, 4.1), 0.45), vec3(0.95));
-		paint(col, sd_circle(g, vec2(2.4, 4.1), 0.45), CAP);
+		paint(col, sd_box(g, vec2(0.0, 5.6), vec2(1.5, 2.1), 0.8), tone(JACKET_, -g.x * 0.3));
+		if (!carry) {
+			paint(col, sd_box(g, vec2(1.8, 5.0), vec2(1.3, 0.6), 0.2), TRAY);
+			paint(col, sd_circle(g, vec2(1.3, 4.1), 0.45), vec3(0.95));
+			paint(col, sd_circle(g, vec2(2.4, 4.1), 0.45), CAP);
+		} else if (towards) {
+			paint(col, sd_capsule(g, vec2(0.2, 4.6), vec2(2.4, 5.3), 0.6), JACKET_ * 0.8);
+			hot_cup(col, g, vec2(3.0, 4.5), number);
+		} else {
+			paint(col, sd_capsule(g, vec2(0.0, 4.6), vec2(walk * 1.2, 7.0), 0.6), JACKET_ * 0.8);
+		}
 		paint(col, sd_circle(g, vec2(0.3, 2.0), 1.6), tone(SKINS[int(hash1(k + 1.0) * 4.0)], lit(g, vec2(0.3, 2.0), 1.6)));
-		paint(col, sd_box(g, vec2(0.1, 0.8), vec2(1.6, 0.6), 0.4), CAP);
+		paint(col, sd_box(g, vec2(0.1, 0.8), vec2(1.6, 0.6), 0.4), CAP_);
+		if (carry) paint(col, sd_circle(g, vec2(0.0, -0.1), 0.5), JACKET_);
 		return;
 	}
 	float fy = q.y - (view == 1 ? span - at : at);
@@ -380,9 +598,15 @@ void seller(inout vec3 col, vec2 q, float k, float along) {
 	bool face = towards != (view == 1);
 	paint(col, sd_capsule(f, vec2(-0.9, 7.4), vec2(-0.9, 10.2 - max(walk, 0.0) * 0.8), 0.8), TROUSERS[0]);
 	paint(col, sd_capsule(f, vec2(0.9, 7.4), vec2(0.9, 10.2 - max(-walk, 0.0) * 0.8), 0.8), TROUSERS[0]);
-	paint(col, sd_box(f, vec2(0.0, 5.6), vec2(2.2, 2.1), 1.0), tone(JACKET, -f.x / 2.2 * 0.8));
+	paint(col, sd_box(f, vec2(0.0, 5.6), vec2(2.2, 2.1), 1.0), tone(JACKET_, -f.x / 2.2 * 0.8));
 	vec3 skin = SKINS[int(hash1(k + 1.0) * 4.0)];
-	if (face) {
+	if (carry) {
+		for (int i = -1; i <= 1; i += 2) {
+			vec2 hold = towards ? vec2(float(i) * 2.9, 5.6) : vec2(float(i) * 2.5, 7.0);
+			paint(col, sd_capsule(f, vec2(float(i) * 1.9, 4.5), hold, 0.65), JACKET_ * 0.85);
+			if (towards) hot_cup(col, f, hold + vec2(0.0, -0.9), number + float(i));
+		}
+	} else if (face) {
 		paint(col, sd_box(f, vec2(0.0, 5.4), vec2(3.0, 0.8), 0.2), TRAY);
 		for (int i = 0; i < 3; i++) {
 			paint(col, sd_circle(f, vec2(-1.8 + float(i) * 1.8, 4.5), 0.55), i == 1 ? CAP : vec3(0.95));
@@ -393,8 +617,9 @@ void seller(inout vec3 col, vec2 q, float k, float along) {
 	vec2 nc = vec2(0.0, 2.0);
 	paint(col, sd_circle(f, nc, 1.6), tone(face ? skin : HAIRS[0], lit(f, nc, 1.6)));
 	if (face && sd_circle(f, nc, 1.6) < 0.0 && abs(f.y - 2.2) < 0.2 && abs(abs(f.x) - 0.55) < 0.2) col = OUTLINE;
-	paint(col, sd_box(f, vec2(0.0, 0.8), vec2(1.7, 0.7), 0.5), CAP);
-	if (face) paint(col, sd_box(f, vec2(0.0, 1.5), vec2(1.9, 0.25), 0.1), CAP * 0.7);
+	paint(col, sd_box(f, vec2(0.0, 0.8), vec2(1.7, 0.7), 0.5), CAP_);
+	if (face && !carry) paint(col, sd_box(f, vec2(0.0, 1.5), vec2(1.9, 0.25), 0.1), CAP * 0.7);
+	if (carry) paint(col, sd_circle(f, vec2(0.0, -0.2), 0.55), JACKET_);
 }
 
 void fragment() {
@@ -422,7 +647,7 @@ void fragment() {
 					if ((c & 1) != (k & 1)) continue;
 					int r = (k - (c & 1)) / 2;
 					vec2 o = vec2(float(c) * cell.x + cell.x * 0.5, float(k) * hy);
-					slot(col, (p - o) / fan_scale, ivec2(c, r));
+					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
 				}
 			}
 		} else {
@@ -439,7 +664,7 @@ void fragment() {
 				int c0 = int(floor((p.x - off) / cell.x));
 				for (int c = c0 - 1; c <= c0 + 1; c++) {
 					vec2 o = vec2(float(c) * cell.x + off + cell.x * 0.5, float(r) * cell.y);
-					slot(col, (p - o) / fan_scale, ivec2(c, r));
+					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
 				}
 			}
 		}
@@ -447,8 +672,9 @@ void fragment() {
 		vec2 st = view == 2 ? stair(p.y, p.x) : stair(p.x, p.y);
 		float k = st.y;
 		float a = st.x;
-		if (view == 2) seller(col, vec2(p.x - depth_range.x, a), k, along);
-		else seller(col, vec2(a, p.y - depth_range.x), k, along);
+		vec2 steps = view == 2 ? vec2(p.x - depth_range.x, a) : vec2(a, p.y - depth_range.x);
+		seller(col, steps, k, along, false);
+		if (winter) seller(col, steps, k, along, true);
 		col *= mix(0.7, 1.0, clamp(dot(p, depth_line.xy) + depth_line.z, 0.0, 1.0));
 		if (p.x >= shadow.x && p.x < shadow.x + shadow.z && p.y >= shadow.y && p.y < shadow.y + shadow.w) col *= 0.55;
 		COLOR = vec4(col, 1.0);

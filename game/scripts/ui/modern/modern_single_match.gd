@@ -112,12 +112,18 @@ func _side_card(r: Rect2, side: int) -> void:
 	if t == null:
 		ModernStyle.text(self, r, "Choose a team", 24 * u, ModernStyle.DIM, 1)
 		return
+	# v2 (andre, 18 Dec): the ground it will be played at, beside the home side's kits.
+	var kits := r.get_center().x
+	if side == 0:
+		kits = r.position.x + r.size.x * 0.29
+		ModernStyle.fit(self, StadiumPicture.for_team(t), Rect2(r.position.x + r.size.x * 0.5, r.position.y + 58 * u, r.size.x * 0.47, 120 * u))
+		ModernStyle.text(self, Rect2(r.position.x + r.size.x * 0.5, r.position.y + 180 * u, r.size.x * 0.47, 18 * u), StadiumNames.of(t.name), 14 * u, ModernStyle.DIM, 1)
 	for k in 2:
 		var icon := ModernStyle.kit_icon(t, k)
 		if icon:
 			var ih := (110 if k == 0 else 70) * u
 			var iw := ih * 27.0 / 23.0
-			var x := r.get_center().x - iw / 2.0 - (30 * u if k == 0 else -70 * u)
+			var x := kits - iw / 2.0 - (30 * u if k == 0 else -70 * u)
 			draw_texture_rect(icon, Rect2(x, r.position.y + (70 if k == 0 else 110) * u, iw, ih), false, Color(1, 1, 1, 1.0 if k == 0 else 0.55))
 	ModernStyle.text(self, Rect2(r.position.x + 20 * u, r.position.y + 196 * u, r.size.x - 40 * u, 44 * u), t.name, 32 * u, ModernStyle.TEXT, 1)
 	var comp := TeamCatalogue.competition(teams[side], _countries)

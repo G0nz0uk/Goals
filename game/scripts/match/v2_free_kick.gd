@@ -4,9 +4,12 @@ extends RefCounted
 ## shoot faster and have a better chance of scoring"). Option match/free_kick_aim "target" (the
 ## default); "dots" is the original's aim, angle, loft and power (OriginalModalAim).
 ##
-## The stick puts a mark in the goal, fire held fills the bar and letting go shoots. In the green the
-## ball goes where it was aimed, fast; short of it (white) it is slow and the keeper has time; past it
-## (red) it flies high and wide. The stick curls it after the kick (OriginalAftertouch's spin).
+## The stick puts a mark in the goal while a line runs along the bar and back; fire stops it (andre,
+## later on 18 Dec: "too easy to score. maybe the line moves automatically ... and you have to time when
+## to press fire? if their shooting isn't that good then it moves faster or a bit randomly"). In the
+## green the ball goes where it was aimed, fast, truest in its middle; short of it (grey) it is a
+## scuff towards the keeper; past it (red) it always flies over the bar. A tired taker has less green and
+## a quicker line. The stick curls it after the kick (OriginalAftertouch's spin).
 ## The taker's shooting skill (0-100) sets the pace, the green's width, how far the ball strays from
 ## the mark, how much it dips to clear the wall and still come down under the bar, and how late the
 ## keeper sees it. All figures are v2's, none the original's. Same inputs and random words, same
@@ -16,16 +19,21 @@ const CENTRE := 456
 const AIM_WIDE := 80          # px either side of the goal's middle (the posts are 42-44): room to aim outside and curl in
 const AIM_LOW := 2
 const AIM_HIGH := 34          # the bar is 28 up
-const FILL := 50              # updates for a full bar (a second)
-const TAP := 5                # a press shorter than this is not a kick
 const GREEN := 720            # the green's middle, in thousandths of the bar
+const OVER := 42              # px up at the goal line for a kick in the red (the bar is 28)
 const CLEAR := 27             # px: over a wall man (he meets a ball up to 22, and it is falling as it passes him)
 const NEAR := 330             # px: from further out, or a tight angle, it starts on the original's aim (a cross)
 
 var skill := 60
+var keeper := 85              # the other side's keeper: his keeping
 var x := CENTRE * 16          # the mark, in sixteenths of a pixel
 var height := 14 * 16
-var held := 0                 # updates fire has been held, 0 when it isn't
+var held := 0                 # updates since fire stopped the line, 0 while it runs
+var tired := 0.0              # 0 fresh ... 1 spent
+var seed := 0                 # for the line's unevenness
+var _at := 0                  # the line, in 256ths of a thousandth of the bar
+var _way := 1
+var _ticks := 0
 var done := false
 var _pace := 0                # the mark's speed
 var _armed := false           # fire has been seen up since the aim began
@@ -36,17 +44,21 @@ static func suits(spot: Vector2, goal_y: int) -> bool:
 	return spot.distance_to(Vector2(CENTRE, goal_y)) <= NEAR and absf(spot.x - CENTRE) <= dy * 1.2
 
 
-## One update: direction 0-7 or -1; 2 is world +x and 0 is higher (MatchView turns the stick).
+## One update: direction 0-7 or -1; 2 is world +x and 0 is higher (MatchView turns the stick). The
+## line runs along the bar and back all the while; a press of fire stops it where it was seen, and
+## the ball is struck as fire is let go.
 func step(direction: int, fire: bool) -> void:
-	if fire and _armed:
-		held = mini(held + 1, FILL)
+	if held > 0:
+		held += 1
+		done = not fire
 		return
 	if not fire:
 		_armed = true
-		if held >= TAP:
-			done = true
-			return
-		held = 0
+	elif _armed:
+		held = 1
+		return
+	if _armed:
+		_run()
 	if direction < 0:
 		_pace = 0
 		return
@@ -59,14 +71,48 @@ func step(direction: int, fire: bool) -> void:
 	height = clampi(height, AIM_LOW * 16, AIM_HIGH * 16)
 
 
-## How full the bar is, 0-1000.
+## His shooting on the scale footballers are rated on, 0 (45 or less) to 1 (90 and up): the bar is
+## plainly different from one player to the next (andre, 18 Dec: "the bar should be different for
+## every player", a League Two striker's 75 having looked the same as a top one's 87).
+func quality() -> float:
+	return clampf((skill - 45) / 45.0, 0.0, 1.0)
+
+
+## Updates for the line to cross the bar: quicker for a poor shooter, and for a tired one.
+func crossing() -> float:
+	return lerpf(20.0, 52.0, quality()) * (1.0 - 0.25 * tired)
+
+
+## How unevenly the line runs, as a share of its speed: steady at shooting 90, when fresh.
+func wobble() -> float:
+	return 0.6 * (1.0 - quality()) + 0.3 * tired
+
+
+func _run() -> void:
+	_ticks += 1
+	var luck := (posmod(hash([seed, _ticks / 10]), 201) - 100) / 100.0
+	_at += roundi(_way * 256000.0 / crossing() * (1.0 + wobble() * luck))
+	if _at >= 256000:
+		_at = 512000 - _at
+		_way = -1
+	elif _at <= 0:
+		_at = -_at
+		_way = 1
+
+
+## Where the line is, 0-1000.
 func power() -> int:
-	return held * 1000 / FILL
+	return clampi(_at / 256, 0, 1000)
+
+
+## The line put somewhere (tests and screenshots).
+func put(p: int) -> void:
+	_at = p * 256
 
 
 ## Half the green's width, in thousandths of the bar.
 func green_half() -> int:
-	return 30 + skill * 70 / 100
+	return roundi(lerpf(11.0, 47.0, pow(quality(), 1.6)) * (1.0 - 0.5 * tired))
 
 
 ## -1 (an empty bar) ... 0 (in the green) ... 1 (a full bar).
@@ -79,16 +125,17 @@ func error(p: int) -> float:
 	return 0.0
 
 
-## White (short) ... green ... red (too hard), for the bar and the dots.
+## Grey (short), green, red (too hard), for the bar and the mark: plain which is which.
 func colour(p: int) -> Color:
 	var e := error(p)
-	var green := Color(0.35, 1.0, 0.35)
-	return green.lerp(Color.WHITE, minf(-e * 1.5, 1.0)) if e < 0.0 else green.lerp(Color(1.0, 0.2, 0.15), minf(e * 2.5 + (0.35 if e > 0.0 else 0.0), 1.0))
+	if e == 0.0:
+		return Color(0.25, 0.95, 0.25)
+	return Color(0.75, 0.75, 0.75).lerp(Color(0.45, 0.45, 0.45), -e) if e < 0.0 else Color(1.0, 0.3, 0.2).lerp(Color(0.7, 0.05, 0.05), e)
 
 
-## The furthest a kick in the green strays from the mark, px.
+## How far a kick in the green strays from the mark, px: 0.7 of this from its middle, 1.3 from its edges.
 func spread() -> float:
-	return lerpf(20.0, 6.5, skill / 100.0)
+	return lerpf(19.0, 10.0, quality())
 
 
 ## The pace in the green, px an update (the original's hardest free kick is about 8.4).
@@ -97,17 +144,22 @@ func top_pace() -> float:
 
 
 ## The kick: {velocity, vertical, dip, ticks}, for `ball` at rest, aimed at goal line goal_y, over
-## the men of `wall` (world px) who stand in its way. random null: the aim itself, nothing astray.
-func kick(ball: OriginalBallMotion, goal_y: int, wall: Array, p: int, random) -> Dictionary:
+## the men of `wall` (world px) who stand in its way. random null: the aim itself, nothing astray. keeper_x: where a scuffed one goes.
+func kick(ball: OriginalBallMotion, goal_y: int, wall: Array, p: int, random, keeper_x := float(CENTRE)) -> Dictionary:
 	var e := error(p)
 	var to := Vector2(x / 16.0, float(goal_y))
 	var up := height / 16.0
+	if e < 0.0:   # scuffed: most of the way to the keeper, low
+		to.x = lerpf(to.x, keeper_x, 0.6 - 0.4 * e)
+		up = minf(up, 12.0)
 	if random != null:
-		var stray := spread() * (1.0 + 0.5 * maxf(-e, 0.0) + 2.0 * maxf(e, 0.0))
+		var stray := spread() * (lerpf(0.7, 1.3, absf(p - GREEN) / float(green_half())) if e == 0.0 else 1.0 + 2.0 * maxf(e, 0.0))
 		to.x += (int(random.next_word()) % 201 - 100) / 100.0 * stray
 		up += (int(random.next_word()) % 201 - 100) / 100.0 * stray * 0.35
-	up = maxf(up + maxf(e, 0.0) * 34.0, 1.0)
-	var pace := top_pace() * (1.0 + 0.45 * minf(e, 0.0) + 0.06 * maxf(e, 0.0))
+	up = maxf(up, 1.0)
+	if e > 0.0:
+		up = maxf(up, OVER) + 34.0 * e   # over the bar, always
+	var pace := top_pace() * (1.0 if e >= 0.0 else 0.8 + 0.35 * e)
 	var from := Vector2(ball.position_fixed) / 65536.0
 	var line := to - from
 	var far := line.length()
@@ -156,9 +208,9 @@ func kick(ball: OriginalBallMotion, goal_y: int, wall: Array, p: int, random) ->
 		"dip": roundi((fall - gravity) * 65536.0), "ticks": ticks}
 
 
-## Dots along the flight as aimed (a steady kick in the green, or the bar's power while it fills).
+## Dots along the flight as aimed (a steady kick in the green, or the bar's power once it's stopped).
 func preview(ball: OriginalBallMotion, goal_y: int, wall: Array) -> Array:
-	var k := kick(ball, goal_y, wall, power() if held >= TAP else GREEN, null)
+	var k := kick(ball, goal_y, wall, power() if held > 0 else GREEN, null)
 	var b := OriginalBallMotion.new()
 	for key in ["position_fixed", "height_fixed", "gravity", "bounce_multiplier", "friction_shift"]:
 		b.set(key, ball.get(key))
@@ -175,7 +227,7 @@ func preview(ball: OriginalBallMotion, goal_y: int, wall: Array) -> Array:
 
 ## The computer's free kicks at goal (andre, 18 Dec, "yes" to the computer shooting too): the same kick
 ## by the same rules, so only its aim and its eye for the bar are its own. v2's figures.
-const COMPUTER_SLIP := Vector2(700.0, 650.0)   # thousandths the bar is misjudged by at most, shooting 0 and 100
+const COMPUTER_SLIP := Vector2(190.0, 110.0)   # thousandths the bar is misjudged by at most, shooting 0 and 100
 
 ## Whether it shoots from `spot`: always near the box, less often further out, the better the sooner.
 static func computer_shoots(spot: Vector2, goal_y: int, shooting: int, random) -> bool:
@@ -187,7 +239,7 @@ static func computer_shoots(spot: Vector2, goal_y: int, shooting: int, random) -
 
 
 ## Its mark (anywhere in the goal, more often the side away from the keeper at keeper_x), curl (one
-## kick in three) and bar; tuned to score about 7, 17 and 21 in 100 at shooting 50, 70 and 90:
+## kick in three) and bar; tuned to score about 1, 5 and 16 in 100 at shooting 50-62, 75 and 90:
 ## {power, curl (the stick, -1 for none)}.
 func computer(ball: OriginalBallMotion, goal_y: int, wall: Array, keeper_x: float, random) -> Dictionary:
 	var side := -1 if keeper_x > CENTRE else 1
@@ -226,8 +278,9 @@ func _curled_x(ball: OriginalBallMotion, goal_y: int, wall: Array, bend: int) ->
 
 ## The keeper's reach for this kick, squared px: he sees a good taker's late, a soft one early.
 func keeper_reach(p: int) -> int:
-	var r := lerpf(17.0, 10.5, skill / 100.0)
-	r = lerpf(r, 18.0, minf(absf(minf(error(p), 0.0)) * 1.5, 1.0))
+	var r := lerpf(16.0, 13.2, quality()) + (keeper - 85) * 0.1   # and a better keeper reaches further
+	if error(p) < 0.0:
+		r = 26.0
 	return roundi(r * r)
 
 

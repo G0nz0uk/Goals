@@ -4020,6 +4020,115 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **1.3.3 built and committed (19 Dec; andre: "commit and release"; not pushed, andre pushes):** the entries below marked "in 1.3.3". To listen to the crowd without
+  scoring: scenes/match.tscn with `--sound-keys` (1 goal, 2 save, 3 near miss, 4 foul, 5 song, 6 on to the whistle) or `--sound-goals` (a goal
+  sound every 25 s). andre
+  chose the new big-ground goal ("keep new goal sound"). Next: the free kick that "gets stuck".
+- **18 Dec, in 1.3.3: stadium menu backgrounds, ground pictures, Controls page.**
+  - Throw-ins and free kicks (andre): option match/no_double_touch, on. MatchFlow._bar_taker sets
+    GoalSimulation.v2_barred [side, slot] when the set piece is released; the taker can't gain, kick, slide or
+    head the ball, and isn't picked for control or as the nearest chaser, until _another_touched(). A free
+    kick at your player's feet: _hold_taker keeps him at the ball. The computer's taker passes to the nearest
+    man after 75 updates if all are marked (he used to stand for 1500, then dribble): may be the "stuck"
+    free kick andre saw. tests/taker_probe.gd (-- on, off, person): off, 51 of 212 played twice; on, none.
+    Corners, goal kicks and the kick-off too since 19 Dec (andre). Unverified what the original did.
+  - 19 Dec (andre): derbies (data/derbies.gd, option match/derbies): louder crowd (+2.5 dB), more songs; fouls by
+    MatchRunner.derby_mood: fine, more, or lots (about 0.3, 0.9, 1.8 a shortest match). All v2's figures.
+    tests/derby_probe.gd (-- fouls measures them).
+  - 19 Dec: goal celebrations: v2_pitch_fans.gd (fans to the boards, stewards, paper; option match/pitch_fans; not by the
+    dugouts), six team-mates round the scorer, v2_cheer.gd's random arms and jumps (dugouts, fans). Cold crowd: breath, cups.
+  - 19 Dec: penalties marked: goals carry "penalty" (a sixth value in saved details, absent in older ones); the player
+    ratings page shows goals, P, OG and cards.
+  - 19 Dec: half time: ui/modern/break_page.gd (tactic, substitutions, heatmap; heatmap also at full time) from
+    v2_heatmap.gd. Changes not in LAN, computer v computer or practice.
+  - 19 Dec: practice set pieces: a missed ball runs on for 2.5 s (PRACTICE_AFTER) before the next one.
+  - Adverts: MR EKE'S BARBERS and ARTHERY'S BAKERY (andre's), all grounds, twice in the draw at small ones.
+  - Fans' faces by their side's country (v2_crowd_faces.gd MIXES, each end its own; v2's rough mixes).
+  - More options (options_screen.gd): 13 groups on the left, one shown at a time, search over all, the option's
+    explanation at the foot; L1/R1 change group. _check/_choice texts are still "Name: explanation".
+  - Half-time: the Crowd bus fades 16 dB after the players are clapped off (CrowdAtmosphere._half_time); the
+    applause no longer repeats behind the page.
+  - Snow: the crowd in coats, 45% bobble hats, about half with scarves round their necks (V2Crowd.winter).
+  - Snow: the net matched the boards' FACE colours and got an advert; V2LedBoards.find() leaves goals out
+    (--log-boards prints where they are).
+  - The referee's card 3 x 4 px (was 6 x 8). Replay zoom (REPLAY_ZOOM in match_view.gd).
+  - Crowd: raised arms with elbows, crowd.gdshader arm_style (0 old, 1 fine, 2 a game pixel wide, the default);
+    andre asked for examples, to choose.
+  - Menu background: PITCH (default), All changing (45 s), By the clock, or one of 21 (5 morning, 5 afternoon,
+    5 evening, 6 night) (StadiumPage). Stadium names: StadiumNames, 660 of 1215 clubs, from memory, unverified. The pictures are ours, drawn by
+    tests/make_menu_art.gd into game/art/menu from andre's two examples of the style; nothing copied.
+  - StadiumPicture (scripts/ui/stadium_picture.gd): a ground from above, the long sides from v2_ground.gd choose()
+    (the match's roof, levels, rust). The ends are never seen in a match: v2's choice by size. Career jobs are now
+    remembered (C26Stadium jobs(), job(); older saves judged by seats); "rebuild" also takes the rust off in the match.
+  - Controls page (ModernControls, PadPicture). After changing PadPicture run tests/make_pad_picture.gd: it makes the
+    README's docs/images/controller.png.
+  - At half time and full time the camera moves towards the stand (match_view.gd _stand_look()) to show the fans clapping.
+- **18 Dec, in 1.3.3: small grounds' crowd, clean backgrounds, roofs, shadows, boards.**
+  - andre after Crawley v Barnet: "too repetitive ... a weird clapping ... the goal celebrations were way too loud".
+    A small ground (crowd_size < RecordedCrowd.SMALL, recordings "mixed") now has two 75 s murmurs
+    (bed_small_long_1/2; was one of 10 s), goal_small_1 alone at a home goal (the disks' roar muted there, no
+    made-up cheering, no songs after; an away goal very quiet; since thickened, below), an "ooh" for near misses, the post and the
+    saves, never over another. No applause, cheers, nearclap, build-ups or crowd_noise.gd there. A goal there
+    measured -10 dB, nearly a big ground's -8; now about -21.
+  - After a second match ("much better"; more people in the goal, "mix up" the background): goal_small_full_1/2
+    (goal_small_1 thickened with shifted copies and a faint bigger crowd), buildup_small_1/2 rising with the
+    attacks and stir_small_1-4, a short swell every 12-30 s of play (STIR_GAP).
+  - After England v Croatia: boo_1 out (an odd sound at 3 s; a foul has the disks' whistles only), goal_1 from 2 s,
+    and at the bigger grounds the recorded goals 6 dB up with the disks' roar 7 dB down (ROAR_UNDER), so they are heard.
+  - Then: buildup_big_2 and cheer_big_1 out; goals the loudest thing (at a bigger ground goal_big_3 alone, from andre's crowd-goal.wav; CrowdAtmosphere.BIG_GOAL
+    false brings back the disks' roar, which he had liked "until i find a better big goal sound"; the rest ducked,
+    GOAL_DUCK), the Crawley goal up 8 dB in all; the "oohs" 3 dB up (4 at a small ground) and the small ground's
+    build-up 7 dB up, earlier and quicker; its odd song (recordings only, every 45-80 s, one 9 s after a home goal) and applause for every save
+    (applause_1, goal_2, oooh_2; nowhere else there; 4.5 dB up, it was under the murmur), also when he gathers a shot
+    without a dive (MatchFlow "shot_held", not a save in the stats); the referee's whistle 8 dB down (SoundBank.REF_DB). The odd sound at a foul was the disks'
+    whistles (effects 33/34): left out with the new recordings; the player's cry stays, with foul_1-3 (angry crowd, 3.5 s,
+    from the jeers recording's clean part). The small goal is now goal_small_clap_1/2: goal_small_full with applause.
+  - Dugouts redrawn (v2_dugouts.gd), by the ground's size ("big stadiums should have amazing dugouts, small clubs not
+    so"): long, glossy, lit and badged with nine padded seats; ribbed with seven; or a short block shelter, rusty
+    tin roof, five on a plank. The fans stand and clap
+    the players off at half and full time (CrowdAtmosphere._clap_off(), shader applaud). 30 more LED adverts, 24 more
+    printed ones and 3-4 more in each language, six new animations, another order each match. H (pad B) during the
+    highlights plays that goal again in the other view. Boards' lettering in colours, not nearly all white. No advertising behind them (clear_boards()), so they reach back further. The substitutes are
+    the players' own sprites (andre: "can just look like the on field players side view"), up and jumping at their side's goal. The manager and two coaches (one at a small ground; in club tops) walk about, turn
+    to the ball, point at a team-mate and shout, throw their arms out, and celebrate or despair at a goal.
+  - A bug: a new crowd sound was put on the Crowd bus only every 25th frame, so for up to half a second it
+    played at a big ground's loudness. Now on it from the start.
+  - "someone shouting and kids screaming ... before kick off" (England v Croatia): by measurement bed_2 (and the
+    quiet bed_3); andre to confirm by ear. With the new recordings the big grounds use bed_big_long_1/2, made from
+    the clean parts of bed_1 and bed_4. "Before only" in the options still has the old ones.
+  - Run from the editor, the Output panel names each crowd clip as it starts ("crowd clip ...").
+  - Roofs run the whole length of every stand; no missing sheets, skylights or glass style (those clubs: sheet).
+  - Shadows: the striped style (sun through a see-through roof) is gone; solid ones only, straight or stepped.
+  - Printed boards at small grounds: strong colours, no fading, flaking or blank panels.
+  - How the clips were cut: andre's goals-sounds/clips/CUTS.txt. They are git-ignored (game/audio/crowd_new).
+- **After 1.3.2 (18 Dec), in 1.3.3:** free kicks at goal harder (andre: "too easy to
+  score", "maybe the line moves automatically", "hit it in the grey or red with Saka he scored"):
+  the line runs along the bar and back by itself, fire stops it, letting go shoots. Grey is a scuff at
+  the keeper, red always goes over: none scored in the probe. Every player's bar is his own ("the bar
+  should be different for every player"; Crawley's 71-75 had looked like Chelsea's 87): shooting 45-90
+  sets the green (34, 60 and 94 thousandths at 60, 75 and 90), the line's speed and unevenness and the
+  stray; tired, less green and quicker. The other side's keeper counts too (his reach). A person's
+  timing (up to 0.1 s out) at a corner, against Villa's keeper: 2, 4, 15 and 25 in 100 at shooting 50,
+  62, 75 and 90; the computer about 1, 1, 5 and 16 of all its free kicks. v2's figures; not played by hand.
+  Also: the keeper goes back to the middle of his line (he stayed where the foul caught him, outside the
+  post); players placed at set pieces are drawn facing the way they stand; the taker stands beside the
+  ball, facing it. LAN: both need the same version. free_kick_probe 31 checks.
+  OPEN: andre: aiming at a post or the bar and shooting, trying to curl or dip, "it gets stuck". Not
+  reproduced in the match flow (over 1,000 kicks at the frame, stick held); what sticks isn't known yet.
+- **New crowd recordings mixed in (18 Dec), in 1.3.3:** 13 clips cut from andre's eleven
+  files (C:\Users\andre\Downloads\goals-sounds, cuts and times in clips\CUTS.txt) in game/audio/crowd_new/,
+  played at random with the ones before (RecordedCrowd.add_new), by the ground's size (under about 8,000
+  people: its own background, goal and cheers). Near miss, wide, post: the new "ooh", 6 in 10 alone with
+  its quiet end, else with applause as before; jeers with the home side three behind. Options > Sound >
+  Crowd recordings: All (default) or Before only. The first
+  backgrounds left out and a cheer shortened (andre: "i can hear talking in one of them", "a weird clapping
+  sound and also a whistle"); the small ground's is now built from the plain murmur only ("better yes"). Levels not yet judged by ear.
+  From Freesound (each file's page read off Windows' download record, licences checked 18 Dec): used, CC BY
+  4.0 paulw2k 196464, 196461, 196463 and YannSauvin 778329; CC BY 3.0 Quistard 237682; CC0 audiosmedia
+  182799, felix.blume 241630, huubjeroen 39733. Not used: FlatHill 324757, Mydo1 169909, huubjeroen 113698 (CC0).
+  Credited in README and on the Extras screen; release notes must credit them too. In the exports; the
+  clips stay in .gitignore like the others.
+  Snapshot of the sound before this (clips and code): C:\ports\goal-v2-port-sound-snapshot-2026-12-18.
 - **1.3.2 (18 Dec; andre: "commit and release"):**
   - The career's board (C26Board; andre: "the board have to agree"; Options > MORE OPTIONS > "The
     board", on): each window they set aside 80 / 60 / 35% of the money for players (delighted /
@@ -4488,7 +4597,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     (out of CHANTS and the stadium "oooh"; the post's 41/42 play the clang 39/40 but for the
     original crowd style). "All the other sounds are good ... dynamic sounds due to events
     are great."
-  - Keepers come out (option match/keeper_rush, on): OriginalKeeperActor.rush, _rush_at: an
+  - Keepers come out (option match/keeper_rush, off by default at first; on since 19 Dec, every keeper, weaker ones later and less far): OriginalKeeperActor.rush, _rush_at: an
     opponent on the ball running at goal within 170 px of the line (+ up to 50 for skill),
     within 130 of the middle, and no defender of his within 100 px either side between ball and
     goal; he chases it (Pursuit), grabs it within 12 px (catch_ball), dives across its path

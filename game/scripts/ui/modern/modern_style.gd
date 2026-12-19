@@ -32,14 +32,26 @@ static func unit(size: Vector2) -> float:
 	return maxf(size.y / 720.0, 0.5)
 
 
+## A pixel picture as big as fits in the middle of r, its pixels sharp.
+static func fit(ci: CanvasItem, tex: Texture2D, r: Rect2) -> void:
+	var k := minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
+	var s := tex.get_size() * k
+	ci.draw_texture_rect(tex, Rect2((r.get_center() - s / 2.0).floor(), s), false)
+
+
 static func font() -> Font:
 	return ThemeDB.fallback_font
 
 
 ## The page behind every modern menu: a gradient, mown stripes and a halfway line with its circle.
 static func page(ci: CanvasItem, size: Vector2) -> void:
-	if str(Settings.get_value("display", "menu_background")) == "stadium" or "--menu-background=stadium" in OS.get_cmdline_user_args():
-		ci.draw_texture_rect(StadiumPage.texture(), Rect2(Vector2.ZERO, size), false)
+	var back := str(Settings.get_value("display", "menu_background"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--menu-background="):   # screenshots
+			back = a.get_slice("=", 1)
+	_busy = back != "pitch"
+	if _busy:
+		StadiumPage.draw(ci, size, back)
 		return
 	var steps := 24
 	for i in steps:
@@ -106,7 +118,11 @@ static var _boxes := {}
 
 
 ## A rounded box (cached StyleBoxFlat per look).
+## Over a stadium picture the faint white of buttons and rows gets a dark backing, or their words are lost in the crowd.
+static var _busy := false
 static func box(ci: CanvasItem, r: Rect2, fill: Color, radius: float, edge := Color(0, 0, 0, 0), edge_w := 0.0) -> void:
+	if _busy and fill.a > 0.0 and fill.a < 0.3 and fill.r > 0.99 and fill.b > 0.99:
+		fill = Color(Color(0.03, 0.07, 0.08).lerp(Color.WHITE, fill.a), 0.74)
 	var key := "%s|%d|%s|%d" % [fill.to_html(), int(radius), edge.to_html(), int(edge_w)]
 	var sb: StyleBoxFlat = _boxes.get(key)
 	if sb == null:

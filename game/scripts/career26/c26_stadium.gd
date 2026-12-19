@@ -9,7 +9,8 @@ extends RefCounted
 ## prize money, so careers that never build are as they were. Every figure here is v2's own.
 ##
 ## C26Career.stadium: {extra: seats built and open, building: seats being built, earned: gate money
-## from them this season}.
+## from them this season, jobs: the ids of the jobs done in order, job: the one under way (18 Dec, for the
+## ground's picture, StadiumPicture)}.
 
 const SEAT_COST := 1200            # pounds a seat
 const TICKET := 30                 # pounds a seat taken, a match
@@ -52,16 +53,42 @@ static func build(c: C26Career, id: String) -> bool:
 	for p in plans(c):
 		if p.id == id and c.budget >= int(p.cost) and C26Board.ground_refusal(c, int(p.cost)) == "":
 			c.budget -= int(p.cost)
+			c.stadium["jobs"] = jobs(c)
 			c.stadium["building"] = int(p.seats)
+			c.stadium["job"] = id
 			return true
 	return false
 
 
 ## A new season: the seats being built open, and the season's gate money starts again.
 static func new_season(c: C26Career) -> void:
+	var done := jobs(c)
+	if int(c.stadium.get("building", 0)) > 0:
+		done.append(job(c))
+	c.stadium["jobs"] = done
+	c.stadium["job"] = ""
 	c.stadium["extra"] = int(c.stadium.get("extra", 0)) + int(c.stadium.get("building", 0))
 	c.stadium["building"] = 0
 	c.stadium["earned"] = 0
+
+
+## The jobs done, by id. A career from before they were written down: judged by its new seats.
+static func jobs(c: C26Career) -> Array:
+	if c.stadium.has("jobs"):
+		return (c.stadium.jobs as Array).duplicate()
+	return [] if int(c.stadium.get("extra", 0)) <= 0 else [_judge(c, int(c.stadium.extra))]
+
+
+static func job(c: C26Career) -> String:
+	var seats := int(c.stadium.get("building", 0))
+	if seats <= 0:
+		return ""
+	return String(c.stadium.job) if String(c.stadium.get("job", "")) != "" else _judge(c, seats)
+
+
+static func _judge(c: C26Career, seats: int) -> String:
+	var part := float(seats) / maxf(base(c), 1.0)
+	return "rebuild" if part >= 0.4 else ("stand" if part >= 0.18 else "corner")
 
 
 ## What the new seats take at a home match, as full as a ground that size usually is.

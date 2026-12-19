@@ -31,9 +31,10 @@ func _init() -> void:
 
 func _human() -> void:
 	var rate := {}
-	for skill in [50, 70, 90]:
+	for skill in [50, 62, 75, 90]:
 		var line := []
-		for way in [["corner", 34, 18, 36, -1], ["low", 34, 4, 36, -1], ["middle", 0, 14, 36, -1], ["curled", 62, 16, 36, 6], ["soft", 34, 18, 18, -1], ["hard", 34, 18, 50, -1]]:
+		for way in [["corner", 34, 18, "green", -1], ["low", 34, 4, "green", -1], ["middle", 0, 14, "green", -1], ["curled", 62, 16, "green", 6],
+				["edge", 34, 18, "edge", -1], ["timed", 34, 18, "timed", -1], ["nearly", 34, 18, "nearly", -1], ["soft", 34, 18, "soft", -1], ["over", 34, 18, "over", -1], ["hard", 34, 18, "hard", -1]]:
 			var got := {"goal": 0, "save": 0, "wide": 0, "wall": 0, "other": 0}
 			var fast := 0.0
 			for spot in SPOTS:
@@ -46,17 +47,118 @@ func _human() -> void:
 			stats["%s%d" % [way[0], skill]] = fast
 			line.append("%s %s" % [way[0], got.values()])
 		print("shooting %d (goal, save, wide, wall, other of 48): %s; pace %.1f" % [skill, "  ".join(line), stats["corner%d" % skill]])
-	check(rate.corner90 > rate.corner70 and rate.corner70 > rate.corner50, "better takers score more: %.2f %.2f %.2f" % [rate.corner50, rate.corner70, rate.corner90])
+	check(rate.corner90 > rate.corner75 and rate.corner75 > rate.corner50, "better takers score more: %.2f %.2f %.2f" % [rate.corner50, rate.corner75, rate.corner90])
 	check(stats.corner90 > stats.corner50 + 0.8, "better takers hit it harder")
 	check(rate.corner90 < 0.75 and rate.corner50 > 0.0, "neither certain nor impossible")
-	check(rate.soft90 < rate.corner90 and rate.hard90 < rate.corner90, "the green is best")
-	var a := _take(SPOTS[0], 70, 30, 16, 36, 6, 3)
-	var b := _take(SPOTS[0], 70, 30, 16, 36, 6, 3)
+	for skill in [50, 62, 75, 90]:
+		check(rate["nearly%d" % skill] + rate["soft%d" % skill] + rate["over%d" % skill] + rate["hard%d" % skill] == 0.0, "shooting %d: nothing scored in the grey or the red" % skill)
+	check(rate.timed90 > 1.5 * rate.timed75 and rate.timed90 < 0.5, "pressed by a person's timing: %.2f %.2f %.2f %.2f" % [rate.timed50, rate.timed62, rate.timed75, rate.timed90])
+	_line()
+	_keeper_back()
+	var widths := []
+	for skill in range(50, 91):
+		var one = MatchFlow.FreeKick.new()
+		one.skill = skill
+		widths.append(one.green_half())
+	check(widths[40] > 1.5 * widths[25] and widths[25] > 1.5 * widths[10], "the green by shooting 60, 75, 90: %d %d %d" % [widths[10] * 2, widths[25] * 2, widths[40] * 2])
+	var weak = MatchFlow.FreeKick.new()
+	weak.keeper = 65
+	var strong = MatchFlow.FreeKick.new()
+	strong.keeper = 95
+	check(weak.keeper_reach(720) < strong.keeper_reach(720), "a better keeper reaches further")
+	var a := _take(SPOTS[0], 70, 30, 16, "green", 6, 3)
+	var b := _take(SPOTS[0], 70, 30, 16, "green", 6, 3)
 	check(a == b, "the same kick twice goes the same way")
-	var left := _take(SPOTS[0], 90, 0, 30, 36, 6, 1)
-	var right := _take(SPOTS[0], 90, 0, 30, 36, 2, 1)
+	var left := _take(SPOTS[0], 90, 0, 30, "green", 6, 1)
+	var right := _take(SPOTS[0], 90, 0, 30, "green", 2, 1)
 	check(left[2] < right[2] - 20, "the stick curls it either way: x %d and %d" % [left[2], right[2]])
 	_switch_and_player2()
+
+
+## Where the line is stopped: the green's middle or edge, just short of it, well short, just past
+## it, full, or where a person aiming for the middle stops it (up to 0.1 s out, mostly less).
+func _bar(shot, how: String, seed: int) -> int:
+	var half: int = shot.green_half()
+	match how:
+		"edge": return shot.GREEN + half - 1
+		"nearly": return shot.GREEN - half - 2
+		"soft": return 400
+		"over": return shot.GREEN + half + 2
+		"hard": return 1000
+		"timed":
+			var r := RandomNumberGenerator.new()
+			r.seed = hash([seed, "press"])
+			return clampi(shot.GREEN + roundi((r.randf() + r.randf() - 1.0) * 5.0 * 1000.0 / shot.crossing()), 0, 1000)
+	return shot.GREEN
+
+
+## A keeper caught off his line by the foul is back on it for the kick, at either end.
+func _keeper_back() -> void:
+	for team in 2:
+		var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
+		m.v2_home_keeper = true
+		var f := MatchFlow.new(0)
+		f.free_kick_target = true
+		f.start(m, 1)
+		f.state = MatchFlow.State.PLAY
+		var k = m.opposing_keeper if team == 0 else m.v2_keeper
+		k.movement.fixed_position = Vector2i(525, 60 if team == 0 else 1330) * 65536
+		k.mode = "dive"
+		for mv in f._side_movers(m, 0) + f._side_movers(m, 1):
+			mv.pose = 2
+		var spot := Vector2(456, 236 if team == 0 else 1155)
+		f._restart = {"kind": "free_kick", "team": team, "spot": spot, "exit": Vector2i(spot)}
+		f._start_free_kick(m)
+		for t in 80:
+			f.before_tick(m)
+		var taker: OriginalLocomotion = f._set_piece.movement
+		var astray := 0
+		for mv in f._side_movers(m, 0) + f._side_movers(m, 1):
+			astray += int(mv != taker and mv.pose != mv.direction)
+		var to_ball := m.ball - taker.position_pixels()
+		var facing := posmod(roundi(atan2(to_ball.x, -to_ball.y) / (PI / 4.0)), 8)
+		check(taker.pose == facing and absf(to_ball.x) > 6.0 and (to_ball.y < 0) == (team == 0) and astray == 0, "the taker stands beside the ball facing it, everyone else the way he stands (%d, %d not)" % [taker.pose, astray])
+		var at: Vector2i = k.movement.position_pixels()
+		check(at == Vector2i(456, 6 if team == 0 else 1386), "the keeper is on his line for a free kick (%s)" % at)
+
+
+## The running line: there and back, quicker and less even for a poor or tired taker, less green.
+func _line() -> void:
+	var seen := {}
+	for way in [[90, 0.0], [50, 0.0], [90, 1.0]]:
+		var s = MatchFlow.FreeKick.new()
+		s.skill = way[0]
+		s.tired = way[1]
+		s.seed = 7
+		var most := 0
+		var back := 0
+		var steps := []
+		for t in 400:
+			var was: int = s.power()
+			s.step(-1, false)
+			steps.append(absi(s.power() - was))
+			most = maxi(most, s.power())
+			back += int(was > 60 and s.power() <= 60)
+		steps.sort()
+		seen["%d %.0f" % way] = [s.green_half(), steps[200], back, steps[380] - steps[20], most]
+	print("  line (half the green, speed, times back, unevenness, furthest): %s" % seen)
+	var good: Array = seen["90 0"]
+	var poor: Array = seen["50 0"]
+	var spent: Array = seen["90 1"]
+	check(good[4] > 950 and good[2] > 1, "the line runs to the end and back")
+	check(poor[1] > good[1] and spent[1] > good[1] and poor[3] > good[3], "quicker and less even for a poor taker, quicker for a tired one")
+	check(poor[0] < good[0] and spent[0] < good[0], "less green for a poor or a tired taker")
+	var s = MatchFlow.FreeKick.new()
+	s.step(-1, true)
+	s.step(-1, true)
+	check(s.held == 0 and not s.done, "fire still held from before does nothing")
+	s.step(-1, false)
+	s.put(500)
+	s.step(2, true)
+	s.step(2, true)
+	check(s.power() == 500 and not s.done, "a press stops the line where it was")
+	s.step(-1, false)
+	check(s.done, "letting go shoots")
 
 
 ## The lob button's change of aim, a wide free kick's first aim, and player 2 at the bottom goal,
@@ -90,8 +192,9 @@ func _switch_and_player2() -> void:
 		if curl == 2:
 			check(first != null and crossing and f.free_kick_shot(1) != null, "the button changes to the cross and back")
 		f.free_kick_shot(1).height = 30 * 16
-		for t in 37:
-			f.input2_fire = t < 36
+		for t in 4:
+			f.free_kick_shot(1).put(720)
+			f.input2_fire = t == 2
 			f.before_tick(m)
 		check(f.state == MatchFlow.State.PLAY and m.ball_motion.velocity_fixed.y > 0, "player 2 shoots at the bottom goal")
 		for t in 22:
@@ -111,7 +214,7 @@ func _switch_and_player2() -> void:
 func _computer() -> void:
 	var rate := {}
 	for team in [1, 0]:
-		for skill in [50, 70, 90]:
+		for skill in [50, 62, 75, 90]:
 			var got := {"goal": 0, "save": 0, "wide": 0, "wall": 0, "other": 0, "pass": 0}
 			for spot in SPOTS:
 				for seed in 16:
@@ -165,7 +268,7 @@ func _computer_kick(team: int, at: Vector2, skill: int, seed: int, target := tru
 	return ["other", m.ball_motion.position_fixed.x]
 
 
-func _take(spot: Vector2, skill: int, dx: int, h: int, held: int, curl: int, seed: int) -> Array:
+func _take(spot: Vector2, skill: int, dx: int, h: int, bar: String, curl: int, seed: int) -> Array:
 	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	for key in ["v2_goal_frame", "v2_home_keeper", "v2_tuning", "v2_skill_effects", "v2_bar_rebound", "v2_release_fire"]:
 		m.set(key, true)
@@ -186,9 +289,9 @@ func _take(spot: Vector2, skill: int, dx: int, h: int, held: int, curl: int, see
 	m.shooting.random_words = Vector3i(1234 + seed * 9773, 4321 + seed * 3331, 999 + seed * 7117)
 	shot.x = (456 + dx) * 16
 	shot.height = h * 16
+	shot.put(_bar(shot, bar, seed + int(spot.x) + dx))
 	f.input_fire = true
-	for t in held:
-		f.before_tick(m)
+	f.before_tick(m)
 	f.input_fire = false
 	f.before_tick(m)
 	var pace := Vector2(m.ball_motion.velocity_fixed).length() / 65536.0

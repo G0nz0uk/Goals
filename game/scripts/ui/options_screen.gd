@@ -14,23 +14,22 @@ var _status: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var scroll := ScrollContainer.new()
-	scroll.follow_focus = true  # pad / keys: the page scrolls to the focused option
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED  # never sideways
-	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
-	add_child(scroll)
-	var root := VBoxContainer.new()
-	root.size_flags_horizontal = SIZE_SHRINK_CENTER | SIZE_EXPAND
-	root.custom_minimum_size = Vector2(COLUMN, 0)
-	root.add_theme_constant_override("separation", 14)
-	scroll.add_child(root)
-	var title := Label.new()
-	title.text = "Options"
-	title.theme_type_variation = "Title"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(title)
+	var root := _frame()
+	# The groups, in the order of the list on the left.
+	var rules := _section(root, "Match")
+	var laws := _section(root, "Rules and cards")
+	var keepers := _section(root, "Keepers")
+	var set_pieces := _section(root, "Set pieces")
+	var feel := _section(root, "On the ball")
+	var show := _section(root, "Before, after, replays")
+	var screen := _section(root, "Match screen")
+	var looks := _section(root, "Players and referee")
+	var grounds_box := _section(root, "Grounds and crowd")
+	var team_lists := _section(root, "Teams and career")
+	var sound := _section(root, "Sound")
+	var display := _section(root, "Display and menus")
+	var controls := _section(root, "Keys and pad")
 
-	var display := _section(root, "Display")
 	_check(display, "Fullscreen", "display", "fullscreen")
 	_check(display, "V-sync (smooth frame pacing; off allows frame rates above the monitor's)", "display", "vsync")
 	var fps_names := PackedStringArray()
@@ -51,20 +50,20 @@ func _ready() -> void:
 		maxi(0, currencies.find(str(Settings.get_value("display", "currency")))),
 		func(i): Settings.set_value("display", "currency", currencies[i]))
 
-	var team_lists := _section(root, "Teams")
+
 	_check(team_lists, "Disk teams (the original's 1992 teams in Single Match, the League and Edit Teams, beside the 2026/27 teams)", "teams", "disk_teams")
 	_player_file(team_lists)
 	_check(team_lists, "Club strengths from the reference (v2: data/club_reference.json, predicted 2026/27 tables, ClubElo, top speeds and player values: the players' skills are set to match; off: the squads as imported. New 2026/27 careers, ratings, skills and values)", "teams", "club_strengths")
 	var results := ["v2", "original"]
-	_choice(team_lists, "2026/27 career results for matches you don't play (v2: club strengths with a home advantage; original: the original's computer-match formula from every player's skills, no home advantage)", PackedStringArray(["v2", "Original"]),
+	_choice(team_lists, "Career results (for matches you don't play. v2: club strengths with a home advantage. Original: worked out from every player's skills, no home advantage)", PackedStringArray(["v2", "Original"]),
 		maxi(0, results.find(str(Settings.get_value("teams", "career_results")))),
 		func(i): Settings.set_value("teams", "career_results", results[i]))
 	var quick := ["original", "v2"]
-	_choice(team_lists, "League and Cup results for matches nobody plays (original: the original's computer-match formula, no home advantage, frequent upsets; v2: the same team ratings with a home advantage, a wider gap between strong and weak teams and fewer freak scores)", PackedStringArray(["Original", "v2"]),
+	_choice(team_lists, "League and Cup results (for matches nobody plays. v2: team ratings with a home advantage, fewer shocks. Original: no home advantage, frequent upsets)", PackedStringArray(["Original", "v2"]),
 		maxi(0, quick.find(str(Settings.get_value("teams", "quick_results")))),
 		func(i): Settings.set_value("teams", "quick_results", quick[i]))
 	var intl := ["v2", "original"]
-	_choice(team_lists, "International results for matches nobody plays (v2: from the two teams' overall ratings, so a much better side nearly always wins; original: the original's computer-match formula, with frequent upsets)", PackedStringArray(["v2", "Original"]),
+	_choice(team_lists, "International results (for matches nobody plays. v2: a much better side nearly always wins. Original: frequent upsets)", PackedStringArray(["v2", "Original"]),
 		maxi(0, intl.find(str(Settings.get_value("teams", "intl_results")))),
 		func(i): Settings.set_value("teams", "intl_results", intl[i]))
 	_check(team_lists, "Russia in International tournaments (off: left out, as in real competitions at present; tournaments already started keep their teams)", "teams", "russia")
@@ -73,20 +72,18 @@ func _ready() -> void:
 	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
 	_check(team_lists, "The board (v2: in the 2026/27 career your club's board decide how much you may spend on players and the ground, and may want players sold first; off: spend the whole budget as you like)", "teams", "board")
 
-	var rules := _section(root, "Match")
 	var lengths := PackedStringArray()
 	for n in MatchFlow.LENGTH_NAMES:
 		lengths.append(n + " min")
 	_choice(rules, "Match length", lengths, int(Settings.get_value("match", "length")),
 		func(i): Settings.set_value("match", "length", i))
-	_choice(rules, "Player selection (nearest: control goes to the man nearest the ball; original: keeps your man within 60 px)", PackedStringArray(["Nearest (v2)", "Original"]),
+	_choice(feel, "Which player you control (Nearest: the man nearest the ball. Original: you keep your man while he is within 60 px)", PackedStringArray(["Nearest (v2)", "Original"]),
 		1 if Settings.get_value("match", "control") == "original" else 0,
 		func(i): Settings.set_value("match", "control", "original" if i == 1 else "nearest"))
 	_check(rules, "Wind (each match starts with a random wind, as the original's Wind On)", "match", "wind")
-	_check(rules, "Referee and wind affect play (original; off: no wind, fixed foul threshold)", "match", "conditions_in_play")
-	_check(rules, "Walk-out (teams walk out and line up before each half, as the original)", "match", "walk_out")
+	_check(rules, "Referee and wind affect play (off: no wind, and every referee alike)", "match", "conditions_in_play")
+	_check(show, "Walk-out (teams walk out and line up before each half, as the original)", "match", "walk_out")
 
-	var screen := _section(root, "Match screen")
 	_choice(screen, "View", PackedStringArray(["Vertical (original)", "Horizontal"]),
 		1 if Settings.get_value("match", "view") == "horizontal" else 0,
 		func(i): Settings.set_value("match", "view", "horizontal" if i == 1 else "vertical"))
@@ -118,11 +115,11 @@ func _ready() -> void:
 	_choice(screen, "Half/full-time backdrop", PackedStringArray(["Black (original)", "Dark", "See-through", "Light"]),
 		maxi(0, alphas.find(snappedf(float(Settings.get_value("match", "overlay_alpha")), 0.01))),
 		func(i): Settings.set_value("match", "overlay_alpha", alphas[i]))
-	_check(screen, "Team names in the messages (THROW-IN TO ABERDEEN; the original says PLAYER 1 and COMPUTER)", "match", "team_names")
+	_check(screen, "Team names in messages (THROW-IN TO ABERDEEN; the original says PLAYER 1 and COMPUTER)", "match", "team_names")
 	_check(screen, "Shirt number under your player (v2, after the Mega Drive version)", "match", "player_marker")
 	_check(screen, "Show frames per second", "match", "show_fps")
 
-	var looks := _section(root, "Players and ball (v2)")
+
 	_check(looks, "Varied looks (skin, hair and eye colours, and blinking; the original's players all look alike)", "match", "varied_looks")
 	_check(looks, "Keeper gloves (keepers wear white gloves)", "match", "keeper_gloves")
 	var keeper_kits := ["original", "varied"]
@@ -134,31 +131,32 @@ func _ready() -> void:
 	_check(looks, "Rolling ball (the ball turns as it travels; the original's doesn't)", "match", "rolling_ball")
 	_check(looks, "Pitch marks (a little mud where keepers dive and players slide, for the rest of the match)", "match", "pitch_marks")
 	var crowd_sizes := [0.85, 1.0, 1.2, 1.4]
-	_choice(looks, "Crowd size against the players", PackedStringArray(["Smaller", "Small (before 1.2.10)", "Bigger", "As big as the players (default)"]),
+	_choice(grounds_box, "Crowd size against the players", PackedStringArray(["Smaller", "Small (before 1.2.10)", "Bigger", "As big as the players (default)"]),
 		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
-	_check(looks, "Police and stewards by the crowd", "match", "touchline_people")
-	_check(looks, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
+	_check(grounds_box, "Police and stewards by the crowd", "match", "touchline_people")
+	_check(grounds_box, "Fans run to the boards after a goal: the stewards try to take them back, and paper is thrown from the stand", "match", "pitch_fans")
+	_check(grounds_box, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
 	# LED advertising boards: off, at the big clubs' grounds, or at every ground (andre, 14 Dec).
 	var led_now = Settings.get_value("match", "led_boards")
-	_choice(looks, "LED advertising boards (animated adverts, the score, GOAL!)",
+	_choice(grounds_box, "LED advertising boards (animated adverts, the score, GOAL!)",
 		PackedStringArray(["Off (printed boards)", "Big clubs' grounds", "Every ground"]),
 		2 if (led_now is String and led_now == "all") else (1 if (led_now is bool and led_now) else 0),
 		func(i): Settings.set_value("match", "led_boards", [false, true, "all"][i]))
-	_check(looks, "Printed adverts at the other grounds (made-up shops and firms; worn or blank boards at really small grounds)", "match", "ground_adverts")
-	_check(looks, "The referee holds up his yellow and red cards", "match", "referee_cards")
+	_check(grounds_box, "Printed adverts (at the grounds without LED boards: made-up shops and firms)", "match", "ground_adverts")
+	_check(looks, "Referee shows his cards: he holds up the yellow or red", "match", "referee_cards")
 	var evenings := ["off", "sometimes", "always"]
-	_choice(looks, "Evening matches (experimental: floodlights, dark stands and roofs)", PackedStringArray(["Off", "Now and then (one in four)", "Always"]),
+	_choice(grounds_box, "Evening matches (experimental: floodlights, dark stands and roofs)", PackedStringArray(["Off", "Now and then (one in four)", "Always"]),
 		maxi(0, evenings.find(str(Settings.get_value("match", "evening")))),
 		func(i): Settings.set_value("match", "evening", evenings[i]))
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
-	_check(looks, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
-	_check(looks, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
-	_check(looks, "Weather changes during a match (a passing shower, rain or snow stopping; the pitch plays as it started)", "match", "weather_changes")
-	_check(looks, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
+	_check(grounds_box, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
+	_check(grounds_box, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
+	_check(grounds_box, "Weather changes during a match (a passing shower, rain or snow stopping; the pitch plays as it started)", "match", "weather_changes")
+	_check(grounds_box, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
 	_graphics_pack(looks)
 	var grounds := ["by_club", "no_track", "original"]
-	_choice(rules, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
+	_choice(grounds_box, "Grounds (v2: stands up to the pitch, no running track; by club: smaller clubs have smaller, emptier grounds)", PackedStringArray(["By club", "No track", "Original (running track)"]),
 		maxi(0, grounds.find(str(Settings.get_value("match", "ground")))),
 		func(i): Settings.set_value("match", "ground", grounds[i]))
 	var subs_choices := ["on", "off"]
@@ -170,75 +168,76 @@ func _ready() -> void:
 		maxi(0, tiring.find(str(Settings.get_value("match", "tiring")))),
 		func(i): Settings.set_value("match", "tiring", tiring[i]))
 	var walls := ["original", "ten_yards"]
-	_choice(rules, "Free-kick walls (original: about 14 yards from the ball; v2: 10 yards)", PackedStringArray(["Original", "10 yards (v2)"]),
+	_choice(set_pieces, "Free-kick wall (how far back it stands: about 14 yards in the original, or 10)", PackedStringArray(["Original", "10 yards (v2)"]),
 		maxi(0, walls.find(str(Settings.get_value("match", "wall_distance")))),
 		func(i): Settings.set_value("match", "wall_distance", walls[i]))
 	var celebrations := ["fans", "original"]
-	_choice(rules, "Goal celebrations (v2: the scorer and a few team-mates run to their own fans; original: the scorer celebrates where he is)", PackedStringArray(["To the fans (v2)", "Original"]),
+	_choice(show, "Goal celebrations (v2: the scorer and a few team-mates run to their own fans; original: the scorer celebrates where he is)", PackedStringArray(["To the fans (v2)", "Original"]),
 		maxi(0, celebrations.find(str(Settings.get_value("match", "celebration")))),
 		func(i): Settings.set_value("match", "celebration", celebrations[i]))
-	_check(rules, "Career pitches and wind by season (wet, muddy and windy in winter, snow in colder countries, dry in summer)", "match", "career_pitches")
+	_check(grounds_box, "Career pitches by season (wet, muddy and windy in winter, snow in colder countries, dry in summer)", "match", "career_pitches")
 	var tunings := ["v2", "original"]
 	_choice(rules, "Match balance (v2: keepers reach further for saves and passes can go astray, for fewer goals and more throw-ins; original: as the original plays)", PackedStringArray(["v2", "Original"]),
 		maxi(0, tunings.find(str(Settings.get_value("match", "tuning")))),
 		func(i): Settings.set_value("match", "tuning", tunings[i]))
 	var card_modes := ["fewer", "original"]
-	_choice(rules, "Cards (original: about 1 foul in 5 is a yellow card and 1 in 4 a red; fewer: 1 in 8 a yellow and 1 in 35 a red)", PackedStringArray(["Fewer (v2)", "Original"]),
+	_choice(laws, "Cards (Original: about 1 foul in 5 is a yellow and 1 in 4 a red. Fewer: 1 in 8 a yellow and 1 in 35 a red)", PackedStringArray(["Fewer (v2)", "Original"]),
 		maxi(0, card_modes.find(str(Settings.get_value("match", "cards")))),
 		func(i): Settings.set_value("match", "cards", card_modes[i]))
-	_check(rules, "A fire tap just before the ball reaches the player still shoots (off: only with the ball at his feet, as the original seems to)", "match", "tap_buffer")
+	_check(feel, "Early shots count: fire tapped just before the ball reaches your man still shoots. Off: only with the ball at his feet", "match", "tap_buffer")
 	var lob_modes := ["hold", "original"]
-	_choice(rules, "Chip button, B or L (hold: a tap is the original chip, hold it for a higher, longer lob; original: the stick one way then the other)", PackedStringArray(["Hold for height (v2)", "Original chip"]),
+	_choice(feel, "Chip button, B or L (Hold for height: a tap is the original chip, held it is a higher, longer lob. Original: the stick one way then the other)", PackedStringArray(["Hold for height (v2)", "Original chip"]),
 		maxi(0, lob_modes.find(str(Settings.get_value("match", "lob")))),
 		func(i): Settings.set_value("match", "lob", lob_modes[i]))
-	_check(rules, "Choose the referee, pitch and wind in league, cup and career matches (off: the competition sets them)", "match", "choose_in_competitions")
-	_check(rules, "Marks over players: a red cross when injured, a bar when tired", "match", "condition_marks")
-	_check(rules, "Very tired players make mistakes and can pull up injured (stronger tiring)", "match", "tired_effects")
-	_check(rules, "Rough play: tired players, and some teams well behind, foul more", "match", "rough_play")
-	_check(rules, "A shot that goes in off the keeper or a defender is the shooter's goal (the original's: an own goal)", "match", "keeper_touch_scorer")
-	_check(rules, "Players walk to their places at corners (off: they are put there at once)", "match", "corner_walk")
-	_check(rules, "Corner taker walks back and runs up to the ball (the original's; off: he stands at the ball)", "match", "corner_runup")
-	_check(rules, "Skills count for more: passes stray with the passer's passing, shooting skill matters more and the best shooters hit it harder (off: the original, where every pass is exact)", "match", "skill_effects")
+	_check(rules, "Choose conditions in competitions: the referee, pitch and wind in league, cup and career matches. Off: the competition sets them", "match", "choose_in_competitions")
+	_check(screen, "Injury and tiredness marks: a red cross over injured players, a bar over tired ones", "match", "condition_marks")
+	_check(rules, "Very tired players make mistakes: they can also pull up injured. With stronger tiring", "match", "tired_effects")
+	_check(laws, "Rough play: tired players, and some teams well behind, foul more", "match", "rough_play")
+	_check(laws, "Derbies: a louder crowd, and often more fouls, when old rivals meet", "match", "derbies")
+	_check(laws, "Deflected goals count for the shooter: a shot in off the keeper or a defender. Off: an own goal, as in the original", "match", "keeper_touch_scorer")
+	_check(set_pieces, "Walk to places at corners: off, the players are put there at once", "match", "corner_walk")
+	_check(set_pieces, "Run-up at corners: the taker walks back and runs up, as in the original. Off: he stands at the ball", "match", "corner_runup")
+	_check(rules, "Skills count for more: passes stray with the passer's passing, and the best shooters hit it harder. Off: every pass is exact, as in the original", "match", "skill_effects")
 	var level_styles := ["v2", "original"]
-	_choice(rules, "Levels: v2's (speeds kept close and slower; a higher level makes the computer pass, chase and decide better) or the original's (the level is the match speed: ACE is very fast)", PackedStringArray(["v2", "Original"]),
+	_choice(rules, "Level style (v2: speeds kept close, and a higher level makes the computer pass, chase and decide better. Original: the level is the match speed, and ACE is very fast)", PackedStringArray(["v2", "Original"]),
 		maxi(0, level_styles.find(str(Settings.get_value("match", "levels")))),
 		func(i): Settings.set_value("match", "levels", level_styles[i]))
-	_choice(rules, "Career level: the level of your career matches, for both sides", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
+	_choice(rules, "Career level (for both sides in your career matches)", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
 		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
 		func(i): Settings.set_value("match", "career_level", i))
-	_check(rules, "Star players (rated 85 and over) keep the ball closer when they dribble and turn with it more easily (off: the original's touch for everyone)", "match", "star_control")
-	_check(rules, "Off the bar: a ball that hits the crossbar and bounces back out is no goal, nor is one the keeper catches on the line (the original gives both)", "match", "bar_rebound")
-	_check(rules, "Best eleven: each side plays its best players in its best formation (the original plays the team file's first eleven in its own tactic)", "match", "best_eleven")
-	_check(rules, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner (the original's stays on his line until the ball is in his box)", "match", "keeper_rush")
+	_check(feel, "Stars keep the ball closer: players rated 85 and over dribble and turn with it more easily. Off: the same touch for everyone, as in the original", "match", "star_control")
+	_check(laws, "Off the bar is no goal: nor is one the keeper catches on the line. Off: both are given, as in the original", "match", "bar_rebound")
+	_check(rules, "Best eleven: each side plays its best players in its best formation. Off: the team file's first eleven in its own tactic, as in the original", "match", "best_eleven")
+	_check(keepers, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner and further. Off: he stays on his line until the ball is in his box, as in the original", "match", "keeper_rush")
 	_check(looks, "Shirt numbers by position (defenders from 2, then midfielders, forwards up to 11, and team lists in that order; off: the team file's shirts)", "match", "position_numbers")
-	_check(rules, "Curl shots: hold the stick to one side after a shot and it curls in a smooth arc, as a free kick does (up to about 20 degrees), in place of the original's short sideways push", "match", "shot_bend")
-	_check(rules, "Keeper rolls it out (while your keeper holds the ball, fire rolls it to the team-mate you point at; v2, not in the original)", "match", "keeper_roll")
-	_check(rules, "Highlights: every goal again in slow motion at full time (Enter: next goal, Esc: skip them)", "match", "highlights")
+	_check(feel, "Curl your shots: hold the stick to one side after a shot and it curls in a smooth arc, up to about 20 degrees. Off: the original's short sideways push", "match", "shot_bend")
+	_check(keepers, "Your keeper rolls the ball out: while he holds the ball, fire rolls it to the team-mate you point at. Off: he kicks it, as in the original", "match", "keeper_roll")
+	_check(show, "Highlights at full time: every goal again in slow motion. Enter: next goal, H or B: the other view, Esc: skip them", "match", "highlights")
 	var hl_views := ["same", "other", "both"]
-	_choice(rules, "Highlights' view", PackedStringArray(["As the match was played", "The other view (up the screen or across it)", "Both, one after the other"]),
+	_choice(show, "Highlights' view", PackedStringArray(["As the match was played", "The other view (up the screen or across it)", "Both, one after the other"]),
 		maxi(0, hl_views.find(str(Settings.get_value("match", "highlights_view")))),
 		func(i): Settings.set_value("match", "highlights_view", hl_views[i]))
-	_check(rules, "Bumpy pitches at small grounds (v2: you can't see the bumps; a pass along the ground may bobble up. Not in LAN matches)", "match", "small_ground_bumps")
-	_check(rules, "Throw-ins: a throw that doesn't come onto the pitch is taken again (off: the original, the ball stays out of play)", "match", "throw_retake")
-	_check(rules, "Penalty keepers guess: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often (the original's waits and follows the ball)", "match", "penalty_guess")
-	_check(rules, "Corner aim colours: the aim dots at your corners turn green when the cross drops into the box, white if short, red if too long", "match", "corner_aim_colours")
-	_choice(rules, "Free kicks at goal, yours and the computer's (mark: put a mark in the goal, hold fire for the power bar, curl it with the stick, B or L to cross instead; original: the angle, loft and power by the dots)", PackedStringArray(["Mark and power bar (v2)", "Original aim"]),
+	_check(grounds_box, "Bumpy pitches at small grounds: a pass along the ground may bobble up. Not in LAN matches", "match", "small_ground_bumps")
+	_check(set_pieces, "Bad throw-ins taken again: a throw that doesn't come onto the pitch is retaken. Off: the ball stays out of play, as in the original", "match", "throw_retake")
+	_check(set_pieces, "No second touch for the taker: after a throw-in, free kick, corner, goal kick or kick-off another player has to touch the ball first, for both sides. Off: the taker can run on to it himself", "match", "no_double_touch")
+	_check(keepers, "Keepers guess at penalties: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often. Off: he waits and follows the ball, as in the original", "match", "penalty_guess")
+	_check(set_pieces, "Coloured aim at corners: the aim dots turn green when the cross drops into the box, white if short, red if too long", "match", "corner_aim_colours")
+	_choice(set_pieces, "Free kicks at goal (Mark: put a mark in the goal, press fire as the line crosses the green, curl it with the stick; B or L to cross instead. Original: the angle, loft and power by the dots. For you and the computer)", PackedStringArray(["Mark and power bar (v2)", "Original aim"]),
 		0 if Settings.get_value("match", "free_kick_aim") == "target" else 1,
 		func(i): Settings.set_value("match", "free_kick_aim", ["target", "dots"][i]))
-	_check(rules, "Free-kick bend and dip (original aim): the stick bends and dips your free kicks twice as much, for longer (the original's aftertouch otherwise)", "match", "free_kick_aftertouch")
-	_check(rules, "Free kicks: the other side stands 10 yards back, and your free kick waits a moment with the taker at the ball (off: v2 1.2.9, play on at once)", "match", "free_kick_distance")
-	_check(rules, "Penalties: the taker waits at the spot for the referee's whistle (off: the original, taken half a second after it's given)", "match", "penalty_pause")
-	_check(rules, "Longer goal celebrations (3 s more before the scorer's name and the replay; off: the original's timing)", "match", "long_celebration")
-	_check(rules, "Keepers sometimes tip hard shots round the post, over the bar or onto the woodwork (the original's keepers catch them or knock them back out)", "match", "keeper_tips")
-	_check(rules, "Defenders step out to meet the man on the ball (in the original only the player nearest the ball chases it)", "match", "close_down")
+	_check(set_pieces, "More bend on free kicks: with the original's aim, the stick bends and dips them twice as much, for longer", "match", "free_kick_aftertouch")
+	_check(set_pieces, "Ten yards at free kicks: the other side stands back, and your free kick waits a moment with the taker at the ball. Off: play on at once", "match", "free_kick_distance")
+	_check(set_pieces, "Wait for the whistle at penalties: off, the kick is taken half a second after it is given, as in the original", "match", "penalty_pause")
+	_check(show, "Longer goal celebrations: 3 seconds more before the scorer's name and the replay", "match", "long_celebration")
+	_check(keepers, "Keepers tip shots away: hard shots are sometimes tipped round the post, over the bar or onto the woodwork. Off: caught or knocked back out, as in the original", "match", "keeper_tips")
+	_check(rules, "Defenders close you down: they step out to meet the man on the ball. Off: only the player nearest the ball chases it, as in the original", "match", "close_down")
 	_check(rules, "Injured players hobble off and are replaced, hurt ones too, while there are substitutes (the original replaces only the badly injured, where he lies)", "match", "injury_subs")
-	_check(rules, "Kick-off aim stays where you last pointed (the original's goes back to a long ball forward when the stick is let go)", "match", "kickoff_aim_held")
-	_check(rules, "Added time on the clock (v2: the clock runs on through stoppages and the time comes back as 45+1, 45+2 ...; the half lasts as long; off: the clock stops, as the original's does)", "match", "added_time")
-	_check(rules, "Short kick-off passes to the team-mate beside you (the original taps it square, loose, and keeps you on the taker)", "match", "kickoff_pass")
-	_check(rules, "Ball stops at the boards and stands once it's out (the original's runs on through them)", "match", "ball_stops_at_stand")
-	_check(rules, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
+	_check(set_pieces, "Kick-off aim stays put: it stays where you last pointed. Off: it goes back to a long ball forward when you let go, as in the original", "match", "kickoff_aim_held")
+	_check(laws, "Added time on the clock: the clock runs through stoppages and the time comes back as 45+1, 45+2. The half lasts as long either way. Off: the clock stops, as in the original", "match", "added_time")
+	_check(set_pieces, "Short kick-off finds a team-mate: it is passed to the man beside you. Off: tapped square and loose, as in the original", "match", "kickoff_pass")
+	_check(grounds_box, "Ball stops at the boards: off, it runs on through them and the stands, as in the original", "match", "ball_stops_at_stand")
+	_check(show, "Line-ups before kick-off (both teams side by side, after Sensible World of Soccer)", "match", "team_sheet")
 
-	var sound := _section(root, "Sound")
 	var vol_row := _row(sound, "Volume", "")
 	var vol := HSlider.new()
 	vol.min_value = 0
@@ -250,17 +249,22 @@ func _ready() -> void:
 	vol.value_changed.connect(func(v): Settings.set_value("sound", "volume", v); Settings.apply())
 	vol_row.add_child(vol)
 	var seps := [100, 70, 40, 0]
-	_choice(sound, "Stereo: the Amiga plays channels 0 and 3 on the left and 1 and 2 on the right. 100%: as an Amiga; 70%: as WinUAE by default, easier on headphones; 0%: mono", PackedStringArray(["100%", "70%", "40%", "Mono"]),
+	_choice(sound, "Stereo (100%: as an Amiga. 70%: easier on headphones. Mono: the same both sides)", PackedStringArray(["100%", "70%", "40%", "Mono"]),
 		maxi(0, seps.find(int(Settings.get_value("sound", "stereo")))),
 		func(i): Settings.set_value("sound", "stereo", seps[i]))
 	_check(sound, "Menu music (plays music/menu.wav from the save folder, when there is one)", "sound", "menu_music")
 	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
 	var crowd_styles := ["stadium", "original", "v2"]
-	_choice(sound, "Crowd: Stadium (the original's crowd with singing and cheering that rises as a team attacks, and big reactions to saves, the post and goals), the original's own (a murmur that builds near the goals, gasps at saves and near misses) or v2's earlier one", PackedStringArray(["Stadium", "Original", "v2"]),
+	_choice(sound, "Crowd style (Stadium: the original's with singing and cheering that rises as a team attacks. Original: a murmur that builds near the goals. v2: the earlier one)", PackedStringArray(["Stadium", "Original", "v2"]),
 		maxi(0, crowd_styles.find(str(Settings.get_value("match", "crowd_style")))),
 		func(i): Settings.set_value("match", "crowd_style", crowd_styles[i]))
+	if preload("res://scripts/audio/recorded_crowd.gd").new_there():   # only where the clips are (andre's copy)
+		var recordings := ["mixed", "current"]
+		_choice(sound, "Crowd recordings (with the Stadium crowd. All: the new ones mixed with the ones before. Takes effect at the next match)", PackedStringArray(["All", "Before only"]),
+			maxi(0, recordings.find(str(Settings.get_value("match", "crowd_recordings")))),
+			func(i): Settings.set_value("match", "crowd_recordings", recordings[i]))
 
-	var controls := _section(root, "Controls")
+
 	var info := Label.new()
 	info.text = "Built in: WASD or arrows to move, K or Space for fire. Add your own keys below: choose one, then press a key (Backspace clears)."
 	info.theme_type_variation = "Note"
@@ -287,42 +291,172 @@ func _ready() -> void:
 	pad_button.pressed.connect(func(): _waiting_pad = true; _waiting_key = ""; _refresh())
 	pad_row.add_child(pad_button)
 
-	_status = Label.new()
-	_status.theme_type_variation = "Note"
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	root.add_child(_status)
-	var back_button := Button.new()
-	back_button.text = "Back"
-	back_button.custom_minimum_size = Vector2(240, 0)
-	back_button.size_flags_horizontal = SIZE_SHRINK_CENTER
-	back_button.pressed.connect(func(): back.emit())
-	root.add_child(back_button)
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	tree_exiting.connect(func() -> void:
 		if Input.joy_connection_changed.is_connected(_on_joy_changed):
 			Input.joy_connection_changed.disconnect(_on_joy_changed))
 	_refresh()
+	_open(_last_group)
+	(_tabs.get_child(_last_group) as Button).grab_focus.call_deferred()
 
 
-const COLUMN := 900             # the page's width: readable lines; the scroll never goes sideways
-const CONTROL_WIDTH := 330      # every control in one column on the right
+const COLUMN := 760             # the options' width; the scroll never goes sideways
+const TABS := 250               # the groups' list
+const CONTROL_WIDTH := 290      # every control in one column on the right
 
 
 func _on_joy_changed(_device: int, _connected: bool) -> void:
 	_refresh()
 
 
-## A green bevelled panel with an orange heading; returns the box its rows go in.
+## The page (andre, 18 Dec: "the more option section is hard to read and find anything"; it was one scroll of
+## some 110 options with their explanations): the groups down the left, one shown at a time; a search box
+## over every group; a line of words for each option, and the explanation of the one in hand below.
+var _tabs: VBoxContainer
+var _sections: Array = []     # [{panel, box, name, rows: [{row, words}]}]
+var _search: LineEdit
+var _scroll: ScrollContainer
+var _help: Label
+var _none: Label
+static var _last_group := 0   # come back to where you were
+
+func _frame() -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	add_child(margin)
+	var page := VBoxContainer.new()
+	page.size_flags_horizontal = SIZE_SHRINK_CENTER
+	page.custom_minimum_size = Vector2(TABS + COLUMN + 20, 0)
+	page.add_theme_constant_override("separation", 12)
+	margin.add_child(page)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 20)
+	page.add_child(top)
+	var title := Label.new()
+	title.text = "Options"
+	title.theme_type_variation = "Title"
+	title.custom_minimum_size = Vector2(TABS, 0)
+	top.add_child(title)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Search every option, such as keeper, wind or crowd"
+	_search.clear_button_enabled = true
+	_search.size_flags_horizontal = SIZE_EXPAND_FILL
+	_search.size_flags_vertical = SIZE_SHRINK_CENTER
+	_search.text_changed.connect(func(_t): _filter())
+	top.add_child(_search)
+	var middle := HBoxContainer.new()
+	middle.size_flags_vertical = SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 20)
+	page.add_child(middle)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(TABS, 0)
+	middle.add_child(left)
+	_tabs = VBoxContainer.new()
+	_tabs.size_flags_vertical = SIZE_EXPAND_FILL
+	_tabs.add_theme_constant_override("separation", 4)
+	left.add_child(_tabs)
+	var back_button := Button.new()
+	back_button.text = "Back"
+	back_button.pressed.connect(func(): back.emit())
+	left.add_child(back_button)
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true  # pad / keys: the page scrolls to the focused option
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED  # never sideways
+	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 12)
+	middle.add_child(right)
+	right.add_child(_scroll)
+	var root := VBoxContainer.new()
+	root.size_flags_horizontal = SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 14)
+	_scroll.add_child(root)
+	_none = Label.new()
+	_none.text = "Nothing found. Try another word."
+	_none.visible = false
+	root.add_child(_none)
+	var foot := PanelContainer.new()
+	right.add_child(foot)
+	_help = Label.new()
+	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_help.custom_minimum_size = Vector2(0, 74)   # three lines: the page doesn't jump about
+	_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_help.text = HINT
+	foot.add_child(_help)
+	_status = _help
+	return root
+
+
+const HINT := "Choose a group on the left, or search. What an option does is explained here. L1 / R1 on a pad: the group before or after."
+
+
+## One group's options, the others put away.
+func _open(i: int) -> void:
+	_last_group = clampi(i, 0, _sections.size() - 1)
+	if _search.text != "":
+		_search.text = ""
+	_filter()
+	_help.text = HINT
+	_scroll.scroll_vertical = 0
+
+
+func _filter() -> void:
+	var words := _search.text.strip_edges().to_lower().split(" ", false)
+	var any := false
+	for k in _sections.size():
+		var sec: Dictionary = _sections[k]
+		var shown := words.is_empty() and k == _last_group
+		for r in sec.rows:
+			var fits := words.is_empty() or Array(words).all(func(w): return String(r.words).contains(w))
+			(r.row as Control).visible = fits
+			shown = shown or (fits and not words.is_empty())
+		(sec.panel as Control).visible = shown
+		any = any or shown
+		(_tabs.get_child(k) as Button).set_pressed_no_signal(words.is_empty() and k == _last_group)
+	_none.visible = not any
+	# Pad and arrow keys: right from a group, or down from the search, to the first option showing; left
+	# from an option back to its group. (Left to itself Godot found no way from a group lower down.)
+	var first: Control = null
+	for k in _sections.size():
+		var tab: Control = _tabs.get_child(k)
+		for c in (_sections[k].panel as Control).find_children("*", "Control", true, false):
+			if not (c is BaseButton or c is Slider):
+				continue
+			c.focus_neighbor_left = c.get_path_to(tab)
+			if first == null and c.is_visible_in_tree():
+				first = c
+	for from in _tabs.get_children() + [_search]:
+		var path: NodePath = from.get_path_to(first) if first != null else NodePath()
+		if from == _search:
+			from.focus_neighbor_bottom = path
+		else:
+			from.focus_neighbor_right = path
+
+
+## A group: its button on the left, and the panel its rows go in.
 func _section(parent: Node, heading: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	parent.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 0)
 	panel.add_child(box)
 	var h := Label.new()
 	h.text = heading
 	h.theme_type_variation = "Heading"
 	box.add_child(h)
+	var i := _sections.size()
+	_sections.append({"panel": panel, "box": box, "name": heading, "rows": []})
+	var tab := Button.new()
+	tab.text = heading
+	tab.toggle_mode = true
+	tab.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tab.focus_entered.connect(func(): if _search.text == "": _open(i))
+	tab.pressed.connect(func(): _open(i))
+	_tabs.add_child(tab)
 	return box
 
 
@@ -337,27 +471,57 @@ func _split(text: String) -> PackedStringArray:
 	return PackedStringArray([text, ""])
 
 
-## A row: the name, with a note under it in the small font, on the left; the caller adds the
-## control on the right.
+## A row: the option's name on the left; the caller adds the control on the right. Its explanation shows at
+## the foot of the page while the row is under the mouse or its control is chosen.
 func _row(parent: Node, name_text: String, note: String) -> HBoxContainer:
+	var holder := PanelContainer.new()
+	parent.add_child(holder)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	parent.add_child(row)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation", 2)
-	row.add_child(words)
+	holder.add_child(row)
 	var l := Label.new()
 	l.text = name_text
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_child(l)
-	if note != "":
-		var n := Label.new()
-		n.text = note
-		n.theme_type_variation = "Note"
-		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		words.add_child(n)
+	row.add_child(l)
+	var group := ""
+	for sec in _sections:
+		if sec.box == parent:
+			group = sec.name
+			sec.rows.append({"row": holder, "words": (name_text + " " + note + " " + group).to_lower()})
+			_paint(holder, false, sec.rows.size() % 2 == 0)
+	var even: bool = holder.get_meta("even", false)
+	var words := note.left(1).to_upper() + note.substr(1) if note != "" else ""
+	var say := func(on: bool):
+		_paint(holder, on, even)
+		if on:
+			_help.text = name_text + (". " + words + ("" if words.ends_with(".") else ".") if words != "" else ".")
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	holder.mouse_entered.connect(say.bind(true))
+	holder.mouse_exited.connect(say.bind(false))
+	row.child_entered_tree.connect(func(c):
+		for control in [c] + c.find_children("*", "Control", true, false):
+			if control is Control and control.focus_mode != Control.FOCUS_NONE:
+				control.focus_entered.connect(say.bind(true))
+				control.focus_exited.connect(say.bind(false))
+				control.mouse_entered.connect(say.bind(true)))
 	return row
+
+
+func _paint(holder: PanelContainer, on: bool, even: bool) -> void:
+	holder.set_meta("even", even)
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = Color(1, 1, 1, 0.14) if on else Color(1, 1, 1, 0.05 if even else 0.0)
+	flat.set_corner_radius_all(4)
+	flat.content_margin_left = 10
+	flat.content_margin_right = 6
+	flat.content_margin_top = 4
+	flat.content_margin_bottom = 4
+	if on:
+		flat.border_color = Color8(0xf2, 0xa5, 0x31)
+		flat.border_width_left = 3
+	holder.add_theme_stylebox_override("panel", flat)
 
 
 ## Graphics pack (GraphicsPack): None or a folder in user://packs/graphics; MAKE A TEMPLATE writes
@@ -403,7 +567,7 @@ func _check(parent: Node, text: String, section: String, key: String) -> void:
 	c.text = "On" if on else "Off"
 	c.button_pressed = on
 	c.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
-	c.size_flags_vertical = SIZE_SHRINK_BEGIN
+	c.size_flags_vertical = SIZE_SHRINK_CENTER
 	c.toggled.connect(func(now): c.text = "On" if now else "Off"; Settings.set_value(section, key, now); Settings.apply())
 	row.add_child(c)
 
@@ -418,7 +582,7 @@ func _choice(parent: Node, text: String, items: PackedStringArray, selected: int
 	o.fit_to_longest_item = false
 	o.clip_text = true
 	o.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
-	o.size_flags_vertical = SIZE_SHRINK_BEGIN
+	o.size_flags_vertical = SIZE_SHRINK_CENTER
 	o.item_selected.connect(on_pick)
 	row.add_child(o)
 
@@ -441,6 +605,12 @@ func _refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not _waiting_pad and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var i := posmod(_last_group + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), _sections.size())
+		_open(i)
+		(_tabs.get_child(i) as Button).grab_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if _waiting_key != "" and event is InputEventKey and event.pressed and not event.echo:
 		var keys: Array = Settings.get_value("keys", _waiting_key).duplicate()
 		if event.physical_keycode == KEY_BACKSPACE:

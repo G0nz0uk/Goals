@@ -142,6 +142,22 @@ var receive_timer := 0
 var opposing_keeper := KeeperActor.new(0)
 var last_touch_side := 1
 var last_kick_frame := -25
+## v2 option match/no_double_touch (andre, 18 Dec: "you can't throw the ball and the same player can run
+## with it, it has to be another player"): the taker of a throw-in or free kick, [side, slot 1-10], who
+## may not play the ball until someone else has ([-1, -1]: no one). MatchFlow sets and clears it.
+var v2_barred := [-1, -1]
+
+
+func _bar_taker() -> void:
+	if opponents != null:
+		opponents.barred = int(v2_barred[1]) if int(v2_barred[0]) == 1 else -1
+	if home_cpu != null:
+		home_cpu.barred = int(v2_barred[1]) if int(v2_barred[0]) == 0 else -1
+
+
+## The human side's barred player as an index into players, or -1.
+func v2_barred_index() -> int:
+	return int(v2_barred[1]) - 1 if int(v2_barred[0]) == 0 else -1
 var keeper_events: Array = []
 var v2_home_keeper_events: Array = [] # v2: the home keeper's events this update (crowd, MatchFlow)
 var control_switch_reason := "reset"
@@ -179,6 +195,7 @@ func reset() -> void:
 	keeper_attributes(v2_keeper, 0)
 	last_touch_side = 1
 	last_kick_frame = -25
+	v2_barred = [-1, -1]
 	keeper_events.clear()
 	controlled_index = 1
 	passing_target = -1
@@ -341,6 +358,7 @@ func _apply_tuning() -> void:
 
 func tick(direction: Vector2, fire: bool) -> void:
 	_apply_tuning()
+	_bar_taker()
 	if home_cpu != null:
 		_tick_home_computer()
 		return
@@ -355,6 +373,11 @@ func tick(direction: Vector2, fire: bool) -> void:
 	player_contact_cooldowns[controlled_index] = contact_cooldown
 	for index in range(players.size()):
 		if int(player_contact_cooldowns[index]) > 0: player_contact_cooldowns[index] -= 1
+	if v2_barred_index() >= 0:
+		player_contact_cooldowns[v2_barred_index()] = maxi(int(player_contact_cooldowns[v2_barred_index()]), 2)
+		if controlled_index == v2_barred_index():
+			has_ball = false   # kicked: no longer his, however near
+			trapped = false
 	contact_cooldown = int(player_contact_cooldowns[controlled_index])
 	if not v2_slide.active(): auto_activate_nearest(input_direction) # v2: no switching mid-slide
 	update_teammates()
@@ -1020,7 +1043,7 @@ func auto_activate_nearest(input_direction: int = -1) -> bool:
 		var position := Vector2i(players[index].fixed_position.x>>16,players[index].fixed_position.y>>16)
 		var distance := (ball_pixels-position).length_squared()
 		var action_state: int = player_actors[index].interruption.action_state
-		candidates.append({"position":position,"distance_squared":distance,"active":action_state == 0,"action_state":action_state,"field_40e":false})
+		candidates.append({"position":position,"distance_squared":distance,"active":action_state == 0 and index != v2_barred_index(),"action_state":action_state,"field_40e":false})
 		ordered.append(index)
 		if action_state == 0 and height <= 22 and distance <= radius and int(player_contact_cooldowns[index]) == 0 and distance < contact_distance:
 			contact = index
@@ -1045,6 +1068,9 @@ func auto_activate_nearest(input_direction: int = -1) -> bool:
 			else:
 				selected = controlled_index
 			control_switch_reason = "v2 nearest to the ball"
+	if selected == v2_barred_index() and candidates[int(ordered[0])].active:
+		selected = int(ordered[0])
+		control_switch_reason = "v2 the taker can't play it twice"
 	if selected == controlled_index: return false
 	controlled_index = selected
 	movement = players[selected]

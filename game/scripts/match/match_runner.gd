@@ -18,6 +18,7 @@ const LIMIT := 400000   # updates: a stuck match gives up (finished false)
 ## like_match: the Options' skill effects, team levels and keeper tips too, as MatchView sets them.
 static var tired_effects := false
 static var practice := ""
+static var derby_mood := -1   # tests: 0-2, this sort of derby; -1 as the fixture and the option say
 static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable(), levels := [], watch := Callable(), like_match := false) -> Dictionary:
 	var m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	m.v2_seed = seed
@@ -43,11 +44,17 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	f.tired_effects = tired_effects and tiring > 1   # tests: tired players' mistakes, injuries and substitutions
 	f.substitutions = f.tired_effects
 	f.rough_play = f.tired_effects
+	f.kickoff_pass = player2.is_valid()
+	f.derby_seed = seed
+	if like_match and Settings.get_value("match", "derbies"):
+		f.derby = Derbies.heat(OriginalAssets.side_team(0).name if OriginalAssets.side_team(0) else "", OriginalAssets.side_team(1).name if OriginalAssets.side_team(1) else "")
+	f.derby_mood = derby_mood
 	f.practice = practice   # tests: the keeper-only practice
 	f.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	f.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
 	f.carried = carried
 	f.throw_retake = bool(Settings.get_value("match", "throw_retake"))
+	f.no_double_touch = bool(Settings.get_value("match", "no_double_touch"))
 	for side in 2:
 		var t := OriginalAssets.side_team(side)
 		f.player_names[side] = t.lineup().map(func(p): return p.name.to_upper()) if t else []

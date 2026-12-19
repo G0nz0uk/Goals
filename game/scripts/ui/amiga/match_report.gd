@@ -317,14 +317,14 @@ func _draw_ratings() -> void:
 	for side in 2:
 		if _kits[side]:
 			draw_texture(_kits[side], KIT_AT[side])
-		_inset(NAME_BOX[side], BLACK)
-		label(NAME_BOX[side], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
-		var x := 34.0 if side == 0 else 189.0
+		var x := 34.0 if side == 0 else 300.0 - ROW_WIDE
+		_inset(Rect2(x, 60, ROW_WIDE, 8), BLACK)
+		label(Rect2(x, 60, ROW_WIDE, 8), names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
 		var rows := ratings.filter(func(r): return int(r.side) == side)
 		for i in mini(rows.size(), 14):
 			var r: Dictionary = rows[i]
 			var y := 72.0 + i * 8.5
-			var hit := Rect2(x, y, 111, 7)
+			var hit := Rect2(x, y, ROW_WIDE, 7)
 			_row_hits.append([hit, r])
 			var chosen := (_row_hits.size() - 1 == _sel) if modern() else (_row_hits.size() - 1 == _hover_row)
 			# 18 Dec: each side's best rating stands out (the list is in order of rating).
@@ -340,13 +340,73 @@ func _draw_ratings() -> void:
 			label(Rect2(x + 10, y, 9, 8), _position(r), GoalFont.Style.SMALL_SILVER)
 			var starred: bool = r == best
 			var sub := _sub_text(r)
-			var name_w := 56.0 if sub != "" else 74.0
+			# 19 Dec (andre: "show the goal scorers here and if it was a penalty and any yellow or red cards too").
+			var right := x + (ROW_WIDE - 36.0 if sub != "" else ROW_WIDE - 18.0)
+			var name_w := right - _marks(r, right, y) - (x + 20.0)
 			label(Rect2(x + 19, y, name_w, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
 			if sub != "":
-				label(Rect2(x + 76, y, 16, 8), sub, GoalFont.Style.SMALL_ORANGE, _sub_colour(r), true)
+				label(Rect2(x + ROW_WIDE - 35.0, y, 16, 8), sub, GoalFont.Style.SMALL_ORANGE, _sub_colour(r), true)
 			var v := float(r.rating)
-			label(Rect2(x + 94, y, 16, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, _rating_tint(v), true)
+			label(Rect2(x + ROW_WIDE - 17.0, y, 16, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, _rating_tint(v), true)
+	if ratings.any(func(r): return int(r.get("goals", 0)) + int(r.get("own_goals", 0)) + int(r.get("yellow", 0)) > 0 or bool(r.get("red", false))):
+		# What the marks mean.
+		_ball(Vector2(38, 206))
+		label(Rect2(45, 205, 22, 8), "GOAL", GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+		_ball(Vector2(70, 206))
+		label(Rect2(76, 205, 46, 8), "P  PENALTY", GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+		_card(Vector2(214, 206), YELLOW)
+		_card(Vector2(220, 206), RED)
+		label(Rect2(227, 205, 72, 8), "BOOKED, SENT OFF", GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
 	_continue_button(_word(0, "CONTINUE"), _sel < 0 if modern() else _hover)
+
+
+const ROW_WIDE := 128.0     # the ratings' rows (111 before 19 Dec: room for the goals and cards)
+const YELLOW := Color8(0xff, 0xdc, 0x20)
+const RED := Color8(0xf0, 0x28, 0x28)
+const MARK_BALLS := 3       # up to this many goals are drawn as balls, more as a ball and a number
+
+
+## A player's goals (a ball each, a penalty's with a P, an own goal's red with OG) and cards, in a row ending at
+## `right`; returns how wide it is.
+func _marks(r: Dictionary, right: float, y: float) -> float:
+	var at := right
+	if bool(r.get("red", false)):
+		at -= 5.0
+		_card(Vector2(at, y + 1), RED)
+	if int(r.get("yellow", 0)) > 0:
+		at -= 5.0
+		_card(Vector2(at, y + 1), YELLOW)
+	for k in int(r.get("own_goals", 0)):
+		at -= 9.0
+		label(Rect2(at, y, 9, 8), "OG", GoalFont.Style.SMALL_ORANGE, Color(1.0, 0.5, 0.45), false, true)
+		at -= 6.0
+		_ball(Vector2(at, y + 1))
+	var pens := int(r.get("penalties", 0))
+	var open := int(r.get("goals", 0)) - pens
+	for group in [[pens, "P"], [open, ""]]:
+		var n: int = group[0]
+		for k in (n if n <= MARK_BALLS else 1):
+			var words: String = ("%d" % n if n > MARK_BALLS else "") + String(group[1])
+			if words != "":
+				at -= 4.5 * words.length()
+				label(Rect2(at, y, 4.5 * words.length() + 1.0, 8), words, GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
+			at -= 6.0
+			_ball(Vector2(at, y + 1))
+	return right - at
+
+
+func _ball(at: Vector2) -> void:
+	var c := at + Vector2(2.5, 2.5)
+	draw_circle(c, 2.9, Color(0, 0, 0, 0.8))
+	draw_circle(c, 2.4, Color(0.97, 0.97, 0.97))
+	draw_rect(Rect2(c - Vector2(0.8, 0.8), Vector2(1.6, 1.6)), Color(0.08, 0.08, 0.1))
+	for a in 5:
+		draw_rect(Rect2(c + Vector2.UP.rotated(a * TAU / 5.0) * 2.0 - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), Color(0.08, 0.08, 0.1))
+
+
+func _card(at: Vector2, c: Color) -> void:
+	draw_rect(Rect2(at, Vector2(4, 5.4)), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(at + Vector2(0.4, 0.4), Vector2(3.2, 4.6)), c)
 
 
 ## v2 (17 Dec): each side's players (MatchFlow.squads) and team names, for the heads.
@@ -456,6 +516,14 @@ func _draw_detail() -> void:
 	tiles.append(["PASSES, PER CENT", str(roundi(100.0 * ok / passes)) if passes > 0 else "-"])
 	tiles.append(["WON THE BALL", str(int(r.get("won", 0)))])
 	tiles.append(["LOST THE BALL", str(int(r.get("lost", 0)))])
+	if int(r.get("penalties", 0)) > 0 and not bool(r.get("keeper", false)):
+		tiles[0][1] += " (%d PEN)" % int(r.penalties)
+	var cards_at := 291.0
+	if bool(r.get("red", false)):
+		_card(Vector2(cards_at - 60.0, 41), RED)
+		cards_at -= 6.0
+	if int(r.get("yellow", 0)) > 0:
+		_card(Vector2(cards_at - 60.0, 41), YELLOW)
 	if int(r.get("own_goals", 0)) > 0:
 		tiles[0][1] += " (%d OG)" % int(r.own_goals)
 	# 18 Dec (andre: "highlight the best values ... in the player stats too"): a figure that is the

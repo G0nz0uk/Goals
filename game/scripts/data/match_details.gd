@@ -53,7 +53,7 @@ static func from_flow(flow, swapped: bool) -> Dictionary:
 	for g in flow.goals:
 		if bool(g.get("shootout", false)) or String(g.get("name", "")) == "":
 			continue
-		goals.append([s.call(int(g.side)), String(g.name), flow.goal_minute(g), 0, int(g.scorer_side) != int(g.side)])
+		goals.append([s.call(int(g.side)), String(g.name), flow.goal_minute(g), 0, int(g.scorer_side) != int(g.side), bool(g.get("penalty", false))])
 	var cards := []
 	for c in flow.card_log:
 		cards.append([s.call(int(c.side)), String(c.name), int(c.minute), bool(c.red)])
@@ -155,7 +155,7 @@ static func side_goals(d: Dictionary, side: int) -> String:
 		if not times.has(key):
 			order.append(key)
 			times[key] = []
-		times[key].append(C26View.minute_text(int(g[2]), int(g[3])) + "'" + (" og" if bool(g[4]) else ""))
+		times[key].append(C26View.minute_text(int(g[2]), int(g[3])) + "'" + (" og" if bool(g[4]) else (" pen" if g.size() > 5 and bool(g[5]) else "")))
 	return "  ".join(order.map(func(k): return "%s %s" % [k, ", ".join(times[k])]))
 
 

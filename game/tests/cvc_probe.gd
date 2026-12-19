@@ -71,7 +71,12 @@ func _init() -> void:
 	# man on the ball: here a player 2 who runs at goal and taps fire still passes and shoots.
 	var stick := func(n: int) -> Dictionary: return {"dir": 4 if (n / 60) % 4 != 3 else 3, "fire": (n % 45) < 2}
 	var p2 := MatchRunner.play(1, 0, 0, [0, 0], 1, stick)
-	check(p2.finished and p2.touches[1] > 50 and p2.touches != first.touches,
+	# Three matches (19 Dec): he runs blindly, so one match gives him anything from no touches to two hundred.
+	for s in [2, 3]:
+		var more := MatchRunner.play(s, 0, 0, [0, 0], 1, stick)
+		p2.touches[1] += more.touches[1]
+		p2.kicks[1] += more.kicks[1]
+	check(p2.finished and p2.touches[1] > 100 and p2.kicks[1] > 0 and p2.touches != first.touches,
 		"player 2 plays the away side: %s, away touches %d, kicks %d" % [p2.score, p2.touches[1], p2.kicks[1]])
 	# Player 2's fire off the ball slides (7 Dec); the computer's home side slides too.
 	check(int(p2.slides[1]) > int(first.slides[1]) + 3,

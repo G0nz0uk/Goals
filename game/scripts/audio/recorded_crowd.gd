@@ -35,7 +35,8 @@ const BOOST_DB := 4.0              # every recording a little louder (13 Dec, sa
 ## bed_1, bed_4: +3, then +7 (andre, 14 Dec: "make louder").
 ## buildup_1, buildup_2: -4, then -1 (andre, 14 Dec: "a bit louder").
 ## The applause (applause_1, applause_2, goal_2, oooh_2): +4 (andre, 14 Dec: "should be louder").
-const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": ""}
+const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": "",
+	"boo_1": ""}   # andre, 18 Dec: an odd sound at 3 s, "like someone sucking their teeth"; a foul keeps the disks' whistles
 const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
 	"buildup_1": -1.0, "buildup_2": -1.0,
 	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -18.0, "chant_6": -18.0,
@@ -43,8 +44,58 @@ const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
 	"applause_1": 4.0, "applause_2": 4.0, "goal_2": 4.0, "oooh_2": 4.0}
 ## Seconds cut from a clip's start (andre, 14 Dec: "bed 1 start from 6 seconds so it removes an
 ## annoying sound").
-const CLIP_SKIP := {"bed_1": 6.0}
+## goal_1 from 2 s (andre, 18 Dec).
+const CLIP_SKIP := {"bed_1": 6.0, "goal_1": 2.0}
 
+## The new recordings (andre, 18 Dec: "included with the current ones, so we get various random stadium
+## sounds that react to the game"): option match/crowd_recordings "mixed" (the default), "current"
+## being everything above, untouched. In their own folder, not committed; from Freesound
+## (CC BY and CC0: the credits are in README.md and on the Extras screen). They join the clips of the kinds listed here, by the
+## ground's size (SMALL: crowd_size below it, some 8,000 people), and any of a kind may play; a
+## small ground's background, goals and cheers are its own alone (OWN_SMALL: the others are big stadiums').
+## "jeer": the home side well beaten (CrowdAtmosphere.JEER_BY).
+const NEW_DIR := "res://audio/crowd_new/"
+const SMALL := 0.6
+## The small ground's background is put together from the recording's plain murmur only: the first cuts had
+## people talking close by, clapping and a whistle (andre, 18 Dec: "i don't like"; this one: "better yes").
+## The big grounds' background is their own too (OWN_BIG): before the kick-off, with nothing over it, andre heard
+## "someone shouting and kids screaming" (18 Dec, England v Croatia): bed_2, and quieter bed_3, have close, high
+## voices nearly all through. These two, 75 s each, are made from the clean parts of bed_1 and bed_4.
+## buildup_big_2 and cheer_big_1 are left out (andre, 18 Dec: "don't use").
+const OWN_BIG := ["bed", "goal"]   # the goal: goal_big_3 only (andre, 18 Dec: his crowd-goal.wav, "clip and try this")
+## andre, 18 Dec, at Crawley: "the oohs make them louder and add a build up": the "oohs" up 3 dB, SMALL_OOH more at a
+## small ground, whose build-up is 7 dB up, starts earlier in an attack and, like the big grounds', rises in
+## BUILD_RISE s (was 1.5), so it is there as the shot goes in. v2's figures.
+const SMALL_OOH := 1.0
+## The applause up (andre, 18 Dec: "no applause when the keeper saves my shot": at Crawley it had played six
+## times, quieter than the background).
+const SMALL_CLAP := 4.5
+const BIG_CLAP := 3.0
+const SMALL_BUILD_FROM := 0.36
+const BUILD_RISE := 0.7
+const GOAL_DUCK := 0.45                # the background and build-up under a goal, so the goal is the loudest thing (andre, same)
+## A foul (andre, 18 Dec: "there are no crowd sounds on a foul"): 3.5 s of angry crowd, three of them, in place of
+## boo_1 and the disks' whistles ("odd"). The small ground's goal has applause in it ("make it fuller").
+const NEW_BIG := {"boo": ["foul_1", "foul_2", "foul_3"], "bed": ["bed_big_long_1", "bed_big_long_2"], "buildup": ["buildup_big_1"], "goal": ["goal_big_3"],
+	"oooh": ["near_miss_1", "near_miss_2"], "jeer": ["jeers_1", "jeers_2"]}
+## After a match at Crawley (andre, 18 Dec: "too repetitive, i keep hearing a weird clapping and the goal
+## celebrations were way too loud for a small stadium"): two 75 s backgrounds in place of one of 10 s, and
+## no applause, cheers (cheer_small_1 is mostly claps) or big stadium's build-up there (NOT_SMALL).
+const OWN_SMALL := ["bed", "goal"]
+const NOT_SMALL := ["cheer", "buildup"]
+## andre after a second match there (18 Dec: "much better"; the goal "a little more like there are more people", the
+## background "mix it up a bit"): the goal is goal_small_1 thickened with shifted copies of itself and a faint
+## bigger crowd; a stir that rises with the attacks (buildup) and short swells of it now and then ("stir",
+## CrowdAtmosphere.STIR_GAP), from the same lower league recording's later murmur.
+const NEW_SMALL := {"bed": ["bed_small_long_1", "bed_small_long_2"], "goal": ["goal_small_clap_1", "goal_small_clap_2"], "boo": ["foul_1", "foul_2", "foul_3"],
+	"buildup": ["buildup_small_1", "buildup_small_2"], "stir": ["stir_small_1", "stir_small_2", "stir_small_3", "stir_small_4"],
+	"oooh": ["near_miss_1", "near_miss_2"], "jeer": ["jeers_1", "jeers_2"]}
+const NEW_DB := {"bed_small_long_1": 6.0, "bed_small_long_2": 6.0, "bed_big_long_1": -1.0, "bed_big_long_2": -1.0, "goal_big_3": 9.0, "goal_small_clap_1": 11.5, "goal_small_clap_2": 11.5, "foul_1": 5.0, "foul_2": 5.0, "foul_3": 5.0,
+	"buildup_small_1": 8.0, "buildup_small_2": 8.0, "near_miss_1": 3.0, "near_miss_2": 3.0, "stir_small_1": 5.0, "stir_small_2": 5.0, "stir_small_3": 5.0, "stir_small_4": 5.0}
+
+var is_new := false                # the new recordings are in use
+var is_small := false              # and this is a small ground
+var _last := {}                    # kind -> the one-shot clip last played, so none comes twice running
 var level := 0.3
 ## v2 (andre, 17 Dec: at the smaller grounds "the save applause and goal is cut off sharply"):
 ## seconds a one-shot fades out over at its end, SHOT_OUT at a big ground, longer at a small one
@@ -87,8 +138,65 @@ func load_clips() -> bool:
 	return _clips.has("bed")
 
 
+static func new_there() -> bool:
+	return ResourceLoader.exists(NEW_DIR + "near_miss_1.ogg")
+
+
+## After load_clips: the new recordings added to the current ones, for a ground of this crowd_size.
+func add_new(crowd_size: float) -> void:
+	if not new_there():
+		return
+	is_new = true
+	is_small = crowd_size < SMALL
+	var kinds: Dictionary = NEW_SMALL if is_small else NEW_BIG
+	for s in _clips.get("goal", []):
+		_db[s] += 8.0   # goal_1 is a quiet recording: as loud as the new ones (only with them)
+	if is_small:
+		for kind in NOT_SMALL:
+			_clips.erase(kind)
+		_clips["chant"] = _clips.get("chant", []).filter(func(s): return float(_db[s]) > -10.0)   # not the two all but silent ones
+		# Applause there is for the keepers' saves only (andre, 18 Dec), without applause_2's sharp single claps.
+		_clips["applause"] = _clips.get("applause", []).filter(func(s): return not s.resource_path.ends_with("applause_2.ogg"))
+		if _clips.applause.is_empty():
+			_clips.erase("applause")
+		if _clips.chant.is_empty():
+			_clips.erase("chant")
+	for s in _clips.get("applause", []):
+		_db[s] += SMALL_CLAP if is_small else BIG_CLAP
+	for kind in kinds:
+		var list := []
+		for name in kinds[kind]:
+			var s = load(NEW_DIR + name + ".ogg") if ResourceLoader.exists(NEW_DIR + name + ".ogg") else null
+			if s is AudioStreamOggVorbis:
+				s.loop = false
+				_db[s] = float(NEW_DB.get(name, 0.0)) + (SMALL_OOH if is_small and kind == "oooh" else 0.0)
+				list.append(s)
+		if list.is_empty():
+			continue
+		if kind in (OWN_SMALL if is_small else OWN_BIG):
+			_clips[kind] = list
+		else:
+			_clips[kind] = _clips.get(kind, []) + list
+
+
 func has(kind: String) -> bool:
 	return _clips.has(kind)
+
+
+## A one-shot of this kind is still playing.
+func playing(kind: String) -> bool:
+	return _shots.any(func(s): return s.kind == kind and float(s.out) < 0.0)
+
+
+## A new player, on the crowd's own bus from its first moment. (Until 18 Dec CrowdAtmosphere moved it there
+## up to half a second later, so at a small ground every sound began at a big ground's loudness.)
+func _new_player() -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	if AudioServer.get_bus_index("Crowd") >= 0:
+		p.bus = "Crowd"
+	p.volume_db = -80.0
+	add_child(p)
+	return p
 
 
 func _ready() -> void:
@@ -98,10 +206,7 @@ func _ready() -> void:
 			continue
 		var players := []
 		for k in 2:
-			var p := AudioStreamPlayer.new()
-			p.volume_db = -80.0
-			add_child(p)
-			players.append(p)
+			players.append(_new_player())
 		_layers[name] = {"players": players, "on": 0, "clip": -1, "fade": 0.0, "gain": 0.0}
 		_next(name)
 	SoundBank.played["crowd bed:recorded"] = SoundBank.played.get("crowd bed:recorded", 0) + 1
@@ -118,15 +223,26 @@ func shot(kind: String, gain: float, number := 0) -> float:
 			s.out = CUT_FADE
 	var list: Array = _clips[kind]
 	var stream: AudioStream = list[number - 1] if number >= 1 and number <= list.size() else list[_rng.randi() % list.size()]
-	var p := AudioStreamPlayer.new()
+	if number < 1 and is_new and list.size() > 1 and stream == _last.get(kind):
+		stream = list[(list.find(stream) + 1) % list.size()]
+	_last[kind] = stream
+	var p := _new_player()
 	p.stream = stream
-	p.volume_db = -80.0
-	p.pitch_scale = _rng.randf_range(0.97, 1.03)
-	add_child(p)
-	p.play()
-	_shots.append({"player": p, "kind": kind, "gain": gain, "age": 0.0, "length": stream.get_length() / p.pitch_scale, "out": -1.0})
+	p.pitch_scale = _rng.randf_range(0.93, 1.07) if is_small else _rng.randf_range(0.97, 1.03)
+	var skip := float(_skip.get(stream, 0.0))
+	p.play(skip)
+	_shots.append({"player": p, "kind": kind, "gain": gain, "age": 0.0, "length": (stream.get_length() - skip) / p.pitch_scale, "out": -1.0})
+	_count(stream)
 	SoundBank.played["crowd rec:" + kind] = SoundBank.played.get("crowd rec:" + kind, 0) + 1
-	return stream.get_length()
+	return stream.get_length() - skip
+
+
+## Which clip was started, for --log-sounds.
+func _count(stream: AudioStream) -> void:
+	var key := "clip " + stream.resource_path.get_file().get_basename()
+	if OS.has_feature("editor") and DisplayServer.get_name() != "headless":
+		print("crowd ", key)   # run from the editor: its Output panel names each clip as it starts
+	SoundBank.played[key] = SoundBank.played.get(key, 0) + 1
 
 
 ## Starts the layer's other player on a clip (another one when there are several), at a random
@@ -148,6 +264,7 @@ func _next(name: String) -> void:
 	var p: AudioStreamPlayer = l.players[l.on]
 	p.stream = stream
 	p.play(start)
+	_count(stream)
 	p.stream_paused = paused
 	l.fade = 0.01 if first else BED_FADE
 	l.ends = length - start
@@ -160,7 +277,7 @@ func _process(delta: float) -> void:
 	var duck := 1.0
 	for s in _shots:
 		if s.kind in ["goal", "cheer", "chant"] and float(s.out) < 0.0:
-			duck = DUCK
+			duck = minf(duck, GOAL_DUCK if is_new and s.kind == "goal" else DUCK)
 	_duck = move_toward(_duck, duck, delta / 0.6)
 	for name in _layers:
 		var l: Dictionary = _layers[name]
@@ -168,8 +285,9 @@ func _process(delta: float) -> void:
 		if name == "bed":
 			target = lerpf(BED_GAIN[0], BED_GAIN[1], clampf(level, 0.0, 1.0)) * _duck
 		else:
-			target = clampf((level - BUILD_FROM) / (1.0 - BUILD_FROM), 0.0, 1.0) * BUILD_GAIN
-		l.gain = move_toward(float(l.gain), target, delta / 1.5)
+			var from := SMALL_BUILD_FROM if is_small else BUILD_FROM
+			target = clampf((level - from) / (1.0 - from), 0.0, 1.0) * BUILD_GAIN * (minf(_duck / DUCK, 1.0) if is_new else 1.0)
+		l.gain = move_toward(float(l.gain), target, delta / (BUILD_RISE if is_new and name == "buildup" and target > float(l.gain) else 1.5))
 		l.ends = float(l.ends) - delta
 		if float(l.ends) <= BED_FADE and float(l.fade) <= 0.0:
 			_next(name)

@@ -130,15 +130,26 @@ static var tip_chance := 0
 ## own play takes over as the ball comes in. No random numbers are drawn, so it changes nothing
 ## else. All figures are v2's. First try (200 px, no defender test) brought keepers out 140 times
 ## a match and let in more goals (keeper_rush_probe.gd).
+## 18 Dec (andre agreed: every keeper, "weaker ones coming out later and not as far"; on by default): below
+## RUSH_FROM the reach and the setting-off line shrink with the skill to RUSH_WEAK and RUSH_WEAK_START at
+## RUSH_LOW and under (League Two's keepers are 80-86). v2's figures.
 static var rush := false
+const RUSH_LOW := 80
+const RUSH_WEAK := 110
+const RUSH_WEAK_START := 80
 const RUSH_DEPTH := 170
 const RUSH_SKILL := 50
-const RUSH_FROM := 95      # keepers below this skill stay on their line (skill is the keeping skill / 2; english.tms 88-96, national.tms 85-97)
+const RUSH_FROM := 95      # keepers from this skill up come out the soonest (skill is the keeping skill / 2; english.tms 88-96, national.tms 85-97)
 const RUSH_START := 130    # px from the line: he only sets off to meet a run arriving here or further out
 var _rushing := false      # set off (_rush_at): carries on in closer while it stays a one-on-one
 const RUSH_WIDE := 130
 const RUSH_DIVE := 30      # px: he dives at the ball from this close
 const RUSH_COVER := 100   # second try: 70 still brought them out 110 times a match
+
+
+## v2 option match/no_double_touch: he took a goal kick and may not play the ball again until somebody else
+## has (MatchFlow._bar_taker): he goes back to his line. False: the original's.
+var barred := false
 
 
 func _rush_at(ball_pixels: Vector2i, defenders: Array) -> bool:
@@ -147,11 +158,16 @@ func _rush_at(ball_pixels: Vector2i, defenders: Array) -> bool:
 
 
 func _rush_test(ball_pixels: Vector2i, defenders: Array) -> bool:
-	if skill < RUSH_FROM or absi(ball_pixels.x - 456) > RUSH_WIDE:
+	if absi(ball_pixels.x - 456) > RUSH_WIDE:
 		return false
 	var reach := RUSH_DEPTH + clampi((skill - RUSH_FROM) * 20, 0, RUSH_SKILL)
+	var start := RUSH_START
+	if skill < RUSH_FROM:
+		var worse := mini(RUSH_FROM - skill, RUSH_FROM - RUSH_LOW)
+		reach -= (RUSH_DEPTH - RUSH_WEAK) * worse / (RUSH_FROM - RUSH_LOW)
+		start -= (RUSH_START - RUSH_WEAK_START) * worse / (RUSH_FROM - RUSH_LOW)
 	var from_line := ball_pixels.y if side == 0 else 1391 - ball_pixels.y
-	if from_line < 0 or from_line > reach or (from_line < RUSH_START and not _rushing):
+	if from_line < 0 or from_line > reach or (from_line < start and not _rushing):
 		return false
 	for d in defenders:
 		var dp: Vector2i = d
@@ -433,6 +449,8 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 		if may_rush and _rush_at(ball_pixels, context.get("defenders", [])) \
 				and (ball.velocity_fixed.y < 0 if side == 0 else ball.velocity_fixed.y > 0):   # the man running at goal
 			route = "rush"
+		if barred:
+			route = "home"
 		match route:
 			"home": _home(ball)
 			"projected_home": _home(ball,true)
