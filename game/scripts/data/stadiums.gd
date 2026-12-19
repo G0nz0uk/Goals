@@ -476,6 +476,89 @@ static func attendance(home: TeamFile.Team, away: TeamFile.Team) -> int:
 static var bonus := {}     # a 2026/27 career's own ground: club name -> [seats at the start, seats built] (C26Stadium)
 
 
+## What stands where at a ground (the match's, v2_stands.gd, and its picture's, StadiumPicture): W the side with
+## the tunnel, E the other, N the top goal in the upright view.
+enum Part { W, E, N, S, NW, NE, SE, SW }
+const CORNERS := [Part.NW, Part.NE, Part.SE, Part.SW]
+
+
+## v2 (owner, 19 Dec: "some stadiums can also not have corners as this is an upgrade remember in the careers. All
+## the big clubs and leagues will mostly have them though"): the corners a ground of this many seats has, by the
+## club's name, so always the same ones: how many grounds in 100 have all four (v2's figures), and about a
+## third of the others two, at one end.
+static func corners(club: String, seats: int) -> Array:
+	var luck := absi(hash(club.to_upper() + " corners")) % 100
+	var all := 92 if seats >= 35000 else (85 if seats >= 20000 else (55 if seats >= 12000 else (20 if seats >= 6000 else 0)))
+	if luck < all:
+		return CORNERS.duplicate()
+	if seats >= 6000 and luck < all + (100 - all) / 3:
+		return [Part.NW, Part.NE] if luck % 2 == 0 else [Part.SE, Part.SW]
+	return []
+
+
+## {corners: the parts filled in, fresh: those the career's player built, work: those being built now}. seats: the
+## ground as it was; jobs and job: C26Stadium's. A corner job fills the first one open (all filled: builds one up).
+static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary:
+	var out := {"corners": {}, "fresh": {}, "work": {}}
+	for p in corners(club, seats):
+		out.corners[p] = true
+	var todo := jobs.duplicate()
+	if job != "":
+		todo.append(job)
+	var ends := 0
+	var full := 0
+	for i in todo.size():
+		var now := []
+		match String(todo[i]):
+			"corner":
+				var open := CORNERS.filter(func(p): return not out.corners.has(p) and not out.work.has(p))
+				if open.is_empty():
+					now = [CORNERS[full % 4]]
+					full += 1
+				else:
+					now = [open[0]]
+			"stand":
+				now = [[Part.N, Part.S][ends % 2]]
+				ends += 1
+			"rebuild": now = [Part.W, Part.E]
+		for p in now:
+			if job != "" and i == todo.size() - 1:
+				out.work[p] = true
+			else:
+				out.fresh[p] = true
+				if p in CORNERS:
+					out.corners[p] = true
+	return out
+
+
+## v2 (owner, 19 Dec: "in fa cup games in the early rounds you can get drawn against teams in the national league
+## or much much lower ... the really low ones you need to make a very small stadium for them"): a 2026/27
+## career's clubs below its divisions: the name of the match team -> the whole name (C26Career.non_league). Those whose ground
+## (and the non-league lists' teams, TeamFile.Team.small_club) isn't in the lists (they have those of about 5,000 and up), or rated under 50, have a village ground.
+static var non_league := {}
+static func is_village(team: TeamFile.Team) -> bool:
+	return team != null and (team.small_club != "" or non_league.has(team.name.to_upper())) and (listed_seats(team) <= 0 or PlayerRating.team_overall(team) < 50)
+
+
+## Its size (v2's: 600 to 2,400, by its name), and which of the two grounds and five pitches it has.
+static func village(club: String) -> Dictionary:
+	var h := absi(hash(club.to_upper() + " village"))
+	return {"seats": 600 + h % 19 * 100, "ground": ["best", "little"][(h >> 5) % 2], "pitch": ["grass", "dry", "bare", "muddy", "busy"][(h >> 8) % 5]}
+
+
+## The list's seats, by the whole name (a match team's is cut at 19 letters).
+static func listed_seats(team: TeamFile.Team) -> int:
+	return capacity(team.small_club if team.small_club != "" else String(non_league.get(team.name.to_upper(), team.name)))
+
+
+## A ground's seats, listed or not.
+static func seats_of(team: TeamFile.Team) -> int:
+	if is_village(team):
+		return int(village(team.name).seats)
+	var listed := listed_seats(team)
+	return listed if listed > 0 else estimate(team)
+
+
 ## A ground not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.
 static func estimate(team: TeamFile.Team) -> int:
 	return int(clampf(5000.0 + (PlayerRating.team_overall(team) - 55) * 1830.0, 3000.0, 80000.0))
@@ -528,9 +611,7 @@ static func _range(cap: int) -> Vector2:
 static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 	if home == null:
 		return {"capacity": 0, "attendance": 0, "share": 1.0}
-	var cap := capacity(home.name)
-	if cap <= 0:
-		cap = estimate(home)
+	var cap := seats_of(home)
 	if not OriginalAssets.c26_match.is_empty() and bonus.has(home.name):
 		if int(bonus[home.name][0]) > 0:
 			cap = int(bonus[home.name][0])

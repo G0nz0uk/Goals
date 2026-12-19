@@ -50,18 +50,129 @@ func setup(p_condition: int, seed_text: String) -> void:
 		bumps[c] = 120 + _next() % 136
 
 
-## v2 (owner, 18 Dec: really small grounds' "pitch has the odd bump in it too you can't really see so if
-## you pass it bobbles up"): no mud, nothing to see; scattered bumps that make a rolling ball hop and
-## turn a little (GENTLE_TURN at most). Option match/small_ground_bumps, off unless chosen (it
-## changes how the original plays). The same bumps at the same ground every time.
-const GENTLE_TURN := 0.07        # radians, about 4 degrees
-var gentle := false
-func setup_gentle(level: int, seed_text: String) -> void:
+## v2 (owner, 19 Dec: "it just needs to be a normal grass pitch with some small bumpy areas. the ball should
+## react differently on the mud and in the weather too"; "patches are hard in normal weather, but slower in wet
+## days"): the worn pitches of non-league grounds, and a small ground's bumpy spots. The picture (v2_stands.gd
+## pitch()) and the ball ask the same questions of the same field point, so what is seen is what plays.
+##   look: "grass", "dry", "bare", "muddy", "busy" (19 Dec, the owner: "just muddy in the goal mouths and center
+##         circals, the busy areas"), or "" for bumpy spots only (the first version's bumps, 18 Dec, were
+##         unseen, and sent a pass up to four times too far through the air).
+##   A bare patch: baked hard on a dry day (HARD: the ball runs on and bounces higher), mud on a wet one
+##         (SOFT: the disks' own muddy pitch). Elsewhere the ball plays on base, the whole pitch's figures.
+##   A bumpy spot: one small hop and a turn of up to TURN as the ball rolls into it.
+## The disks' wet pitch has the very figures of the normal one, so WET is v2's, as are HARD and the bumps.
+## [bounce, friction shift] (a higher shift: less friction).
+const WET := [38, 3]
+const HARD := [54, 3]
+const SOFT := [25, 1]
+const TURN := 0.07               # radians, about 4 degrees
+const KEEP := 0.42               # of its pace, after a bump
+const HOP := 17000               # 1/65536 px an update, upwards
+var look := ""
+var wet := false
+var worn_on := false
+var spots: Array = []            # bumpy spots: [centre, radius], field px
+var base := [45, 2]
+var swapped := false             # the sides have changed ends, the ground hasn't (MatchView)
+var _in_spot := -1
+
+
+## p_base: [bounce, friction shift] of the whole pitch.
+func setup_worn(p_look: String, seed_text: String, p_wet: bool, p_base: Array, with_spots := true) -> void:
 	setup(Condition.GOOD, seed_text)
-	condition = Condition.WORN
-	gentle = true
-	for i in (260 if level >= 3 else 120):
-		bumps[(_next() % ROWS) * COLS + _next() % COLS] = 110 + _next() % 146
+	worn_on = true
+	look = p_look
+	wet = p_wet
+	base = p_base
+	spots.clear()
+	var seed := absi(hash(seed_text)) % 10007
+	for i in (9 if with_spots else 0):
+		spots.append([Vector2(70 + hsh(i * 7 + 1, seed) % 772, 110 + hsh(i * 11 + 2, seed) % 1170), 9.0 + hsh(i, seed + 5) % 9])
+
+
+static func hsh(x: int, y: int) -> int:
+	var n := (x * 374761393 + y * 668265263) & 0x7fffffff
+	n = ((n ^ (n >> 13)) * 1274126177) & 0x7fffffff
+	return n ^ (n >> 16)
+
+
+## Smooth noise, 0 to 1, patches of about s px.
+static func noise(x: float, y: float, s: float, k := 0) -> float:
+	x /= s
+	y /= s
+	var ix := int(floor(x))
+	var iy := int(floor(y))
+	var fx := x - ix
+	var fy := y - iy
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	ix += k * 91
+	return lerpf(lerpf(hsh(ix, iy) % 1000, hsh(ix + 1, iy) % 1000, fx), lerpf(hsh(ix, iy + 1) % 1000, hsh(ix + 1, iy + 1) % 1000, fx), fy) / 1000.0
+
+
+## How far into a bumpy spot f is: 0 outside to 1 at its middle.
+func bump_at(f: Vector2) -> float:
+	var m := 0.0
+	for s in spots:
+		m = maxf(m, 1.0 - f.distance_to(s[0]) / float(s[1]))
+	return m
+
+
+## How worn the ground is at f (0 and below: grass; above about 0.3 bare).
+static func worn(f: Vector2, p_look: String) -> float:
+	var n := noise(f.x, f.y, 34.0, 11) * 0.6 + noise(f.x, f.y, 11.0, 12) * 0.4
+	var gy := minf(f.y, 1391.0 - f.y)
+	n -= maxf(maxf(-gy, maxf(-f.x, f.x - 912.0)) - 8.0, 0.0) * 0.035   # less and less past the lines
+	var mouth := 1.0 - Vector2((f.x - 456.0) / 120.0, (gy - 8.0) / 80.0).length()
+	var centre := 1.0 - Vector2((f.x - 456.0) / 125.0, (f.y - 696.0) / 105.0).length()
+	var spine := (1.0 - absf(f.x - 456.0) / 230.0) * 0.35
+	match p_look:
+		"grass": return maxf(mouth * 0.75, centre * 0.35) + (n - 0.6) * 0.7
+		"bare": return maxf(maxf(mouth * 1.35, centre * 1.35), spine) + (n - 0.5) * 1.1
+		"busy": return maxf(mouth * 1.5, centre * 1.35) + (n - 0.5) * 0.7
+		"muddy": return maxf(maxf(mouth * 1.4, centre * 1.3), spine * 0.9 - 0.02) + (n - 0.5) * 1.4   # 19 Dec: "less muddy with a bit more grass" (was spine + 0.12, 1.5)
+	return maxf(maxf(mouth * 1.1, centre * 0.8), 0.22) + (n - 0.5) * 1.6
+
+
+## Above 0 where the ground at f is bare: what the ball plays on (the picture's edges are ragged about it).
+static func bare(f: Vector2, p_look: String) -> float:
+	if p_look == "":
+		return -1.0
+	if p_look == "dry":     # its worn grass is only straw: bare in the goalmouths and the middle
+		var gy := minf(f.y, 1391.0 - f.y)
+		var mouth := 1.0 - Vector2((f.x - 456.0) / 120.0, (gy - 8.0) / 80.0).length()
+		var centre := 1.0 - Vector2((f.x - 456.0) / 110.0, (f.y - 696.0) / 90.0).length()
+		return maxf(mouth * 1.2, centre) + noise(f.x, f.y, 34.0, 11) * 0.6 + noise(f.x, f.y, 11.0, 12) * 0.4 - 0.9
+	return (worn(f, p_look) - 0.08) * 2.6 - 0.6
+
+
+static func earth(f: Vector2, p_look: String) -> bool:
+	return bare(f, p_look) > 0.0
+
+
+func _worn_tick(ball: OriginalBallMotion) -> void:
+	var f := Vector2(ball.position_fixed) / 65536.0
+	if swapped:
+		f = Vector2(912.0, 1392.0) - f
+	var now: Array = base
+	if look != "" and earth(f, look):
+		now = SOFT if wet else HARD
+	ball.bounce_multiplier = now[0]
+	ball.friction_shift = now[1]
+	if (ball.height_fixed >> 16) > 1:
+		_in_spot = -1
+		return
+	var spot := -1
+	for i in spots.size():
+		if f.distance_to(spots[i][0]) < float(spots[i][1]):
+			spot = i
+	if spot >= 0 and spot != _in_spot:
+		var v := ball.velocity_fixed
+		if maxi(absi(v.x), absi(v.y)) >= BUMP_SPEED:
+			var turn := (float(_next() % 2001) - 1000.0) / 1000.0 * TURN
+			ball.velocity_fixed = Vector2i(Vector2(v).rotated(turn) * KEEP)
+			ball.vertical_velocity_fixed += HOP
+	_in_spot = spot
 
 
 ## An uneven, roughly oval patch of mud.
@@ -97,6 +208,9 @@ func _cell(p: Vector2) -> int:
 
 ## After the original's ball step: mud drags a rolling ball; a bump knocks it off line.
 func after_tick(ball: OriginalBallMotion) -> void:
+	if worn_on:
+		_worn_tick(ball)
+		return
 	if condition == Condition.GOOD or (ball.height_fixed >> 16) > 1:
 		_last_cell = -1
 		return
@@ -109,9 +223,9 @@ func after_tick(ball: OriginalBallMotion) -> void:
 		v = Vector2i(int(v.x * keep), int(v.y * keep))
 	if bumps[i] > 0 and i != _last_cell and maxi(absi(v.x), absi(v.y)) >= BUMP_SPEED:
 		# Up to about 15 degrees either way, scaled by the bump.
-		var turn := (float(_next() % 2001) - 1000.0) / 1000.0 * (GENTLE_TURN if gentle else 0.26) * bumps[i] / 255.0
+		var turn := (float(_next() % 2001) - 1000.0) / 1000.0 * 0.26 * bumps[i] / 255.0
 		v = Vector2i(Vector2(v).rotated(turn))
-		if gentle or _next() % 3 == 0:
+		if _next() % 3 == 0:
 			ball.vertical_velocity_fixed += int(Vector2(v).length() * 0.35)
 	ball.velocity_fixed = v
 	_last_cell = i

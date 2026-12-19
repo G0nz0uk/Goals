@@ -167,6 +167,7 @@ static func _copy_team(t: TeamFile.Team) -> TeamFile.Team:
 	c.name = t.name
 	c.manager = t.manager
 	c.index_name = t.index_name
+	c.small_club = t.small_club
 	c.default_tactic = t.default_tactic
 	c.kit = t.kit.duplicate()
 	for p in t.players:

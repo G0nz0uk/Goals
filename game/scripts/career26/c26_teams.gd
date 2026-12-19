@@ -245,6 +245,7 @@ static func _refresh() -> void:
 					_borns[club_id[team]] = team.players.map(func(p): return p.born)
 				_cache[file_for(d)] = list
 				_files.append([file_for(d), title])
+		_non_league(pack, squads)
 	if FileAccess.file_exists(WORLD):
 		var lists = JSON.parse_string(FileAccess.get_file_as_string(WORLD))
 		if lists is Array:
@@ -255,6 +256,49 @@ static func _refresh() -> void:
 				_rate(String(l.file), String(l.title), list)
 				_cache[String(l.file)] = list
 				_files.append([String(l.file), String(l.title)])
+
+
+## The non-league lists after League Two (the owner, 19 Dec: "can you player single games against none league clubs or
+## custom cups and leagues?"): the National League (the pack's clubs) and tiers 6 and 7 (C26NonLeague). Their players are
+## made up, the same every time: League Two's are who they take after. A career makes its own.
+static func _non_league(pack: Dictionary, squads: Dictionary) -> void:
+	var likes := [[], [], [], []]
+	var pool := {}
+	var names := {}
+	for t in pack.get("teams", []):
+		if squads.has(t.id):
+			var players: Array = squads[t.id].players
+			for p in players:
+				names[String(p.name)] = true
+			if t.division == DIVISIONS[-1]:
+				C26Ages._add_names(pool, players)
+				for p in players:
+					likes[clampi(int(p.position), 0, 3)].append(p)
+	if likes.any(func(l): return l.is_empty()):
+		return
+	var lists := [["National League", pack.get("teams", []).filter(func(t): return t.division == "National League").map(func(t): return [String(t.name), 5, String(t.id)])]]
+	lists.append_array(C26NonLeague.leagues())
+	var palette := Kits.palette(OriginalBinary.file("master.dex"))
+	var season := String(pack.get("season", ""))
+	for l in lists:
+		var list: Array[TeamFile.Team] = []
+		var file := file_for(String(l[0]))
+		for club in l[1]:
+			var level: int = C26NonLeague.rating(club[0], club[1]) if int(club[1]) > 5 else C26Ages.feeder_rating(club[2])
+			var r := RandomNumberGenerator.new()
+			r.seed = hash("squad:" + String(club[0]))
+			var team := C26Squads.to_team(C26Ages.make_squad(club[0], level, likes, C26Ages.ENGLISH, names, pool, r, palette))
+			team.name = String(club[0]).substr(0, 19).strip_edges()
+			team.index_name = team.name
+			team.small_club = String(club[0])
+			if TeamBase.active():
+				Teams.apply(team, TeamBase.of(file + ":" + team.name))
+			list.append(team)
+		if list.is_empty():
+			continue
+		list.sort_custom(func(a, b): return a.name < b.name)
+		_cache[file] = list
+		_files.append([file, "%s %s" % [l[0], season]])
 
 
 ## A list's ratings: the game's own (TeamBase), else the ratings file and the clubs' strengths
@@ -290,6 +334,7 @@ static func _copy(t: TeamFile.Team) -> TeamFile.Team:
 	c.name = t.name
 	c.manager = t.manager
 	c.index_name = t.index_name
+	c.small_club = t.small_club
 	c.default_tactic = t.default_tactic
 	c.kit = t.kit.duplicate()
 	for p in t.players:

@@ -28,7 +28,7 @@ var s := {}
 ## v2: called with (match, home goals, away goals) for every result (C26Career: scorers, injuries).
 var on_result: Callable
 
-static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Array, feeder: Array, european: Array, shield: Array, rng: RandomNumberGenerator) -> C26Season:
+static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Array, feeder: Array, european: Array, shield: Array, rng: RandomNumberGenerator, minnows := []) -> C26Season:
 	var season := C26Season.new()
 	var s := season.s
 	s.year = year
@@ -51,6 +51,7 @@ static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Ar
 			dv.rounds.append({"day": 1 + int(round(float(i) * (days - 1) / maxf(rounds.size() - 1, 1))), "matches": rounds[i]})
 		s.divisions.append(dv)
 	s.feeder = feeder.duplicate()
+	s.minnows = minnows.duplicate()   # the FA Cup's clubs from lower still (C26NonLeague)
 	s.european = european.duplicate()
 	s.playoffs = {}
 	s.cups = {}
@@ -125,6 +126,8 @@ func _make_cup(id: String, pack: Dictionary, rules: Dictionary, rng: RandomNumbe
 		var settle: String = cr.settle.get(n[1], cr.settle.default)
 		rounds.append({"name": n[1], "day": int(cal.get(n[1], 0)), "legs": n[2], "neutral": n[1] == "Final" or (n[1] == "Semi-final" and n[2] == 1),
 			"settle": settle, "entrants": _entrants(cr.get("entry", {}).get(n[1], []), cr), "ties": [], "drawn": false})
+	if id == "CUP" and not rounds.is_empty():   # another country's small clubs, in the places that were byes
+		rounds[0].entrants.append_array(s.get("minnows", []))
 	# Sizes back from the final.
 	var need := 2
 	for i in range(rounds.size() - 1, -1, -1):
@@ -146,7 +149,7 @@ func _make_cup(id: String, pack: Dictionary, rules: Dictionary, rng: RandomNumbe
 		var b := want - e
 		first.byes = first.entrants.slice(0, b)
 		first.entrants = first.entrants.slice(b)
-	return {"name": cr.name, "rounds": rounds, "winner": ""}
+	return {"name": cr.name, "rounds": rounds, "winner": "", "small_hosts": bool(cr.get("small_hosts", false))}
 
 
 ## Entrants of a round: ids by tier (best division first, each in its list order), "feeder" (the
@@ -160,6 +163,7 @@ func _entrants(spec: Array, cr: Dictionary) -> Array:
 					out.append_array(d.teams)
 		elif e == "feeder":
 			out.append_array(s.feeder.slice(0, int(cr.get("feeder_entrants", 0))))
+			out.append_array(s.get("minnows", []))
 		elif e == "european":
 			out.append_array(s.european)
 		elif e == "premier_non_european":
@@ -187,7 +191,12 @@ func _draw(cup: Dictionary, ri: int, rng: RandomNumberGenerator) -> void:
 		pool[i] = pool[j]
 		pool[j] = t
 	r.ties = []
+	var small: Array = s.get("minnows", []) if cup.get("small_hosts", false) and not bool(r.neutral) else []
 	for i in range(0, pool.size() - 1, 2):
+		if pool[i + 1] in small and not pool[i] in small:   # the small club at home
+			var away = pool[i]
+			pool[i] = pool[i + 1]
+			pool[i + 1] = away
 		r.ties.append(_tie(pool[i], pool[i + 1], int(r.legs), r.day, bool(r.neutral), r.settle))
 	r.drawn = true
 

@@ -164,9 +164,9 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := C26Europe.qualifiers(c, top)
-	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng)
-	c.season.on_result = c._on_result
 	c._pack = pack
+	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng, C26NonLeague.draw(c, feeder))
+	c.season.on_result = c._on_result
 	c.abroad = {"since": c.year, "net": 0}
 	c._fill_in()
 	C26Europe.add(c)   # v2 (13 Dec): the Champions League, Europa League and Conference League
@@ -239,6 +239,16 @@ static func _strength_for(id: String, tier: int) -> float:
 	var base: float = TIER_STRENGTH[clampi(tier - 1, 0, TIER_STRENGTH.size() - 1)]
 	var h := float(hash("strength:" + id) & 0xffff) / 65535.0
 	return base * (0.9 + 0.2 * h)
+
+
+## The clubs below the divisions played (the National League's pool, and the cup's from lower down), for their grounds (Stadiums.is_village):
+## the match team's name -> the whole one.
+func non_league() -> Dictionary:
+	var out := {}
+	for id in season.s.feeder + season.s.get("minnows", []):
+		if bool(clubs[id].get("village", true)):
+			out[name_of(id).substr(0, 19)] = name_of(id)
+	return out
 
 
 func name_of(id: String) -> String:
@@ -496,13 +506,16 @@ func next_season() -> Dictionary:
 	var standing := C26Europe.standing(season)
 	var champions: String = top[0]
 	var fa: String = entry.cups.get(String(rules.get("shield_cup", "FA")), "")
+	if bool(clubs.get(fa, {}).get("minnow", false)):
+		fa = ""   # a small club that won it has gone (C26NonLeague)
 	var shield := [champions, fa if fa != "" and fa != champions else top[1]]
 	year += 1
 	summer.season = "%d/%02d" % [year, (year + 1) % 100]
 	rusty.when = "%s:0" % summer.season
 	_world_rules()
-	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
+	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng, C26NonLeague.draw(self, feeder))
 	season.on_result = _on_result
+	C26Ages.fill_squads(self)   # the cup's new non-league clubs
 	C26Europe.add(self, standing)   # this season's European places from last season's table
 	C26Europe.add_leagues(self)
 	if club != "":

@@ -35,8 +35,10 @@ const BOOST_DB := 4.0              # every recording a little louder (13 Dec, sa
 ## bed_1, bed_4: +3, then +7 (owner, 14 Dec: "make louder").
 ## buildup_1, buildup_2: -4, then -1 (owner, 14 Dec: "a bit louder").
 ## The applause (applause_1, applause_2, goal_2, oooh_2): +4 (owner, 14 Dec: "should be louder").
-const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": "",
+const RECLASS := {"cheer_3": "chant", "goal_2": "", "oooh_2": "applause", "oooh_1": "",
 	"boo_1": ""}   # the owner, 18 Dec: an odd sound at 3 s, "like someone sucking their teeth"; a foul keeps the disks' whistles
+## goal_2 out (owner, 19 Dec: "an odd boo sound mid game", its low swell at 10 s: "yes this is it"); the small ground's goal 2.5 dB
+## up (same day: "should be a little louder").
 const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
 	"buildup_1": -1.0, "buildup_2": -1.0,
 	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -18.0, "chant_6": -18.0,
@@ -90,7 +92,7 @@ const NOT_SMALL := ["cheer", "buildup"]
 const NEW_SMALL := {"bed": ["bed_small_long_1", "bed_small_long_2"], "goal": ["goal_small_clap_1", "goal_small_clap_2"], "boo": ["foul_1", "foul_2", "foul_3"],
 	"buildup": ["buildup_small_1", "buildup_small_2"], "stir": ["stir_small_1", "stir_small_2", "stir_small_3", "stir_small_4"],
 	"oooh": ["near_miss_1", "near_miss_2"], "jeer": ["jeers_1", "jeers_2"]}
-const NEW_DB := {"bed_small_long_1": 6.0, "bed_small_long_2": 6.0, "bed_big_long_1": -1.0, "bed_big_long_2": -1.0, "goal_big_3": 9.0, "goal_small_clap_1": 11.5, "goal_small_clap_2": 11.5, "foul_1": 5.0, "foul_2": 5.0, "foul_3": 5.0,
+const NEW_DB := {"bed_small_long_1": 6.0, "bed_small_long_2": 6.0, "bed_big_long_1": -1.0, "bed_big_long_2": -1.0, "goal_big_3": 9.0, "goal_small_clap_1": 14.0, "goal_small_clap_2": 14.0, "foul_1": 5.0, "foul_2": 5.0, "foul_3": 5.0,
 	"buildup_small_1": 8.0, "buildup_small_2": 8.0, "near_miss_1": 3.0, "near_miss_2": 3.0, "stir_small_1": 5.0, "stir_small_2": 5.0, "stir_small_3": 5.0, "stir_small_4": 5.0}
 
 var is_new := false                # the new recordings are in use

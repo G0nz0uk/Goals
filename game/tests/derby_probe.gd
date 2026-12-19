@@ -65,11 +65,14 @@ func _fans() -> void:
 	var dodged := 0
 	var hopped := 0
 	var left := 0
+	var out := 0.0   # the furthest from the pitch a steward went
 	for s in 30:
 		fans.start(Vector2(24 if s % 2 else 888, 300 + s * 25), 1.5, 1.0, 3, [], touch.people, s)
 		for k in 400:
 			touch.tick()
 			fans.tick(true)
+			for p in touch.people:
+				out = maxf(out, maxf(-p.at.x, p.at.x - 912.0))
 			for f in fans.fans:
 				down += int(f.phase == "party" and not f.has("seen"))
 				if f.phase == "party":
@@ -86,9 +89,12 @@ func _fans() -> void:
 		for k in 900:
 			touch.tick()
 			fans.tick(false)
+			for p in touch.people:
+				out = maxf(out, maxf(-p.at.x, p.at.x - 912.0))
 		left += fans.fans.size() + touch.people.filter(func(p): return p.has("busy")).size()
 	check(down > 100, "fans come down to the boards (%d in 30 goals)" % down)
 	check(caught > 30 and dodged > 10 and hopped > 3, "stewards take %d back; %d dodged first; %d hopped the boards" % [caught, dodged, hopped])
+	check(out <= 75.01, "the stewards stay out of the crowd (%.0f px from the pitch at most; the stand begins further out)" % out)
 	check(left == 0, "everyone is back in his place afterwards")
 
 

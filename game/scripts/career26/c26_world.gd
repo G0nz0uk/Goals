@@ -39,6 +39,10 @@ const LEAGUE_CUPS := {"Scotland": ["SCOTTISH LEAGUE CUP", 4], "Portugal": ["TACA
 ## Match days for the rounds, the last ones used for a short cup; clear of each other and of
 ## C26Calendar.MIDWEEK.
 const CUP_CALENDAR := [1, 6, 10, 14, 18, 24, 33, 41, 47]
+## Small clubs from below the divisions fill the cup's first round (C26NonLeague, 19 Dec), at home to the others where the
+## real cup does that (from memory, unverified). CUP_MORE: extra places for them, where the divisions fill the round alone.
+const SMALL_HOSTS := ["Spain", "Germany", "France", "Netherlands"]
+const CUP_MORE := {"Wales": 16}
 const LEAGUE_CUP_CALENDAR := [2, 5, 8, 12, 17, 23, 31]
 const SEASON := "2026/27"
 
@@ -126,7 +130,7 @@ static func pack_for(country: String) -> Dictionary:
 		divisions.append({"name": d.name, "tier": di + 1, "clubs": count, "matches": 2 * (count - 1),
 			"points": [3, 1, 0], "up": range(1, up_n + 1), "playoff": [], "playoff_winners": 0,
 			"down": range(count - down_n + 1, count + 1), "notes": "v2 from the OpenSWOS world file"})
-	var cup := _cup_rounds(teams.size())
+	var cup := _cup_rounds(teams.size() + int(CUP_MORE.get(country, 0)))
 	var days := maxi(C26Calendar.FULL, 2 * (biggest - 1) + (2 if biggest % 2 == 1 else 0))   # a season's Saturdays, as England's (18 Dec)
 	var cups := {"CUP": _cup_days(cup, CUP_CALENDAR), "CS": {"Final": 0}}
 	var rules := {
@@ -137,7 +141,7 @@ static func pack_for(country: String) -> Dictionary:
 		"cups": {
 			"CUP": {"name": String(CUP_NAMES.get(country, country.to_upper() + " CUP")), "status": "assumed: every club from the first round, single matches",
 				"entry": {String(cup[0].round_name): range(1, info.divisions.size() + 1)},
-				"settle": {"default": "extra_time_penalties"}},
+				"small_hosts": country in SMALL_HOSTS, "settle": {"default": "extra_time_penalties"}},
 			"CS": {"name": "SUPER CUP", "status": "assumed: champions v cup winners (runners-up if the same)", "settle": {"default": "penalties"}},
 		},
 		"shield_cup": "CUP",
@@ -206,22 +210,54 @@ static func squads(pack_id: String) -> Dictionary:
 			continue
 		var adjusted := C26Teams.teams(String(l.file))
 		for j in l.squads.size():
-			var sq: Dictionary = (l.squads[j] as Dictionary).duplicate(true)
-			if j < adjusted.size():
-				var team: TeamFile.Team = adjusted[j]
-				for i in mini(sq.players.size(), team.players.size()):
-					var q: TeamFile.Player = team.players[i]
-					sq.players[i].skills = Array(q.skills)
-					if q.overall > 0:
-						sq.players[i].overall = q.overall
-					if q.born > 0:
-						sq.players[i].born = q.born
-				var e := TeamBase.of(String(l.file) + ":" + C26Squads.to_team(sq).name)
-				if TeamBase.more(e):
-					sq = C26Squads.apply_edits(sq, e)
 			if k < ids.size():
-				out[ids[k]] = sq
+				out[ids[k]] = _adjusted(l, j, adjusted)
 			k += 1
+	return out
+
+
+static func _adjusted(l: Dictionary, j: int, adjusted: Array) -> Dictionary:
+	var sq: Dictionary = (l.squads[j] as Dictionary).duplicate(true)
+	if j < adjusted.size():
+		var team: TeamFile.Team = adjusted[j]
+		for i in mini(sq.players.size(), team.players.size()):
+			var q: TeamFile.Player = team.players[i]
+			sq.players[i].skills = Array(q.skills)
+			if q.overall > 0:
+				sq.players[i].overall = q.overall
+			if q.born > 0:
+				sq.players[i].born = q.born
+		var e := TeamBase.of(String(l.file) + ":" + C26Squads.to_team(sq).name)
+		if TeamBase.more(e):
+			sq = C26Squads.apply_edits(sq, e)
+	return sq
+
+
+## One squad of a list, by the file and its place in it.
+static func squad_of(file: String, j: int) -> Dictionary:
+	for l in _lists():
+		if String(l.file) == file:
+			return _adjusted(l, j, C26Teams.teams(file))
+	return {}
+
+
+## The clubs in a country's lists below the divisions played (Italy's Serie C and D), not the reserve sides, as
+## C26NonLeague.others has them: [[name, level, 0, true, [file, place]]].
+static func lower(country: String) -> Array:
+	var played := {}
+	for c in countries():
+		if c.name == country:
+			for d in c.divisions:
+				played[d.name] = true
+	var out := []
+	for l in _lists():
+		var title := String(l.title).get_slice(" (", 0)
+		if not title.begins_with(country + " ") or played.has(title) or not title.trim_prefix(country + " ").is_valid_int():
+			continue
+		for j in l.squads.size():
+			var name := String(l.squads[j].name)
+			if not (name.contains("U23") or name.contains("Futuro") or name.contains("Next Gen") or name.contains("Juventus")):
+				out.append([name, 3 if int(title.trim_prefix(country + " ")) <= 5 else 4, 0, true, [String(l.file), j]])
 	return out
 
 

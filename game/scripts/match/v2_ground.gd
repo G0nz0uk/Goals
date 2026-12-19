@@ -57,14 +57,15 @@ var roof_style := "sheet"
 var tiers := 1
 ## v2 (owner, 13 Dec: "on some of the older smaller grounds, make the metal roofs have rusty areas
 ## and small patches of water ... Make some of the shadows of the
-## stadiums varied"): set by choose() from the club's name. weathered: rust patches and puddles
+## stadiums varied"): set by choose() from the club's name. weathered: rust patches
 ## (sheet and colour roofs of middling and small grounds, about two in three); shadow_px: the roof's shadow on the stand.
 var weathered := false
 var rust_from := 72.0   # the patch noise (0-100) above which a weathered roof rusts: lower, more rust
 var shadow_px := SHADOW
 const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
-const PUDDLE := 0x56697a
-const PUDDLE_LIGHT := 0x9fb2c2
+## How rusty, by club (owner, 19 Dec: "make the roofs less rusty on some of the stadiums, no windows either": the
+## windows were puddles, ovals with a glint, now gone): a third as before, a third with a few patches, a third with hardly any.
+const RUSTY := {1: [72.0, 80.0, 88.0], 2: [60.0, 74.0, 86.0], 3: [46.0, 66.0, 82.0]}
 ## v2 (owner, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
 ## 50s but not all"): a really small ground: the rustiest roof. v2's look.
 var tiny := false
@@ -73,6 +74,8 @@ var club_colour := Color8(0x8a, 0x90, 0x9a)
 var kind := Kind.ORIGINAL
 var attendance := 1.0
 var depth := 0                  # widest stand area after the change (for the animated crowd)
+var fronts := [0, 0]            # each side's stand front, the same way (v2_stands.gd)
+var _front := 0
 var roofs := [0, 0]             # each side's roof depth from the picture's edge (as apply()'s sides)
 static var _cache := {}
 
@@ -93,17 +96,15 @@ func choose(club: String, level: int, colour: Color) -> void:
 		_: tiers = 1
 	club_colour = colour
 	weathered = level >= 1 and roof_style in ["sheet", "colour"] and (h >> 6) % 3 != 0
-	rust_from = 72.0
+	rust_from = RUSTY[clampi(level, 1, 3)][(h >> 13) % 3]
 	if level >= 2:
 		# v2 (owner, 17 Dec: "on the small grounds put some rust on the stadium roofs to show
-		# they are poor or run down"): a small ground's roof is always old metal, and rustier.
+		# they are poor or run down"): a small ground's roof is always old metal.
 		roof_style = "sheet" if h % 3 != 0 else "colour"
 		weathered = true
-		rust_from = 60.0
 	tiny = level >= 3
 	if tiny:
 		roof_style = "sheet"
-		rust_from = 46.0
 	shadow_px = [4, 6, 6, 9, 12][(h >> 10) % 5]
 
 
@@ -125,6 +126,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
+		fronts = _cache[key][3].duplicate()
 		return _cache[key][0]
 	# Each side's strip, turned so its stand is on the left: [strip, turn, undo].
 	var w := img.get_width()
@@ -152,7 +154,8 @@ func apply(img: Image, horizontal: bool) -> Image:
 		img.blit_rect(out, Rect2i(Vector2i.ZERO, out.get_size()), sides[i][0].position)
 		depth = maxi(depth, info.b + 1)
 		roofs[i] = _roof
-	_cache[key] = [img, depth, roofs.duplicate()]
+		fronts[i] = _front
+	_cache[key] = [img, depth, roofs.duplicate(), fronts.duplicate()]
 	return img
 
 
@@ -398,6 +401,7 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	# roof (drawn below).
 	var small := kind in [Kind.SMALL, Kind.TRAINING] or period < 8
 	_roof = shift if small else mini(ROOF_BY_TIERS[clampi(tiers, 1, 3)], shift)
+	_front = shift + mini(info.stand, a)
 	if not small:
 		var odd: PackedByteArray = dinfo.odd
 		var tiles := (shift + period - 1) / period
@@ -601,8 +605,7 @@ func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> 
 
 
 ## An old metal roof (weathered): rust in soft patches (a smooth noise from _hash on a 12 px
-## lattice, so patches, not specks), darker along the sheet grooves, and now and then a puddle
-## in a dip, a small oval with a light glint. v2's look.
+## lattice, so patches, not specks), darker along the sheet grooves. v2's look.
 func _weather_roof(c: int, x: int, y: int) -> int:
 	var gx := x / 12
 	var gy := y / 12
@@ -611,15 +614,6 @@ func _weather_roof(c: int, x: int, y: int) -> int:
 	var n := lerpf(lerpf(_hash(gx, gy) % 100, _hash(gx + 1, gy) % 100, fx), lerpf(_hash(gx, gy + 1) % 100, _hash(gx + 1, gy + 1) % 100, fx), fy)
 	if n > rust_from:
 		c = _mix(c, RUST[_hash(x, y) % RUST.size()], clampf((n - rust_from) / 20.0, 0.25, 0.8))
-	# Puddles: one cell in about 40 of a 30 x 22 lattice holds an oval of water.
-	var px := x / 30
-	var py := y / 22
-	if _hash(px + 311, py + 97) % 40 == 0:
-		var cx := px * 30 + 15
-		var cy := py * 22 + 11
-		var e := pow((x - cx) / 7.0, 2) + pow((y - cy) / 4.5, 2)
-		if e < 1.0:
-			return PUDDLE_LIGHT if e < 0.12 and x < cx else PUDDLE
 	return c
 
 

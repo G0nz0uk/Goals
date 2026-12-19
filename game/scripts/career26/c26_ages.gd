@@ -286,11 +286,11 @@ static func summer_abroad(c: C26Career, id: String, was: Dictionary, year: int) 
 	return C26Market.best_eleven(sq, {})
 
 
-## The career's clubs that have a squad, not the clubs from abroad, in the same order every time.
+## The career's clubs that have a squad, not the clubs from abroad or the cup's (C26NonLeague), in the same order every time.
 static func _clubs(c: C26Career) -> Array:
 	var out := []
 	for id in c.clubs:
-		if not bool(c.clubs[id].get("foreign", false)) and not C26Market.squad(c, id).get("players", []).is_empty():
+		if not bool(c.clubs[id].get("foreign", false)) and not bool(c.clubs[id].get("minnow", false)) and not C26Market.squad(c, id).get("players", []).is_empty():
 			out.append(id)
 	out.sort()
 	return out
@@ -365,51 +365,74 @@ static func fill_squads(c: C26Career) -> void:
 		return
 	var empty := []
 	for id in c.clubs:
+		if bool(c.clubs[id].get("minnow", false)) and not id in c.season.s.get("minnows", []):
+			continue   # another season's
 		if not bool(c.clubs[id].get("foreign", false)) and C26Market.squad(c, id).get("players", []).is_empty():
 			empty.append(id)
 	empty.sort()
+	empty = empty.filter(func(id): return not c.clubs[id].has("minnow")) + empty.filter(func(id): return c.clubs[id].has("minnow"))   # so the others' are as they were
 	if empty.is_empty():
 		return
 	var likes := [[], [], [], []]
-	var tactic := 2
 	for id in c.season.s.divisions[-1].teams:
 		for p in C26Market.squad(c, id).get("players", []):
 			likes[clampi(int(p.position), 0, 3)].append(p)
 	if likes.any(func(l): return l.is_empty()):
 		return   # no squads imported at all
+	var native := ENGLISH   # another country's: the commonest there
+	if c.pack_id.begins_with(C26World.PREFIX):
+		var count := {}
+		for l in likes:
+			for p in l:
+				count[int(p.get("nat", -1))] = int(count.get(int(p.get("nat", -1)), 0)) + 1
+		for n in count:
+			if n > 0 and int(count[n]) > int(count.get(native, 0)):
+				native = n
 	var names := _names(c)
 	var pool := _name_pool(c)
 	var r := _rng(c, "squads")
 	var palette := Kits.palette(OriginalBinary.file("master.dex"))
 	for id in empty:
 		var name := String(c.clubs[id].get("name", id))
-		var level := FEEDER_RATING + (hash("level:" + String(id)) & 0x7fffffff) % (2 * EVEN + 1) - EVEN
-		var players := []
-		for pos in 4:
-			for k in int(SQUAD[pos]):
-				var english: Array = likes[pos].filter(func(q): return int(q.get("nat", -1)) == ENGLISH)
-				var from: Array = english if not english.is_empty() and r.randf() < 0.8 else likes[pos]
-				var starts: bool = k < int([1, 4, 4, 2][pos])
-				players.append(_made_up(from[r.randi() % from.size()], level + r.randi_range(-2, 2) - (0 if starts else 4), r.randi_range(19, 33), names, pool, r))
-		# Goal!'s 4-4-2: shirt and role 1 the keeper, 2-5 defenders, 6-9 midfield, 10-11 forwards.
-		var slots := {0: [1], 1: [2, 3, 4, 5], 2: [6, 7, 8, 9], 3: [10, 11]}
-		var bench := 12
-		for p in players:
-			var free: Array = slots[int(p.position)]
-			if not free.is_empty():
-				p.shirt = free.pop_front()
-				p.role = p.shirt
-			else:
-				p.shirt = bench
-				bench += 1
-			p.number = p.shirt
-		var k: Array = COLOURS.get(name, [["d00", "04b", "0a3", "fe0", "fff"][(hash("kit:" + name) & 0xffff) % 5], "000", 0])
-		var main := C26Squads._nearest(Color(String(k[0])), palette)
-		var second := C26Squads._nearest(Color(String(k[1])), palette)
-		var away := C26Squads._nearest(Color("fff") if String(k[0]) != "fff" else Color("d00"), palette)
-		c.squads[id] = {"name": name.to_upper(), "manager": _name(ENGLISH, names, pool, r), "tactic": tactic,
-			"kit": [main, second, int(k[2]), away, main, 0], "players": players, "made_up": true}
+		var minnow: bool = c.clubs[id].has("minnow")
+		var level := int(c.clubs[id].get("rating", C26NonLeague.rating(name, int(c.clubs[id].tier)))) if minnow else feeder_rating(String(id))
+		c.squads[id] = make_squad(name, level, likes, native, names, pool, r, palette)
 		c.clubs[id].squad = true
 		if not c.strength.has(id):
 			c.strength[id] = C26Career._strength_for(id, 5)
 		C26Market.rebase(c, id)
+
+
+## A National League club's rating.
+static func feeder_rating(id: String) -> int:
+	return FEEDER_RATING + (hash("level:" + id) & 0x7fffffff) % (2 * EVEN + 1) - EVEN
+
+
+## A made-up squad for a club, its eleven about `level`. likes: real players by position to take after; native: the
+## country most are from; names: those taken (more are added); pool: _add_names's.
+static func make_squad(name: String, level: int, likes: Array, native: int, names: Dictionary, pool: Dictionary, r: RandomNumberGenerator, palette: Array) -> Dictionary:
+	var players := []
+	for pos in 4:
+		for k in int(SQUAD[pos]):
+			var english: Array = likes[pos].filter(func(q): return int(q.get("nat", -1)) == native)
+			var from: Array = english if not english.is_empty() and r.randf() < 0.8 else likes[pos]
+			var starts: bool = k < int([1, 4, 4, 2][pos])
+			players.append(_made_up(from[r.randi() % from.size()], level + r.randi_range(-2, 2) - (0 if starts else 4), r.randi_range(19, 33), names, pool, r))
+	# Goal!'s 4-4-2: shirt and role 1 the keeper, 2-5 defenders, 6-9 midfield, 10-11 forwards.
+	var slots := {0: [1], 1: [2, 3, 4, 5], 2: [6, 7, 8, 9], 3: [10, 11]}
+	var bench := 12
+	for p in players:
+		var free: Array = slots[int(p.position)]
+		if not free.is_empty():
+			p.shirt = free.pop_front()
+			p.role = p.shirt
+		else:
+			p.shirt = bench
+			bench += 1
+		p.number = p.shirt
+	var k: Array = COLOURS.get(name, [["d00", "04b", "0a3", "fe0", "fff"][(hash("kit:" + name) & 0xffff) % 5], "000", 0])
+	var main := C26Squads._nearest(Color(String(k[0])), palette)
+	var second := C26Squads._nearest(Color(String(k[1])), palette)
+	var away := C26Squads._nearest(Color("fff") if String(k[0]) != "fff" else Color("d00"), palette)
+	return {"name": name.to_upper(), "manager": _name(native, names, pool, r), "tactic": 2,
+		"kit": [main, second, int(k[2]), away, main, 0], "players": players, "made_up": true}

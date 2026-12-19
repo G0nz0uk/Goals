@@ -1737,7 +1737,7 @@ func _test_career26() -> void:
 	var again := C26Career.from_dict(JSON.parse_string(JSON.stringify(saved)))
 	again.simulate_season()
 	var entry2 := again.next_season()
-	_check(elim_ok and elim_pairs == [[5, 8], [6, 7]] and semi_third.size() == 1 and fa_rounds == [32, 20, 32, 16, 8, 4, 2, 1]
+	_check(elim_ok and elim_pairs == [[5, 8], [6, 7]] and semi_third.size() == 1 and fa_rounds == [40, 20, 32, 16, 8, 4, 2, 1]
 		and efl_rounds[0] == 35 and efl_rounds[-1] == 1 and entry.errors.is_empty() and entry2.errors.is_empty()
 		and again.season.s.divisions.map(func(d): return d.teams.size()) == sizes.slice(0, 4) and again.history.size() == 2
 		and again.season.s.feeder.size() == 24 and not car.season.s.playoffs.has("National League"),

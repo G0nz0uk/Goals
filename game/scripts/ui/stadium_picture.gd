@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## The two long sides are the stands the match shows (v2_ground.gd choose() from the same name, size and
 ## colour): the same roof, levels, rust, and the tunnel and dugouts half way along the far side (the match's
-## left). The ends are never in view in a match, so they are v2's choice by size: a bowl at a big ground,
-## lower stands at a middling one, open steps at a small one, a rail at a tiny one.
+## left). The ends and corners are the match's too (v2_stands.gd, 19 Dec): a stand behind each goal, joined by
+## the corners the ground has (Stadiums.parts); a non-league ground's one or two open stands.
 ## The career's building work (C26Stadium): jobs done show as new seats edged in orange, the one
 ## under way as bare steps with a crane.
 ##
@@ -22,8 +22,7 @@ const RUN := 8                  # grass round it, up to the front wall
 const STEP := 3                 # cells a row of seats
 const APRON := 12
 const ORANGE := Color8(0xf2, 0xa5, 0x31)
-enum { W, E, N, S, NW, NE, SE, SW }   # W the far long side, E the near one; N the far end, S the near end
-const CORNERS := [NW, NE, SE, SW]
+enum { W, E, N, S, NW, NE, SE, SW }   # Stadiums.Part. W the far long side, E the near one; N the far end, S the near end
 static var _cache := {}
 
 var level := 0
@@ -41,27 +40,26 @@ var work := {}                  # parts being built now
 
 ## The picture of a ground: name, its seats, the club's colour, the look (Stadiums.ground_level), the career's
 ## jobs done (ids, C26Stadium.PLANS) and the one under way ("").
-static func texture(club: String, seats: int, look: int, kit: Color, jobs := [], job := "") -> Texture2D:
-	var key := "%s|%d|%d|%s|%s|%s" % [club, seats, look, kit.to_html(), jobs, job]
+static func texture(club: String, seats: int, look: int, kit: Color, jobs := [], job := "", base := 0, village := "") -> Texture2D:
+	var key := "%s|%d|%d|%s|%s|%s|%d|%s" % [club, seats, look, kit.to_html(), jobs, job, base, village]
 	if not _cache.has(key):
 		if _cache.size() > 12:
 			_cache.clear()
 		var p := StadiumPicture.new()
-		p.setup(club, seats, look, kit, jobs, job)
+		p.setup(club, seats, look, kit, jobs, job, base, village)
 		_cache[key] = ImageTexture.create_from_image(p.draw())
 	return _cache[key]
 
 
 ## A team's ground (TeamFile.Team), as a match there would have it; extra: seats built in a career.
 static func for_team(team: TeamFile.Team, jobs := [], job := "", extra := 0, base := 0) -> Texture2D:
-	var seats := base if base > 0 else Stadiums.capacity(team.name)
-	if seats <= 0:
-		seats = Stadiums.estimate(team)
-	seats += extra
-	return texture(team.name, seats, Stadiums.ground_level(team, seats), ModernStyle.kit_colour(team), jobs, job)
+	if Stadiums.is_village(team):
+		return texture(team.name, Stadiums.seats_of(team), 3, ModernStyle.kit_colour(team), [], "", 0, String(Stadiums.village(team.name).ground))
+	var seats := (base if base > 0 else Stadiums.seats_of(team)) + extra
+	return texture(team.name, seats, Stadiums.ground_level(team, seats), ModernStyle.kit_colour(team), jobs, job, seats - extra)
 
 
-func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: String) -> void:
+func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: String, base := 0, village := "") -> void:
 	title = Led.clean((StadiumNames.of(club) if StadiumNames.of(club) != "" else club).to_upper()).left(24)
 	level = mini(look, 2) if "rebuild" in jobs else look
 	colour = kit
@@ -77,34 +75,22 @@ func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: St
 		1: main = 24 if tiers == 1 else 33
 		2: main = 18
 		_: main = 12
-	var ends: int = [main, 18 if tiers == 1 else 21, 9, 0][level]
-	for part in [W, E, N, S] + CORNERS:
-		deep[part] = main if part in [W, E] else (ends if part in [N, S] else (main if level == 0 else 0))
-		levels[part] = tiers if part in [W, E] or level == 0 else 1
-		roofed[part] = part in [W, E] or level == 0
-	# The career's jobs, in the order they were done: corners one by one, the ends in turn, both long sides.
-	var count := {"corner": 0, "stand": 0}
-	var todo := jobs.duplicate()
-	if job != "":
-		todo.append(job)
-	for i in todo.size():
-		var parts := []
-		match String(todo[i]):
-			"corner": parts = [CORNERS[count.corner % 4]]
-			"stand": parts = [[N, S][count.stand % 2]]
-			"rebuild": parts = [W, E]
-		if count.has(todo[i]):
-			count[todo[i]] += 1
-		for part in parts:
-			if job != "" and i == todo.size() - 1:
-				work[part] = true
-			else:
-				fresh[part] = true
-				work.erase(part)
-			if part not in [W, E]:
-				deep[part] = main
-				levels[part] = tiers
-				roofed[part] = part in [N, S] or level == 0
+	# base: the seats as the career began, which say which corners were there.
+	var parts := Stadiums.parts(club, base if base > 0 else seats, jobs, job)
+	fresh = parts.fresh
+	work = parts.work
+	for part in [W, E, N, S] + Stadiums.CORNERS:
+		var there: bool = part <= S or parts.corners.has(part) or work.has(part)
+		deep[part] = 0 if not there else main + (4 if part in [N, S] and fresh.has(part) else 0)
+		levels[part] = tiers
+		roofed[part] = true
+	if village != "":
+		for part in deep:
+			deep[part] = 0
+			levels[part] = 1
+			roofed[part] = false
+		for part in [W, E, N, S]:
+			deep[part] = 9 if village == "best" else 4
 
 
 static func _h(a: int, b: int) -> int:
@@ -233,7 +219,7 @@ func _seats(d: int, row: int, along: int, part: int, from_front: int, building: 
 		return 0xb4b4ba if step != 2 else 0x8c8c94             # the gangways
 	if step == 2:
 		return 0x55575f
-	var open: bool = part in [N, S] and level == 2 and not fresh.has(part)
+	var open: bool = part == S and deep[S] == 6               # a non-league ground's steps
 	var r := _h(along / 2 + 900, row + part * 50)
 	if r % 1000 < int(share * 1000.0) and posmod(along, 2) + step < 3:
 		if step == 0:

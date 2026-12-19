@@ -380,6 +380,8 @@ func _nearclap(volume: float) -> void:
 	_nc_length = maxf(s.get_length(), NEARCLAP_HOLD + 0.2)
 	_nc.volume_db = linear_to_db(volume)
 	_nc.play()
+	if _heard.length - _heard.age < _nc_length:   # not over a longer applause
+		_hear_applause(_nc_length, volume)
 
 
 func _nearclap_fade(delta: float) -> void:
@@ -446,6 +448,23 @@ func start_now() -> void:
 ## The fans clapping the players off at half and full time (owner, 18 Dec: "show the fans clapping when the players
 ## come off"): the share of the home and the away fans doing it (crowd.gdshader), and the applause heard, again
 ## every CLAP_AGAIN s until the break's page. Few of the home fans with their side well behind (they jeer).
+## Whenever applause is heard (owner, 19 Dec: "when the sound is the applause show the crowd clapping more too in
+## sync"): clapping is the share of the home and the away fans clapping along, for as long as the sound lasts and dying
+## away with it (_clap_along()); more of them the louder it is. v2's figures.
+var clapping := [0.0, 0.0]
+var _heard := {"age": 0.0, "length": 0.0, "share": 0.0}
+func _hear_applause(seconds: float, volume: float) -> void:
+	if seconds > 0.0:
+		_heard = {"age": 0.0, "length": seconds, "share": clampf(0.45 + 0.6 * volume, 0.0, 0.9)}
+
+
+func _clap_along() -> void:
+	_heard.age += 1.0 / TICKS
+	var left := clampf((1.0 - _heard.age / _heard.length) / 0.45, 0.0, 1.0) if _heard.length > 0.0 else 0.0
+	for k in 2:
+		clapping[k] = move_toward(clapping[k], _heard.share * left * (1.0 if k == 0 else 0.6), 4.0 / TICKS)
+
+
 const OVATION := 0.9
 const OVATION_BEHIND := 0.15
 const CLAP_AGAIN := 4.5
@@ -461,7 +480,7 @@ func _clap_off(state: int, score: Array) -> void:
 		_clap_again = 0
 		return
 	if _clap_again == 0 and _rec:
-		_rec.shot("applause", SMALL_SAVE_CLAP if small_ground() else 0.8)
+		_hear_applause(_rec.shot("applause", SMALL_SAVE_CLAP if small_ground() else 0.8), 0.8)
 	_clap_again = (_clap_again + 1) % int(CLAP_AGAIN * TICKS)
 
 
@@ -472,6 +491,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	_leaving(score)
 	_half_time(state)
 	_clap_off(state, score)
+	_clap_along()
 	if Engine.get_physics_frames() % 25 == 0:
 		_route(self)   # players made since (one-shots, recordings) go through the crowd bus
 	if _style == "original":
@@ -597,7 +617,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				_last_save_at = now
 				_level = maxf(_level, 0.8)
 				if small_ground():
-					_rec.shot("applause", SMALL_SAVE_CLAP)
+					_hear_applause(_rec.shot("applause", SMALL_SAVE_CLAP), 0.7)
 					_ooh_alone(_rng.randf_range(0.7, 0.95))
 				elif _noise:
 					_oooh(0.65)
@@ -606,6 +626,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 					_nearclap(0.7)
 				else:
 					_one_shot(_clap, "nearclap", 8287.0 if stadium else 7400.0, 0.6)
+					_hear_applause(3.0, 0.6)
 					_cheer(0.5)
 	if _after_goal > 0:
 		_after_goal -= 1
@@ -730,12 +751,14 @@ func _applause(volume: float, number := OTHER_APPLAUSE) -> void:
 	if small_ground():
 		return
 	if _rec and _rec.has("applause"):
-		_rec.shot("applause", volume, OTHER_APPLAUSE if _new() else number)   # with the new ones, all in turn (18 Dec)
+		_hear_applause(_rec.shot("applause", volume, OTHER_APPLAUSE if _new() else number), volume)   # with the new ones, all in turn (18 Dec)
 		_noise.clap(volume * 0.5, 1.5, 3.5)
 	elif _noise:
 		_noise.clap(volume, 1.5, 3.5)
+		_hear_applause(5.0, volume)
 	else:
 		_one_shot(_clap, "nearclap", RATE, volume)
+		_hear_applause(3.0, volume)
 
 
 ## Stadium: a save or a near miss: the crowd's "oooh" (chant10, the original's own), the cheering

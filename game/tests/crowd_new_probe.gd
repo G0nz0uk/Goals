@@ -42,7 +42,7 @@ func _initialize() -> void:
 			break
 		else:
 			check(fresh > 3 and not str(names).contains("crowd/bed_") and (str(names.bed) == '["crowd_new/bed_small_long_1.ogg", "crowd_new/bed_small_long_2.ogg"]' if way[1] < 0.6 else names.bed.size() == 2 and str(names.bed).count("bed_big_long") == 2), "mixed: each size of ground has its own two long backgrounds")
-			check((str(names.goal) == '["crowd_new/goal_small_clap_1.ogg", "crowd_new/goal_small_clap_2.ogg"]' and not names.has("cheer") and names.applause.size() == 3 and not str(names.applause).contains("applause_2") if way[1] < 0.6 else str(names.goal) == '["crowd_new/goal_big_3.ogg"]'), "mixed: each size of ground has its own goal, and no sharp claps at a small one")
+			check((str(names.goal) == '["crowd_new/goal_small_clap_1.ogg", "crowd_new/goal_small_clap_2.ogg"]' and not names.has("cheer") and names.applause.size() == 2 and not str(names.applause).contains("applause_2") and not str(names).contains("crowd/goal_2") if way[1] < 0.6 else str(names.goal) == '["crowd_new/goal_big_3.ogg"]'), "mixed: each size of ground has its own goal, and no sharp claps at a small one")
 			check(names.get("buildup", []).size() == (2 if way[1] < 0.6 else 3) and not str(names).contains("buildup_big_2") and not str(names).contains("cheer_big") and names.chant.size() == (6 if way[1] < 0.6 else 8), "mixed: the songs are still there, and the build-ups at a big ground")
 		SoundBank.played.clear()
 		c.tick(Vector2(456, 700), MatchFlow.State.KICK_OFF, [0, 0], true)
@@ -68,6 +68,17 @@ func _initialize() -> void:
 				for t in 450:
 					c.tick(Vector2(456, 700), MatchFlow.State.PLAY, [1, 0], true)
 				check(SoundBank.played.get("crowd rec:applause", 0) == 1, "a small ground: applause for the save alone")
+				# The fans clap with it (owner, 19 Dec), and stop as it ends.
+				c._heard.length = 0.0
+				for i in 60: c._clap_along()
+				check(c.clapping == [0.0, 0.0], "no applause heard: nobody clapping along")
+				c._hear_applause(4.0, 0.7)
+				var most := 0.0
+				for i in int(4.5 * c.TICKS):
+					c._clap_along()
+					most = maxf(most, c.clapping[0])
+					if i == int(0.5 * c.TICKS): check(c.clapping[0] > 0.7 and c.clapping[1] > 0.4, "half a second into the applause most are clapping %s" % [c.clapping])
+				check(most <= 0.9 and c.clapping == [0.0, 0.0], "and none once it is over")
 				check(SoundBank.played.get("crowd rec:chant", 0) >= 1, "a small ground: a song after its goal")
 				check(SoundBank.played.get("crowd rec:stir", 0) >= 1, "a small ground: a swell of chatter now and then")
 				check(all_on_bus, "every recording starts on the crowd's own bus")

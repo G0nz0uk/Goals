@@ -59,7 +59,10 @@ static func plans(c: C26Career) -> Array:
 	for p in PLANS:
 		var seats := mini(maxi(int(roundf(now * float(p[2]) / 100.0)) * 100, int(p[3])), int((MOST - now) / 100.0) * 100)
 		if seats >= 100:
-			out.append({"id": p[0], "text": p[1], "seats": seats, "cost": seats * seat_cost(now)})
+			var text := String(p[1])
+			if p[0] == "corner" and Stadiums.parts(c.name_of(c.club), base(c), jobs(c)).corners.size() == 4:
+				text = "BUILD UP A CORNER"   # all four are there (19 Dec)
+			out.append({"id": p[0], "text": text, "seats": seats, "cost": seats * seat_cost(now)})
 	return out
 
 

@@ -159,6 +159,17 @@ results stay under **Nations** (Options > Teams and career > **Summer tournament
 
 **New seats are rare:** a board won't pay for ground work in your first two seasons, or within five seasons of the last.
 
+**Corners:** most big grounds have seats in all four corners, some smaller ones are open there. In a career, "Fill in a
+corner" builds one, and you see it in your matches. The fans follow the corner round; most big grounds have a
+curve, and some grounds go straight across.
+
+**Non-league clubs:** each season eight clubs from the sixth and seventh tiers reach the FA Cup's first round, with made-up
+players rated in the 40s. Drawn away to one of them, or to a small National League club, you play at a ground with a few rows
+of seats, no roofs and often a worn pitch. Other countries' cups (Spain, Germany, France, Italy, the Netherlands, Scotland and
+Wales) have their small clubs too. The English ones, from the National League down to the
+seventh tier, can be picked for single matches and your own leagues and cups as well. The ball runs on when it rains; bare earth is hard and quick on a dry day and slow mud on a
+wet one (Options > More options > Grounds and crowd turns this off).
+
 **Your own player ratings (optional):** Extras > **Import and export** > **Import** also takes a
 ratings file of your own, used in place of the game's ratings (Options > Teams turns it off): any CSV with a row a player works. Each row needs a player's first name, last
 name, common name, club, position, overall rating, and these 0-99 attributes: sprint speed,
@@ -198,6 +209,12 @@ tackle, and the keepers' diving, handling, positioning and reflexes. Column name
 - **Substitutions and tactics:** press Start (U) at a stoppage. Pressed while the ball is in
   play, the change waits for the next stoppage. Stick left and right on the first page changes
   the tactic. When one of your players is injured, the game stops and asks who comes on.
+
+**Your own menu music:** Options > **More options** > Sound > **Add a song** takes .wav, .ogg and .mp3 files. Add as many as you like:
+they play in a random order. They stay on your computer.
+
+**An odd sound in a match?** Press N as you hear it: the game names the sounds just played and adds them to `sounds heard.txt` in
+your `Documents\Goals` folder. Put the list in your report.
 
 **Menu backgrounds:** the menus show one of 21 stadium pictures, a different one each time you start the game. Options >
 **Menu background** can change them as you play, show only those that suit the time of day, keep the one you like best, or go back to

@@ -169,6 +169,22 @@ if ($taker -match 'SCRIPT ERROR' -or $taker -notmatch 'TAKER: \d+ checks, 0 fail
 # The teams and players that come with the game (tests/team_base_probe.gd): everywhere, under the player's edits.
 $base = & $Godot --headless --path $game --quit-after 900000 --script res://tests/team_base_probe.gd 2>&1 | Out-String
 if ($base -match 'SCRIPT ERROR' -or $base -notmatch 'TEAM BASE: \d+ checks, 0 failures') { Write-Output "FAIL team base:`n$base"; $code = 1 } else { Write-Output 'team base: lists, editor, career, own edits and ratings file OK' }
+# Stands behind the goals, corners, non-league grounds, the ball on worn and wet pitches (tests/stands_probe.gd).
+$stands = & $Godot --headless --path $game --quit-after 900000 --script res://tests/stands_probe.gd 2>&1 | Out-String
+if ($stands -match 'SCRIPT ERROR' -or $stands -notmatch 'STANDS: \d+ checks, 0 failures') { Write-Output "FAIL stands:`n$stands"; $code = 1 } else { Write-Output 'stands: ends, corners, non-league grounds, the ball on worn and wet pitches OK' }
+
+# The FA Cup's clubs from tiers 6 and 7 (tests/non_league_probe.gd).
+$minnows = & $Godot --headless --path $game --quit-after 900000 --script res://tests/non_league_probe.gd 2>&1 | Out-String
+if ($minnows -match 'SCRIPT ERROR' -or $minnows -notmatch 'NON-LEAGUE: \d+ checks, 0 failures') { Write-Output "FAIL non-league:`n$minnows"; $code = 1 } else { Write-Output 'non-league: the list, eight a season, squads, grounds and results OK' }
+
+# Other countries' cups with small clubs in (tests/small_clubs_probe.gd).
+$small = & $Godot --headless --path $game --quit-after 900000 --script res://tests/small_clubs_probe.gd 2>&1 | Out-String
+if ($small -match 'SCRIPT ERROR' -or $small -notmatch 'SMALL CLUBS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL small clubs:`n$small"; $code = 1 } else { Write-Output 'small clubs: seven countries'' cups full, two seasons each OK' }
+
+# The non-league team lists (tests/non_league_lists_probe.gd).
+$lists = & $Godot --headless --path $game --quit-after 900000 --script res://tests/non_league_lists_probe.gd 2>&1 | Out-String
+if ($lists -match 'SCRIPT ERROR' -or $lists -notmatch 'NON-LEAGUE LISTS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL non-league lists:`n$lists"; $code = 1 } else { Write-Output 'non-league lists: seven, the same every time, small grounds, every tab OK' }
+
 # Grounds (tests/grounds_probe.gd): adverts, shadows, small grounds' bumps, the career's new seats.
 $grounds = & $Godot --headless --path $game --quit-after 900000 --script res://tests/grounds_probe.gd 2>&1 | Out-String
 if ($grounds -match 'SCRIPT ERROR' -or $grounds -notmatch 'GROUNDS: \d+ checks, 0 failures') { Write-Output "FAIL grounds:`n$grounds"; $code = 1 } else { Write-Output 'grounds: adverts, shadows, bumps, career seats OK' }

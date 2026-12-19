@@ -74,6 +74,8 @@ static func _without_part(title: String) -> String:
 ## The rating; with the 2026/27 spec ("file:name") and the reference on, from the same skills,
 ## spread wider (ClubStrength.display).
 static func rating(t: TeamFile.Team, spec := "") -> int:
+	if t.small_club != "" and PlayerRating.team_overall(t) < 50:   # tiers 6 and 7 (19 Dec): their overall, not spread (which made the 40s 30s)
+		return PlayerRating.team_overall(t)
 	if ClubStrength.enabled() and spec.begins_with(C26Teams.PREFIX):
 		return ClubStrength.display(t)   # from its players, spread (ClubStrength)
 	return skills_rating(t)

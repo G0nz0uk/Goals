@@ -59,7 +59,7 @@ static func sponsors(c: C26Career, id: String) -> int:
 ## The sponsors' sums, once, for every club that has none yet.
 static func sign_sponsors(c: C26Career) -> void:
 	for id in c.clubs:
-		if not c.sponsors.has(id) and not bool(c.clubs[id].get("foreign", false)):
+		if not c.sponsors.has(id) and not bool(c.clubs[id].get("foreign", false)) and not bool(c.clubs[id].get("minnow", false)):
 			c.sponsors[id] = int(_sum(c, id, 1) * SPONSORS / 1000) * 1000
 
 

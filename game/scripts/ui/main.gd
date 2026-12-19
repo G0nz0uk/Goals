@@ -2455,6 +2455,7 @@ func _c26_ground(c: C26Career) -> Control:
 	var list = _c26_list()
 	var name := c.name_of(_c26_ground_id)
 	_c26_ground_title(list, name)
+	Stadiums.non_league = c.non_league()
 	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.all_squads(c)))
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(_id: String): _show("c26_clubview"))
@@ -2476,10 +2477,8 @@ func _c26_ground_title(list: Control, club: String) -> void:
 func _c26_ground_rows(list: Control, team: TeamFile.Team) -> void:
 	if team == null:
 		return
-	var seats := Stadiums.capacity(team.name)
-	var listed := seats > 0
-	if not listed:
-		seats = Stadiums.estimate(team)
+	var seats := Stadiums.seats_of(team)
+	var listed := Stadiums.listed_seats(team) > 0
 	if "picture" in list:
 		list.picture = StadiumPicture.for_team(team)
 	list.rows.append({"text": "THE GROUND", "heading": true})
@@ -2698,7 +2697,8 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
-	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), "rebuild" in C26Stadium.jobs(c)]}
+	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), "rebuild" in C26Stadium.jobs(c), C26Stadium.jobs(c)]}
+	Stadiums.non_league = c.non_league()
 	for k in 2:
 		var id: String = c.club if k == 0 else other
 		var why := {}

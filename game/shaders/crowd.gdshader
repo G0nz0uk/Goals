@@ -47,6 +47,7 @@ uniform vec2 joy_age = vec2(100.0);
 const float RIPPLE = 650.0;       // px a second
 const float SURGE = 420.0;
 const float SURGE_EVERY = 1500.0; // px between one surge and the next
+uniform vec2 applause = vec2(0.0);  // v2 (owner, 19 Dec): the share of the home / away fans clapping with the applause heard
 uniform vec2 applaud = vec2(0.0);   // v2 (owner, 18 Dec): the share of the home / away fans on their feet clapping the players off
 uniform int arm_style = 2;   // the raised arms: 0 straight (before 18 Dec), 1 with elbows, 2 the same a game pixel wide, as the players' (owner, 18 Dec: "arms looks too basic ... more pixelated like the players")
 uniform bool winter = false;      // a snowy pitch: coats, scarves round necks, gloves (v2_crowd.gd winter)
@@ -61,6 +62,26 @@ uniform vec2 leave = vec2(0.0);   // v2: the share of the home / away fans gone 
 // flight k centred where along - aisle_slope * across = aisle_centres[k], so the flights follow
 // the stand's own walkways (v2_crowd.gd _walkways()); no seats on them. depth_range: the stand's
 // back and front along its depth (y front and back on, x side on), for the sellers' walk.
+// Round the corners (19 Dec): the rows bend where the place along the stand is below curve.x or above curve.y, about a
+// centre curve.z across its depth; curve_angled: straight across the corner instead of round.
+uniform vec3 curve = vec3(-1e6, 1e6, 0.0);
+uniform bool curve_angled = false;
+float curve_past(float along) { return max(max(curve.x - along, along - curve.y), 0.0); }
+// Where a row (its place across the depth on the straight) is at `along`, and the other way about.
+float curve_row(float row, float along) {
+	float d = curve_past(along);
+	if (d <= 0.0) return row;
+	float r = abs(row - curve.z);
+	float q = curve_angled ? min(r, r * 1.41421 - d) : sqrt(max(r * r - d * d, 0.0));
+	return curve.z + sign(row - curve.z) * q;
+}
+float curve_flat(float across, float along) {
+	float d = curve_past(along);
+	if (d <= 0.0) return across;
+	float q = abs(across - curve.z);
+	float r = curve_angled ? max(q, (q + d) / 1.41421) : length(vec2(q, d));
+	return curve.z + sign(across - curve.z) * r;
+}
 uniform float aisle_slope = 0.0;
 uniform float aisle_centres[48];
 uniform int aisle_count = 0;
@@ -355,6 +376,13 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 		osc = abs(sin(time * (7.5 + mine * 3.0) + ph));   // each at his own pace
 		if (mine < 0.72) stand = 1.0;
 	}
+	float along_ = section == 1 ? applause.y : applause.x;
+	if (!has_flag && ovation < 0.5 && mine < along_) {   // in their seats, the keenest few on their feet
+		ovation = 1.0;
+		clap = 1.0;
+		osc = abs(sin(time * (7.5 + mine * 3.0) + ph));
+		if (mine < along_ * 0.25) stand = 1.0;
+	}
 	float on_head = down * step(kind, 0.45);
 	float lift = stand * 1.6 + jump;
 	float sway = sin(time * 1.1 + ph) * 0.25 + sin(time * 7.0 + ph) * 0.5 * j;
@@ -537,6 +565,7 @@ float hash1(float n) {
 // The nearest flight of stairs: (distance along the stand from its middle, measured along the
 // walkways' slant; its number k). As v2_crowd.gd stair_offset().
 vec2 stair(float along, float across) {
+	if (curve_past(along) > 0.0) return vec2(1e4, -1.0);   // the corner's are in the picture
 	float s = along - aisle_slope * across;
 	vec2 best = vec2(1e6, -1.0);
 	for (int k = 0; k < aisle_count; k++) {
@@ -629,13 +658,13 @@ void fragment() {
 		COLOR = vec4(0.0);
 	} else {
 		vec3 col = TERRACE;
+		vec2 f = view == 2 ? vec2(curve_flat(p.x, p.y), p.y) : vec2(p.x, curve_flat(p.y, p.x));   // as on the straight
 		if (view == 2) {
-			if (mod(p.x, cell.x) > cell.x - px * 1.5) col = NOSING;
+			if (mod(f.x, cell.x) > cell.x - px * 1.5) col = NOSING;
 			bool on_stairs = abs(stair(p.y, p.x).x) < aisle_width * 0.5;
 			if (on_stairs) {
 				col = mod(p.x, cell.x) > cell.x - px ? STEP_EDGE : STEP_TOP;
 			}
-			int c0 = int(floor(p.x / cell.x));
 			float hy = cell.y * 0.5;
 			int k0 = int(floor((p.y - 11.5 * fan_scale) / hy));
 			int k1 = int(floor((p.y + 12.0 * fan_scale) / hy));
@@ -643,15 +672,16 @@ void fragment() {
 			// sections": the fans either side covered them).
 			if (on_stairs) k1 = k0 - 1;
 			for (int k = k0; k <= k1; k++) {
+				int c0 = int(floor(curve_flat(p.x, float(k) * hy) / cell.x));
 				for (int c = c0 - 1; c <= c0 + 1; c++) {
 					if ((c & 1) != (k & 1)) continue;
 					int r = (k - (c & 1)) / 2;
-					vec2 o = vec2(float(c) * cell.x + cell.x * 0.5, float(k) * hy);
+					vec2 o = vec2(curve_row(float(c) * cell.x + cell.x * 0.5, float(k) * hy), float(k) * hy);
 					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
 				}
 			}
 		} else {
-			if (mod(p.y, cell.y) > cell.y - px * 1.5) col = NOSING;
+			if (mod(f.y, cell.y) > cell.y - px * 1.5) col = NOSING;
 			bool on_stairs = abs(stair(p.x, p.y).x) < aisle_width * 0.5;
 			if (on_stairs) {
 				col = mod(p.y, cell.y) > cell.y - px ? STEP_EDGE : STEP_TOP;
@@ -659,11 +689,16 @@ void fragment() {
 			int r0 = int(floor((p.y - 11.5 * fan_scale) / cell.y));
 			int r1 = int(floor((p.y + 12.0 * fan_scale) / cell.y));
 			if (on_stairs) r1 = r0 - 1;
+			else if (curve_past(p.x - 12.0 * fan_scale) > 0.0 || curve_past(p.x + 12.0 * fan_scale) > 0.0) {
+				r0 = int(floor(curve_flat(p.y - 11.5 * fan_scale, p.x) / cell.y)) - 2;
+				r1 = int(floor(curve_flat(p.y + 12.0 * fan_scale, p.x) / cell.y)) + 2;
+			}
 			for (int r = r0; r <= r1; r++) {
 				float off = (r & 1) == 1 ? cell.x * 0.5 : 0.0;
 				int c0 = int(floor((p.x - off) / cell.x));
 				for (int c = c0 - 1; c <= c0 + 1; c++) {
-					vec2 o = vec2(float(c) * cell.x + off + cell.x * 0.5, float(r) * cell.y);
+					vec2 o = vec2(float(c) * cell.x + off + cell.x * 0.5, 0.0);
+					o.y = curve_row(float(r) * cell.y, o.x);
 					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
 				}
 			}
@@ -675,8 +710,8 @@ void fragment() {
 		vec2 steps = view == 2 ? vec2(p.x - depth_range.x, a) : vec2(a, p.y - depth_range.x);
 		seller(col, steps, k, along, false);
 		if (winter) seller(col, steps, k, along, true);
-		col *= mix(0.7, 1.0, clamp(dot(p, depth_line.xy) + depth_line.z, 0.0, 1.0));
-		if (p.x >= shadow.x && p.x < shadow.x + shadow.z && p.y >= shadow.y && p.y < shadow.y + shadow.w) col *= 0.55;
+		col *= mix(0.7, 1.0, clamp(dot(f, depth_line.xy) + depth_line.z, 0.0, 1.0));
+		if (f.x >= shadow.x && f.x < shadow.x + shadow.z && f.y >= shadow.y && f.y < shadow.y + shadow.w) col *= 0.55;
 		COLOR = vec4(col, 1.0);
 	}
 }

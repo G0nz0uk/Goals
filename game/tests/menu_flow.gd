@@ -198,6 +198,7 @@ func _run() -> void:
 	await _search_and_import()
 	await _replays()
 	await _options()
+	await _menu_music()
 	await _modern_match_screen()
 	await _international()
 	# Every screen in both menu styles, with the saves made above behind them.
@@ -210,6 +211,35 @@ func _run() -> void:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
 	Settings.set_value("display", "menu_style", "modern")
+
+
+## The player's own menu music: added, listed, removed; a file that isn't music is refused.
+func _menu_music() -> void:
+	MenuMusic.folder = DIR + "/music"
+	var from := DIR + "/from"
+	DirAccess.make_dir_recursive_absolute(from)
+	var tone := AudioStreamWAV.new()
+	tone.format = AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate = 8000
+	var data := PackedByteArray()
+	data.resize(16000)
+	tone.data = data
+	tone.save_to_wav(from + "/my song.wav")
+	var bad := FileAccess.open(from + "/bad.mp3", FileAccess.WRITE)
+	bad.store_string("not music")
+	bad.close()
+	var screen := await _show("options")
+	screen.add_songs(PackedStringArray([from + "/my song.wav", from + "/bad.mp3", from + "/my song.wav"]))
+	_check(MenuMusic.songs() == ["my song (2).wav", "my song.wav"] or MenuMusic.songs() == ["my song.wav", "my song (2).wav"], "songs are copied in, one that isn't music refused (%s)" % [MenuMusic.songs()])
+	_check(screen._songs.get_child_count() == 2 and screen._help.text.contains("bad.mp3"), "both listed, and the bad one named")
+	_check(MenuMusic.read(MenuMusic.folder + "/my song.wav") != null, "a song loads")
+	for name in MenuMusic.songs():
+		DirAccess.remove_absolute(MenuMusic.folder + "/" + name)   # (not REMOVE: that uses the computer's bin)
+	screen._list_songs()
+	_check(screen._songs.get_child_count() == 0 and FileAccess.file_exists(from + "/my song.wav"), "gone again, the player's own file still there")
+	for f in ["my song.wav", "bad.mp3"]:
+		DirAccess.remove_absolute(from + "/" + f)
+	MenuMusic.folder = "user://music"
 
 
 ## International in the modern style (owner, 11 Dec): the menu's cards, choosing a nation by
@@ -342,7 +372,8 @@ func _team_lists() -> void:
 	_check(files.all(func(f): return C26Teams.is_file(f[0])), "match and league lists hold only 2026/27 teams")
 	var countries := TeamCatalogue.countries(files)
 	_check(not countries.is_empty() and countries[0].country == "England", "England is the first country")
-	_check(countries[0].divisions.size() == 4 and countries[0].divisions[0].title == "Premier League", "England's four divisions, the Premier League first")
+	_check(countries[0].divisions.size() == 11 and countries[0].divisions[0].title == "Premier League" and countries[0].divisions[3].title == "League Two" and countries[0].divisions[4].title == "National League",
+		"England's four divisions, the Premier League first, then the seven non-league ones")
 	_check(countries.any(func(c): return c.country == "National Teams"), "Europe's national teams are listed")
 	_check(not countries.any(func(c): return c.country == "1992 Teams"), "no 1992 teams")
 	Settings.set_value("teams", "disk_teams", true)

@@ -96,15 +96,36 @@ const SHADER := preload("res://shaders/crowd.gdshader")
 ## colours. seats: the seats' colour. attendance: 0-1, the share of seats taken (front rows fill
 ## first). away_end: the stretch of this stand, as fractions of its length (Vector2(from, to)),
 ## given to the away fans (Vector2.ZERO: none), with empty seats either side. shadow: the strip
-## in the roof's shadow (empty: no roof).
+## in the roof's shadow (empty: no roof). bare: pixels with no seats whatever is round them.
 ## Returns {viewport: SubViewport (add it to the tree), material: ShaderMaterial (its time,
 ## level, joy and chant are set each frame), texture: the band's picture, to draw at the band's
 ## place and size}; empty if the band has no seats.
-static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Array, away: Array, seats: Color, attendance: float, seed: int, away_end := Vector2.ZERO, shadow := Rect2i()) -> Dictionary:
+## Round a corner (19 Dec, the owner: "it's a shame the fans dont curve around the corners properly"): the rows bend
+## where the place along the stand is below curve.x or above curve.y, about a centre curve.z across its depth (as the
+## shader's). bend(): where a row is at `along`; flat(): the other way about.
+const STRAIGHT := Vector3(-1e6, 1e6, 0)
+static func past(curve: Vector3, along: float) -> float:
+	return maxf(maxf(curve.x - along, along - curve.y), 0.0)
+static func bend(curve: Vector3, angled: bool, row: float, along: float) -> float:
+	var d := past(curve, along)
+	if d <= 0.0: return row
+	var r := absf(row - curve.z)
+	return curve.z + signf(row - curve.z) * (minf(r, r * 1.41421 - d) if angled else sqrt(maxf(r * r - d * d, 0.0)))
+static func flat(curve: Vector3, angled: bool, across: float, along: float) -> float:
+	var d := past(curve, along)
+	if d <= 0.0: return across
+	var q := absf(across - curve.z)
+	return curve.z + signf(across - curve.z) * (maxf(q, (q + d) / 1.41421) if angled else Vector2(q, d).length())
+
+
+static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Array, away: Array, seats: Color, attendance: float, seed: int, away_end := Vector2.ZERO, shadow := Rect2i(), bare := PackedInt32Array(), curve := STRAIGHT, angled := false) -> Dictionary:
 	var w := band_img.get_width()
 	var h := band_img.get_height()
 	var lines := _lines(band_img)
 	var md := _solid(band_img, crowd, lines)
+	for i in bare:
+		md[i * 2] = 0
+		md[i * 2 + 1] = 0
 	var mask := Image.create_from_data(w, h, false, Image.FORMAT_LA8, md)
 	# The left-facing stand is the right-facing one mirrored.
 	var mirror := view == View.LEFT
@@ -124,7 +145,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	for y in range(0, h, 2):
 		for x in range(0, w, 2):
 			if md[(y * w + x) * 2] != 0:
-				var p := x if side else y
+				var p := int(flat(curve, angled, x, y) if side else flat(curve, angled, y, x))
 				lo = mini(lo, p)
 				hi = maxi(hi, p)
 	if hi < 0:
@@ -138,9 +159,14 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	for r in rows:
 		for c in cols:
 			var o := _origin(view, cell, c, r)
+			var row := o.x if side else o.y      # across the depth, as on the straight
+			var turned := past(curve, o.y if side else o.x) > 0.0
+			if turned:
+				if side: o.x = bend(curve, angled, o.x, o.y)
+				else: o.y = bend(curve, angled, o.y, o.x)
 			if not _seat(md, w, h, o):
 				continue
-			if absf(stair_offset(stairs, o.y if side else o.x, o.x if side else o.y).x) < AISLE_WIDTH * 0.5 + 2.5:
+			if not turned and absf(stair_offset(stairs, o.y if side else o.x, o.x if side else o.y).x) < AISLE_WIDTH * 0.5 + 2.5:
 				continue
 			any = true
 			var hs := _hash(c, r, seed)
@@ -153,7 +179,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 				elif t >= away_end.x - gap and t <= away_end.y + gap:
 					section = -1
 			# Where the crowd is thin, the front rows (nearest the pitch) fill first (but see thin).
-			var p := o.x if side else o.y + 5.0
+			var p := row if side else row + 5.0
 			var depth := clampf((lo + span - p) / span if view == View.BACK else (p - lo) / span, 0.0, 1.0)
 			# The odd empty seat even when full (owner, 28 Nov): EMPTY %.
 			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - EMPTY / 100.0)
@@ -214,6 +240,8 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	mat.set_shader_parameter("grid", Vector2i(cols, rows))
 	mat.set_shader_parameter("view", 2 if side else (0 if view == View.FRONT else 1))
 	mat.set_shader_parameter("mirror", mirror)
+	mat.set_shader_parameter("curve", curve)
+	mat.set_shader_parameter("curve_angled", angled)
 	mat.set_shader_parameter("flag_big", flag_big)
 	mat.set_shader_parameter("winter", winter)
 	for k in 2:

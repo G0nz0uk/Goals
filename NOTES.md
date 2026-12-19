@@ -4020,6 +4020,49 @@ Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **19 Dec, in 1.3.7 (built and committed; the owner pushes), from the owner's three things on:**
+  - Own menu music: MenuMusic plays every .wav/.ogg/.mp3 in user://music in a random order; Options > More options > Sound > Add a song / Open
+    folder / Remove (to the bin). The owner may send a WAV for the built-in one (game/audio/music/menu.wav).
+  - Stewards stop at the edge of the stand when they see a fan off (v2_pitch_fans.gd EDGE); they used to follow him in among the crowd.
+  - "an odd boo sound mid game": suspects copied to build/listen (foul_1-3, jeers_1-2, applause_2, near_miss_1-2): none of those. N in a match
+    now names the sounds of the last 15 s (MatchView._note_sounds, "sounds heard.txt" in Documents\Goals).
+  - Crawley v Salford: four of the owner's six presses came 11.5-12.2 s after goal_2 (played as applause) began; it has a low surge at 9.5-10.5 s. Cut out as build/listen/"0 IS THIS THE BOO.wav"; the owner to confirm.
+  - Asked for (19 Dec), examples only so far: non-league FA Cup grounds (rated 40s and lower) with no roofs, some sides without seats, bumpy pitches; fans behind the
+    goals at every ground. Pictures in build/looks, the prototype's code in build/looks/prototype (not in the game). The owner to choose.
+  - Confirmed: goal_2 was the boo; out (RecordedCrowd.RECLASS). The small ground's goal 2.5 dB up (owner: "a little louder").
+  - Fixed: the view across at small grounds showed the disks' crowd in the top stand (a rusty roof's many colours used up _build_crowd's colour bits).
+  - Chosen: village ground D's stand behind the goal with the dirt in the goalmouth, B's stand and car park with a worse centre circle; pitches 1-4 flat, with a few small bumpy
+    spots, no puddles; stands behind the goals at every other ground, joined to the sides by curved corners. Redrawn (build/looks, 2nd round); the owner to say yes before it goes in.
+  - Ball (proposal, v2's figures but for the mud): the disks' wet pitch has the normal one's bounce 45 and friction 2, so rain changes nothing. Rain: friction 3, bounce 38;
+    mud patches: the disks' muddy pitch's 1 and 25; bumpy spot: 0.36 of the pace kept, a hop of 0.3 px an update, up to 4 degrees. The present small_ground_bumps hop
+    (0.35 x the pace) sends a firm pass far further than a smooth pitch does: to be replaced by this. Needs an option; not over LAN.
+  - **In the game since 19 Dec, evening** (owner: "2 few small bumpy spots, make these even less visable and smaller. corners are great, but some stadiums can also not have
+    coreners as this is an upgrade remember in the careers. All th bigs clubs and leagues will mostyly have them"; "patches are hard in normal weather, but slower in wet days"):
+    - v2_stands.gd: the picture goes on 124 px past each goal; a stand behind each goal at every ground, joined by curved corners or open ones; or a village ground.
+      Built in about 0.3 s (a village 0.9 s) in the exported game, several times that in the editor; kept for the session. Frame times unchanged (--perf).
+    - Corners: Stadiums.corners, by seats and name: all four at 92 grounds in 100 of 35,000 and up, 85 from 20,000, 55 from 12,000, 20 from 6,000, none below; a third of the rest have two.
+      The career: "corner" jobs fill the open ones in turn (Stadiums.parts), in the match and in StadiumPicture; all four there: BUILD UP A CORNER. New stands and corners have no rust.
+    - Village grounds: a career's clubs below its divisions (C26Career.non_league) whose ground isn't in the lists, 15 of the 24 National League clubs: 600-2,400 seats, one of two grounds
+      and one of four pitches by the name, a changing hut where the tunnel is. No club in the game is rated in the 40s (these are about 60). The FA Cup's first round was eight clubs
+      short: since 19 Dec filled from the owner's list of tiers 6 and 7 (data/non_league.json, 136 clubs; c26_non_league.gd): eight others each season, rated 45-49 and about 36-46,
+      made-up squads for the season only, in no other part of the career; older careers from their next season. All on village grounds.
+      A fifth pitch, "busy": mud in the goalmouths and centre circle only. No cars or bays by the hut. No standing people (the owner, 19 Dec): seats on all four sides, 4-5 rows, or 1-2 rows with the odd seat broken or gone.
+      Roofs (the owner, 19 Dec): a third of the clubs with old roofs as rusty as before, a third less, a third hardly (v2_ground.gd RUSTY); the puddles, which looked like windows, are gone.
+      The owner's lists of eight countries' clubs (19 Dec, kept outside the repo): the divisions the game has agree with them. Not in the game: France 3-4, Spain 3-4, Germany 4, Netherlands 3-4, Scotland 5, Wales 2-3
+      (names only). Used for those countries' cups since (the owner's "yeah"): small clubs fill the first round, which had byes (France 28, the Netherlands 26, Scotland and Spain 22, Wales 16 in a
+      round more, Germany 8; Italy 24 from its own Serie C and D squads), no reserve sides, made-up players by the level's rating (non_league.json), at home to bigger clubs in Spain, Germany, France and
+      the Netherlands (as the real cups, from memory). New careers now, others from their next season (Wales: new careers only). tests/small_clubs_probe.gd.
+      Non-league lists (the owner, 19 Dec): the National League and the six divisions of tiers 6 and 7 after League Two, for single matches, own leagues and cups, the editor and the CSV
+      (C26Teams._non_league; made-up players, the same every time; Team.small_club gives the village ground). Careers make their own squads, so edits there don't reach a career.
+      The modern picker's tabs go a page at a time. tests/non_league_lists_probe.gd.
+      Round the non-league grounds (the owner, 19 Dec): car parks, brick buildings, trees and bushes instead of plain grey, laid out by the club's name (v2_stands.gd outside()).
+      The muddy pitch has less mud and it is a little lighter (shade B of four); tier 7 clubs rate about 36 to 46.
+      Corners (the owner, 19 Dec): the rows of fans bend round them (V2Crowd.bend/flat, crowd.gdshader curve), three shapes by the club's name (v2_stands.gd corner_style(): curve with three or two
+      flights of stairs, or straight across; 15% of big grounds and 45% of smaller ones straight, v2's figures); the stray straight stairs are gone. --corner=round/open/angled for screenshots.
+      Clapping (the owner, 19 Dec): while applause is heard most home fans and about half the away fans clap along (CrowdAtmosphere.clapping); --clapping for screenshots.
+    - The ball (v2_pitch.gd setup_worn; option match/pitch_effects, on; not LAN): rain [38, 3]; bare patches hard [54, 3] when dry, the muddy pitch's [25, 1] when wet; a bumpy spot keeps 0.42
+      of the pace with a hop of 17000/65536. A firm pass: 127 px, rain 192, all hard 192, all mud 73; over a bumpy spot 111 against 91. small_ground_bumps uses the same spots (9 a pitch).
+    - Tests: stands_probe.gd (in run_tests.ps1), pitch_play_probe.gd (whole matches on each pitch, by hand). Screenshots: --village=best,muddy --corners=0 --new-parts=2 --ground-bumps.
 - **19 Dec, in 1.3.6 (built and committed; the owner pushes): a random stadium picture behind the menus by default** ("random": one each start,
   never the last one again; owner: "a different one everytime you play it"); it was the plain pitch. Anyone
   who has chosen one keeps it.

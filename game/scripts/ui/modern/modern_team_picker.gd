@@ -230,18 +230,23 @@ func _draw() -> void:
 	elif not _countries.is_empty():
 		var x := _grid.position.x
 		var divs: Array = _countries[_ci].divisions
-		for i in divs.size():
+		var widths := divs.map(func(d): return ModernStyle.font().get_string_size(String(d.title), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _u)).x + 40 * _u)
+		var shown := tab_page(widths, 10 * _u, _grid.size.x, 46 * _u, _di)
+		if shown.x > 0:   # more to the left (19 Dec, England's eleven divisions)
+			_tab_arrow(Rect2(x, ty, 36 * _u, 42 * _u), "<", shown.x - 1)
+			x += 46 * _u
+		for i in range(shown.x, shown.y):
 			var s: String = divs[i].title
-			var w := ModernStyle.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * _u)).x + 40 * _u
-			var r := Rect2(x, ty, w, 42 * _u)
-			if r.end.x > _grid.end.x:
-				break
+			var r := Rect2(x, ty, widths[i], 42 * _u)
 			_tab_rects.append([i, r])
 			var on := i == _di
 			ModernStyle.box(self, r, ModernStyle.ACCENT if on else (ModernStyle.BUTTON_HOVER if _hover == "tab:%d" % i else ModernStyle.BUTTON), r.size.y / 2.0)
 			ModernStyle.text(self, r, s, 17 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
 			x = r.end.x + 10 * _u
-		if divs.size() > 1:
+		if shown.y < divs.size():
+			_tab_arrow(Rect2(x, ty, 36 * _u, 42 * _u), ">", shown.y)
+			x += 46 * _u
+		if divs.size() > 1 and _grid.end.x - x > 80 * _u:
 			ModernStyle.text(self, Rect2(x + 6 * _u, ty, maxf(_grid.end.x - x - 6 * _u, 0), 42 * _u), "PgUp / PgDn", 14 * _u, ModernStyle.DIM, 2)
 	# Team cards.
 	ModernStyle.box(self, _grid, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
@@ -324,6 +329,28 @@ func _scrollbar(area: Rect2, total: int, shown: int, at: int) -> void:
 
 
 # ---- input ----
+
+## Which tabs to show, [from, to): as many as fit in `room` with an arrow (its width) at a side that has more, a page
+## at a time, the page with tab `at` on it.
+static func tab_page(widths: Array, gap: float, room: float, arrow: float, at: int) -> Vector2i:
+	var from := 0
+	while true:
+		var x := arrow if from > 0 else 0.0
+		var to := from
+		while to < widths.size() and (to == from or x + float(widths[to]) + (arrow + gap if to + 1 < widths.size() else 0.0) <= room):
+			x += float(widths[to]) + gap
+			to += 1
+		if at < to or to >= widths.size():
+			return Vector2i(from, to)
+		from = to
+	return Vector2i.ZERO
+
+
+func _tab_arrow(r: Rect2, sign: String, to: int) -> void:
+	_tab_rects.append([to, r])
+	ModernStyle.box(self, r, ModernStyle.BUTTON_HOVER if _hover == "tab:%d" % to else ModernStyle.BUTTON, r.size.y / 2.0)
+	ModernStyle.text(self, r, sign, 17 * _u, ModernStyle.TEXT, 1)
+
 
 func _hit(p: Vector2) -> String:
 	for b in _buttons:

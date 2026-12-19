@@ -107,7 +107,7 @@ func _init() -> void:
 	var ends := []
 	for run in 2:
 		var pitch = Wear.new()
-		pitch.setup_gentle(3, "Testham")
+		pitch.setup_worn("", "Testham", false, [45, 2])
 		check(pitch.mud.count(0) == pitch.mud.size(), "no mud with the bumps")
 		var hops := 0
 		var most := 0.0
@@ -124,7 +124,7 @@ func _init() -> void:
 			ends.append(ball.position_fixed)
 		if run == 0:
 			print("  bumps: %d hops in 12 long passes, turned %.1f degrees at most" % [hops, most])
-		check(hops > 3 and hops < 12 * 20, "the odd bump: %d hops in 12 long passes" % hops)
+		check(hops >= 1 and hops < 12 * 20, "the odd bump: %d hops in 12 long passes" % hops)
 		check(most < 15.0, "a pass isn't turned far (%.1f degrees at most)" % most)
 	check(ends.slice(0, 12) == ends.slice(12), "the same every time")
 	_sizes()

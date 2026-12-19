@@ -79,6 +79,7 @@ class Player:
 
 class Team:
 	var name := ""
+	var small_club := ""          # v2: a non-league list's club, its whole name (C26Teams._non_league, Stadiums.is_village)
 	var manager := ""
 	var index_name := ""
 	var default_tactic := 0

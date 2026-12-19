@@ -393,6 +393,52 @@ func _test_sounds() -> void:
 	_sound_key_was = key
 
 
+## N (not F8, which stops a game run from the Godot editor; owner, 19 Dec: "I hear an odd boo sound mid game, not sure which file it is"): names the sounds that began in the
+## last HEARD_S seconds, the newest first, and the crowd's layers now playing; added to "sounds heard.txt" (HEARD_FILE's folder).
+const HEARD_S := 15.0
+const HEARD_FILE := "sounds heard.txt"
+var _heard: Array = []        # [msec, name]
+var _heard_counts := {}
+func _hear() -> void:
+	var now := Time.get_ticks_msec()
+	for k in SoundBank.played:
+		var n := int(SoundBank.played[k])
+		if n != int(_heard_counts.get(k, 0)):
+			_heard_counts[k] = n
+			_heard.append([now, String(k)])
+	while not _heard.is_empty() and now - int(_heard[0][0]) > HEARD_S * 1000.0:
+		_heard.pop_front()
+
+
+func _note_sounds() -> String:
+	_hear()
+	var now := Time.get_ticks_msec()
+	var lines := []
+	var names := []
+	for i in range(_heard.size() - 1, -1, -1):
+		var k: String = _heard[i][1]
+		lines.append("  %4.1f s before: %s" % [(now - int(_heard[i][0])) / 1000.0, k])
+		var short := k.trim_prefix("clip ")
+		if not k.begins_with("crowd rec:") and not short in names and not "kick1" in k and not "bounce1" in k:
+			names.append(short)
+	if crowd_sound and crowd_sound._rec:
+		for layer in crowd_sound._rec._layers:
+			var l: Dictionary = crowd_sound._rec._layers[layer]
+			var p: AudioStreamPlayer = l.players[l.on]
+			if p.stream and float(l.gain) > 0.02:
+				lines.append("  playing under it: %s, loudness %.2f" % [p.stream.resource_path.get_file().get_basename(), float(l.gain)])
+	var path: String = TeamCsv.folder().path_join(HEARD_FILE)
+	DirAccess.make_dir_recursive_absolute(TeamCsv.folder())
+	var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		f.store_line("%s, score %d-%d" % [Time.get_datetime_string_from_system(false, true), int(flow.score[0]), int(flow.score[1])])
+		for t in lines:
+			f.store_line(t)
+		f.close()
+	return ", ".join(names.slice(0, 4)).to_upper() if not names.is_empty() else "ONLY KICKS AND THE CROWD"
+
+
 func _v2_sounds(advanced: bool) -> void:
 	if advanced:
 		var vz: int = model.ball_motion.vertical_velocity_fixed
@@ -533,6 +579,8 @@ func _ready() -> void:
 	_touchline_on = Settings.get_value("match", "touchline_people") and smoke_frames == 0 or "--touchline" in OS.get_cmdline_user_args()
 	if OriginalAssets.practice != "":
 		_touchline_on = false   # practice: no police or stewards at an empty ground
+	if not _village.is_empty():
+		_touchline_on = false   # nor at a non-league one
 	if _touchline_on:
 		var big: bool = _ground != null and _ground.attendance >= 1.0
 		_touchline.setup(big, hash(flow.names_fallback(0) + flow.names_fallback(1)) if flow else 1, _ground != null and _ground.kind != 0)
@@ -605,6 +653,8 @@ func _ready() -> void:
 		_weather.shadow = false   # no stand to cast one
 	if _evening:
 		_weather.shadow = false   # no sun
+	if not _village.is_empty():
+		_weather.shadow = false   # no roof
 	if _weather.sky == _weather.Weather.RAIN and smoke_frames == 0:
 		_rain_sound = preload("res://scripts/audio/rain_sound.gd").new()
 		add_child(_rain_sound)
@@ -1176,6 +1226,8 @@ func _physics_step() -> void:
 	flow.swap_ends = not "--fixed-ends" in OS.get_cmdline_user_args() and practice == ""
 	# Ends change every period, extra time too. Over LAN the away player (the joining computer)
 	# sees the match from his own end: the view half-turned the other way round from the host's.
+	if _worn != null:
+		_worn.swapped = flow.swap_ends and flow.half % 2 == 0
 	_ends_swapped = (flow.swap_ends and flow.half % 2 == 0) != (Lan.role == "client") != _practice_flip
 	if replay_test_at > 0 and model.frame == replay_test_at and not replay_test_done:
 		replay_test_done = true
@@ -1477,6 +1529,7 @@ func _physics_step() -> void:
 		if int(request[1]) in [39, 40, 41, 42]:
 			flow.crowd_events.append(["post"])   # the ball off the post or bar: the stadium crowd's swell
 	_v2_sounds(advance)
+	_hear()
 	if _sound_keys:
 		_test_sounds()
 	# The human side (0) always attacks the top goal in the simulation.
@@ -1799,6 +1852,9 @@ func _draw_crowd(visible: Rect2) -> void:
 		if a.begins_with("--leave="):   # screenshots: this share of the home fans gone
 			crowd_sound.leave[0] = float(a.get_slice("=", 1))
 	var applaud: Array = crowd_sound.applaud if crowd_sound else [0.0, 0.0]
+	var clapping: Array = crowd_sound.clapping if crowd_sound else [0.0, 0.0]
+	if "--clapping" in OS.get_cmdline_user_args():  # screenshots: a save applauded
+		clapping = [0.85, 0.5]
 	if "--applaud" in OS.get_cmdline_user_args():  # screenshots: the players going off
 		applaud = [0.9, 0.9]
 	if "--excited" in OS.get_cmdline_user_args():  # screenshots: just after a home goal
@@ -1837,6 +1893,7 @@ func _draw_crowd(visible: Rect2) -> void:
 		mat.set_shader_parameter("ripple_from", _crowd_ripple - (band.rect as Rect2).position)
 		mat.set_shader_parameter("chant", chant)
 		mat.set_shader_parameter("applaud", Vector2(applaud[0], applaud[1]))
+		mat.set_shader_parameter("applause", Vector2(clapping[0], clapping[1]))
 		mat.set_shader_parameter("leave", Vector2(crowd_sound.leave[0], crowd_sound.leave[1]))
 		draw_texture_rect(band.texture, at, false)
 
@@ -1859,10 +1916,15 @@ func _build_crowd() -> Array:
 	var w := img.get_width()
 	var h := img.get_height()
 	var bands: Array[Rect2i] = []
+	if _stands != null and not _stands.is_village:
+		_crowd_band = maxi(_crowd_band, _ground.depth + 50)   # round the corners
 	if horizontal:
 		bands = [Rect2i(0, 0, w, _crowd_band), Rect2i(0, h - _crowd_band, w, _crowd_band)]
 	else:
 		bands = [Rect2i(0, 0, _crowd_band, h), Rect2i(w - _crowd_band, 0, _crowd_band, h)]
+	if _stands != null:   # and behind the goals: the top (or right) one first, as _stands.end_seats
+		var deep := STANDS_END
+		bands.append_array([Rect2i(w - deep, 0, deep, h), Rect2i(0, 0, deep, h)] if horizontal else [Rect2i(0, 0, w, deep), Rect2i(0, h - deep, w, deep)])
 	# The fans' colours (v2_crowd.gd): each team's [main, second]; empty seats in the home colour.
 	var teams := [[], []]
 	var seats := Color8(0xcc, 0x55, 0x11)
@@ -1898,7 +1960,18 @@ func _build_crowd() -> Array:
 	# The way the fans face (towards the pitch), and the roofs (v2_ground.gd) whose shadows fall on them.
 	var views := [V2Crowd.View.FRONT, V2Crowd.View.BACK] if horizontal else [V2Crowd.View.RIGHT, V2Crowd.View.LEFT]
 	var roofs: Array = _ground.roofs if _ground != null and _ground.kind != 0 else [0, 0]
+	if _stands != null:
+		views = views + ([V2Crowd.View.LEFT, V2Crowd.View.RIGHT] if horizontal else [V2Crowd.View.FRONT, V2Crowd.View.BACK])
+		roofs = [0, 0, 0, 0] if _stands.is_village else roofs + _stands.end_seats.map(func(n): return STANDS_END - _stands.FE - int(n))
 	for bi in bands.size():
+		if _stands != null and (bi >= 2 or _stands.is_village):
+			# A stand drawn by v2_stands.gd says itself where its fans sit.
+			var own := _stands_crowd(bands[bi], 1 if bi >= 2 else 2, w)
+			if not own.is_empty():
+				var made := _crowd_band_of(img.get_region(bands[bi]), own, bands[bi], bi, views[bi], teams, seats, int(roofs[bi]), _stands_crowd(bands[bi], 3, w))
+				if not made.is_empty():
+					out.append(made)
+			continue
 		var r := bands[bi]
 		var region := img.get_region(r)
 		var src := region.get_data()
@@ -1910,6 +1983,16 @@ func _build_crowd() -> Array:
 		bit.resize(rw * rh)
 		var index := {grass_light: 0, grass_dark: 1}
 		for i in rw * rh:
+			# Not the roof's (19 Dec): a rusty one has so many colours that the crowd's shared the last bit and no fans were drawn
+			# (small grounds' top stand in the view across).
+			var at_x := i % rw
+			var at_y := i / rw
+			if ((at_y if bi == 0 else rh - 1 - at_y) if horizontal else (at_x if bi == 0 else rw - 1 - at_x)) < int(roofs[bi]):
+				bit[i] = 1 << 62
+				continue
+			if _stands != null and _stands.mask[(at_y + r.position.y) * w + at_x + r.position.x] != 0:
+				bit[i] = 1 << 62   # a corner's, told by its mask (below)
+				continue
 			var c: int = src[i * 4] << 16 | src[i * 4 + 1] << 8 | src[i * 4 + 2]
 			var k: int = index.get(c, -1)
 			if k < 0:
@@ -1945,6 +2028,14 @@ func _build_crowd() -> Array:
 		var crowd := PackedInt32Array()
 		for y in range(1, rh - 1):
 			for x in range(1, rw - 1):
+				if _stands != null:
+					var own: int = _stands.mask[(y + r.position.y) * w + x + r.position.x]
+					if own != 0:
+						if own == 2:
+							crowd.append(y * rw + x)
+						continue
+					if ((y if bi == 0 else rh - 1 - y) if horizontal else (x if bi == 0 else rw - 1 - x)) > _ground.fronts[bi] + 1:
+						continue
 				if roof_at > 0:
 					var depth_in: int = (y if bi == 0 else rh - 1 - y) if horizontal else (x if bi == 0 else rw - 1 - x)
 					if depth_in < roof_at:
@@ -1971,24 +2062,45 @@ func _build_crowd() -> Array:
 			print("crowd band %d %s: %d of %d px" % [bi, r, crowd.size(), rw * rh])
 		if crowd.is_empty():
 			continue
-		# The away fans get a stretch of the first stand, towards one corner.
-		var away_end := Vector2(0.7, 0.92) if r == bands[0] else Vector2.ZERO
-		if OriginalAssets.intl_match >= 0:
-			away_end = Vector2(0.5, 1.0)   # a tournament: each nation's fans along half of each stand
-		var shadow := Rect2i()
-		var roof: int = roofs[bi]
-		if roof > 0:
-			var sh: int = _ground.shadow_px
-			if horizontal:
-				shadow = Rect2i(0, roof if bi == 0 else rh - roof - sh, rw, sh)
-			else:
-				shadow = Rect2i(roof if bi == 0 else rw - roof - sh, 0, sh, rh)
-		var band: Dictionary = V2Crowd.band(region, crowd, views[bi], teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow)
-		if band.is_empty():
-			continue
-		add_child(band.viewport)
-		band.rect = Rect2(r)
-		out.append(band)
+		var band := _crowd_band_of(region, crowd, r, bi, views[bi], teams, seats, int(roofs[bi]), _stands_crowd(r, 3, w) if _stands != null else PackedInt32Array())
+		if not band.is_empty():
+			out.append(band)
+	return out
+
+
+## One stand's fans (V2Crowd.band), added to the match. which: 0 and 1 the side stands, 2 and 3 those behind
+## the goals; roof: how deep its roof is from the picture's edge.
+func _crowd_band_of(region: Image, crowd: PackedInt32Array, r: Rect2i, which: int, facing: int, teams: Array, seats: Color, roof: int, bare := PackedInt32Array()) -> Dictionary:
+	# The away fans get a stretch of the first stand, towards one corner.
+	var away_end := _away_section() if which == 0 else Vector2.ZERO
+	if OriginalAssets.intl_match >= 0:
+		away_end = Vector2(0.5, 1.0)   # a tournament: each nation's fans along half of each stand
+	var shadow := Rect2i()
+	if roof > 0:
+		var sh: int = _ground.shadow_px
+		# The roof is along the picture's edge: the top, the bottom, the left or the right.
+		match facing:
+			V2Crowd.View.FRONT: shadow = Rect2i(0, roof, r.size.x, sh)
+			V2Crowd.View.BACK: shadow = Rect2i(0, r.size.y - roof - sh, r.size.x, sh)
+			V2Crowd.View.RIGHT: shadow = Rect2i(roof, 0, sh, r.size.y)
+			_: shadow = Rect2i(r.size.x - roof - sh, 0, sh, r.size.y)
+	var band: Dictionary = V2Crowd.band(region, crowd, facing, teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow, bare,
+		_stands.curve(which, facing == V2Crowd.View.BACK, r.size.y) if _stands != null and not _stands.is_village else V2Crowd.STRAIGHT, _stands != null and _stands.angled)
+	if band.is_empty():
+		return {}
+	add_child(band.viewport)
+	band.rect = Rect2(r)
+	return band
+
+
+## The pixels of r (a band of the picture, w wide) whose fans are `whose` in v2_stands.gd's mask.
+func _stands_crowd(r: Rect2i, whose: int, w: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for y in range(1, r.size.y - 1):
+		var from := (y + r.position.y) * w + r.position.x
+		for x in range(1, r.size.x - 1):
+			if _stands.mask[from + x] == whose:
+				out.append(y * r.size.x + x)
 	return out
 
 
@@ -1998,8 +2110,13 @@ func _build_crowd() -> Array:
 ## original pitch whatever match/pitch_wear says; --pitch-condition=good/worn/poor still turns it
 ## on, for work on it.
 const MUD_COLOURS := [Color8(0x88, 0x66, 0x44), Color8(0x66, 0x55, 0x33), Color8(0x77, 0x77, 0x33)]
+var _worn = null                # v2_pitch.gd, the worn patches and bumpy spots here; the picture's, and the ball's when the options say so
+var _effects := false           # match/pitch_effects: the ball feels the weather and the bare patches
 func _setup_pitch_wear() -> void:
 	model.v2_pitch = null
+	_worn = null
+	# v2 (owner, 19 Dec): not over LAN, where the two computers' options may differ, nor in scripted runs unless asked.
+	_effects = (bool(Settings.get_value("match", "pitch_effects")) and smoke_frames == 0 and not Lan.active() or "--pitch-effects" in OS.get_cmdline_user_args()) and not original_look
 	var forced := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch-condition="): forced = a.get_slice("=", 1)
@@ -2009,8 +2126,15 @@ func _setup_pitch_wear() -> void:
 		var bumpy: bool = Settings.get_value("match", "small_ground_bumps") and smoke_frames == 0 and not original_look or "--ground-bumps" in OS.get_cmdline_user_args()
 		if bumpy and _ground != null and _ground_level >= 2 and not Lan.active() and OriginalAssets.intl_match < 0 and OriginalAssets.practice == "":
 			var club := OriginalAssets.side_team(OriginalAssets.home_side())
-			model.v2_pitch = preload("res://scripts/match/v2_pitch.gd").new()
-			model.v2_pitch.setup_gentle(_ground_level, club.name if club else "pitch")
+			_worn = preload("res://scripts/match/v2_pitch.gd").new()
+			_worn.setup_worn("", club.name if club else "pitch", false, [45, 2])
+			model.v2_pitch = _worn
+		if not _village.is_empty():
+			# A non-league ground's own pitch: the grass of the disks' pitches wears; snow, plastic, a burnt or an all-mud pitch is as it is.
+			var surface := OriginalAssets.surface()
+			_worn = preload("res://scripts/match/v2_pitch.gd").new()
+			_worn.setup_worn(String(_village.pitch) if surface in ["norm", "wet", "wembl"] else "", String(_village.name), surface == "wet", [45, 2], surface != "plastic")
+			model.v2_pitch = _worn if _effects else null
 		return
 	var wear = preload("res://scripts/match/v2_pitch.gd").new()
 	var home_team := OriginalAssets.side_team(0)
@@ -2026,8 +2150,16 @@ var _ground = null
 var _ground_level := 2
 var _led_score := [0, 0]
 var _led = null   # v2 LED boards at a big club's ground (v2_led_boards.gd), or null
+## v2 (owner, 19 Dec): the stands behind the goals and the non-league grounds (v2_stands.gd), or null: the
+## picture then goes on STANDS_MORE px past each goal.
+var _stands = null
+var _village := {}              # Stadiums.village and the club's name, at a non-league ground
+const STANDS_MORE := 124        # v2_stands.gd EXT
+const STANDS_END := 236         # px of the picture behind each goal line then
+static var _stands_kept := {}   # pictures made this session
 func _setup_ground() -> void:
 	_ground = null
+	_village = {}
 	var forced := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ground="): forced = a.get_slice("=", 1)
@@ -2069,6 +2201,15 @@ func _setup_ground() -> void:
 			_ground.renew()
 			level = mini(level, 2)
 	_ground_level = level
+	if forced == "" and choice != "no_track" and Stadiums.is_village(home_team):
+		_village = Stadiums.village(home_team.name)
+	for a in OS.get_cmdline_user_args():   # screenshots: --village=best/little,grass/dry/bare/muddy
+		if a.begins_with("--village="):
+			_village = {"ground": a.get_slice("=", 1).get_slice(",", 0), "pitch": a.get_slice("=", 1).get_slice(",", 1)}
+	if not _village.is_empty():
+		_village.name = home_team.name if home_team else "ground"
+		_ground.by_club(2)
+		_ground_level = 3
 	for a in OS.get_cmdline_user_args():  # screenshots: --roof=sheet/colour/white, --tiers=1-3
 		if a.begins_with("--roof="): _ground.roof_style = a.get_slice("=", 1)
 		if a.begins_with("--tiers="): _ground.tiers = int(a.get_slice("=", 1))
@@ -2216,6 +2357,7 @@ func _load_pitch() -> void:
 	var pitch_name := ("h" if horizontal else "v") + OriginalAssets.surface() + "1"
 	tex["pitch"] = OriginalAssets.texture("res://assets/original/pitches/%s.png" % pitch_name)
 	_free_crowd()
+	_stands = null
 	_crowd_band = CROWD_BAND
 	_attendance = 1.0
 	if _ground != null and _ground.kind != 0 and tex["pitch"]:
@@ -2231,9 +2373,13 @@ func _load_pitch() -> void:
 		if OriginalAssets.practice != "":
 			_attendance = 0.9 if _ground.crowded else 0.0
 			_ground.attendance = 0.0
-		tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
-		_crowd_band = maxi(CROWD_BAND, _ground.depth)
-	if model.v2_pitch != null and model.v2_pitch.condition != 0 and not model.v2_pitch.gentle:
+		if _village.is_empty():
+			tex["pitch"] = ImageTexture.create_from_image(_ground.apply(tex["pitch"].get_image(), horizontal))
+			_crowd_band = maxi(CROWD_BAND, _ground.depth)
+		else:
+			_attendance = maxf(_attendance, 0.5)
+			_crowd_band = 170
+	if model.v2_pitch != null and model.v2_pitch.condition != 0 and not model.v2_pitch.worn_on:
 		tex["pitch"] = ImageTexture.create_from_image(_worn_pitch(tex["pitch"].get_image()))
 	_goals = null
 	_flags = null
@@ -2245,6 +2391,7 @@ func _load_pitch() -> void:
 		_goals.erase(grass, _pitch_offset())
 		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
+	_make_stands()   # after the goals are taken off, so the mud goes under them
 	# v2 (owner, 13 Dec): LED boards. Option match/led_boards (14 Dec, the owner: "an option for led
 	# adverts or not"): false off, true at the big clubs' grounds, "all" at every ground.
 	_led = null
@@ -2252,7 +2399,7 @@ func _load_pitch() -> void:
 	var led_setting = Settings.get_value("match", "led_boards")
 	var led_here: bool = led_forced or (led_setting is String and led_setting == "all") or (led_setting is bool and led_setting and _ground_level == 0)
 	var printed_here: bool = not led_here and (Settings.get_value("match", "ground_adverts") and smoke_frames == 0 or "--printed-boards" in OS.get_cmdline_user_args())
-	if not original_look and tex["pitch"] and _ground != null and _ground.kind != _ground.Kind.TRAINING and (led_here or printed_here):
+	if not original_look and tex["pitch"] and _ground != null and _ground.kind != _ground.Kind.TRAINING and _village.is_empty() and (led_here or printed_here):
 		_led = preload("res://scripts/match/v2_led_boards.gd").new(_ground_language(), randi() % 100000 if smoke_frames == 0 else 0)
 		_led.find(tex["pitch"].get_image())
 		if "--log-boards" in OS.get_cmdline_user_args():
@@ -2283,6 +2430,53 @@ func _load_pitch() -> void:
 		_marks_new_overlay()  # the marks on the new view's picture
 
 
+## The stands behind the goals, or the whole of a non-league ground, and the pitch's worn patches, on the
+## picture (v2_stands.gd). About a second's work the first time, so kept for the session, like v2_ground.gd's.
+func _make_stands() -> void:
+	_stands = null
+	if _ground == null or _ground.kind in [_ground.Kind.ORIGINAL, _ground.Kind.TRAINING] or original_look or tex.get("pitch") == null:
+		return
+	var t0 := Time.get_ticks_msec()
+	var img: Image = tex["pitch"].get_image()
+	var home_team := OriginalAssets.side_team(OriginalAssets.home_side())
+	var club: String = home_team.name if home_team else "ground"
+	var parts := {"corners": {}, "fresh": {}}
+	if OriginalAssets.intl_match >= 0:   # a tournament's full stadium
+		for p in Stadiums.CORNERS:
+			parts.corners[p] = true
+	else:
+		var built: Array = Stadiums.bonus.get(club, []) if not OriginalAssets.c26_match.is_empty() else []
+		var seats: int = int(built[0]) if not built.is_empty() and int(built[0]) > 0 else (Stadiums.seats_of(home_team) if home_team else 20000)
+		parts = Stadiums.parts(club, seats, built[3] if built.size() > 3 else [])
+	for a in OS.get_cmdline_user_args():   # screenshots: --corners=0 none, 1 all, or the parts by number; --new-parts the same
+		if a.begins_with("--corners=") or a.begins_with("--new-parts="):
+			var what := {}
+			var v := a.get_slice("=", 1)
+			for p in (Stadiums.CORNERS if v == "1" else (Array(v.split(",")).map(func(n): return int(n)) if v != "0" else [])):
+				what[p] = true
+			parts["corners" if a.begins_with("--corners=") else "fresh"] = what
+	var worn_key := [_worn.look, _worn.wet, _worn.spots] if _worn != null else []
+	var corners: String = "round" if OriginalAssets.intl_match >= 0 else preload("res://scripts/match/v2_stands.gd").corner_style(club, _ground.kind == _ground.Kind.STADIUM)
+	var key := str([horizontal, _village, parts, corners, worn_key, _ground.kind, _ground.roof_style, _ground.tiers, _ground.club_colour, _ground.weathered, _ground.rust_from, _ground.fronts, _ground.roofs, hash(img.get_data())])
+	if not _stands_kept.has(key):
+		if _stands_kept.size() >= 4:
+			_stands_kept.erase(_stands_kept.keys()[0])
+		var made = preload("res://scripts/match/v2_stands.gd").new()
+		if _village.is_empty():
+			made.league(img, horizontal, _ground, parts, corners)
+		else:
+			made.seat_colour = _ground.club_colour.darkened(0.15).to_rgba32() >> 8
+			made.village(img, horizontal, String(_village.ground), String(_village.name))
+		if _worn != null:
+			made.pitch(_worn)
+		_stands_kept[key] = [made, made.done()]
+		made.ground = null
+	_stands = _stands_kept[key][0]
+	if "--log-crowd" in OS.get_cmdline_user_args():
+		print("stands: %d ms" % (Time.get_ticks_msec() - t0))
+	tex["pitch"] = ImageTexture.create_from_image(_stands_kept[key][1])
+
+
 ## Test hook (--test-shot=N): at tick N, fire the ball at the top goal with the keeper moved
 ## aside, to exercise the original goal-frame and scoring path.
 func _test_shot() -> void:
@@ -2302,8 +2496,13 @@ func _test_shot() -> void:
 ## bounce, friction and bump from the loaded .pit). reset() replaces ball_motion, so reapply.
 func _apply_pitch() -> void:
 	if pitch and pitch.ok():
-		model.ball_motion.bounce_multiplier = pitch.bounce_multiplier
-		model.ball_motion.friction_shift = pitch.friction_shift
+		var play := [pitch.bounce_multiplier, pitch.friction_shift]
+		if _effects and OriginalAssets.surface() == "wet":
+			play = preload("res://scripts/match/v2_pitch.gd").WET   # v2 (19 Dec): the disks' wet pitch plays as the dry one
+		model.ball_motion.bounce_multiplier = play[0]
+		model.ball_motion.friction_shift = play[1]
+		if _worn != null:
+			_worn.base = play
 
 
 ## Who plays in each match slot of a side now (substitutes included: MatchFlow.on_pitch).
@@ -2405,6 +2604,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_L:
 			if not replaying and not _lob_on:
 				_chip_pending = CHIP_WAIT
+		KEY_N:
+			_toast = "SOUNDS NOTED: " + _note_sounds()
+			_toast_time = 6.0
 		KEY_F4:
 			Settings.set_value("match", "show_fps", not Settings.get_value("match", "show_fps"))
 		KEY_F3:
@@ -2713,6 +2915,12 @@ func _home_side() -> int:
 const FAN_IN := 24.0
 const FAN_END := 160.0
 const AWAY_SECTION := Vector2(0.7, 0.92)
+## The same stretch of touchline on a picture carried on past the goals (_stands).
+func _away_section() -> Vector2:
+	if _stands == null:
+		return AWAY_SECTION
+	var was := 1600.0 if horizontal else 1616.0
+	return (AWAY_SECTION * was + Vector2.ONE * STANDS_MORE) / (was + 2.0 * STANDS_MORE)
 func _fan_spot(side: int, at: Vector2i) -> Vector2i:
 	var drawn := _world(Vector2(at))
 	var length := 1391.0 if horizontal else 1392.0          # the touchlines' length as drawn
@@ -2724,7 +2932,7 @@ func _fan_spot(side: int, at: Vector2i) -> Vector2i:
 	# The away section along the first stand, in drawn pixels along the touchline.
 	var pic_len := size.x if horizontal else size.y
 	var pic_off := offset.x if horizontal else offset.y
-	var away := Vector2(pic_off + AWAY_SECTION.x * pic_len, pic_off + AWAY_SECTION.y * pic_len)
+	var away := Vector2(pic_off + _away_section().x * pic_len, pic_off + _away_section().y * pic_len)
 	var first_stand := 0.0                                   # the first stand's touchline (drawn across)
 	var spot_along: float
 	var spot_across: float
@@ -3182,6 +3390,8 @@ func _lerp(a: Vector2, b: Vector2, t: float) -> Vector2:
 
 
 func _pitch_offset() -> Vector2:
+	if _stands != null:   # the picture goes on past the goals
+		return H_PITCH_OFFSET - Vector2(STANDS_MORE, 0) if horizontal else PITCH_OFFSET - Vector2(0, STANDS_MORE)
 	return H_PITCH_OFFSET if horizontal else PITCH_OFFSET
 
 

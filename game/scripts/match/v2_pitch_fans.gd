@@ -15,6 +15,7 @@ const RUN := 1.5             # px an update
 const WALK := 0.7
 const STEWARD_RUN := 1.7
 const CATCH := 11.0          # px: a steward has him
+const EDGE := 75.0          # px: as far out as a steward goes, his own path (v2_touchline.gd LANE): never in among the crowd (owner, 19 Dec)
 const REACT := 45            # updates before the stewards move
 const DUGOUTS := Vector2(90, 275)   # px either side of halfway: where the dugouts and their areas are
 const HELP := 4              # stewards and police who come
@@ -133,6 +134,11 @@ func _fan(f: Dictionary, going: bool) -> void:
 				f.phase = "gone"
 
 
+## A spot kept on the pitch side of the stand.
+static func _pitch_side(at: Vector2, side: float) -> Vector2:
+	return Vector2(maxf(at.x, -EDGE) if side < 0.0 else minf(at.x, FIELD.x + EDGE), at.y)
+
+
 func _steward(p: Dictionary, going: bool) -> void:
 	if _since < REACT:
 		return
@@ -155,9 +161,9 @@ func _steward(p: Dictionary, going: bool) -> void:
 		return
 	if mine.phase == "back":
 		p.arms = true                          # seeing him off
-		_go(p, mine.at - Vector2(mine.side * 9.0, 0.0), STEWARD_RUN)
+		_go(p, _pitch_side(mine.at - Vector2(mine.side * 9.0, 0.0), mine.side), STEWARD_RUN)   # as far as the stand
 		return
-	var beside: Vector2 = mine.at + Vector2(0.0, -8.0 if p.at.y < mine.at.y else 8.0)
+	var beside := _pitch_side(mine.at + Vector2(0.0, -8.0 if p.at.y < mine.at.y else 8.0), mine.side)
 	if not _go(p, beside, STEWARD_RUN) and (p.at as Vector2).distance_to(mine.at) > CATCH:
 		return
 	if mine.phase != "party":

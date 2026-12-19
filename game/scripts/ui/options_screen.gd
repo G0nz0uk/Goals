@@ -222,7 +222,8 @@ func _ready() -> void:
 	_choice(show, "Highlights' view", PackedStringArray(["As the match was played", "The other view (up the screen or across it)", "Both, one after the other"]),
 		maxi(0, hl_views.find(str(Settings.get_value("match", "highlights_view")))),
 		func(i): Settings.set_value("match", "highlights_view", hl_views[i]))
-	_check(grounds_box, "Bumpy pitches at small grounds: a pass along the ground may bobble up. Not in LAN matches", "match", "small_ground_bumps")
+	_check(grounds_box, "The ball feels the weather and the mud: it skids on a wet pitch, and bare patches at non-league grounds are hard and quick on a dry day, slow mud on a wet one. Off: rain changes nothing, as in the original. Not in LAN matches", "match", "pitch_effects")
+	_check(grounds_box, "Bumpy pitches at small grounds: a few small bumpy spots, where a pass along the ground may bobble and turn a little. Not in LAN matches", "match", "small_ground_bumps")
 	_check(set_pieces, "Bad throw-ins taken again: a throw that doesn't come onto the pitch is retaken. Off: the ball stays out of play, as in the original", "match", "throw_retake")
 	_check(set_pieces, "No second touch for the taker: after a throw-in, free kick, corner, goal kick or kick-off another player has to touch the ball first, for both sides. Off: the taker can run on to it himself", "match", "no_double_touch")
 	_check(keepers, "Keepers guess at penalties: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often. Off: he waits and follows the ball, as in the original", "match", "penalty_guess")
@@ -257,7 +258,8 @@ func _ready() -> void:
 	_choice(sound, "Stereo (100%: as an Amiga. 70%: easier on headphones. Mono: the same both sides)", PackedStringArray(["100%", "70%", "40%", "Mono"]),
 		maxi(0, seps.find(int(Settings.get_value("sound", "stereo")))),
 		func(i): Settings.set_value("sound", "stereo", seps[i]))
-	_check(sound, "Menu music (plays music/menu.wav from the save folder, when there is one)", "sound", "menu_music")
+	_check(sound, "Menu music (your own songs, added below, in a random order)", "sound", "menu_music")
+	_menu_songs(sound)
 	_check(sound, "Crowd sound (the original's CROWD FX)", "match", "crowd")
 	var crowd_styles := ["stadium", "original", "v2"]
 	_choice(sound, "Crowd style (Stadium: the original's with singing and cheering that rises as a team attacks. Original: a murmur that builds near the goals. v2: the earlier one)", PackedStringArray(["Stadium", "Original", "v2"]),
@@ -557,6 +559,81 @@ func _graphics_pack(parent: Node) -> void:
 		DirAccess.make_dir_recursive_absolute(GraphicsPack.root)
 		OS.shell_open(ProjectSettings.globalize_path(GraphicsPack.root)))
 	buttons.add_child(open)
+
+
+## The player's own menu music (MenuMusic): ADD A SONG copies a file into the music folder; each song there with REMOVE.
+var _songs: VBoxContainer
+func _menu_songs(parent: Node) -> void:
+	var row := _row(parent, "Your own menu music", "Add .wav, .ogg or .mp3 files: each is copied, so the original can be moved. Only on this computer")
+	var buttons := HBoxContainer.new()
+	buttons.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+	buttons.size_flags_vertical = SIZE_SHRINK_BEGIN
+	row.add_child(buttons)
+	var add := Button.new()
+	add.text = "Add a song"
+	add.size_flags_horizontal = SIZE_EXPAND_FILL
+	add.pressed.connect(_pick_songs)
+	buttons.add_child(add)
+	if not Settings.is_steam_deck():
+		var open := Button.new()
+		open.text = "Open folder"
+		open.pressed.connect(func():
+			DirAccess.make_dir_recursive_absolute(MenuMusic.folder)
+			OS.shell_open(ProjectSettings.globalize_path(MenuMusic.folder)))
+		buttons.add_child(open)
+	_songs = VBoxContainer.new()
+	_songs.add_theme_constant_override("separation", 0)
+	parent.add_child(_songs)
+	for sec in _sections:
+		if sec.box == parent:
+			sec.rows.append({"row": _songs, "words": "your own menu music songs sound"})
+	_list_songs()
+
+
+func _list_songs() -> void:
+	for c in _songs.get_children():
+		_songs.remove_child(c)
+		c.queue_free()
+	for name in MenuMusic.songs():
+		var row := _row(_songs, "      " + String(name).get_basename(), "Remove takes it out of the game's music folder; your own file stays where it was")
+		_paint(row.get_parent(), false, false)
+		var b := Button.new()
+		b.text = "Remove"
+		b.custom_minimum_size = Vector2(CONTROL_WIDTH, 0)
+		b.pressed.connect(func():
+			MenuMusic.remove(name)
+			_list_songs()
+			_filter())
+		row.add_child(b)
+
+
+func _pick_songs() -> void:
+	var d := FileDialog.new()
+	d.title = "Choose your menu music"
+	d.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	d.access = FileDialog.ACCESS_FILESYSTEM
+	d.use_native_dialog = not Settings.is_steam_deck()
+	d.filters = PackedStringArray(["*.wav,*.ogg,*.mp3 ; Music"])
+	var music := OS.get_system_dir(OS.SYSTEM_DIR_MUSIC)
+	if music != "" and DirAccess.dir_exists_absolute(music):
+		d.current_dir = music
+	d.files_selected.connect(func(paths: PackedStringArray):
+		d.queue_free()
+		add_songs(paths))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered_ratio(0.7)
+
+
+func add_songs(paths: PackedStringArray) -> void:
+	var wrong := []
+	for p in paths:
+		var said := MenuMusic.add(p)
+		if said != "":
+			wrong.append(said)
+	_list_songs()
+	_filter()
+	_help.text = ". ".join(wrong) + "." if not wrong.is_empty() else ("Added: it plays now if Menu music is on." if paths.size() == 1 else "%d songs added." % paths.size())
 
 
 ## The ratings file (PlayerFile), used or not; it is imported on Extras > Import and export.
