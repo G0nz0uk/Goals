@@ -4020,6 +4020,9 @@ Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **19 Dec, in 1.3.5 (built and committed; the owner pushes): the players' goal celebrations put back as before 1.3.3** (owner: "revert the player celebrations they look
+  terrible, i never asked you to do those"): three team-mates run with the scorer, no drawn arms or jumps on players. Dugouts and the fans
+  at the boards keep theirs.
 - **19 Dec: public, and the owner's name taken out** of the code, notes and builds (asked: "not my name anywhere"); write "the owner".
   The repository is public, MIT licence, 1.3.4 its only release (rebuilt for this). Older commits still have the name.
 - **1.3.4 built and committed (19 Dec; the owner: "commit and build, then I need to make public so others can test"; not pushed, the owner pushes

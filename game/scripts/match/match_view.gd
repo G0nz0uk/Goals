@@ -2602,18 +2602,6 @@ func _snapshot() -> void:
 				list[key]["scarf"] = _fan_colours[_fans_side] if f.scarf else []
 			var fl := Looks.look_for("fan:%d" % int(f.who))
 			list[key]["look"] = Vector4i(fl.x, fl.y, fl.z, 0)
-	# The scorer's team-mates round him jump and punch the air too, once they have got there.
-	if flow and flow.state == MatchFlow.State.GOAL and _fan_colours[0].size() == 2 and not original_look and flow._celebration.has("mates"):
-		for mover in flow._celebration.mates:
-			var mid: int = mover.get_instance_id()
-			if list.has(mid) and Vector2(mover.position_pixels()).distance_to(Vector2(flow._celebration.mates[mover])) < MatchFlow.FAN_ARRIVED and int(mover.pose) < 8:
-				var mpose := V2Cheer.pose(int(list[mid].who.y) * 7 + int(list[mid].who.x), model.frame)
-				var of: int = int(list[mid].who.x)
-				if _fan_colours[of].size() == 2:
-					list[mid]["cheer"] = mpose
-					list[mid]["lift"] = float(mpose.lift)
-					list[mid]["sleeve"] = _fan_colours[of][0]
-					list[mid]["bare"] = true
 	if _dugouts_on:
 		# The managers and coaches in front of their dugouts (v2_dugouts.gd staff()): they turn to the
 		# ball, or to the player they point at. Worked out in first-half pixels, then turned with the ends

@@ -1,7 +1,7 @@
 extends RefCounted
 ## v2 cheering figures (owner, 19 Dec: "the dugout celebration animation needs to be better, their arms just stay
 ## straight, it needs to all be random arms being thrust into the air and random jumps"): the substitutes and staff
-## in the dugouts, the scorer's team-mates and the fans at the boards. Everyone keeps his own time: beat after beat he
+## in the dugouts and the fans at the boards (not the players). Everyone keeps his own time: beat after beat he
 ## punches one arm or both, sweeps them up, pumps his fists, claps over his head or whirls an arm, with or without a
 ## jump. Worked out from his number and the update, so it needs no memory. Presentation only; v2's figures.
 

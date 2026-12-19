@@ -3879,9 +3879,9 @@ var _celebration_rng := 0
 ## Not in the original; the numbers are v2's choices.
 var celebrate_to_fans := false
 var fan_spot: Callable          # (side, scorer's position: Vector2i) -> Vector2i, simulation pixels
-const FAN_MATES := 6            # 3 before 19 Dec (owner: "goal celebrations might be a bit more crazy")
+const FAN_MATES := 3            # 6 in 1.3.3 and 1.3.4; put back (the owner: "they look terrible")
 const FAN_ARRIVED := 20.0       # px from his spot: he has arrived
-const FAN_MATE_OFFSETS := [Vector2i(-22, 10), Vector2i(22, 10), Vector2i(0, 24), Vector2i(-38, 24), Vector2i(38, 24), Vector2i(16, 36)]
+const FAN_MATE_OFFSETS := [Vector2i(-22, 10), Vector2i(22, 10), Vector2i(0, 24)]
 
 
 static func celebration_frame(kind: int, direction: int, phase: int) -> Array:
