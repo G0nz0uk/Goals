@@ -15,7 +15,7 @@ extends RefCounted
 ##    (points, goal difference, goals scored, head to head); one national cup (id "CUP", every
 ##    club in the first round, byes for the strongest to make the numbers up, single matches,
 ##    extra time and penalties); a super cup (id "CS", from the second season: champions v cup
-##    winners); the top EUROPE_PLACES of the first division "in Europe"; the league
+##    winners); the first division's best in Europe (C26Europe.PLACES); the league
 ##    spread over 46 match days, as England's; cup rounds on CUP_CALENDAR; a league cup (id "LC") in
 ##    Scotland and Portugal (LEAGUE_CUPS).
 ## Squads (squads()): the world file's, with the skills as the team lists have them (andre's
@@ -40,7 +40,6 @@ const LEAGUE_CUPS := {"Scotland": ["SCOTTISH LEAGUE CUP", 4], "Portugal": ["TACA
 ## C26Calendar.MIDWEEK.
 const CUP_CALENDAR := [1, 6, 10, 14, 18, 24, 33, 41, 47]
 const LEAGUE_CUP_CALENDAR := [2, 5, 8, 12, 17, 23, 31]
-const EUROPE_PLACES := 4
 const SEASON := "2026/27"
 
 
@@ -142,7 +141,7 @@ static func pack_for(country: String) -> Dictionary:
 			"CS": {"name": "SUPER CUP", "status": "assumed: champions v cup winners (runners-up if the same)", "settle": {"default": "penalties"}},
 		},
 		"shield_cup": "CUP",
-		"european_places": {"count": EUROPE_PLACES, "status": "assumed"},
+		"european_places": {"count": 0, "status": "C26Europe.PLACES"},
 		"calendar": {"status": "assumed", "league_matchdays": days, "cup_rounds": cups},
 	}
 	if LEAGUE_CUPS.has(country):

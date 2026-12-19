@@ -27,6 +27,7 @@ func _row(id: int, common: String, first: String, last: String, overall: int, po
 func _init() -> void:
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://playerfile_probe_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	PlayerFile.path = "user://playerfile_probe/players.json"
 	var csv := "user://playerfile_probe/players.csv"

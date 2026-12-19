@@ -12,9 +12,16 @@ extends RefCounted
 ## from them this season, jobs: the ids of the jobs done in order, job: the one under way (18 Dec, for the
 ## ground's picture, StadiumPicture)}.
 
-const SEAT_COST := 1200            # pounds a seat
+## Pounds a seat by the ground's size now, straight lines between (andre, 19 Dec: "charge bigger clubs a lot more
+## per seat"): small stands are a frame and a roof, big ones have tiers, boxes and lifts. Unverified: real ones
+## have cost about 11,000 to 16,000 (Anfield, Everton, Tottenham).
+const SEAT_COST := [[10000, 1200], [20000, 3000], [30000, 5000], [45000, 8000], [60000, 11000]]
 const TICKET := 30                 # pounds a seat taken, a match
 const MOST := 90000                # no ground grows past this
+## Rare (andre, 19 Dec: "ground capacity improvement should be rare"): the board agree to a first job after SETTLE
+## seasons, then one every GAP. Not with the board switched off. v2's figures.
+const SETTLE := 2
+const GAP := 5
 const PLANS := [["corner", "FILL IN A CORNER", 0.10, 500], ["stand", "A NEW STAND", 0.25, 1000], ["rebuild", "REBUILD TWO SIDES", 0.5, 2000]]
 
 
@@ -34,6 +41,17 @@ static func capacity(c: C26Career) -> int:
 	return base(c) + int(c.stadium.get("extra", 0))
 
 
+static func seat_cost(size: int) -> int:
+	var was: Array = SEAT_COST[0]
+	for row in SEAT_COST:
+		if size <= int(row[0]):
+			if row == was:
+				return int(row[1])
+			return roundi(remap(size, was[0], row[0], was[1], row[1]) / 100.0) * 100
+		was = row
+	return int(was[1])
+
+
 ## [{id, text, seats, cost}] the jobs on offer now (none past MOST).
 static func plans(c: C26Career) -> Array:
 	var out := []
@@ -41,8 +59,15 @@ static func plans(c: C26Career) -> Array:
 	for p in PLANS:
 		var seats := mini(maxi(int(roundf(now * float(p[2]) / 100.0)) * 100, int(p[3])), int((MOST - now) / 100.0) * 100)
 		if seats >= 100:
-			out.append({"id": p[0], "text": p[1], "seats": seats, "cost": seats * SEAT_COST})
+			out.append({"id": p[0], "text": p[1], "seats": seats, "cost": seats * seat_cost(now)})
 	return out
+
+
+## Seasons until the board would agree to a job again; 0 now.
+static func wait(c: C26Career) -> int:
+	if not C26Board.on():
+		return 0
+	return maxi((int(c.stadium.ordered) + GAP if c.stadium.has("ordered") else int(c.stadium.get("since", 0)) + SETTLE) - c.history.size(), 0)
 
 
 ## Orders a job: false if one is under way, the id isn't on offer, the budget won't cover it or the
@@ -56,6 +81,7 @@ static func build(c: C26Career, id: String) -> bool:
 			c.stadium["jobs"] = jobs(c)
 			c.stadium["building"] = int(p.seats)
 			c.stadium["job"] = id
+			c.stadium["ordered"] = c.history.size()
 			return true
 	return false
 

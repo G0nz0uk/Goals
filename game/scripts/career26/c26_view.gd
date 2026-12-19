@@ -248,29 +248,33 @@ static func history_rows(c: C26Career) -> Array:
 	var rows := []
 	for i in range(c.history.size() - 1, -1, -1):
 		var h: Dictionary = c.history[i]
+		var mine := String(h.get("club_id", c.club))
 		rows.append({"text": String(h.season), "heading": true, "mine": false})
 		var club: Dictionary = h.get("club", {})
 		if not club.is_empty():
-			var t := "%s: %s IN %s" % [c.name_of(c.club), ordinal(int(club.position)), String(club.division).to_upper()]
+			var t := "%s: %s IN %s" % [c.name_of(mine), ordinal(int(club.position)), String(club.division).to_upper()]
 			if String(club.outcome) != "":
 				t += ", " + String(club.outcome).to_upper()
 			if club.has("prize"):
 				t += ", PRIZE " + C26Market.money(int(club.prize) + int(club.get("cup_prize", 0)))
 			rows.append({"text": t, "heading": false, "mine": true})
 		for d in h.divisions:
-			rows.append({"text": "%s CHAMPIONS: %s" % [String(d.name).to_upper(), c.name_of(d.champions)], "heading": false, "mine": d.champions == c.club})
+			rows.append({"text": "%s CHAMPIONS: %s" % [String(d.name).to_upper(), c.name_of(d.champions)], "heading": false, "mine": d.champions == mine})
 			for x in d.promoted:
-				rows.append({"text": "  UP: " + c.name_of(x) + (" (PLAY-OFFS)" if x == d.get("playoff_winner", "") else ""), "heading": false, "mine": x == c.club})
+				rows.append({"text": "  UP: " + c.name_of(x) + (" (PLAY-OFFS)" if x == d.get("playoff_winner", "") else ""), "heading": false, "mine": x == mine})
 			for x in d.relegated:
-				rows.append({"text": "  DOWN: " + c.name_of(x), "heading": false, "mine": x == c.club})
+				rows.append({"text": "  DOWN: " + c.name_of(x), "heading": false, "mine": x == mine})
 		for id in h.cups:
 			if String(h.cups[id]) != "":
 				var name: String = _short_cup(String(c.rules.cups.get(id, {}).get("name", id)))
-				rows.append({"text": "%s: %s" % [name, c.name_of(h.cups[id])], "heading": false, "mine": h.cups[id] == c.club})
+				rows.append({"text": "%s: %s" % [name, c.name_of(h.cups[id])], "heading": false, "mine": h.cups[id] == mine})
+		for t in c.tournaments:
+			if int(t.year) == int(String(h.season).get_slice("/", 0)) + 1:
+				rows.append({"text": "%s: %s" % [t.name, String(t.winner).to_upper()], "heading": false, "mine": false})
 		for comp in h.get("scorers", {}):
 			var e: Dictionary = h.scorers[comp]
 			rows.append({"text": "TOP SCORER, %s: %s (%s) %d" % [String(comp).to_upper(), e.name, c.name_of(e.club), int(e.goals)],
-				"heading": false, "mine": e.club == c.club})
+				"heading": false, "mine": e.club == mine})
 	if rows.is_empty():
 		rows.append({"text": "NO SEASONS FINISHED YET", "heading": false, "mine": false})
 	return rows
@@ -297,3 +301,36 @@ static func thousands(n: int) -> String:
 		out = "," + s.right(3) + out
 		s = s.left(-3)
 	return s + out
+
+
+## Who retired from your club in the summer and who came up from the youth team (C26Ages), while the
+## summer's window is open.
+static func summer_lines(c: C26Career) -> Array:
+	return _summer(c) + _rusty(c)
+
+
+## Who has got worse for want of games, while the window he was judged at is open; four at most.
+static func _rusty(c: C26Career) -> Array:
+	if String(c.rusty.get("when", "")) != "%s:%d" % [c.season.s.label, C26Market.window_of(int(c.season.s.day))]:
+		return []
+	var list: Array = c.rusty.get("players", [])
+	var out := list.slice(0, 4).map(func(e): return "NOT PLAYING: %s DOWN FROM %d TO %d" % [String(e[0]), int(e[1]), int(e[2])])
+	if list.size() > 4:
+		out.append("AND %d MORE WHO NEED GAMES" % (list.size() - 4))
+	return out
+
+
+static func _summer(c: C26Career) -> Array:
+	if String(c.summer.get("season", "")) != String(c.season.s.label) or C26Market.window_of(int(c.season.s.day)) != 0:
+		return []
+	var out := []
+	for e in c.summer.get("retired", []):
+		out.append("RETIRED: %s (%d)" % [String(e[0]), int(e[1])])
+	for e in c.summer.get("youth", []):
+		out.append("FROM THE YOUTH TEAM: %s (%d), OVERALL %d" % [String(e[0]), int(e[1]), int(e[2])])
+	var better: Array = c.summer.get("better", [])
+	for e in better.slice(0, 4):
+		out.append("IMPROVED: %s UP FROM %d TO %d" % [String(e[0]), int(e[1]), int(e[2])])
+	if better.size() > 4:
+		out.append("AND %d MORE WHO IMPROVED" % (better.size() - 4))
+	return out

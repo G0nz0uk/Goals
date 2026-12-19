@@ -130,6 +130,24 @@ about £90K), lower from 34; a player valued over £100M earns at least £250K. 
 an outfield player of the same rating, and clubs below the top division pay less (55% in the
 second, 30% in the third, 18% in the fourth and below).
 
+**The career's money and years:** every club pays its wages each week, and the board keep back what the rest of the
+season will cost before they set the money for players. Prize money goes by your place and the cups. A player can be
+bought once a season at most. Each summer everyone is a year older: young players improve, older ones fade and retire,
+and the youth team replaces them. Players who hardly play can lose rating and value, in January and in the
+summer. Options > Teams and career > **Wages** and **Players age and retire** turn these off.
+
+**Clubs abroad:** Transfers also lists the eight strongest leagues abroad. You and the other clubs can buy from them and sell to
+them (Options > Teams and career > **Transfers abroad**). The very best players rarely join a rival in their own league.
+
+**Your job:** good seasons raise your reputation, and bigger clubs in the same country may ask you to manage them, in August or
+January. A long bad run brings a warning and then the sack, and relegation can cost you your job too. Out of work, you wait for a
+club to ask. See **Jobs** in the career (Options > Teams and career > **Job offers and the sack**).
+
+**Summer tournaments:** the World Cup, the Euros and the Africa Cup of Nations are played between seasons, for you to follow. The
+results stay under **Nations** (Options > Teams and career > **Summer tournaments**).
+
+**New seats are rare:** a board won't pay for ground work in your first two seasons, or within five seasons of the last.
+
 **Your own player ratings (optional):** Extras > **Import and export** > **Import** also takes a
 ratings file of your own, used in place of the game's ratings (Options > Teams turns it off): any CSV with a row a player works. Each row needs a player's first name, last
 name, common name, club, position, overall rating, and these 0-99 attributes: sprint speed,
@@ -213,6 +231,13 @@ address; on the other computer type that address and press Join. Both need the s
   and published by Virgin Games. Neither has any part in this port.
 - Written by Claude (Anthropic's AI) using Claude Code: a fan-made, unofficial port of Goal!
   (Amiga, 1993).
+- The 2026/27 squads in the builds: World 2026-27 by Davide Lorigliola
+  ([SWOS 96/97 Mod](https://github.com/aminta/swos-9697-mod)), converted by Ben Baker for
+  [OpenSWOS](https://github.com/benbaker76/OpenSWOS); ratings and changes since by this game's owner. As
+  [their notes](https://worldofswos.com/static/openswos/README.txt) say, they draw on Transfermarkt (squads, values,
+  coaches), the EA SPORTS FC ratings (skills), Wikipedia's contributors (kits,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and Wikidata (CC0).
+- Players' birth years: [Wikidata](https://www.wikidata.org), public domain (CC0).
 - More crowd recordings in the builds, from Freesound, cut, layered, faded and changed in volume and speed for the game:
   - [Football-crowd-near-miss-from-freekick](https://freesound.org/s/196464/),
     [Football-crowd-GOAL](https://freesound.org/s/196461/) and
@@ -230,8 +255,30 @@ address; on the other computer type that address and press Join. Both need the s
 
 ## For developers
 
-Open `game/project.godot` in Godot 4.7 and press F5, or build with
-`powershell -File tools/export.ps1` (it writes `build/Goal-v2.exe` and `build/Goal-v2.x86_64`).
+You need [Git](https://git-scm.com), [Godot](https://godotengine.org) 4.7 (the standard version, not
+.NET) and your own Goal! disks.
+
+```
+git clone https://github.com/G0nz0uk/Goals.git
+```
+
+1. In Godot's project list choose **Import** and open `game/project.godot` from the new `Goals` folder.
+2. Press F5. The first run asks for your Goal! files, as in "First run" above.
+
+To build the game: `powershell -File tools/export.ps1` (it writes `build/Goal-v2.exe` and
+`build/Goal-v2.x86_64`). Install Godot's export templates first (Editor > Manage Export Templates).
+If Godot isn't where the script looks, add `-Godot "C:\path\to\Godot_console.exe"`; the test script
+takes the same.
+
+**What isn't in the code**, only in the released builds:
+
+- The 2026/27 squads and ratings (`game/data/football/`). Without them you have the teams on your disks;
+  the 2026/27 career and the World Cup and Euros have no teams to play with.
+- The recorded crowd sounds and the music (`game/audio/`). The game makes its own crowd noise instead.
+
+**To send a change:** make a branch, commit to it, push it and open a pull request. The commands are
+in [docs/GITHUB.md](docs/GITHUB.md), under "Letting a developer help".
+
 The imported disks are verified by SHA-1 and cached in Godot's `user://gamedata`.
 
 Choose teams with command-line arguments, e.g.
@@ -247,7 +294,8 @@ you can share it. Extras > Import and export makes a spreadsheet of every team.
 
 ### Bringing in v1 updates
 
-v1 (`C:\goal!-port`) remains the place for reverse engineering. To take its latest simulation code:
+v1 (`C:\goal!-port`, a separate project on andre's computer; you don't need it) remains the place for
+reverse engineering. To take its latest simulation code:
 
 ```powershell
 python tools/sync_v1.py                       # copy + rewrite v1 scripts, regenerate table manifest
@@ -268,6 +316,11 @@ powershell -File tools/run_tests.ps1 -Source D:\my\goal   # any folder of Goal! 
 The tests import every container in the source folder. They decode all ILBM files and
 pitches, then compare the pitches and sprites pixel-for-pixel with the v1 Python decoders'
 output (when `C:\goal!-port` exists).
+
+Start the game and import your disks once before the first run of the tests: the main tests need them.
+
+Without the 2026/27 squads some tests can't pass: the menu, international and data tests report
+failures, and the data test takes several minutes to give up.
 
 ### Layout
 

@@ -21,6 +21,7 @@ func _init() -> void:
 		return
 	pids.sort()
 	Settings.PATH = "user://board_probe_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	var pack := C26Pack.load_pack(pids[0])
 	var squads := C26Squads.load_squads(pids[0])
@@ -61,7 +62,7 @@ func _dates(c: C26Career) -> void:
 
 func _money(pack: Dictionary, squads: Dictionary, divs: Array) -> void:
 	var c := _fresh(pack, squads, divs[0].teams[0])
-	check(C26Board.mood(c) == "steady" and C26Board.allowance(c) == int(c.budget * 0.6 / 1000) * 1000, "a new job: 60% of the money for players")
+	check(C26Board.mood(c) == "steady" and C26Board.allowance(c) == int((c.budget - C26Money.to_come(c, c.club)) * 0.6 / 1000) * 1000, "a new job: 60% of the money left after the wages for players")
 	var may := C26Board.allowance(c)
 	check(C26Board.fee_refusal(c, may) == "" and C26Board.fee_refusal(c, may + 1000).contains("SELL PLAYERS"), "up to that and no further (%s)" % C26Board.fee_refusal(c, may + 1000))
 	# Selling adds the fee.
@@ -87,6 +88,7 @@ func _money(pack: Dictionary, squads: Dictionary, divs: Array) -> void:
 	# Money low: sell first, and the sum named is enough.
 	c = _fresh(pack, squads, divs[0].teams[0])
 	c.budget = C26Board.low_line(c) - 1000
+	c.board = {}   # as a window opens: they decide then
 	var low := C26Board.fee_refusal(c, 1000000)
 	check(C26Board.allowance(c) == 0 and low.contains("MONEY IS LOW") and C26Board.news(c).contains("LOW"), "low money: sell first (%s)" % low)
 	check(C26Stadium.plans(c).all(func(p): return not C26Stadium.build(c, p.id)), "and no building")
@@ -94,6 +96,8 @@ func _money(pack: Dictionary, squads: Dictionary, divs: Array) -> void:
 	check(s.ok and C26Board.allowance(c) == int(s.get("fee", 0)), "then the sale can be spent")
 	# The ground.
 	c = _fresh(pack, squads, divs[0].teams[0])
+	check(C26Board.ground_limit(c) == 0 and C26Board.ground_refusal(c, 1000).contains("2 SEASONS"), "no building in the first two seasons")
+	c.stadium["ordered"] = -C26Stadium.GAP
 	var limit := C26Board.ground_limit(c)
 	check(limit > 0 and C26Board.ground_refusal(c, limit) == "" and C26Board.ground_refusal(c, limit + 1000) != "", "building up to %s" % C26Market.money(limit))
 	c.board["last"] = "poor"

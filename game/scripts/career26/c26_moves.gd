@@ -35,7 +35,11 @@ extends RefCounted
 ##    club whose eleven he isn't more than KEEN_ABOVE[0] above.
 ##  - Settled: goes down one division only if no better than that eleven, and one in SETTLED_ONE of
 ##    those; never two. In the same division, not to a club much weaker than his own (strength under
-##    STRONG of it; rated 85 and over, STAR).
+##    STRONG of it).
+##  - The best (andre, 19 Dec: "Bruno Fernandes would not leave united for another premier league team ...
+##    Haaland would never go either, maybe only to real madrid"): rated STAR, only to a club in his league
+##    as strong as his own; LOYAL, to none in his league; SUPERSTAR, to SUPERCLUB only.
+##  - Abroad (C26Abroad): half the settled players won't change country, fixed for the season.
 ##  All v2's figures.
 
 const LOAN_FEE := 0.05
@@ -69,6 +73,8 @@ static func loan_refusal(c: C26Career, club: String, index: int) -> String:
 		return "%s DON'T LOAN OUT FIRST-TEAM PLAYERS" % c.name_of(club)
 	if index in C26Market.stars(sq):
 		return "%s WON'T LOAN OUT A KEY PLAYER" % c.name_of(club)
+	if PlayerRating.of_dict(p) >= STAR and C26Abroad.league_of(c, club) == C26Abroad.league_of(c, c.club):
+		return "%s WON'T LEND A PLAYER THAT GOOD TO A RIVAL" % c.name_of(club)
 	if players.size() <= C26Market.MIN_SQUAD:
 		return "THEIR SQUAD IS TOO SMALL TO LOAN HIM OUT"
 	return ""
@@ -248,7 +254,10 @@ const BENCH_MIN := 5
 const KEEN_ABOVE := [10, 10, 4, 0]   # by divisions down
 const SETTLED_ONE := 4
 const STRONG := 0.85
-const STAR := 0.95
+const STAR := 82           # a first-team player rated this only joins a club in his league as strong as his own
+const LOYAL := 85          # this, no other club in his league at all (unless he isn't playing)
+const SUPERSTAR := 90      # this, nobody but SUPERCLUB
+const SUPERCLUB := "REAL MADRID"
 
 
 ## Matches he started and his club played (the most any team-mate started): [his, the club's,
@@ -317,6 +326,12 @@ static func move_refusal(c: C26Career, from: String, to: String, p: Dictionary, 
 	var name := String(p.name).to_upper()
 	var down := C26Market._tier_of(c, to) - C26Market._tier_of(c, from)
 	var rating := PlayerRating.of_dict(p)
+	if not pushed and rating >= SUPERSTAR and c.name_of(to) != SUPERCLUB:
+		return "%s WOULDN'T LEAVE %s" % [name, c.name_of(from)]
+	if not pushed and rating >= LOYAL and C26Abroad.league_of(c, from) == C26Abroad.league_of(c, to) and not wants_games(c, from, p):
+		return "%s WON'T JOIN ANOTHER %s CLUB" % [name, C26Abroad.league_name(c, from)]
+	if C26Abroad.has(c, from) != C26Abroad.has(c, to) and (hash("abroad:%s:%s" % [name, c.season.s.label]) & 0x7fffffff) % 2 == 0 and not pushed and not keen(c, from, p):
+		return "%s DOESN'T WANT TO CHANGE COUNTRY" % name
 	if down > 0:
 		var above := rating - eleven_average(C26Market.squad(c, to))
 		var divisions := "A DIVISION" if down == 1 else "%d DIVISIONS" % down
@@ -328,13 +343,11 @@ static func move_refusal(c: C26Career, from: String, to: String, p: Dictionary, 
 		if down > 1 or above > 0.0 or (hash("down:%s:%s:%s" % [to, name, c.season.s.label]) & 0x7fffffff) % SETTLED_ONE != 0:
 			return "%s IS PLAYING AND WON'T DROP DOWN %s" % [name, divisions] if not benched(c, from, p) else "%s WON'T DROP DOWN %s" % [name, divisions]
 		return ""
-	if pushed:
-		return ""
 	if rating - eleven_average(C26Market.squad(c, to)) > float(KEEN_ABOVE[0]):
 		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
-	if down < 0:
+	if pushed or down < 0:
 		return ""
-	if float(c.strength.get(to, 0.0)) < float(c.strength.get(from, 0.0)) * (STAR if rating >= 85 else STRONG) and not keen(c, from, p):
+	if C26Abroad.strength(c, to) < C26Abroad.strength(c, from) * (1.0 if rating >= STAR else STRONG) and not keen(c, from, p):
 		return "%s WANTS TO PLAY FOR A BIGGER CLUB" % name
 	return ""
 
@@ -402,4 +415,9 @@ static func find(c: C26Career, name: String) -> Dictionary:
 			for i in players.size():
 				if String(players[i].name) == name:
 					return {"club": id, "index": i}
+	for id in C26Abroad.clubs(c):
+		var players: Array = C26Market.squad(c, id).get("players", [])
+		for i in players.size():
+			if String(players[i].name) == name:
+				return {"club": id, "index": i}
 	return {}

@@ -16,6 +16,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	Settings.PATH = "user://team_base_test_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	Teams.EDITS = "user://team_base_test_edits.json"
 	TeamBase.marker = "user://team_base_test_marker.json"

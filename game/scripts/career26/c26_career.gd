@@ -31,6 +31,10 @@ var strength := {}             # id -> float
 ## strength follows skills: strength = start strength x (skills / start skills) ^ power
 ## (SQUAD_POWER; wider with ClubStrength's reference strengths).
 var strength_base := {}
+var jobs := {}                # your reputation, clubs, offers (C26Jobs)
+var tournaments: Array = []   # the summers' World Cups and Euros (C26Summers)
+var curve := []              # [a, k]: a club's strength by its eleven's average rating, e ^ (a + k x rating) (fit_curve)
+var scale := []              # careers outside England: C26Europe.world_scale, as it was at the start
 var strength_power := SQUAD_POWER
 var history: Array = []        # one entry per finished season
 var season: C26Season
@@ -41,6 +45,13 @@ var budget := 0
 var seated := false      # your eleven put into its own lines (C26Market.seat; careers before 18 Dec once)
 var stadium := {}   # the player's club's building work (C26Stadium, 18 Dec)
 var board := {}     # what the club's board have decided (C26Board, 18 Dec)
+## v2 (19 Dec): wages and sponsors (C26Money), and what last summer did to your squad (C26Ages).
+var wages := {"weeks": 0}
+var sponsors := {}
+var summer := {}
+var abroad := {}    # the clubs abroad (C26Abroad): {since, net}
+var rusty := {}     # who has got worse at your club for want of games (C26Ages): {when: "season:window", players: [[name, was, now]]}
+var _bills := {}    # club id -> [division, wages a week] (C26Money.bill), not saved
 var squads := {}
 var transfers: Array = []
 var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
@@ -122,7 +133,11 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		divisions.append({"name": d.name, "teams": pack.teams.filter(func(t): return t.division == d.name).map(func(t): return t.id)})
 	# v2 (owner, 5 Dec): the reference strengths (ClubStrength), unless switched off.
 	if ClubStrength.enabled():
-		ClubStrength.apply_career(c, divisions, feeder)
+		c.scale = C26Europe.world_scale(c.pack_id)
+		if c.scale.is_empty():
+			ClubStrength.apply_career(c, divisions, feeder)
+		else:
+			ClubStrength.apply_world(c, divisions, squads)
 	for id in squads:
 		if c.strength.has(id):
 			c.strength_base[id] = [C26Squads.strength(squads[id]), float(c.strength[id])]
@@ -138,20 +153,86 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	if not own.is_empty():
 		c.squads[club_id] = C26Market.best_eleven(own, {})
 		c.seated = bool(Settings.get_value("match", "best_eleven"))
+	# So does every other club (19 Dec): the files' elevens left out many of the best, who were then
+	# priced, sold and lent as reserves. The strengths stay as they are.
+	for id in squads:
+		if c.clubs.has(id):
+			if id != club_id:
+				c.squads[id] = C26Market.best_eleven(c.squads.get(id, squads[id]), {})
+			C26Market.rebase(c, id)
+	c.fit_curve()
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
-	var european := top.slice(0, int(c.rules.european_places.count))
+	var european := C26Europe.qualifiers(c, top)
 	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng)
 	c.season.on_result = c._on_result
 	c._pack = pack
+	c.abroad = {"since": c.year, "net": 0}
+	c._fill_in()
 	C26Europe.add(c)   # v2 (13 Dec): the Champions League, Europa League and Conference League
 	C26Europe.add_leagues(c)
 	if club_id != "":
 		c.budget = C26Market.starting_budget(c)
+		C26Board.allowance(c)   # the board decide as the window opens, before any deal (19 Dec)
 	return c
 
 
 var _pack := {}
+
+
+## What a career has had since 19 Dec: a squad for every club, an age for every player, sponsors.
+func _fill_in() -> void:
+	if C26Ages.on():
+		var known := {}   # older careers' squads were kept without the birth years
+		for id in C26Market._pack_squads(self):
+			for p in C26Market._pack_squads(self)[id].get("players", []):
+				if int(p.get("born", 0)) > 0:
+					known[String(p.name)] = int(p.born)
+		for id in squads:
+			for p in squads[id].get("players", []):
+				if int(p.get("born", 0)) <= 0 and known.has(String(p.name)):
+					p.born = known[String(p.name)]
+				C26Ages.guess_born(p)
+	C26Ages.fill_squads(self)
+	C26Money.sign_sponsors(self)
+
+
+## v2 (19 Dec; andre: Bayern 7th "is major for them"): a club's strength follows its eleven's average rating. It followed
+## the sum of the skills to a high power, so a few points' change within a club counted over twice what the same gap
+## between two clubs does: Frankfurt with an eleven of 81 passed Bayern's 84 by half as much again. The curve is the
+## start's own: all the English career's clubs (scale, in other countries), strength against rating. What sets a club off it (the reference tables) fades by
+## FADE a season, as the squads change. Careers from before this keep their old sum.
+const FADE := 0.15
+
+func fit_curve() -> void:
+	curve = []
+	var points := []
+	for id in strength_base:
+		var rating := C26Moves.eleven_average(C26Market.squad(self, id))
+		if rating > 0.0 and float(strength_base[id][1]) > 0.0:
+			strength_base[id] = [strength_base[id][0], strength_base[id][1], rating]
+			points.append(Vector2(rating, log(float(strength_base[id][1]))))
+	if not scale.is_empty():
+		points = scale.map(func(x): return Vector2(float(x[2]), log(float(x[1]))))
+	if points.size() < 4:
+		return
+	var mean := Vector2.ZERO
+	for p in points:
+		mean += p / points.size()
+	var xx := 0.0
+	var xy := 0.0
+	for p in points:
+		xx += (p.x - mean.x) * (p.x - mean.x)
+		xy += (p.x - mean.x) * (p.y - mean.y)
+	if xx <= 0.0 or xy <= 0.0:
+		return
+	curve = [mean.y - xy / xx * mean.x, xy / xx]
+
+
+## The strength now of a club that began at `was` with an eleven averaging `rating`, which averages `now`.
+func strength_now(was: float, rating: float, now: float) -> float:
+	var off := log(maxf(was, 1.0)) - float(curve[0]) - float(curve[1]) * rating
+	return exp(float(curve[0]) + float(curve[1]) * now + off * pow(1.0 - FADE, history.size()))
 
 
 static func _strength_for(id: String, tier: int) -> float:
@@ -161,7 +242,11 @@ static func _strength_for(id: String, tier: int) -> float:
 
 
 func name_of(id: String) -> String:
-	return String(clubs.get(id, {}).get("name", id)).to_upper()
+	return club_name(id).to_upper()
+
+
+func club_name(id: String) -> String:
+	return String(clubs[id].get("name", id)) if clubs.has(id) else String(C26Europe._names.get(id, id))
 
 
 ## The player's match today (after the day's draws), or {}.
@@ -183,9 +268,16 @@ func _market_day() -> void:
 	if market_done == key:
 		return
 	market_done = key
+	C26Money.pay(self, C26Money.week(self))
+	if club != "":
+		C26Board.allowance(self)
+	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
+		C26Ages.january(self)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
 	C26Market.make_offer(self)
+	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
+		C26Jobs.look(self)
 
 
 ## Whether quick results use the original's formula (Settings teams/career_results).
@@ -293,6 +385,8 @@ func run_to_next() -> int:
 		var offered := offers.size()
 		advance()
 		n += 1
+		if String(jobs.get("sack", "")) != "":
+			break
 		if offers.size() > offered:
 			break   # an offer for one of his players: he answers it on the hub
 	return n
@@ -340,19 +434,24 @@ func next_season() -> Dictionary:
 	for id in s.cups:
 		entry.cups[id] = _cup_winner(s.cups[id])
 	C26Stadium.new_season(self)
+	C26Money.pay(self, C26Money.WEEKS)   # the wages to the summer's end
+	if club != "" and C26Money.on():
+		entry.wages = {"paid": int(wages.get("paid", 0)), "sponsors": int(wages.get("sponsors", 0))}
 	# Prize money for every club: the league place, then the cups (C26Market.cup_prize).
 	var cup_money := C26Market.cup_prize(s.cups)
 	for di in finals.size():
 		for pos in finals[di].order.size():
 			var id: String = finals[di].order[pos]
-			C26Market.add_budget(self, id, C26Market.season_income(int(s.divisions[di].tier), pos + 1, finals[di].order.size()) + int(cup_money.get(id, 0)))
+			C26Market.add_budget(self, id, C26Money.prize(int(s.divisions[di].tier), pos + 1, finals[di].order.size()) + int(cup_money.get(id, 0)))
 	if club != "":
 		entry.club = _club_record(finals)
+		entry.club_id = club
+		C26Jobs.season_end(self, entry)
 		C26Board.season_end(self, String(entry.club.get("outcome", "")))
 		for di in finals.size():
 			var pos: int = finals[di].order.find(club)
 			if pos >= 0:
-				entry.club.prize = C26Market.season_income(int(s.divisions[di].tier), pos + 1, finals[di].order.size())
+				entry.club.prize = C26Money.prize(int(s.divisions[di].tier), pos + 1, finals[di].order.size())
 		entry.club.cup_prize = int(cup_money.get(club, 0))
 	# The top scorer of each competition.
 	entry.scorers = {}
@@ -365,6 +464,11 @@ func next_season() -> Dictionary:
 	C26Moves.end_loans(self, true)   # every loan ends with the season
 	unhappy = {}
 	injuries = {}   # the summer heals everyone
+	C26Ages.summer(self)
+	C26Money.summer(self)
+	C26Abroad.summer(self)
+	wages = {"weeks": 0}
+	_bills = {}
 	# Moves between neighbouring divisions; the bottom division's relegated join the feeder
 	# pool, and that many placeholders come up.
 	var new_divs := []
@@ -386,16 +490,25 @@ func next_season() -> Dictionary:
 			entry.errors.append("%s would have %d clubs (%d before)" % [s.divisions[di].name, keep.size(), s.divisions[di].teams.size()])
 		new_divs.append({"name": s.divisions[di].name, "teams": keep})
 	var top: Array = finals[0].order
-	var european := top.slice(0, int(rules.european_places.count))
+	var up_now: Array = new_divs[0].teams   # cup winners in the new top division only: the league cup's rounds count on it
+	var won := func(id: String) -> String: return entry.cups.get(id, "") if entry.cups.get(id, "") in up_now else ""
+	var european := C26Europe.qualifiers(self, top, won.call(String(rules.get("shield_cup", "FA"))), won.call("EFL" if rules.cups.has("EFL") else "LC"))
+	var standing := C26Europe.standing(season)
 	var champions: String = top[0]
 	var fa: String = entry.cups.get(String(rules.get("shield_cup", "FA")), "")
 	var shield := [champions, fa if fa != "" and fa != champions else top[1]]
 	year += 1
+	summer.season = "%d/%02d" % [year, (year + 1) % 100]
+	rusty.when = "%s:0" % summer.season
 	_world_rules()
 	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng)
 	season.on_result = _on_result
-	C26Europe.add(self)   # this season's European places from last season's table
+	C26Europe.add(self, standing)   # this season's European places from last season's table
 	C26Europe.add_leagues(self)
+	if club != "":
+		C26Board.allowance(self)
+		C26Jobs.look(self)
+	C26Summers.play(self)
 	return entry
 
 
@@ -432,6 +545,7 @@ const INJURY_MATCHES := [1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 8]
 func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	if club != "" and String(m.get("home", "")) == club:
 		C26Stadium.home_match(self)
+	C26Jobs.result(self, m, hg, ag)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([str(rng.seed), String(season.s.label), String(m.kind), m.ref, hg, ag])
 	var comp := competition_of(m)
@@ -754,6 +868,10 @@ func match_strength() -> Dictionary:
 		var full := C26Market.squad(self, id)
 		if full.is_empty() or not out.has(id):
 			continue
+		if not curve.is_empty():
+			var less := C26Moves.eleven_average(full) - C26Moves.eleven_average(C26Market.match_squad(self, id))
+			out[id] = float(out[id]) * exp(-float(curve[1]) * maxf(less, 0.0))
+			continue
 		var a := C26Squads.strength(full)
 		var b := C26Squads.strength(C26Market.match_squad(self, id))
 		if a > 0.0 and b < a:
@@ -782,8 +900,8 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
-		"strength_base": strength_base, "strength_power": strength_power, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused}
+		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
+		"offers": offers, "refused": refused, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -818,6 +936,10 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.player_history = d.get("player_history", {})
 	c.records = d.get("records", {})
 	c.strength_base = d.get("strength_base", {})
+	c.scale = d.get("scale", [])
+	c.curve = d.get("curve", [])
+	c.jobs = d.get("jobs", {})
+	c.tournaments = d.get("tournaments", [])
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.
 	c.budget = int(d.get("budget", C26Market.starting_budget(c) if c.club != "" else 0))
@@ -826,6 +948,22 @@ static func from_dict(d: Dictionary) -> C26Career:
 	if not c.seated and c.club != "" and not C26Market.squad(c, c.club).is_empty() and Settings.get_value("match", "best_eleven"):
 		C26Market.seat(C26Market._own(c, c.club))
 		c.seated = true
+	c.wages = d.get("wages", {"weeks": 0})
+	c.sponsors = d.get("sponsors", {})
+	c.summer = d.get("summer", {})
+	c.rusty = d.get("rusty", {})
+	c.abroad = d.get("abroad", {"since": c.year, "net": 0})
+	# Careers saved before 19 Dec: the other clubs' best elevens, squads and ages for those without, and wages
+	# from today on (C26Ages, C26Money).
+	if c.season and not d.has("wages") and not c.season.s.get("divisions", []).is_empty():
+		for id in C26Ages._clubs(c):
+			if id != c.club:
+				c.squads[id] = C26Market.best_eleven(C26Market._own(c, id), {})
+			else:
+				C26Market._own(c, id)
+			C26Market.rebase(c, id)
+		c._fill_in()
+		c.wages = {"weeks": C26Money.week(c)}
 	# Careers saved before the leagues abroad (13 Dec) get them now, caught up to today.
 	if c.season and c.club != "" and not c.season.s.has("abroad") and not c.strength_base.is_empty():
 		C26Europe.add_leagues(c)

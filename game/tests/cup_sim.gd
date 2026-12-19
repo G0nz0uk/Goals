@@ -9,6 +9,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var n := int(args[0]) if not args.is_empty() else 150
 	Settings.PATH = "user://cup_sim_settings.cfg"   # the player's settings stay untouched
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	var pids := C26Pack.installed().keys()
 	pids.sort()

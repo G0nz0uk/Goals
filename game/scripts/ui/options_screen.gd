@@ -71,6 +71,11 @@ func _ready() -> void:
 	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
 	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
 	_check(team_lists, "The board (v2: in the 2026/27 career your club's board decide how much you may spend on players and the ground, and may want players sold first; off: spend the whole budget as you like)", "teams", "board")
+	_check(team_lists, "Job offers and the sack (v2: in the 2026/27 career your results make your reputation: bigger clubs may ask you to manage them, and a long bad run or relegation can cost you your job; off: you stay at your club)", "teams", "jobs")
+	_check(team_lists, "Summer tournaments (v2: the World Cup, the Euros and the Africa Cup are played between the 2026/27 career's seasons, for you to follow)", "teams", "internationals")
+	_check(team_lists, "Wages (v2: in the 2026/27 career every club pays its players each week; prize money then only counts your place and the cups; off: wages are only shown)", "teams", "wages")
+	_check(team_lists, "Players age and retire (v2: each summer the career's players get a year older, better or worse, and the old ones retire; young players take their places. Those who hardly play lose rating and value)", "teams", "ageing")
+	_check(team_lists, "Transfers abroad (v2: in the 2026/27 career you and the computer clubs can buy from and sell to clubs in the eight strongest leagues abroad)", "teams", "abroad")
 
 	var lengths := PackedStringArray()
 	for n in MatchFlow.LENGTH_NAMES:

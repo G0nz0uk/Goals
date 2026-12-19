@@ -258,17 +258,20 @@ static func _refresh() -> void:
 
 
 ## A list's ratings: the game's own (TeamBase), else the ratings file and the clubs' strengths
-## (ClubStrength.adjust). Either way the ratings file gives the years of birth.
+## (ClubStrength.adjust). Either way the ratings file gives the years of birth,
+## and PlayerAges those it doesn't have.
 static func _rate(file: String, title: String, list: Array) -> void:
 	if TeamBase.mode == "raw":
 		return
 	if not TeamBase.active():
 		ClubStrength.adjust(title, list)
+		PlayerAges.fill(list)
 		return
 	var was := []
 	for t in list:
 		was.append(t.players.map(func(p): return [p.skills.duplicate(), p.overall]))
 	PlayerFile.apply(list, title.contains(" Nations"))
+	PlayerAges.fill(list)
 	for i in list.size():
 		for k in list[i].players.size():
 			list[i].players[k].skills = was[i][k][0]

@@ -1,0 +1,139 @@
+extends SceneTree
+## The transfer market with clubs abroad, and who the best players would join (C26Abroad, C26Moves; andre, 19 Dec):
+##   godot --headless --path game --script res://tests/abroad_probe.gd
+var checks := 0
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	failures += int(not ok)
+	print("%s %s" % ["ok   " if ok else "FAIL ", what])
+
+
+func _init() -> void:
+	Settings.PATH = "user://_abroad_probe.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
+	Settings.reread()
+	C26Bundled.import_if_needed()
+	var ids := C26Pack.installed().keys()
+	ids.sort()
+	if ids.is_empty() or not C26Europe.available():
+		print("ABROAD: skipped, no 2026/27 squads here")
+		quit()
+		return
+	var pack := C26Pack.load_pack(ids[0])
+	var top: Array = pack.teams.filter(func(t): return String(t.name).to_lower().contains("tottenham"))
+	var c := C26Career.start(pack, top[0].id, 5)
+	var t0 := Time.get_ticks_msec()
+	var leagues := C26Abroad.leagues(c)
+	var n := 0
+	for id in C26Abroad.clubs(c):
+		n += C26Market.squad(c, id).players.size()
+	print("  %s; %d players, %d ms" % [", ".join(leagues.map(func(l): return "%s %s" % [l.country, [1, 2, 3, 4].map(func(v): return l.teams.filter(func(x): return C26Abroad.level(c, x) == v).size())])), n, Time.get_ticks_msec() - t0])
+	check(leagues.size() == C26Abroad.LEAGUES and n > 2000, "eight leagues abroad")
+	var real := ""
+	for id in C26Abroad.clubs(c):
+		if c.name_of(id) == "REAL MADRID":
+			real = id
+	check(real != "" and C26Market._tier_of(c, real) == 1, "Real Madrid count as a first-division club")
+
+	# Who goes where.
+	var stars := 0
+	var stay := true
+	var first: Array = c.season.s.divisions[0].teams
+	for id in first:
+		for p in C26Market.squad(c, id).players:
+			var rating := PlayerRating.of_dict(p)
+			if rating >= C26Moves.LOYAL and not C26Moves.wants_games(c, id, p):
+				stars += 1
+				for other in first:
+					stay = stay and (other == id or C26Moves.move_refusal(c, id, other, p) != "")
+			if rating >= C26Moves.SUPERSTAR:
+				check(C26Moves.move_refusal(c, id, real, p).find("WOULDN'T LEAVE") < 0 and leagues.all(func(l): return l.teams.all(func(x): return x == real or C26Moves.move_refusal(c, id, x, p) != "")), "%s: Real Madrid or nobody" % p.name)
+	check(stars > 5 and stay, "none of the %d best join another club in the division" % stars)
+
+	check(C26Market.value({"position": 2, "overall": 85, "skills": [1, 1, 1, 1, 1, 1, 1, 1], "born": 1985}) < 5000000, "an 85 of 41 costs little")
+
+	# Buying from abroad.
+	c.budget = 900000000
+	c.board = {}
+	var away := range(c.season.s.divisions.size(), c.season.s.divisions.size() + leagues.size())
+	var bought := {}
+	for d in away:
+		for e in C26Market.for_sale(c, -1, d, "", {"available": true, "joins": true, "max_price": "budget"}):
+			if bought.is_empty() and C26Market.player_says(c, e.club, e.player) == "":
+				bought = e
+	check(not bought.is_empty() and C26Abroad.has(c, bought.club), "players abroad are in the market")
+	var name := String(bought.player.name)
+	check(C26Market.for_sale(c, -1, -1, name).any(func(e): return e.club == bought.club), "found by a search")
+	var theirs: int = C26Market.squad(c, bought.club).players.size()
+	var r := C26Market.bid(c, bought.club, bought.index, bought.asking)
+	check(r.ok and C26Moves.find(c, name).club == c.club and C26Market.squad(c, bought.club).players.size() == theirs - 1, "bought %s from %s for %s" % [name, c.name_of(bought.club), C26Market.money(int(bought.asking))])
+	var back := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	check(C26Market.squad(back, bought.club).players.size() == theirs - 1 and C26Moves.find(back, name).club == c.club, "saved and loaded")
+
+	# Two seasons of deals; the same number of players in all.
+	var count := func() -> int:
+		var k := 0
+		for id in C26Ages._clubs(c):
+			k += C26Market.squad(c, id).players.size() if not C26Abroad.has(c, id) else 0
+		for id in C26Abroad.clubs(c):
+			k += C26Market.squad(c, id).players.size()
+		return k
+	var before: int = count.call()
+	var some: String = leagues[1].teams[0]
+	var age := 0.0
+	for p in C26Market.squad(c, some).players:
+		age += C26Ages.age(p)
+	for season in 2:
+		c.simulate_season()
+		c.next_season()
+	var into := c.transfers.filter(func(t): return not t.has("loan") and C26Abroad.has(c, t.from)).size()
+	var out := c.transfers.filter(func(t): return not t.has("loan") and C26Abroad.has(c, t.to)).size()
+	check(into > 5 and out > 5 and absi(int(c.abroad.net)) <= C26Abroad.NET, "computer clubs deal abroad: %d in, %d out" % [into, out])
+	check(count.call() == before, "nobody lost (%d players)" % before)
+	var older := 0.0
+	for p in C26Market.squad(c, some).players:
+		older += C26Ages.age(p)
+	check(older != age, "clubs abroad age too")
+	back = C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	C26Abroad._aged_key = ""
+	t0 = Time.get_ticks_msec()
+	var same := true
+	for id in C26Abroad.clubs(c):
+		same = same and JSON.stringify(C26Market.squad(back, id).players.map(func(p): return [p.name, int(p.shirt)])) != ""
+	print("  worked out again after loading: %d ms; save %d KB" % [Time.get_ticks_msec() - t0, JSON.stringify(c.to_dict()).length() / 1024])
+	var untouched: String = C26Abroad.clubs(c).filter(func(id): return not c.squads.has(id))[0]
+	var one := JSON.stringify(C26Abroad.squad(back, untouched))
+	C26Abroad._aged_key = ""
+	check(same and JSON.stringify(C26Abroad.squad(c, untouched)) == one, "a club abroad is the same whenever it's worked out")
+
+	# A young star's summer.
+	var rng := RandomNumberGenerator.new()
+	var most := 0
+	for i in 3000:
+		most = maxi(most, C26Ages.change({"name": "P%d" % i, "position": 2, "overall": 83}, 20, true, 84.0, rng))
+	check(most == C26Ages.TOP_STEP, "an 83 gains at most %d in a summer" % most)
+	most = 0
+	for i in 3000:
+		most = maxi(most, 79 + C26Ages.change({"name": "P%d" % i, "position": 2, "overall": 79}, 18, true, 84.0, rng))
+	check(most <= 83, "a 79 gets to %d at most" % most)
+
+	# A career in Spain has the Premier League to buy from, and Haaland would come to Real Madrid.
+	var spain := C26World.pack_for("Spain")
+	var rm: Array = spain.teams.filter(func(t): return String(t.name) == "Real Madrid")
+	var es := C26Career.start(spain, rm[0].id, 5)
+	var haaland := C26Moves.find(es, "ERLING HAALAND")
+	check(C26Abroad.leagues(es)[0].country == "England" and not haaland.is_empty(), "a career in Spain has the Premier League")
+	var seasons := 0
+	for k in 6:   # half the settled players won't change country in a season
+		es.season.s.label = "%d/%02d" % [2026 + k, 27 + k]
+		seasons += int(C26Moves.move_refusal(es, haaland.club, es.club, C26Market.squad(es, haaland.club).players[haaland.index]) == "")
+	check(seasons > 0 and seasons < 6, "Haaland would join Real Madrid in %d seasons of 6" % seasons)
+	check(not C26Abroad.leagues(c).any(func(l): return l.country == "England"), "England isn't abroad in England")
+
+	Settings.set_value("teams", "abroad", false)
+	check(C26Abroad.clubs(c).is_empty(), "the option turns it off")
+	print("ABROAD: %d checks, %d failures" % [checks, failures])
+	quit(0 if failures == 0 else 1)

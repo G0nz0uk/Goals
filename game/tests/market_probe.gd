@@ -155,16 +155,14 @@ func _init() -> void:
 	var entry := c.next_season()
 	check(entry.has("scorers") and not entry.scorers.is_empty(), "the season's history has its top scorers")
 	check(c.injuries.is_empty(), "the summer heals everyone")
-	check(C26Market.budget_of(c, champions) > int(budgets_before.get(champions, 0)), "the champions get prize money")
+	# (Or they're at the most a club may keep over the summer.)
+	check(C26Market.budget_of(c, champions) > int(budgets_before.get(champions, 0)) or C26Market.budget_of(c, champions) >= int(C26Market.squad_value(C26Market.squad(c, champions)) * C26Money.MOST_CASH * 0.95), "the champions get prize money")
 	if fa_winner != "" and budgets_before.has(fa_winner):
-		check(C26Market.budget_of(c, fa_winner) >= int(budgets_before[fa_winner]) + 5000000, "the FA Cup winners get the cup's prize")
+		check(C26Market.budget_of(c, fa_winner) >= int(budgets_before[fa_winner]) + 5000000 or C26Market.budget_of(c, fa_winner) >= int(C26Market.squad_value(C26Market.squad(c, fa_winner)) * C26Money.MOST_CASH * 0.95), "the FA Cup winners get the cup's prize")
 
 	# Injured players are left out of the match squad.
 	var sq3 := C26Market.squad(c, other)
-	var star_name := ""
-	for p in sq3.players:
-		if int(p.shirt) == 9:
-			star_name = String(p.name)
+	var star_name := String(sq3.players[C26Market.stars(sq3)[0]].name)
 	c.injuries[other] = {star_name: 3}
 	var ms := C26Market.match_squad(c, other)
 	var still_in: bool = ms.players.any(func(p): return String(p.name) == star_name and int(p.shirt) >= 1 and int(p.shirt) <= 11)
@@ -179,6 +177,7 @@ func _init() -> void:
 	# for the matches nobody plays; a whole season still plays out to its end.
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://market_probe_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	Settings.set_value("teams", "career_results", "original")
 	var o := C26Career.start(pack, club, 11, squads)

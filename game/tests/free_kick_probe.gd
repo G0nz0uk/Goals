@@ -16,6 +16,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	Settings.PATH = "user://free_kick_test_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	OriginalAssets.as_filed = false
 	OriginalAssets.select_teams("c26_premier_league.tms:Manchester City", "c26_premier_league.tms:Aston Villa")

@@ -30,6 +30,16 @@ $compile = & $Godot --headless --path $game --quit-after 2000 --script res://tes
 $broken = ([regex]::Matches($compile, 'BROKEN (\S+)') | ForEach-Object { $_.Groups[1].Value }) | Where-Object { $_ -notlike 'res://scripts/ui/*' }
 if ($broken) { Write-Output "FAIL compile: $($broken -join ', ')"; $code = 1 } else { Write-Output 'compile: all simulation and decoder scripts OK' }
 
+# A first run (19 Dec: every match broke until the game was restarted): an empty save folder, the disks
+# imported on the real first screen, then a match in the same session.
+$appData = $env:APPDATA
+$firstDir = Join-Path ([IO.Path]::GetTempPath()) ('goals-first-run-' + [guid]::NewGuid())
+New-Item -ItemType Directory -Force $firstDir | Out-Null
+$env:APPDATA = $firstDir; $env:GOALSRC = $Source
+try { $first = & $Godot --headless --audio-driver Dummy --path $game --quit-after 60000 res://tests/first_import.tscn -- --smoke=120 2>&1 | Out-String }
+finally { $env:APPDATA = $appData; Remove-Item Env:GOALSRC; Remove-Item -Recurse -Force $firstDir -ErrorAction SilentlyContinue }
+if ($first -match 'SCRIPT ERROR|has not been imported|No original' -or $first -notmatch 'START ready=false' -or $first -notmatch 'AFTER IMPORT ready=true' -or $first -notmatch 'KICK-OFF') { Write-Output "FAIL first run:`n$first"; $code = 1 } else { Write-Output 'first run: disks imported, then a match without restarting' }
+
 # Match smoke test: 120 ticks of the v2 match view with scripted input, no script errors.
 $smoke = & $Godot --headless --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=120 2>&1 | Out-String
 if ($smoke -match 'SCRIPT ERROR') { Write-Output "FAIL match smoke:`n$smoke"; $code = 1 } else { Write-Output 'match smoke: 120 ticks OK' }
@@ -62,12 +72,20 @@ if ($sounds -notmatch 'effect:score1|crowd rec:goal') { $missing = @($missing) +
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
 # Defenders step out (option close_down, andre 12 Dec: "I can run in a straight line to the keeper"):
 # a runner who only goes straight at goal gets through less often than as the original plays.
-$runOrig = & $Godot --headless --path $game --script res://tests/run_through_probe.gd -- --original --seed=2 2>&1 | Out-String
-$runNew = & $Godot --headless --path $game --script res://tests/run_through_probe.gd -- --seed=2 2>&1 | Out-String
-$ro = [regex]::Match($runOrig, 'RUN THROUGH: (\d+) long runs, (\d+) reached')
-$rn = [regex]::Match($runNew, 'RUN THROUGH: (\d+) long runs, (\d+) reached')
-if (-not $ro.Success -or -not $rn.Success -or [int]$rn.Groups[2].Value -ge [int]$ro.Groups[2].Value) { Write-Output "FAIL run through:`n$runOrig`n$runNew"; $code = 1 }
-else { Write-Output "run through: straight runs reaching goal, original $($ro.Groups[2].Value) of $($ro.Groups[1].Value), defenders stepping out $($rn.Groups[2].Value) of $($rn.Groups[1].Value)" }
+# Six matches each way, side by side (19 Dec: one match had 3 to 5 runs, so luck decided it).
+$jobs = foreach ($seed in 1..6) { foreach ($mode in '--original', '--new') {
+	Start-Job -ArgumentList $Godot, $game, $mode, $seed { param($g, $p, $m, $s)
+		"$m " + (& $g --headless --path $p --script res://tests/run_through_probe.gd -- $m --seed=$s 2>&1 | Out-String) } } }
+$runs = @($jobs | Wait-Job | Receive-Job); $jobs | Remove-Job
+$sum = @{ '--original' = @(0, 0, 0); '--new' = @(0, 0, 0) }
+foreach ($r in $runs) {
+	$hit = [regex]::Match($r, 'RUN THROUGH: (\d+) long runs, (\d+) reached')
+	if ($hit.Success) { $k = if ($r.StartsWith('--original')) { '--original' } else { '--new' }
+		$sum[$k][0] += 1; $sum[$k][1] += [int]$hit.Groups[1].Value; $sum[$k][2] += [int]$hit.Groups[2].Value }
+}
+$ro = $sum['--original']; $rn = $sum['--new']
+if ($ro[0] -ne 6 -or $rn[0] -ne 6 -or $rn[2] * $ro[1] -ge $ro[2] * $rn[1]) { Write-Output "FAIL run through: original $($ro -join '/'), new $($rn -join '/') (matches/runs/reached)`n$($runs -join "`n")"; $code = 1 }
+else { Write-Output "run through: straight runs reaching goal, original $($ro[2]) of $($ro[1]), defenders stepping out $($rn[2]) of $($rn[1])" }
 # Ball out of play: the opponents knock it over the touchline -> throw-in to the home side,
 # thrown back in from the right touchline (scripted runs: the computer's throw for both sides).
 $out = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=400 --test-out=120 2>&1 | Out-String
@@ -103,6 +121,18 @@ $market = & $Godot --headless --path $game --quit-after 900000 --script res://te
 if ($market -match 'SCRIPT ERROR' -or $market -notmatch 'MARKET: \d+ checks, 0 failures') { Write-Output "FAIL 2026/27 market:`n$market"; $code = 1 }
 else { Write-Output 'market: search, budgets, bids, prizes, scorers, injuries OK' }
 
+# The career's ages, wages, squads and repeat moves (tests/ages_probe.gd).
+$ages = & $Godot --headless --path $game --quit-after 900000 --script res://tests/ages_probe.gd 2>&1 | Out-String
+if ($ages -match 'SCRIPT ERROR' -or ($ages -notmatch 'AGES: \d+ checks, 0 failures' -and $ages -notmatch 'AGES: .*skipped')) { Write-Output "FAIL ages:`n$ages"; $code = 1 }
+else { Write-Output ([regex]::Match($ages, 'AGES: .*').Value.Trim()) }
+# The career's market abroad, and who the best players would join (tests/abroad_probe.gd).
+$abroad = & $Godot --headless --path $game --quit-after 900000 --script res://tests/abroad_probe.gd 2>&1 | Out-String
+if ($abroad -match 'SCRIPT ERROR' -or $abroad -notmatch 'ABROAD: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL abroad:`n$abroad"; $code = 1 }
+else { Write-Output ([regex]::Match($abroad, 'ABROAD: .*').Value.Trim()) }
+# Your reputation, job offers, the sack, and the summers' tournaments (tests/jobs_probe.gd).
+$jobsp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/jobs_probe.gd 2>&1 | Out-String
+if ($jobsp -match 'SCRIPT ERROR' -or $jobsp -notmatch 'JOBS: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL jobs:`n$jobsp"; $code = 1 }
+else { Write-Output ([regex]::Match($jobsp, 'JOBS: .*').Value.Trim()) }
 # The career's board and who'd join whom (tests/board_probe.gd).
 $board = & $Godot --headless --path $game --quit-after 900000 --script res://tests/board_probe.gd 2>&1 | Out-String
 if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }

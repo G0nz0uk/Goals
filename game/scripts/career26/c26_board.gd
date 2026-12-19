@@ -9,7 +9,7 @@ extends RefCounted
 ##    strength when the season began. GOOD: first, or GOOD_BY places or more above it; POOR:
 ##    POOR_BY or more below; else STEADY. Before MIN_PLAYED league matches it is last season's.
 ##  - Players (allowance()): at each window the board set aside a share of the money (SHARE by
-##    mood) for fees, loan fees included; every sale in the window adds its whole fee to it. Money
+##    mood) for fees, loan fees included, once the wages to the season's end are kept back (C26Money, 19 Dec); every sale in the window adds its whole fee to it. Money
 ##    under LOW of the squad's value is low: nothing is set aside, so you must sell first.
 ##  - The ground (ground_refusal()): not while the board are unhappy or the money is low; a job may
 ##    cost up to the same share of the money, and must leave the club above the low line.
@@ -103,7 +103,7 @@ static func _decide(c: C26Career) -> void:
 	var low := had < low_line(c)
 	c.board["window"] = key
 	c.board["low"] = low
-	c.board["base"] = 0 if low else int(had * float(SHARE[mood(c)]) / 1000) * 1000
+	c.board["base"] = 0 if low else int(maxi(had - C26Money.to_come(c, c.club), 0) * float(SHARE[mood(c)]) / 1000) * 1000
 
 
 ## What the board let you spend on players now (the whole budget with the board off or no window).
@@ -137,6 +137,9 @@ static func _up(v: int) -> int:
 static func ground_refusal(c: C26Career, cost: int) -> String:
 	if not on():
 		return ""
+	var years := C26Stadium.wait(c)
+	if years > 0:
+		return "NO MORE WORK ON THE GROUND FOR %s" % ("ANOTHER SEASON" if years == 1 else "%d SEASONS" % years)
 	var line := low_line(c)
 	if c.budget < line:
 		return "MONEY IS LOW: SELL PLAYERS FIRST"
@@ -150,7 +153,7 @@ static func ground_refusal(c: C26Career, cost: int) -> String:
 
 static func ground_limit(c: C26Career) -> int:
 	var line := low_line(c)
-	if c.budget < line or mood(c) == "poor":
+	if c.budget < line or mood(c) == "poor" or C26Stadium.wait(c) > 0:
 		return 0
 	return maxi(mini(int(c.budget * float(SHARE[mood(c)])), c.budget - line), 0)
 
@@ -167,6 +170,8 @@ static func budget_text(c: C26Career) -> String:
 static func news(c: C26Career) -> String:
 	if not on() or c.club == "":
 		return ""
+	if c.budget < 0:
+		return "THE BOARD: WE OWE %s. SELL PLAYERS" % C26Market.money(-c.budget)
 	if c.budget < low_line(c):
 		return "THE BOARD: MONEY IS LOW, SELL PLAYERS BEFORE YOU BUY"
 	if C26Market.window_open(int(c.season.s.day)):
@@ -184,6 +189,11 @@ static func rows(c: C26Career) -> Array:
 		".  YOU ARE %s AFTER %d MATCHES" % [C26View.ordinal(int(now.place)), int(now.played)] if int(now.played) > 0 else ""]})
 	out.append({"text": "MONEY", "heading": true})
 	out.append({"text": "BUDGET %s" % C26Market.money(c.budget)})
+	if C26Money.on():
+		out.append({"text": "WAGES %s A WEEK, %s MORE THIS SEASON" % [C26Market.money(C26Money.bill(c, c.club)),
+			C26Market.money(C26Money.bill(c, c.club) * (C26Money.WEEKS - int(c.wages.get("weeks", 0))))]})
+		if C26Money.sponsors(c, c.club) > 0:
+			out.append({"text": "SPONSORS AND TELEVISION PAY %s A WEEK" % C26Market.money(C26Money.sponsors(c, c.club))})
 	var low := c.budget < low_line(c)
 	if low:
 		out.append({"text": "MONEY IS LOW (UNDER %s): SELL PLAYERS BEFORE YOU BUY OR BUILD" % C26Market.money(low_line(c)), "mine": true})

@@ -3,7 +3,7 @@
 The commands we use for Goals! (working name Goal! v2), what they do, and when to use them. Claude adds to this as we
 use new ones. Claude never pushes: it gives andre the commands, and andre runs them.
 
-- Repository: https://github.com/G0nz0uk/Goal-Port (remote name `origin`)
+- Repository: https://github.com/G0nz0uk/Goals (remote name `origin`)
 - Local copy: `C:\ports\goal-v2-port`, main branch `master`
 - Run every command from `C:\ports\goal-v2-port` unless it says otherwise.
 
@@ -307,6 +307,19 @@ gh release view v1.3.0 --web
 - `gh release view v1.3.0 --web` opens the release page in the browser, so you can check the
   file is there.
 - Use the newest release's number in place of `v1.3.0`.
+
+### Making the v1.3.4 release
+
+Once Claude has made the commit and built both files. Send it, name it, send the name, make the
+release page:
+
+```
+git push
+git tag -a v1.3.4 -m "Goals! 1.3.4"
+git push origin v1.3.4
+gh release create v1.3.4 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.4" --notes-file docs/release-notes-v1.3.4.md --prerelease
+gh release list
+```
 
 ### Making the v1.3.3 release
 
@@ -816,8 +829,8 @@ The display name in the game and the builds (Goals!) doesn't depend on the repos
 ## Who can see the repository
 
 ```
-gh repo edit G0nz0uk/Goal-Port --visibility private --accept-visibility-change-consequences
-gh repo view G0nz0uk/Goal-Port --json visibility
+gh repo edit G0nz0uk/Goals --visibility private --accept-visibility-change-consequences
+gh repo view G0nz0uk/Goals --json visibility
 ```
 
 - `gh repo edit ... --visibility private` makes the repository private: only you (and people you
@@ -825,12 +838,53 @@ gh repo view G0nz0uk/Goal-Port --json visibility
   `--accept-visibility-change-consequences` flag confirms you know what changes: stars and
   watchers from other people are removed when a public repository goes private.
 - `gh repo view ... --json visibility` shows whether it's PUBLIC or PRIVATE now.
+- **Making it public**, so anyone can see the code and download the releases:
+  `gh repo edit G0nz0uk/Goals --visibility public --accept-visibility-change-consequences`
+  Everything shows: the code, its whole history, NOTES.md, the issues and every release. Going private again later doesn't take back
+  copies people have already made.
 - The same setting is on the website: the repository's Settings > General > Danger Zone.
 - Data you only have the right to use privately (for example a player database exported from
   another game) is still best kept out of git altogether: v2 imports it into the game's user
   folder (`%APPDATA%\Godot\app_userdata\Goal! v2\`), so the repository can go public later
   without cleaning its history.
 
+
+## Letting a developer help
+
+Once the repository is public, anyone can press **Fork** on its page to get a copy of their own, change that, and open a pull request.
+They can't change yours, so you don't need to invite them.
+
+While it is private, or for someone you trust to change it directly, invite people one at a time (or on the website: the repository's Settings > Collaborators > Add people):
+
+```
+gh api -X PUT repos/G0nz0uk/Goals/collaborators/THEIR-USERNAME
+```
+
+- `gh api` sends a request straight to GitHub; `-X PUT .../collaborators/NAME` means "add this
+  person". Put their GitHub username in place of `THEIR-USERNAME`. They get an email to accept.
+- Only invite people you trust: a collaborator can change the code and download every release.
+
+The developer then runs, on their own computer:
+
+```
+git clone https://github.com/G0nz0uk/Goals.git
+cd Goals
+git switch -c my-change
+git add -A
+git commit -m "What I changed"
+git push -u origin my-change
+gh pr create
+```
+
+- `git clone` downloads the code and its history into a new `Goals` folder.
+- `git switch -c my-change` starts a branch, so their work stays apart from `master`.
+- `git add -A` and `git commit` save their changes, once they have made and tried them.
+- `git push -u origin my-change` sends the branch to GitHub.
+- `gh pr create` opens a **pull request**: a page where you see the changes and decide whether to
+  merge them into `master`.
+
+The code doesn't include the 2026/27 squads, the recorded crowd sounds or the music (they're
+only in the builds), and a developer needs Godot 4.7 and their own Goal! disks.
 
 ## Staging everything except one folder
 

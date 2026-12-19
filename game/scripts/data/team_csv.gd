@@ -241,7 +241,10 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		else:
 			p.value_set = 0
 			var worked := PlayerRating.value_of(p)
-			p.value_set = typed if typed > 0 and typed != worked else 0
+			C26Market.as_before = true   # an export from before the values changed (19 Dec)
+			var once := PlayerRating.value_of(p)
+			C26Market.as_before = false
+			p.value_set = typed if typed > 0 and typed != worked and typed != once else 0
 	return errs
 
 

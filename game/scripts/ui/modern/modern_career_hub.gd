@@ -297,9 +297,13 @@ func _news(r: Rect2) -> void:
 	if not c.offers.is_empty():
 		var o: Dictionary = c.offers[0]
 		items.append(["OFFER: %s BID %s FOR %s" % [c.name_of(o.club), C26Market.money(int(o.fee)), String(o.player)], ModernStyle.ACCENT])
+	if C26Jobs.news(c) != "":
+		items.append([C26Jobs.news(c), ModernStyle.ACCENT])
 	var board := C26Board.news(c)
 	if board != "":
 		items.append([board, ModernStyle.ACCENT if C26Market.window_open(int(c.season.s.day)) else ModernStyle.TEXT])
+	for t in C26View.summer_lines(c):
+		items.append([t, ModernStyle.ACCENT])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
 	var banned: Dictionary = c.suspensions.get(c.club, {})

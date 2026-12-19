@@ -37,6 +37,7 @@ func _init() -> void:
 		return
 	var real_settings := Settings.PATH
 	Settings.PATH = "user://pack_probe_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	GraphicsPack.root = "user://pack_probe/graphics"
 	_remove("user://pack_probe")

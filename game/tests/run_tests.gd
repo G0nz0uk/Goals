@@ -2042,6 +2042,7 @@ func _test_career26_market(pack: Dictionary) -> void:
 				"shirt": i + 1, "role": i + 1 if i < 11 else 0, "skills": [150, 150, 150, 150, 150, 150, 150, 150], "price": 10 + i})
 		c.squads[id] = {"name": id, "kit": [0, 0, 0, 0, 0, 0], "players": players}
 	c.budget = 1000000000   # enough for any of the made-up players at v2's values (7 Dec)
+	c.board = {}   # the board decide again, with that money
 	c.season.s.day = 0
 	var sale := C26Market.for_sale(c, 3, 0)
 	var pick: Dictionary = sale.filter(func(e): return e.club == "t1_01")[0]   # the dearest forward

@@ -1,0 +1,170 @@
+class_name C26Abroad
+extends RefCounted
+## v2 (andre, 19 Dec: "you sell and buy from abroad teams and leagues?"): the transfer market with clubs
+## abroad. The LEAGUES strongest top divisions of the world file (C26Europe) are open to you and to the
+## computer clubs, both ways, loans in too. Options "Transfers abroad" (Settings teams/abroad). Every rule
+## and figure here is v2's own.
+##
+##  - Squads: the world file's, a year older each summer by C26Ages' rules, worked out when asked for and
+##    not saved; a club that has bought or sold is kept in C26Career.squads like any other.
+##  - Level: each club counts as one of the career's division nearest it in strength, never under LOWEST (C26Market._tier_of), so
+##    C26Moves' rules on dropping down hold for it, and its wages follow; and half the settled players won't move abroad.
+##  - Money: a fifth of the squad's value each season (C26Market.budget_of), wages not followed.
+##  - Computer clubs: SELLERS and BUYERS clubs abroad, drawn each window day, join C26Market.computer_deals;
+##    at most NET more players come in than go out, or the other way, so squads stay the size they are.
+##
+## C26Career.abroad: {since: the year its clubs were as in the world file, net: players in less out}.
+
+const LEAGUES := 8
+const LOWEST := 2            # they're first divisions: no club abroad counts as lower than this
+const SELLERS := 30
+const BUYERS := 12
+const BIDDERS := 40
+const BID_FIRST := 0.3       # the share of days clubs abroad are asked before the career's own for an offer
+const NET := 15
+
+static var _key := ""
+static var _leagues := []    # [{name, country, teams, mean}]
+static var _of := {}         # club id -> index in _leagues
+static var _level := {}      # club id -> the career's division it's nearest in strength
+static var _pairs := []
+static var _power := {}
+static var _aged_key := ""
+static var _aged := {}       # club id -> [summers, squad]
+
+
+static func on() -> bool:
+	return bool(Settings.get_value("teams", "abroad"))
+
+
+static func _ready(c: C26Career) -> void:
+	if c.season == null:
+		return
+	var key := "%s|%s|%s|%d|%s" % [c.pack_id, str(c.rng.seed), c.season.s.get("label", ""), c.strength_base.size(), on()]
+	if key == _key:
+		return
+	_key = key
+	_leagues = []
+	_of = {}
+	_level = {}
+	_power = {}
+	if not on() or c.strength_base.is_empty() or not C26Europe.available():
+		return
+	C26Europe._load()
+	_pairs = C26Europe._pairs(c)
+	var own := C26Europe.own_country(c)
+	for lg in C26Europe._leagues:
+		if String(lg.country) == own:
+			continue
+		var mean := 0.0
+		for id in lg.teams:
+			mean += C26Europe.strength_for(_pairs, C26Squads.strength(C26Europe.squad(id))) / lg.teams.size()   # as in the world file: the same leagues every season
+		_leagues.append({"name": lg.name, "country": lg.country, "teams": lg.teams, "mean": mean})
+	_leagues.sort_custom(func(a, b): return a.mean > b.mean)
+	_leagues = _leagues.slice(0, LEAGUES)
+	var means := []   # [level, the division's average strength]
+	for d in c.season.s.divisions:
+		var m := 0.0
+		for id in d.teams:
+			m += float(c.strength.get(id, 0.0)) / d.teams.size()
+		means.append([int(d.tier) if int(d.tier) > 0 else 1 + c.season.s.divisions.find(d), maxf(m, 1.0)])
+	for i in _leagues.size():
+		for id in _leagues[i].teams:
+			_of[id] = i
+			var mine := maxf(C26Europe.strength_for(_pairs, C26Squads.strength(C26Europe.squad(id))), 1.0)
+			var nearest := INF
+			for m in means:
+				if absf(log(mine / m[1])) < nearest:
+					nearest = absf(log(mine / m[1]))
+					_level[id] = mini(int(m[0]), LOWEST)
+
+
+static func leagues(c: C26Career) -> Array:
+	_ready(c)
+	return _leagues
+
+
+static func has(c: C26Career, id: String) -> bool:
+	_ready(c)
+	return _of.has(id)
+
+
+static func clubs(c: C26Career) -> Array:
+	_ready(c)
+	return _of.keys()
+
+
+static func level(c: C26Career, id: String) -> int:
+	return int(_level[id]) if has(c, id) else 9
+
+
+## The league a club plays in now, for telling two clubs of one league: "d0", "a3", "" for none.
+static func league_of(c: C26Career, id: String) -> String:
+	for i in c.season.s.divisions.size():
+		if c.season.s.divisions[i].teams.has(id):
+			return "d%d" % i
+	return "a%d" % _of[id] if has(c, id) else ""
+
+
+static func league_name(c: C26Career, id: String) -> String:
+	var l := league_of(c, id)
+	if l == "":
+		return ""
+	return String(c.season.s.divisions[int(l.substr(1))].name if l[0] == "d" else _leagues[int(l.substr(1))].name).to_upper()
+
+
+## Any club's strength, on the career's own scale.
+static func strength(c: C26Career, id: String) -> float:
+	if not has(c, id):
+		return float(c.strength.get(id, 0.0))
+	if not _power.has(id):
+		_power[id] = C26Europe.power_of(c, _pairs, id)
+	return float(_power[id])
+
+
+## After a deal: its strength in its own league and in Europe follows its squad.
+static func changed(c: C26Career, id: String) -> void:
+	_power.erase(id)
+	var now := snappedf(strength(c, id), 0.01)
+	if c.strength.has(id):
+		c.strength[id] = now
+	for lg in c.season.s.get("abroad", []):
+		if lg.power.has(id):
+			lg.power[id] = now
+
+
+## A club's squad this season as nobody has bought or sold there: the world file's, older.
+static func squad(c: C26Career, id: String) -> Dictionary:
+	if not has(c, id):
+		return C26Europe.squad(id)
+	var key := "%s|%s|%d|%s" % [c.pack_id, str(c.rng.seed), int(c.abroad.get("since", c.year)), C26Ages.on()]
+	if key != _aged_key:
+		_aged_key = key
+		_aged = {}
+	var summers := maxi(c.year - int(c.abroad.get("since", c.year)), 0) if C26Ages.on() else 0
+	if not _aged.has(id) or int(_aged[id][0]) > summers:
+		var sq := C26Europe.squad(id).duplicate(true)
+		if C26Ages.on():
+			for p in sq.players:
+				C26Ages.guess_born(p)
+		_aged[id] = [0, C26Market.best_eleven(sq, {})]
+	while int(_aged[id][0]) < summers:
+		_aged[id] = [int(_aged[id][0]) + 1, C26Ages.summer_abroad(c, id, _aged[id][1], int(c.abroad.since) + int(_aged[id][0]))]
+	return _aged[id][1]
+
+
+## The summer (C26Career.next_season, before the year goes up): the clubs kept in the career get older
+## too, and every club abroad has its money afresh.
+static func summer(c: C26Career) -> void:
+	for id in clubs(c):
+		c.budgets.erase(id)
+		if C26Ages.on() and c.squads.has(id):
+			c.squads[id] = C26Ages.summer_abroad(c, id, c.squads[id], c.year)
+
+
+static func sample(c: C26Career, n: int, r: RandomNumberGenerator) -> Array:
+	var all := clubs(c).duplicate()
+	var out := []
+	while out.size() < n and not all.is_empty():
+		out.append(all.pop_at(r.randi() % all.size()))
+	return out

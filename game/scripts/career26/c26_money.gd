@@ -1,0 +1,112 @@
+class_name C26Money
+extends RefCounted
+## v2 (andre, 19 Dec, of "wages are shown but never paid"): every club in the career's divisions pays its
+## squad's wages (C26Market.wage), a week's at a time by the dates, 52 in a season, loaned players
+## by the club they're at. Options "Wages" (Settings teams/wages). Every figure is v2's own.
+##
+##  - The season's prize money is in two parts (C26Market.season_income): a sum for the division and
+##    one for each place above the bottom. With wages on, the division's sum goes on running the club
+##    (staff, travel, the ground) and isn't paid in; the money for the place, and the cups', is.
+##  - The top division's wages are far more than that, so its clubs also have sponsors and
+##    television: SPONSORS of the wages their squad of the day the career began would earn there,
+##    whatever they pay now. So a dearer squad has to win its own keep.
+##  - A computer club keeps its wages back before it buys, and at most MOST_CASH each summer. It never goes below nothing (its owner makes it up). Yours can: the board let you
+##    buy and build nothing until it is put right (C26Board).
+##
+## C26Career.wages: {weeks: paid this season, paid, sponsors: your club's sums this season}; sponsors:
+## {club: pounds a week while in the top division}.
+
+const WEEKS := 52
+const SPONSORS := 0.8
+const MOST_CASH := 0.25
+## Prize money for each place above the bottom, by division (C26Market.season_income). Less below the Premier League since the
+## sponsors, gates and television pay there too and the players cost less (19 Dec, Crawley).
+const PLACE := [4400000, 600000, 130000, 60000]
+
+
+static func on() -> bool:
+	return bool(Settings.get_value("teams", "wages"))
+
+
+static func _tier(c: C26Career, id: String) -> int:
+	return C26Market._tier_of(c, id)
+
+
+static func _sum(c: C26Career, id: String, tier: int) -> int:
+	var total := 0
+	for p in C26Market.squad(c, id).get("players", []):
+		var q: Dictionary = p.duplicate()
+		q.tier = tier
+		total += C26Market.wage(q)
+	return total
+
+
+## The club's wages a week. Kept until its squad or division changes (C26Market._restrength, a new season).
+static func bill(c: C26Career, id: String) -> int:
+	var tier := _tier(c, id)
+	var e: Array = c._bills.get(id, [])
+	if e.size() != 2 or int(e[0]) != tier:
+		e = [tier, _sum(c, id, tier)]
+		c._bills[id] = e
+	return int(e[1])
+
+
+## What the club's sponsors and television pay it a week.
+static func sponsors(c: C26Career, id: String) -> int:
+	return int(int(c.sponsors.get(id, 0)) * float(C26Market.WAGE_TIER[clampi(_tier(c, id) - 1, 0, C26Market.WAGE_TIER.size() - 1)]))
+
+
+## The sponsors' sums, once, for every club that has none yet.
+static func sign_sponsors(c: C26Career) -> void:
+	for id in c.clubs:
+		if not c.sponsors.has(id) and not bool(c.clubs[id].get("foreign", false)):
+			c.sponsors[id] = int(_sum(c, id, 1) * SPONSORS / 1000) * 1000
+
+
+## Whole weeks of the season gone by today.
+static func week(c: C26Career) -> int:
+	return clampi((C26Calendar.offset(int(c.season.s.day), int(c.season.s.get("playoff_day", C26Calendar.FULL + 1)) - 1) + 7) / 7, 0, WEEKS)
+
+
+## Pays every club's wages up to this week of the season.
+static func pay(c: C26Career, to_week: int) -> void:
+	var due := to_week - int(c.wages.get("weeks", 0))
+	if due <= 0:
+		return
+	c.wages.weeks = to_week
+	if not on():
+		return
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			var out := bill(c, id) * due
+			var into := sponsors(c, id) * due
+			C26Market.add_budget(c, id, into - out)
+			if id == c.club:
+				c.wages.paid = int(c.wages.get("paid", 0)) + out
+				c.wages.sponsors = int(c.wages.get("sponsors", 0)) + into
+			elif int(c.budgets[id]) < 0:
+				c.budgets[id] = 0
+
+
+## What a club still has to find for wages this season, the sponsors' money taken off.
+static func to_come(c: C26Career, id: String) -> int:
+	if not on() or id == "" or C26Abroad.has(c, id):
+		return 0
+	return maxi((bill(c, id) - sponsors(c, id)) * (WEEKS - int(c.wages.get("weeks", 0))), 0)
+
+
+## Each summer a computer club keeps MOST_CASH of its squad's value at most (it began with a fifth of it);
+## the rest goes to its owners. Without this the best clubs had £600M after two seasons.
+static func summer(c: C26Career) -> void:
+	if not on():
+		return
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			if id != c.club:
+				c.budgets[id] = mini(C26Market.budget_of(c, id), int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000)
+
+
+## The league's prize for a place: all of it, or with wages on only the part for the place.
+static func prize(tier: int, position: int, clubs: int) -> int:
+	var all := C26Market.season_income(tier, position, clubs)
+	return all - C26Market.season_income(tier, clubs, clubs) if on() else all

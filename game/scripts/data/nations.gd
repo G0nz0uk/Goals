@@ -76,6 +76,12 @@ static func _refresh() -> void:
 		_names = d.get("names", {})
 
 
+## A player's nationality number by his name alone, -1 when not known or shared by two countries.
+static func number_of(name: String) -> int:
+	_refresh()
+	return int(_names.get(name, -1))
+
+
 ## The player's country as OpenSWOS names it ("HOLLAND"), "" when not known.
 static func name_of(p: TeamFile.Player) -> String:
 	_refresh()

@@ -20,6 +20,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	Settings.PATH = "user://grounds_test_settings.cfg"   # never the player's own
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
 	Settings.set_value("match", "best_eleven", true)
 	check(Adverts.language("c26_w_spain_1.tms:Barcelona") == "es" and Adverts.language("c26_w_italy_1.tms:Perugia") == "it"
@@ -158,18 +159,22 @@ func _career() -> void:
 	c.budget = 0
 	check(not C26Stadium.build(c, "stand"), "no building without the money")
 	c.budget = 50000000
+	check(C26Stadium.wait(c) == 2 and not C26Stadium.build(c, "stand"), "no building in the first two seasons")
+	c.stadium["ordered"] = -C26Stadium.GAP
 	var plan: Dictionary = C26Stadium.plans(c).filter(func(p): return p.id == "stand")[0]
 	check(C26Stadium.build(c, "stand") and c.budget == 50000000 - int(plan.cost) and C26Stadium.capacity(c) == before, "a new stand is paid for and not open yet")
 	check(not C26Stadium.build(c, "corner"), "one job at a time")
 	c = C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	C26Stadium.new_season(c)
 	check(C26Stadium.capacity(c) == before + int(plan.seats), "open next season, after saving and loading (%d seats)" % C26Stadium.capacity(c))
+	check(C26Stadium.wait(c) == C26Stadium.GAP and not C26Stadium.build(c, "corner"), "and then not for five seasons")
 	var money := c.budget
 	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": c.club, "away": div.teams[1]}, 1, 0)
 	check(c.budget - money == C26Stadium.gate(c) and c.budget > money, "a home match earns %s from the new seats" % C26Market.money(c.budget - money))
 	money = c.budget
 	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": div.teams[1], "away": c.club}, 1, 0)
 	check(c.budget == money, "an away match doesn't")
+	check(C26Stadium.seat_cost(6000) == 1200 and C26Stadium.seat_cost(25000) == 4000 and C26Stadium.seat_cost(62850) == 11000, "a seat costs a big club far more")
 	var years := float(plan.cost) / (C26Stadium.gate(c) * 23.0)
 	print("  %s: %d seats, a stand of %d for %s pays back in %.1f seasons" % [c.name_of(c.club), before, int(plan.seats), C26Market.money(int(plan.cost)), years])
 	for d in c.season.s.divisions:

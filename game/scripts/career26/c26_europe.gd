@@ -10,7 +10,7 @@ extends RefCounted
 ##  - EUROPA LEAGUE ("UEL"): the next 2; CONFERENCE LEAGUE ("UECL"): the next 1 (more if the
 ##    rules give more European places);
 ## filled to 32 clubs each with the strongest first-division clubs of the other countries in
-## the OpenSWOS world file (C26World; at most PER_COUNTRY from one country in a competition).
+## the OpenSWOS world file (C26World), each country with its own places (PLACES).
 ## The career's own places: by last season's table (C26Career.next_season's "european"); the
 ## first season by squad strength (C26Career.start). Rounds: Round of 32, Round of 16,
 ## quarter-finals and semi-finals over two legs (aggregate, then extra time and penalties in the
@@ -22,7 +22,13 @@ extends RefCounted
 
 const COMPS := [["UCL", "CHAMPIONS LEAGUE", 4], ["UEL", "EUROPA LEAGUE", 2], ["UECL", "CONFERENCE LEAGUE", 1]]
 const SIZE := 32
-const PER_COUNTRY := 4
+const ENGLAND := "England"
+## Places by country: Champions League, Europa League, Conference League (19 Dec; andre: Aarhus and Le Havre winning cups
+## "look so wrong"). Near the real ones, whose qualifying rounds aren't played; unverified. Every other country's best
+## clubs share the places left, one a country before any gets a second.
+const PLACES := {"England": [4, 2, 1], "Spain": [4, 2, 1], "Italy": [4, 2, 1], "Germany": [4, 2, 1], "France": [3, 2, 1],
+	"Netherlands": [2, 2, 1], "Portugal": [2, 2, 1], "Belgium": [2, 1, 1], "Turkey": [2, 1, 1], "Scotland": [1, 1, 2]}
+const OTHER_PLACES := [1, 1, 1]   # your own country's, if it isn't listed
 const ROUNDS := ["Round of 32", "Round of 16", "Quarter-final", "Semi-final", "Final"]
 const CALENDAR := {"UCL": [7, 17, 27, 36, 48], "UEL": [8, 18, 28, 37, 47], "UECL": [9, 19, 29, 38, 47]}
 ## Winner, runner-up, each beaten semi-finalist (v2's figures, in the career's money).
@@ -70,48 +76,85 @@ static func _load() -> void:
 				ids.append(String(t.id))
 		if ids.size() >= 4:
 			_leagues.append({"name": top_name, "country": String(c.name), "teams": ids})
+	# England's clubs come from the English pack, not the world file: for careers in other countries (19 Dec).
+	for id in C26Pack.installed():
+		var pack := C26Pack.load_pack(String(id))
+		if String(id).begins_with(C26World.PREFIX) or pack.get("divisions", []).is_empty() or _leagues.any(func(l): return l.country == ENGLAND):
+			continue
+		var top_name := String(pack.divisions[0].name)
+		var sq := C26Squads.load_squads(String(id))
+		var ids := []
+		for t in pack.teams:
+			if String(t.division) == top_name and sq.has(t.id):
+				_squads[String(t.id)] = sq[t.id]
+				_names[String(t.id)] = String(t.name)
+				_country[String(t.id)] = ENGLAND
+				ids.append(String(t.id))
+		if ids.size() >= 4:
+			_leagues.append({"name": top_name, "country": ENGLAND, "teams": ids})
+
+
+## The career's own country as the world file names it.
+static func own_country(c: C26Career) -> String:
+	_load()
+	if c.pack_id.begins_with(C26World.PREFIX):
+		for id in _country:
+			if String(id).begins_with(c.pack_id + "_"):
+				return String(_country[id])
+		return ""
+	return ENGLAND
 
 
 ## Adds the season's European competitions to the career's season (after C26Season.create).
-static func add(c: C26Career) -> void:
+## standing: country -> its top division's clubs as they finished last season; the rest go by strength.
+static func add(c: C26Career, standing := {}) -> void:
 	if not available() or c.season == null:
 		return
 	_load()
 	var s: Dictionary = c.season.s
 	var own: Array = s.get("european", [])
-	var own_country := ""
-	if c.pack_id.begins_with(C26World.PREFIX):
-		for id in _country:
-			if String(id).begins_with(c.pack_id + "_"):
-				own_country = String(_country[id])
-				break
+	var own_land := own_country(c)
 	var pairs := _pairs(c)
 	var pool := []
 	for id in _squads:
-		if _country[id] == own_country or s.divisions.any(func(d): return d.teams.has(id)):
+		if _country[id] == own_land or s.divisions.any(func(d): return d.teams.has(id)):
 			continue
-		pool.append([id, strength_for(pairs, C26Squads.strength(_squads[id]))])
+		pool.append([id, power_of(c, pairs, id)])
 	pool.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))
-	var taken := {}
+	var by_land := {}   # country -> its clubs still without a place, best first
+	var power := {}
+	for p in pool:
+		power[p[0]] = float(p[1])
+		by_land.get_or_add(_country[p[0]], []).append(p[0])
+	for land in standing:
+		if by_land.has(land):
+			var had: Array = by_land[land]
+			by_land[land] = standing[land].filter(func(id): return id in had) + had.filter(func(id): return not id in standing[land])
+	var places: Array = PLACES.get(own_land, OTHER_PLACES)
 	var k := 0
 	for ci in COMPS.size():
 		var comp: Array = COMPS[ci]
-		var n_own: int = comp[2] if ci < COMPS.size() - 1 else maxi(own.size() - k, 0)
+		var n_own: int = places[ci] if ci < COMPS.size() - 1 else maxi(own.size() - k, 0)
 		var mine: Array = own.slice(k, k + n_own)
 		k += n_own
-		var per := {}
 		var entrants: Array = mine.duplicate()
-		for p in pool:
-			if entrants.size() >= SIZE:
+		for land in PLACES:
+			for n in int(PLACES[land][ci]):
+				if entrants.size() < SIZE and not by_land.get(land, []).is_empty():
+					entrants.append(by_land[land].pop_front())
+		while entrants.size() < SIZE:
+			var next := by_land.keys().filter(func(land): return not PLACES.has(land) and not by_land[land].is_empty())
+			if next.is_empty():
+				next = by_land.keys().filter(func(land): return not by_land[land].is_empty())
+			if next.is_empty():
 				break
-			var id: String = p[0]
-			if taken.has(id) or int(per.get(_country[id], 0)) >= PER_COUNTRY:
-				continue
-			taken[id] = true
-			per[_country[id]] = int(per.get(_country[id], 0)) + 1
-			entrants.append(id)
+			next.sort_custom(func(x, y): return power[by_land[x][0]] > power[by_land[y][0]] or (power[by_land[x][0]] == power[by_land[y][0]] and String(x) < String(y)))
+			for land in next:
+				if entrants.size() < SIZE:
+					entrants.append(by_land[land].pop_front())
+		for id in entrants.slice(mine.size()):
 			c.clubs[id] = {"name": _names[id], "placeholder": false, "squad": true, "foreign": true, "country": _country[id]}
-			c.strength[id] = float(p[1])
+			c.strength[id] = power[id]
 		if entrants.size() < SIZE:
 			continue   # not enough clubs in the world file
 		var days: Array = CALENDAR[comp[0]]
@@ -126,9 +169,70 @@ static func add(c: C26Career) -> void:
 			s.last_day = maxi(int(s.last_day), int(r.day) + (3 if int(r.legs) == 2 else 0))
 
 
+## The clubs of the career's country in Europe next season, in the order add() shares them out: by the table, with
+## the last Europa League place for the cup's winners and the last Conference League one for the league cup's
+## (the next in the table if they're in already, or not in the new top division).
+static func qualifiers(c: C26Career, order: Array, cup := "", league_cup := "") -> Array:
+	var places: Array = PLACES.get(own_country(c), OTHER_PLACES)
+	var out := order.slice(0, int(places[0]))
+	for way in [[int(places[1]), cup], [int(places[2]), league_cup]]:
+		var rest := order.filter(func(id): return not id in out)
+		if way[0] > 0 and way[1] in rest:
+			rest.erase(way[1])
+			out.append_array(rest.slice(0, way[0] - 1) + [way[1]])
+		else:
+			out.append_array(rest.slice(0, way[0]))
+	return out
+
+
+## The leagues abroad as they finished: country -> clubs, for next season's places (add()).
+static func standing(season: C26Season) -> Dictionary:
+	var out := {}
+	for i in season.s.get("abroad", []).size():
+		out[String(season.s.abroad[i].country)] = season.abroad_table(i).map(func(r): return r.team)
+	return out
+
+
+## The English career's clubs as [squad figure, strength, eleven's average rating, id], the one scale for careers in every country (19 Dec: each
+## country had its own, and those without a reference table came out nearly level: Bayern won 44% of their leagues,
+## Celtic 38%, and anyone could win in Europe). [] for England's own careers, or without the English clubs.
+static func world_scale(pack_id: String) -> Array:
+	if not pack_id.begins_with(C26World.PREFIX) or not ClubStrength.enabled():
+		return []
+	for id in C26Pack.installed():
+		if String(id).begins_with(C26World.PREFIX):
+			continue
+		var pack := C26Pack.load_pack(String(id))
+		var squads := C26Squads.load_squads(String(id))
+		var unplayed: Array = C26Career.default_rules().get("feeder", {}).get("divisions", [])
+		var t := C26Career.new()
+		var divisions := []
+		for d in pack.get("divisions", []):
+			if d.name in unplayed:
+				continue
+			var ids: Array = pack.teams.filter(func(x): return x.division == d.name and squads.has(x.id)).map(func(x): return x.id)
+			for x in pack.teams:
+				if x.id in ids:
+					t.clubs[x.id] = {"name": x.name}
+					t.strength[x.id] = 100.0 * pow(C26Squads.strength(squads[x.id]) / C26Career.SQUAD_MID, C26Career.SQUAD_POWER)
+			divisions.append({"name": d.name, "teams": ids})
+		if divisions.is_empty() or divisions[0].teams.is_empty():
+			continue
+		ClubStrength.apply_career(t, divisions, [])
+		var out := []
+		for x in t.strength:
+			var best := C26Market.best_eleven(squads[x], {})
+			out.append([C26Squads.strength(best), float(t.strength[x]), C26Moves.eleven_average(best), x])
+		out.sort_custom(func(x, y): return x[0] > y[0])
+		return out
+	return []
+
+
 ## The career's own clubs as [squad figure, strength] (C26Career.strength_base), the
 ## strongest squads first.
 static func _pairs(c: C26Career) -> Array:
+	if not c.scale.is_empty():
+		return c.scale
 	var out := []
 	for id in c.strength_base:
 		var b: Array = c.strength_base[id]
@@ -157,6 +261,24 @@ static func strength_for(pairs: Array, figure: float) -> float:
 	return total / n
 
 
+## A foreign club's strength today: the world file's side on the career's scale, moved on as the career's own clubs are
+## (C26Career.strength_now) by its eleven now.
+static var _began := {}   # club id -> [squad figure, eleven's average] in the world file
+static func power_of(c: C26Career, pairs: Array, id: String) -> float:
+	var now: Dictionary = c.squads[id] if c.squads.has(id) else C26Abroad.squad(c, id)
+	if c.curve.is_empty():
+		return strength_for(pairs, C26Squads.strength(now))
+	if not _began.has(id):
+		var sq := C26Market.best_eleven(squad(id), {})
+		_began[id] = [C26Squads.strength(sq), C26Moves.eleven_average(sq)]
+	var start := strength_for(pairs, float(_began[id][0]))
+	for x in c.scale:   # an English club abroad: its own strength, not its neighbours' (Manchester City came out level with Liverpool)
+		if x.size() > 3 and x[3] == id:
+			start = float(x[1])
+	var rating := C26Moves.eleven_average(now) if c.squads.has(id) or C26Abroad.has(c, id) else float(_began[id][1])
+	return c.strength_now(start, float(_began[id][1]), rating)
+
+
 ## v2 (andre, 13 Dec: "possible to add the other leagues in europe"): every other country's top
 ## division played alongside the career's, on quick results with the clubs' strengths
 ## (strength_for), so their tables can be followed. Nothing carries over between seasons: each
@@ -168,11 +290,7 @@ static func add_leagues(c: C26Career) -> void:
 		return
 	_load()
 	var s: Dictionary = c.season.s
-	var own_country := ""
-	for id in _country:
-		if c.pack_id.begins_with(C26World.PREFIX) and String(id).begins_with(c.pack_id + "_"):
-			own_country = String(_country[id])
-			break
+	var own_land := own_country(c)
 	var days := 1
 	for d in s.divisions:
 		for r in d.rounds:
@@ -182,13 +300,13 @@ static func add_leagues(c: C26Career) -> void:
 	rng.seed = hash("abroad %d" % int(s.year))   # its own numbers: the career's draws are unchanged
 	s.abroad = []
 	for lg in _leagues:
-		if String(lg.country) == own_country:
+		if String(lg.country) == own_land:
 			continue
 		var names := {}
 		var power := {}
 		for id in lg.teams:
 			names[id] = String(_names[id])
-			power[id] = snappedf(strength_for(pairs, C26Squads.strength(_squads[id])), 0.01)
+			power[id] = snappedf(power_of(c, pairs, id), 0.01)
 		var rounds := C26Season._round_robin(lg.teams, rng)
 		var out := []
 		for i in rounds.size():

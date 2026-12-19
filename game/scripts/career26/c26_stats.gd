@@ -285,9 +285,9 @@ static func manager_rows(c: C26Career) -> Array:
 	rows.append({"text": "ALL MATCHES", "heading": true})
 	rows.append({"text": "PLAYED %d  ·  WON %d  ·  DRAWN %d  ·  LOST %d  ·  WIN %d%%" % [played, tot[0], tot[1], tot[2], roundi(100.0 * tot[0] / maxf(played, 1))]})
 	rows.append({"text": "GOALS FOR %d  ·  AGAINST %d" % [tot[3], tot[4]]})
-	var bought := c.transfers.filter(func(t): return t.to == c.club and not t.has("loan"))
-	var sold := c.transfers.filter(func(t): return t.from == c.club and not t.has("loan"))
-	var loans := c.transfers.filter(func(t): return t.has("loan") and (t.to == c.club or t.from == c.club))
+	var bought := c.transfers.filter(func(t): return C26Jobs.was_mine(c, t.to, t.season, int(t.day)) and not t.has("loan"))
+	var sold := c.transfers.filter(func(t): return C26Jobs.was_mine(c, t.from, t.season, int(t.day)) and not t.has("loan"))
+	var loans := c.transfers.filter(func(t): return t.has("loan") and (C26Jobs.was_mine(c, t.to, t.season, int(t.day)) or C26Jobs.was_mine(c, t.from, t.season, int(t.day))))
 	var spent := 0
 	var got := 0
 	for t in bought:
@@ -297,6 +297,9 @@ static func manager_rows(c: C26Career) -> Array:
 	rows.append({"text": "PLAYERS BOUGHT %d (%s)  ·  SOLD %d (%s)  ·  LOANS %d" % [bought.size(), C26Market.money(spent), sold.size(), C26Market.money(got), loans.size()]})
 	rows.append({"text": "CLUBS MANAGED", "heading": true})
 	var clubs := []
+	for sp in c.jobs.get("spells", []):   # the ones left before a season ended too
+		if not c.name_of(String(sp.club)) in clubs:
+			clubs.append(c.name_of(String(sp.club)))
 	for e in seasons:
 		if not e[1] in clubs:
 			clubs.append(e[1])
@@ -312,18 +315,19 @@ static func manager_rows(c: C26Career) -> Array:
 	rows.append({"text": "AWARDS", "heading": true})
 	var won := []
 	for h in c.history:
+		var my := String(h.get("club_id", c.club))
 		for cid in h.get("cups", {}):
-			if String(h.cups[cid]) == c.club:
+			if String(h.cups[cid]) == my:
 				won.append("%s %s" % [h.season, C26View._short_cup(String(c.season.s.cups.get(cid, {}).get("name", cid)))])
 		for dv in h.get("divisions", []):
-			if String(dv.champions) == c.club:
+			if String(dv.champions) == my:
 				won.append("%s %s CHAMPIONS" % [h.season, String(dv.name).to_upper()])
 		for dname in h.get("awards", {}):
 			var a: Dictionary = h.awards[dname]
-			if String(a.get("manager", "")) == c.club:
+			if String(a.get("manager", "")) == my:
 				won.append("%s %s MANAGER OF THE SEASON" % [h.season, String(dname).to_upper()])
 			for mo in a.get("months", []):
-				if String(mo.get("manager", {}).get("club", "")) == c.club:
+				if String(mo.get("manager", {}).get("club", "")) == my:
 					won.append("%s %s MANAGER OF THE MONTH" % [h.season, MONTHS[int(mo.month)]])
 	var di := c.division_index()
 	if di >= 0:

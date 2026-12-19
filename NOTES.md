@@ -4020,6 +4020,90 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **19 Dec, in 1.3.4: the first run, and a fresh copy for developers.**
+  - Bug (found in 1.3.3's code; earlier ones not tried): in the session where the disks are first imported, no match works until
+    the game is restarted. OriginalBinary's tables are read by static initialisers when main.gd loads the match
+    scripts, before there are any disks. Fixed: the first scene is now scenes/boot.tscn (ui/boot.gd), which imports
+    first and only then loads main.tscn. Test: tests/first_import.tscn, in run_tests.ps1 ("first run").
+  - A fresh clone opens, imports the disks, plays a match and exports for Windows. Without data/football the menu,
+    international and data tests fail (no 2026/27 teams; the data test hangs until its limit). README "For developers" says so.
+  - GITHUB.md: "Letting a developer help". andre wants the repository public soon; his decision: the squads and
+    ratings stay in the releases. No licence chosen yet.
+- **19 Dec: the career findings below fixed (andre: "fix all those!  and run again"; not committed, not in a build).**
+  All figures v2's own.
+  - Elevens: every club starts with, and keeps after each deal, its best eleven in shirts 1-11 (C26Market._restrength), so the
+    market knows who starts. Strengths unchanged: C26Market.rebase.
+  - Selling on: an offer for a first-eleven player is value x 1.15 x 1.0-1.3 (OFFER_FIRST; was x 1.5).
+  - Once a season: a bought player has "moved" (the season) and can't be bought or sold again in it (C26Market.settled).
+  - Wages (c26_money.gd, option teams/wages): paid by the week, 52 a season; prize money only for the place and cups (the
+    division's flat sum is the running costs); top-division sponsors 0.8 of the opening wage bill; the board keep the wages back;
+    computer clubs keep at most a quarter of their squad's value each summer (they had reached 600M).
+  - Ages (c26_ages.gd, option teams/ageing): change by age, talent, games and the level of the club; retirement from 33 (keepers
+    37); a youth player for each who retires. LEVEL tuned over 3 careers of 10 seasons: the divisions' average elevens end
+    within 1.6 of where they began (with the first figures the Premier League fell from 79 to 74.5).
+  - Not playing (andre, 19 Dec): under a fifth of the side's matches, a player may lose a point in January and 0.4-1.6 in the
+    summer, his value with it; boys to 20 improve at half pace instead; keepers half. C26Ages.january, rusty; hub news lines.
+  - National League: made-up squads of 21 for the 24 clubs (no imported file has them); colours from memory, unverified.
+  - Older careers get all this on loading, with their money as it was (tried on copies of andre's five saves).
+  - The hub's summer news also says who improved (andre: "show playersd improving too"): the four biggest, then how many more.
+  - Real ages (andre: "can you not search there for player ages?"): game/data/player_ages.json, 26,120 players' birth years from
+    Wikidata (CC0), made by tools/make_ages.py; PlayerAges, used where the ratings file gives none. Nothing from andre's file is
+    in it. Checked against his file (England, 1,583 names in both): 97.7% the same, 98.9% within a year; 17 wrong, mostly
+    namesakes in the lower divisions. 1,755 of the career's 2,475 players get one without his file (Premier League 502 of
+    542); the rest are still guessed (18-31). fminside.net (andre's link) not used: its data is Football Manager's.
+  - Tests: ages_probe.gd (new, 29 checks, in run_tests). "run through" had judged by one match of 3 to 5 runs; now six each way:
+    12 of 26 runs reach goal as the original plays, 2 of 21 with the defenders stepping out.
+  - Again as Bromley (seed 2026, quick results): 17th, then champions of League One; budget 12.4M to 4.6M to 18.0M. Five more:
+    10th/2nd, 18th/5th, 7th/2nd, 8th/3rd, 6th and up/15th in the Championship; 7.8M to 11.8M after two seasons (21.8M to 98M before).
+  - Building: a seat costs by the ground's size now (C26Stadium.SEAT_COST): 1,200 to 10,000 seats, 3,000 at 20,000, 8,000 at 45,000,
+    11,000 from 60,000. Was 1,200 for all.
+  - Rated over 80, a player gains at most 3 a summer (C26Ages.TOP, TOP_STEP). Values keep falling from 36 (Modric at 41 was 32M).
+  - Who goes where (andre: Bruno wouldn't join another Premier League club, Haaland maybe only Real Madrid): C26Moves STAR 82 only to a
+    club in his league as strong as his own, LOYAL 85 to none in it unless he isn't playing, SUPERSTAR 90 only to Real Madrid. Clubs don't
+    lend an 82 to a rival.
+  - Transfers abroad (andre: "you sell and buy from abroad teams and leagues?"): c26_abroad.gd, option teams/abroad. The 8 strongest first
+    divisions abroad buy, sell and lend; in Transfers they follow the divisions in the list. Their squads age too. Careers in other
+    countries now have the Premier League to deal with, and in their European cups (they had no English clubs). abroad_probe.gd: 19 checks.
+  - Managed for two seasons each, quick results, no errors, books balanced: Tottenham (about 5th to 9th now, was 2nd), Salford, Bromley, PSG,
+    Paris FC, Real Madrid, Barcelona, Inter, Celtic, Middlesbrough, Huddersfield, Crawley. Ten seasons, 3 seeds: the divisions' elevens
+    end within about 2 points of where they began.
+  - Lower-division money (andre: "alot of money for such a poor small club", Crawley): values fall 32% a point under 75 (RATING_STEP_LOW), so
+    League Two's middle budget is 1.3M (was 8.6M), League One's 3.7M (15.4M), Championship's 19.4M (38.3M). Prize money below the
+    Premier League cut to match (C26Money.PLACE), and sponsors and television now pay a share of wages in every division. Unverified figures.
+  - One strength scale for careers in every country (C26Europe.world_scale: the English clubs'). Without a reference table Bayern won 44% of
+    their leagues and Celtic 38%; now 91% and 95% of first seasons. English clubs abroad keep their own strength.
+  - Strength follows the eleven's average rating (C26Career.curve, strength_now); what the reference tables predict fades 15% a season (FADE).
+    It was the sum of the skills to the power 11.4. New careers only: older ones keep their sum and their scale.
+  - European places by country (C26Europe.PLACES, unverified), cup winners included; leagues abroad send the clubs that finished highest.
+  - Clubs keep their best (C26Market.keeps, andre: "not sure they would sell Musiala, Kimmich if playing well"). Great clubs (an eleven of
+    83.5) buy the best rated they can afford, up to 3 a season (_great_deal). No club sells its last keeper; one keeper in an eleven.
+  - Ground work is rare (andre): none for 2 seasons, then a job every 5 (C26Stadium.SETTLE, GAP), with the board on.
+  - Real Madrid and Barcelona are level in a Spanish career (ClubStrength.LEVEL, andre).
+  - Computer-run leagues, five seasons: Celtic 15 titles of 15; Barcelona and Real Madrid every Spanish title; Bayern about 3 in 5.
+  - Manchester United stay at 42 predicted points though their eleven is the 4th best (andre: "keep man united like that as they are doing
+    bad in real life atm even though they are huge and very rich").
+  - Jobs (C26Jobs, option teams/jobs; andre: "other clubs might try and get you to manage them ... you might get sacked and wait for a new
+    job"): a reputation of 0 to 100, offers from bigger clubs in August and January, a warning then the sack after a long bad run, or the
+    sack for going down; out of work you wait for an offer. Same country only. All its figures are v2's own. JOBS page on the hub.
+  - Summer tournaments (C26Summers, option teams/internationals): the World Cup (2030, 2034 ...), the Euros (2028, 2032 ...) and the Africa Cup
+    (2027, 2028, 2032 ...; dates unverified) on quick results between seasons, shown once, then under NATIONS and in HISTORY. Nobody is
+    called up, and the nations' squads don't age with the career.
+  - Tests: jobs_probe.gd, in run_tests.ps1. A test that had been stopped left its settings file behind and the next full run hung on it:
+    the tests now delete theirs first.
+  - Open: the clubs promoted from the National League are drawn at random; abroad no play-offs, nobody goes down from the lowest division. Past
+    seasons' match scores and the leagues abroad's final tables aren't kept. Change clubs mid-season and
+    your record counts the new club's whole season, not only your part of it.
+  - README credits the squads' makers (worldofswos.com/static/openswos/README.txt, found by andre).
+- **19 Dec: two career seasons as Bromley, tested (andre asked), quick results, 11 careers (6 with transfers and
+  building, 5 left alone).** No script errors; books, squads, fixtures, promotions and save/load all right. What it found (all fixed since, above):
+  - 356 of the 1,012 players who start for their clubs are listed outside shirts 1-11, so the market takes them for
+    reserves (C26Market.asking, stars, stance use the listed shirts; matches use best_eleven): Van Dijk asks 32.2M,
+    Bruno Fernandes 49.5M (87.8M once listed in an eleven).
+  - Buying to sell pays too well: an offer for a first-eleven player is 1.5-1.95 x his value, the asking price 1.1-1.5
+    (1.95 a star). One career went from 12.4M to 85.5M in two seasons.
+  - Wages are shown but never paid; nobody ages or retires (SEASON_YEAR is fixed at 2026).
+  - All 24 National League clubs have no squad, so the two that come up to League Two each year play with stand-ins.
+  - A player can move again straight after a transfer (Bruno Fernandes: 3 clubs in January).
 - **1.3.3 built and committed (19 Dec; andre: "commit and release"; not pushed, andre pushes):** the entries below marked "in 1.3.3". To listen to the crowd without
   scoring: scenes/match.tscn with `--sound-keys` (1 goal, 2 save, 3 near miss, 4 foul, 5 song, 6 on to the whistle) or `--sound-goals` (a goal
   sound every 25 s). andre

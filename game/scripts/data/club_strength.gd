@@ -202,6 +202,32 @@ static func apply_career(c: C26Career, divisions: Array, feeder: Array) -> void:
 	c.strength_power = C26Career.SQUAD_POWER * DIVISION_GAP
 
 
+## A career in another country (19 Dec): every club on the English career's scale (c.scale), then the top division's
+## listed clubs fitted to their reference points, its median kept.
+const LEVEL := ["Barcelona", "Real Madrid"]
+
+static func apply_world(c: C26Career, divisions: Array, squads: Dictionary) -> void:
+	for d in divisions:
+		for id in d.teams:
+			if squads.has(id):
+				c.strength[id] = C26Europe.strength_for(c.scale, C26Squads.strength(squads[id]))
+	c.strength_power = C26Career.SQUAD_POWER * DIVISION_GAP
+	var top: Array = divisions[0].teams if not divisions.is_empty() else []
+	var table := points(String(divisions[0].name)) if not top.is_empty() else {}
+	if not table.is_empty():
+		var target: Array = top.map(func(id): return _target(table, String(c.clubs[id].name)))
+		# Andre, 19 Dec: "Real madrid and Barcelona are the best in spain": level, where the table has 90 and 96.
+		var pair := top.filter(func(id): return String(c.clubs[id].name) in LEVEL)
+		if pair.size() == 2:
+			var a := top.find(pair[0])
+			var b := top.find(pair[1])
+			target[a] = (target[a] + target[b]) / 2.0
+			target[b] = target[a]
+		var fitted := fit(top.map(func(id): return float(c.strength[id])), target)
+		for i in top.size():
+			c.strength[top[i]] = fitted[i]
+
+
 static var _spreads := {}
 
 ## The power e for which a division's best club, at strength m x (s / dm) ^ e, expects TOP_PPG.

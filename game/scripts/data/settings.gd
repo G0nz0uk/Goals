@@ -123,6 +123,12 @@ const DEFAULTS := {
 		"computer_bids": true,
 		# board (andre, 18 Dec): the career club's board agree to what you spend (C26Board).
 		"board": true,
+		# wages, ageing (andre, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
+		# older, better or worse, and retire (C26Ages).
+		"wages": true, "ageing": true, "abroad": true,
+		# jobs, internationals (andre, 19 Dec): other clubs may want you, yours may sack you (C26Jobs); the World Cup and
+		# the Euros between seasons (C26Summers).
+		"jobs": true, "internationals": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},
