@@ -53,8 +53,8 @@ func _ready() -> void:
 	for r in V2_ROWS:
 		_rows.append({"key": r[0], "label": String(r[1]).to_upper(), "words": r[2], "values": r[3], "v2": true})
 		if r[0] == "menu_background":      # too many for pills: < > (StadiumPage)
-			_rows[-1].words = ["PITCH", "ALL, CHANGING", "BY THE CLOCK"] + StadiumPage.all().map(func(n): return String(n).to_upper())
-			_rows[-1].values = ["pitch", "mix", "stadium"] + StadiumPage.all()
+			_rows[-1].words = ["A NEW ONE EACH TIME", "PITCH", "ALL, CHANGING", "BY THE CLOCK"] + StadiumPage.all().map(func(n): return String(n).to_upper())
+			_rows[-1].values = ["random", "pitch", "mix", "stadium"] + StadiumPage.all()
 	grab_focus.call_deferred()
 
 

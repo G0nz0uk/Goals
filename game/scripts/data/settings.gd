@@ -12,8 +12,8 @@ const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
 		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
 		"menu_animation": true,
-		# v2 (owner, 18 Dec): the modern menus' background: "pitch", "mix" (all in turn), "stadium" (by the clock) or one picture's name (StadiumPage).
-		"menu_background": "pitch",
+		# v2 (owner, 18 Dec): the modern menus' background: "random" (one each time the game starts), "pitch", "mix" (all in turn), "stadium" (by the clock) or one picture's name (StadiumPage).
+		"menu_background": "random",   # the default since 19 Dec (owner); "pitch" before
 		# v2 (owner, 7 Dec): money shown in pounds ("gbp"), euros ("eur") or dollars ("usd").
 		"currency": "gbp",
 		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.

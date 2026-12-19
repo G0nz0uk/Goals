@@ -4020,6 +4020,9 @@ Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **19 Dec, in 1.3.6 (built and committed; the owner pushes): a random stadium picture behind the menus by default** ("random": one each start,
+  never the last one again; owner: "a different one everytime you play it"); it was the plain pitch. Anyone
+  who has chosen one keeps it.
 - **19 Dec, in 1.3.5 (built and committed; the owner pushes): the players' goal celebrations put back as before 1.3.3** (owner: "revert the player celebrations they look
   terrible, i never asked you to do those"): three team-mates run with the scorer, no drawn arms or jumps on players. Dugouts and the fans
   at the boards keep theirs.

@@ -199,6 +199,10 @@ tackle, and the keepers' diving, handling, positioning and reflexes. Column name
   play, the change waits for the next stoppage. Stick left and right on the first page changes
   the tactic. When one of your players is injured, the game stops and asks who comes on.
 
+**Menu backgrounds:** the menus show one of 21 stadium pictures, a different one each time you start the game. Options >
+**Menu background** can change them as you play, show only those that suit the time of day, keep the one you like best, or go back to
+a plain pitch.
+
 ## Controls
 
 A pad (Steam Deck, Xbox or PlayStation-style) or the keyboard. The same picture is in the game:

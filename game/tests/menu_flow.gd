@@ -728,7 +728,13 @@ func _options() -> void:
 		for i in main._screen._rows.size():
 			if main._screen._rows[i].key == "menu_background":
 				main._screen._step(i, key)
-	_check(str(Settings.get_value("display", "menu_background")) == "pitch", "the background steps there and back")
+	_check(str(Settings.get_value("display", "menu_background")) == "random", "the background steps there and back")
+	var first := StadiumPage.today()
+	_check(first in pictures and StadiumPage.which("random", 500.0, 13) == first and FileAccess.get_file_as_string(StadiumPage.LAST) == first, "one picture for as long as the game is open (%s)" % first)
+	var next := {}
+	for k in 300:
+		next[StadiumPage.another(first)] = true
+	_check(not next.has(first) and next.size() == pictures.size() - 1, "the next start shows any of the others (%d)" % next.size())
 	var rows: Array = main._screen._rows
 	var strengths_row := -1
 	var style_row := -1
