@@ -1,6 +1,6 @@
 class_name C26Moves
 extends RefCounted
-## v2 (andre, 13 Dec), the rest of the transfer list: "you can loan players too, between
+## v2 (owner, 13 Dec), the rest of the transfer list: "you can loan players too, between
 ## transfer windows, usually August to January or August to May", "add a player wish list so you
 ## can track players you want", "sometimes a player wants to go and leave the club, but the club
 ## don't want to sell". All rules and figures v2's own.
@@ -23,7 +23,7 @@ extends RefCounted
 ## one in LEAVE_ONE of the players rated over their eleven's average + 3 or on their bench rated
 ## over it, fixed for the season: he always agrees terms with you, while his club may still refuse
 ## to sell him.
-## Going to another club (move_refusal; andre, 18 Dec: "players in higher leagues may not want to
+## Going to another club (move_refusal; the owner, 18 Dec: "players in higher leagues may not want to
 ## join teams in lower leagues or rated much lower, however if a player isn't getting much time on
 ## the pitch and always a sub they might want to go"): every move in the career, yours and the
 ## computer clubs'. "Above" is his rating less the average of the eleven he'd join.
@@ -36,7 +36,7 @@ extends RefCounted
 ##  - Settled: goes down one division only if no better than that eleven, and one in SETTLED_ONE of
 ##    those; never two. In the same division, not to a club much weaker than his own (strength under
 ##    STRONG of it).
-##  - The best (andre, 19 Dec: "Bruno Fernandes would not leave united for another premier league team ...
+##  - The best (owner, 19 Dec: "Bruno Fernandes would not leave united for another premier league team ...
 ##    Haaland would never go either, maybe only to real madrid"): rated STAR, only to a club in his league
 ##    as strong as his own; LOYAL, to none in his league; SUPERSTAR, to SUPERCLUB only.
 ##  - Abroad (C26Abroad): half the settled players won't change country, fixed for the season.

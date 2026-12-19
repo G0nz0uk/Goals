@@ -1,5 +1,5 @@
 extends SceneTree
-## The career's stats (C26Stats, andre 13 Dec): plays seasons of quick results as a club and
+## The career's stats (C26Stats, the owner 13 Dec): plays seasons of quick results as a club and
 ## prints the stats pages: in form, monthly awards, season awards, records, manager, a player.
 ##   godot --headless --path game --script res://tests/stats_probe.gd -- [seasons] [club id]
 

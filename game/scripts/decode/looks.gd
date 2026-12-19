@@ -86,7 +86,7 @@ static func look_for(player_name: String) -> Vector4i:
 ## in OpenSWOS-World-2627 (5 Dec): 0 fair skin, dark hair (Declan Rice, Havertz); 1 fair skin,
 ## blond hair (Ødegaard, Gyökeres); 2 Black, black hair (Saka, Saliba); 3 Black, blond hair
 ## (Osimhen, Lemina). The shade within each (SKINS 0-1 or 3-4, HAIRS 0-2 for dark hair) is v2's
-## pick from the name, as look_for: SWOS has no finer detail. Face 1 is always blond (andre,
+## pick from the name, as look_for: SWOS has no finer detail. Face 1 is always blond (owner,
 ## 8 Dec: "make sure Haaland's hair is blond not brown": v2 made one in six ginger, which looks
 ## brown, and Haaland's name picked it); ginger only from the team editor or a data pack.
 static func from_face(face: int, player_name: String) -> Dictionary:
@@ -127,7 +127,7 @@ static func ponytail(player_name: String) -> bool:
 
 ## Whether he has a ponytail: `look`'s "tail" if set; else no for a player whose looks were
 ## given (any of skin, hair, eyes: a data file or CSV, where an empty ponytail cell means none;
-## andre, 13 Dec: Bellingham got one by his name); else ponytail(player_name).
+## the owner, 13 Dec: Bellingham got one by his name); else ponytail(player_name).
 static func has_tail(look: Dictionary, player_name: String) -> bool:
 	if look.has("tail"):
 		return bool(look.tail)

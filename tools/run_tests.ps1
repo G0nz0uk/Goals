@@ -55,7 +55,7 @@ $full = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dum
 if ($full -match 'SCRIPT ERROR' -or $full -notmatch 'GOAL! - PLAYER 1 after \d+ clock updates, half 1, score 1-0' -or $full -notmatch 'HALF TIME after 3001 clock updates, half 1' -or $full -notmatch 'FULL TIME after 3001 clock updates, half 2') {
     Write-Output "FAIL full match:`n$full"; $code = 1
 } else { Write-Output 'full match: goal; half and full time after 3001 updates (original strict deadline)' }
-# Lob button (andre, 8 Dec): the highest lob, asked with the stick held forward, still rises high.
+# Lob button (owner, 8 Dec): the highest lob, asked with the stick held forward, still rises high.
 # --no-close-down: with defenders stepping out (12 Dec) one meets the kicker and cuts the lob off.
 $lob = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=300 --test-lob=200 --log-lob --no-close-down 2>&1 | Out-String
 $lobTop = [regex]::Match($lob, 'LOB top (\d+) px')
@@ -65,12 +65,12 @@ if ($lob -match 'SCRIPT ERROR' -or -not $lobTop.Success -or [int]$lobTop.Groups[
 # the disks' samples, and v2's crowd (the bed, applause).
 $sounds = ([regex]::Match($full, 'SOUNDS: .*')).Value
 # The crowd: the default Stadium crowd's generator under play (11 Dec; before, the original's
-# murmurs, bongo3, which loop every 0.4 s: andre heard them as a constant high-pitched echo).
+# murmurs, bongo3, which loop every 0.4 s: the owner heard them as a constant high-pitched echo).
 $missing = @('effect:kick1', 'effect:whistle4', 'effect:bounce1', 'crowd bed:generator') | Where-Object { $sounds -notmatch [regex]::Escape($_) }
 # A goal: the disks' roar, or a recorded one in its place (18 Dec)
 if ($sounds -notmatch 'effect:score1|crowd rec:goal') { $missing = @($missing) + 'a goal' }
 if (-not $sounds -or $missing) { Write-Output "FAIL sound: missing $($missing -join ', ')`n$sounds"; $code = 1 } else { Write-Output "sound: $($sounds.Substring(8))" }
-# Defenders step out (option close_down, andre 12 Dec: "I can run in a straight line to the keeper"):
+# Defenders step out (option close_down, the owner 12 Dec: "I can run in a straight line to the keeper"):
 # a runner who only goes straight at goal gets through less often than as the original plays.
 # Six matches each way, side by side (19 Dec: one match had 3 to 5 runs, so luck decided it).
 $jobs = foreach ($seed in 1..6) { foreach ($mode in '--original', '--new') {
@@ -96,7 +96,7 @@ else { Write-Output 'out of play: kick-off, throw-in to the right side, thrown i
 $save = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=420 --test-save=200 --test-save-top=30,8,9 --log-keeper --keeper-tips=0 2>&1 | Out-String
 if ($save -cmatch 'match: (CORNER|GOAL)' -or $save -notmatch 'mode=save holds=true' -or $save -notmatch 'mode=run_up ') { Write-Output "FAIL keeper save on the line:`n$((($save -split "`n") | Select-String 'match:|ERROR|t=2[01]\d |mode=run_up' | Select-Object -First 40) -join "`n")"; $code = 1 }
 else { Write-Output 'keeper save on the line: held, no restart, then distributed' }
-# The injured player's substitute chosen on the panel (andre, 1.2.27 on the Deck: fire did nothing
+# The injured player's substitute chosen on the panel (owner, 1.2.27 on the Deck: fire did nothing
 # and the panel stayed): the stick down once, fire, and the chosen player comes on.
 $isub = & $Godot --headless --quit-after 60000 --fixed-fps 50 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=200 --human-set-pieces --test-injury --test-restart=foul,1,456,600,1 --pick-injury-sub-panel 2>&1 | Out-String
 $ipick = [regex]::Match($isub, 'injury panel answered: (.+)')
@@ -148,7 +148,7 @@ else { Write-Output (([regex]::Match($world, 'WORLD: .*')).Value) }
 # side by the original computer team code; both sides play, the same teams give the same match.
 $cvc = & $Godot --headless --path $game --quit-after 9000000 --script res://tests/cvc_probe.gd 2>&1 | Out-String
 if ($cvc -match 'SCRIPT ERROR' -or $cvc -notmatch 'CVC: \d+ checks, 0 failures') { Write-Output "FAIL computer v computer:`n$cvc"; $code = 1 } else { Write-Output 'computer v computer: full time, both sides play, repeatable' }
-# The human side's passes in the player figures (tests/human_pass_probe.gd; andre, 12 Dec): a
+# The human side's passes in the player figures (tests/human_pass_probe.gd; the owner, 12 Dec): a
 # scripted human's kicks are counted as passes, some completed.
 $hpass = & $Godot --headless --path $game --quit-after 900000 --script res://tests/human_pass_probe.gd 2>&1 | Out-String
 if ($hpass -match 'SCRIPT ERROR' -or $hpass -notmatch 'HUMAN PASS: (\d+ checks, 0 failures|teams not found)') { Write-Output "FAIL human passes:`n$hpass"; $code = 1 } else { Write-Output 'human passes: counted, some completed' }
@@ -173,7 +173,7 @@ if ($base -match 'SCRIPT ERROR' -or $base -notmatch 'TEAM BASE: \d+ checks, 0 fa
 $grounds = & $Godot --headless --path $game --quit-after 900000 --script res://tests/grounds_probe.gd 2>&1 | Out-String
 if ($grounds -match 'SCRIPT ERROR' -or $grounds -notmatch 'GROUNDS: \d+ checks, 0 failures') { Write-Output "FAIL grounds:`n$grounds"; $code = 1 } else { Write-Output 'grounds: adverts, shadows, bumps, career seats OK' }
 
-# andre's player file (tests/playerfile_probe.gd): only Goal!'s attributes kept, names and clubs
+# the owner's player file (tests/playerfile_probe.gd): only Goal!'s attributes kept, names and clubs
 # matched, missing players moved with their team-mates, ratings from the skills.
 $pfile = & $Godot --headless --path $game --quit-after 900000 --script res://tests/playerfile_probe.gd 2>&1 | Out-String
 if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 0 failures') { Write-Output "FAIL player file:`n$pfile"; $code = 1 } else { Write-Output 'player file: import, matching, team-mates, ratings OK' }

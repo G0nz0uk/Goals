@@ -1,5 +1,5 @@
 extends SceneTree
-## The transfer market with clubs abroad, and who the best players would join (C26Abroad, C26Moves; andre, 19 Dec):
+## The transfer market with clubs abroad, and who the best players would join (C26Abroad, C26Moves; the owner, 19 Dec):
 ##   godot --headless --path game --script res://tests/abroad_probe.gd
 var checks := 0
 var failures := 0

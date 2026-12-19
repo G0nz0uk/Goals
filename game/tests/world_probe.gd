@@ -99,7 +99,7 @@ func _init() -> void:
 		if not pk.rules.cups.has("CUP") or pk.rules.calendar.league_matchdays != 46 or pk.rules.calendar.cup_rounds.CUP.values().max() != 47:
 			bare.append(ctry)
 	check(bare.is_empty(), "every country has its cup (%d countries; not: %s)" % [names.size(), bare])
-	# Dates (andre, 18 Dec): in order, never two of one club's matches on a date, a week apart or less.
+	# Dates (owner, 18 Dec): in order, never two of one club's matches on a date, a week apart or less.
 	for cc in [sc, back]:
 		var by := {}
 		for f in C26View.fixtures(cc):

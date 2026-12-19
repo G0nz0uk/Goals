@@ -1,6 +1,6 @@
 extends SceneTree
 ## The 2026/27 career's ages, wages, squads and repeat moves (C26Ages, C26Money, C26Market.settled),
-## andre, 19 Dec: "fix all those!". Needs the imported squads, else it says it was skipped.
+## the owner, 19 Dec: "fix all those!". Needs the imported squads, else it says it was skipped.
 
 var checks := 0
 var failures := 0
@@ -139,7 +139,7 @@ func _init() -> void:
 	check(out > 90 and out < 180 and not C26Ages.retires({"name": "X", "position": 2, "born": C26Market.SEASON_YEAR - 30}, r), "about half retire at 36, none at 30")
 
 	check(PlayerAges.born("VIRGIL VAN DIJK", 23) == 1991 and PlayerAges.born("NOBODY AT ALL", 23) == 0, "real birth years: Van Dijk 1991")
-	# Not playing (andre, 19 Dec).
+	# Not playing (owner, 19 Dec).
 	var sits := 0
 	var plays := 0
 	for i in 300:

@@ -1,6 +1,6 @@
 class_name ModernCareerHub
 extends Control
-## v2 (andre, 13 Dec: "I've just created a new career and the menus are still the same, all
+## v2 (owner, 13 Dec: "I've just created a new career and the menus are still the same, all
 ## basic"): the 2026/27 career's hub drawn as the World Cup's is (ModernIntl): the club's shirt
 ## and name with the season, place and budget; a banner in the club's colours with the last
 ## result (large, both sides' scorers) and the next match; then three panels: the division's
@@ -336,7 +336,7 @@ func _news(r: Rect2) -> void:
 		var top := c.top_scorers(String(s.divisions[di].name), 1)
 		if not top.is_empty():
 			items.append(["TOP SCORER: %s, %s, %d" % [top[0].name, c.name_of(top[0].club), int(top[0].goals)], ModernStyle.TEXT])
-	# Always-there lines after the news (andre, 13 Dec, a new career's empty panel: "what news
+	# Always-there lines after the news (owner, 13 Dec, a new career's empty panel: "what news
 	# will be here"): the window, the club's competitions, its stars and its budget.
 	var day := int(s.get("day", 0))
 	items.append([C26Market.window_text(c), ModernStyle.ACCENT if C26Market.window_open(day) else ModernStyle.TEXT])

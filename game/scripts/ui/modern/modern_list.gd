@@ -20,13 +20,13 @@ var title := ""
 var subtitle := ""
 var rows: Array = []
 var table := false
-## v2 (andre, 13 Dec: "these menus are horrible", the career's one-line lists): a table of any
+## v2 (owner, 13 Dec: "these menus are horrible", the career's one-line lists): a table of any
 ## columns. Each {title, w (share of the width) or px (fixed, at 1x), align 0 left 1 centre 2
 ## right}; each row's "cells" one per column: a String, or a Dictionary with "text" (and
 ## "colour", "dim", "bold"), "pos" (a position badge: G D M F), "rating" (a coloured chip),
 ## "icon" (a texture before the text: a shirt or a flag) or "bar" (0-1, a strength bar).
 var columns: Array = []
-## v2 (andre, 13 Dec: "make this a drop down selection" for OTHER DIVISION): a button whose id
+## v2 (owner, 13 Dec: "make this a drop down selection" for OTHER DIVISION): a button whose id
 ## is a key here opens a list of its options over the page; choosing one emits chosen("id:n").
 ## {id: {options: [String], current: int}}; the button shows the current option.
 var drops := {}
@@ -35,7 +35,7 @@ var _drop_focus := 0
 var _drop_hover := -1
 var selectable := false
 var footer: Array = []
-## v2 (andre, 18 Dec): a picture beside the rows (a club's ground, StadiumPicture), with a line under it.
+## v2 (owner, 18 Dec): a picture beside the rows (a club's ground, StadiumPicture), with a line under it.
 var picture: Texture2D = null
 var picture_note := ""
 var _picture := Rect2()
@@ -95,7 +95,7 @@ func _layout() -> void:
 	if picture != null:
 		_card.size.x = w * 0.46
 		_picture = Rect2(_card.end.x + 16 * _u, top, w - _card.size.x - 16 * _u, _card.size.y)
-	# Result cards get taller rows and bigger text (andre, 13 Dec: World Cup scores "too small").
+	# Result cards get taller rows and bigger text (owner, 13 Dec: World Cup scores "too small").
 	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 34) * _u
 	_faces = []
 	var all: Array = []
@@ -475,7 +475,7 @@ func _columns(inner: Rect2) -> Array:
 	return out
 
 
-## v2 (andre, 13 Dec, as the BBC's table): the last five results after the points, oldest first,
+## v2 (owner, 13 Dec, as the BBC's table): the last five results after the points, oldest first,
 ## each a small box: W green, D grey, L red. Only for tables whose rows carry "form".
 const FORM_COLOURS := {"W": Color8(0x1e, 0x8c, 0x2a), "D": Color8(0x6a, 0x6a, 0x6a), "L": Color8(0xd8, 0x2a, 0x4a)}
 
@@ -583,7 +583,7 @@ func _gui_input(event: InputEvent) -> void:
 		if h != _hover_button or r != _hover_row:
 			_hover_button = h
 			_hover_row = r
-			if h >= 0:   # 13 Dec (andre: the league screen "weird" with the mouse): one highlight, where the pointer is
+			if h >= 0:   # 13 Dec (owner: the league screen "weird" with the mouse): one highlight, where the pointer is
 				_focus_button = h
 				_focus_row = -1
 			queue_redraw()
@@ -637,7 +637,7 @@ func _keys(event: InputEvent) -> void:
 			_focus_row = _next_choosable(rows.size(), -1)
 			scroll = maxi(rows.size() - visible_rows(), 0)
 		elif rows.size() <= visible_rows() and _step_focus(Vector2(0, d)):
-			pass   # 13 Dec (andre, the league screen on the Deck): up and down move between the buttons
+			pass   # 13 Dec (owner, the league screen on the Deck): up and down move between the buttons
 		else:
 			scroll_by(d)
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):

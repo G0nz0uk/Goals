@@ -1,6 +1,6 @@
 class_name C26Summers
 extends RefCounted
-## v2 (andre, 19 Dec: "does it play out the world cup and euros between seasons so you can see the results?"): the summer's
+## v2 (owner, 19 Dec: "does it play out the world cup and euros between seasons so you can see the results?"): the summer's
 ## tournaments, played on quick results between a career's seasons with the main menu's own rules (Tournament). Options
 ## "Summer tournaments" (Settings teams/internationals). Only to follow: nobody is called up, hurt or tired by them, and the
 ## nations' squads are the team lists' own, not the career's older players.

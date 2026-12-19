@@ -1,6 +1,6 @@
 class_name TeamSearch
 extends RefCounted
-## Finding a team or a player by name for EDIT TEAMS (andre, 18 Dec: "there should be a search section
+## Finding a team or a player by name for EDIT TEAMS (owner, 18 Dec: "there should be a search section
 ## so we can quickly find and edit a team or player"). Every list's teams, edits applied. Accents and
 ## capitals don't matter; several words must all be there, so "saka arsenal" works. Order: names that
 ## begin with the words first, teams before players, then the higher overall.

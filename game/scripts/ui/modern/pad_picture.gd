@@ -1,6 +1,6 @@
 class_name PadPicture
 extends RefCounted
-## v2 (andre, 18 Dec: "the xbox contoller diagram showing the controles for each button"): a pad with what each
+## v2 (owner, 18 Dec: "the xbox contoller diagram showing the controles for each button"): a pad with what each
 ## button does in a match, drawn by v2. Used by the CONTROLS page (ModernControls) and, saved as a picture
 ## by tests/make_pad_picture.gd, by the README: one drawing, so the two always agree. The buttons are
 ## MatchView's (_input(), _pad_zoom()) and PlayerInput's. Drawn in a space of SPACE units.

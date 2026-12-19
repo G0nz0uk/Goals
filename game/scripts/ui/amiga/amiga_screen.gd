@@ -118,7 +118,7 @@ func _click(pressed: bool) -> void:
 	_gui_input(click)
 
 
-## Override: false where the modern style chooses with a highlight instead of the ball (andre,
+## Override: false where the modern style chooses with a highlight instead of the ball (owner,
 ## 7 Dec: the match report showed the v1 ball in the modern style).
 func pad_pointer() -> bool:
 	return true

@@ -63,7 +63,7 @@ var replay_speed := 1.0
 var replay_label: Label
 var replay_text := "REPLAY"  # as the original shows it (text.eng, InGameMessages)
 var replay_test_at := 0
-## v2 option match/highlights (andre, 13 Dec: "at the end of the game show the goal highlights in
+## v2 option match/highlights (owner, 13 Dec: "at the end of the game show the goal highlights in
 ## slow motion"): each goal's clip (HIGHLIGHT_BEFORE updates before it to MatchFlow.REPLAY_AFTER
 ## after) kept as it happens, and played at HIGHLIGHT_SPEED one after another at full time,
 ## before the full-time screen. Enter skips to the next goal, Esc skips them all.
@@ -98,7 +98,7 @@ var test_restart := ""
 ## is MatchFlow's; the set pieces come round again: the next one after PRACTICE_PLAY updates of
 ## play, or as soon as play restarts after a goal or the ball going out.
 var practice := ""
-## Practice at the bottom goal (Settings match/practice_goal; andre, 14 Dec): the same practice
+## Practice at the bottom goal (Settings match/practice_goal; the owner, 14 Dec): the same practice
 ## at the top goal, the view drawn half a turn round (as at a change of ends).
 var _practice_flip := false
 var _practice_play := 0
@@ -113,13 +113,13 @@ const PRACTICE_AFTER := 125   # updates (2.5 s) the ball runs on once it is out
 var _practice_after := 0
 const PRACTICE_SET_PIECES := ["penalty", "penalty_save", "free_kick", "corner", "throw_in"]
 ## Free kicks around the edge of the box (the top goal, which the home side attacks).
-## All outside the box (y < 216 with x 192-720, OriginalReferee.penalty; andre, 13 Dec: "some free
+## All outside the box (y < 216 with x 192-720, OriginalReferee.penalty; the owner, 13 Dec: "some free
 ## kicks in practice are in the penalty box": 456,215 and the two wide ones were).
 const PRACTICE_FREE_KICKS := [Vector2(456, 236), Vector2(330, 242), Vector2(590, 246), Vector2(400, 282),
 	Vector2(520, 272), Vector2(172, 200), Vector2(742, 205), Vector2(456, 312)]
 const PRACTICE_THROWS := [300.0, 180.0, 480.0, 640.0]
 var shot_done := false
-## Demonstrations, for recording (andre, 14 Dec: "for the free kick curls and shooting at diagonal
+## Demonstrations, for recording (owner, 14 Dec: "for the free kick curls and shooting at diagonal
 ## and curving can you record it so I can see you test?"), with --smoke:
 ##   --demo-curl=x,y,kick,rel[,bend[,hold]]: at update DEMO_AT the controlled player is put at
 ##     x,y with the ball, shoots in direction kick (0 up ... 7), and holds the stick rel eighths
@@ -150,7 +150,7 @@ func _demo_input() -> Array:
 			model.ball_motion.height_fixed = 0
 			model.ball_motion.velocity_fixed = Vector2i.ZERO
 			model.ball_motion.vertical_velocity_fixed = 0
-			model.opposing_keeper.movement.fixed_position = Vector2i((440 if at.x < 456 else 472) << 16, 16 << 16)   # a little to the near post (as andre drew him)
+			model.opposing_keeper.movement.fixed_position = Vector2i((440 if at.x < 456 else 472) << 16, 16 << 16)   # a little to the near post (as the owner drew him)
 			model.kick_ball(int(_demo_args[2]), false)
 			flow.last_toucher = [0, model.controlled_index + 1]
 			_demo_touch = int(_demo_args[5]) if _demo_args.size() > 5 else 30   # how long the stick is held
@@ -214,7 +214,7 @@ const CHIP_WAIT := 25
 var _chip_pending := 0
 var _chip_step := 0
 var _chip_dir := 0
-## v2 lob button (andre, 8 Dec; option match/lob "hold", "original" is the gesture above): hold
+## v2 lob button (owner, 8 Dec; option match/lob "hold", "original" is the gesture above): hold
 ## B or L and let go. Under LOB_HIGH updates (0.2 s) it is the original's chip; to LOB_HIGHEST
 ## (0.5 s) a high lob; longer, or held to LOB_FULL, the highest. The simulation waits for the
 ## ball to be in reach (GoalSimulation.v2_lob). A bar above the player shows the height.
@@ -252,7 +252,7 @@ var _marks_tex: ImageTexture = null
 var _marks_keepers := {}  # keeper actor id -> his mode last update (a dive's landing: save -> recovery)
 var _marks_slide := 0     # updates into the human side's slide
 var _touchline = preload("res://scripts/match/v2_touchline.gd").new()
-## v2 fans at the boards after a goal, and the cheering figures (andre, 18-19 Dec).
+## v2 fans at the boards after a goal, and the cheering figures (owner, 18-19 Dec).
 const V2Cheer := preload("res://scripts/match/v2_cheer.gd")
 const V2PitchFans := preload("res://scripts/match/v2_pitch_fans.gd")
 const FAN_SHEETS := 3
@@ -359,7 +359,7 @@ var motion_log: Array = []
 ##  - a foul: ouch (17 or 18) as the referee's whistle goes.
 var _ball_vz_was := 0
 var _state_was := -1
-## Listening tests (andre, 18 Dec: "i can't test the goal sound for my team as I can't score"): with --sound-keys
+## Listening tests (owner, 18 Dec: "i can't test the goal sound for my team as I can't score"): with --sound-keys
 ## the number keys play the crowd without touching the match: 1 a home goal, 2 a save, 3 a near miss, 4 a foul
 ## on the home side, 5 a song, 6 goes on to the half-time or full-time whistle.
 var _sound_keys := "--sound-keys" in OS.get_cmdline_user_args() or "--sound-goals" in OS.get_cmdline_user_args()
@@ -399,7 +399,7 @@ func _v2_sounds(advanced: bool) -> void:
 		if _ball_vz_was < -50000 and vz > 0 and (model.ball_motion.height_fixed >> 16) <= 3:
 			sound.play(2, 16 - clampi((-_ball_vz_was - 50000) / 30000, 0, 7))
 		_ball_vz_was = vz
-		# v2 (andre, 14 Dec: "when the keeper saves the ball or kicks it he has no sound fx"):
+		# v2 (owner, 14 Dec: "when the keeper saves the ball or kicks it he has no sound fx"):
 		# the keepers' touches had none. A kick out of his hands or off the ground, the kicks'
 		# loudest thud (25); a catch, tip or block, a softer one (30); a throw, softest (32).
 		for ev: Array in [model.keeper_events, model.v2_home_keeper_events]:
@@ -565,7 +565,7 @@ func _ready() -> void:
 	if _referee_on:
 		var kit := Kits.player_sheet(OriginalBinary.file("s1a.iff"), referee_shirt(), REFEREE_KIT)
 		if OriginalAssets.practice != "":
-			# Practice (andre, 13 Dec: "make the ref just a coach in training gear"): a tracksuit,
+			# Practice (owner, 13 Dec: "make the ref just a coach in training gear"): a tracksuit,
 			# long sleeves and trousers (the stewards' coat sheet), with a white stripe.
 			# (13 Dec: the coat sheet left green patches on the referee's own poses: the player
 			# sheet's shirt and shorts in training colours instead.)
@@ -650,12 +650,12 @@ func _ready() -> void:
 	# human side away).
 	crowd_sound.home_side = OriginalAssets.home_side()
 	# The crowd's size from the home club's level (as the ground picture's), internationals big.
-	# 17 Dec (andre: Annan v Forfar "sound like a 50000 seater stadium"): from the day's crowd
+	# 17 Dec (owner: Annan v Forfar "sound like a 50000 seater stadium"): from the day's crowd
 	# (Stadiums.crowd), not the club's level: crowd_atmosphere.people_size().
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
 		else crowd_sound.people_size(int(Stadiums.crowd(OriginalAssets.side_team(crowd_sound.home_side), OriginalAssets.side_team(1 - crowd_sound.home_side)).attendance))
 	crowd_sound.derby = _derby_heat()
-	# Practice: an empty training ground, no crowd at all (andre, 14 Dec: "no practice session
+	# Practice: an empty training ground, no crowd at all (owner, 14 Dec: "no practice session
 	# should have fans ... no crowd sounds even when scoring"); the disks' crowd samples too.
 	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0
 	sound.crowd_db = 0.6 * crowd_sound.size_db(minf(crowd_sound.crowd_size, 1.0))   # 17 Dec: the disks' roar quieter at a small ground
@@ -786,7 +786,7 @@ func _ready() -> void:
 	if Lan.active():
 		flow.names = ["PLAYER 1", "PLAYER 2"]   # LAN friendly: the host is player 1, the other computer player 2
 		flow.player2 = true
-	# v2 option match/team_names (andre, 11 Dec: "when the ball goes out don't say player 1, say
+	# v2 option match/team_names (owner, 11 Dec: "when the ball goes out don't say player 1, say
 	# the team's name"): the messages name the teams ("THROW-IN TO ABERDEEN", "GOAL! - ABERDEEN").
 	# The original says PLAYER 1 and COMPUTER; scripted test matches keep its words.
 	if Settings.get_value("match", "team_names") and not original_look and smoke_frames == 0:
@@ -873,7 +873,7 @@ func _open_break_screen() -> void:
 		var best := flow.man_of_the_match()
 		if not best.is_empty():
 			screen.motm = "MAN OF THE MATCH: %s (%.1f)" % [String(best.name), float(best.rating)]
-	# v2 (andre, 19 Dec): the heatmap, and at half time changes to the team (and player 2's).
+	# v2 (owner, 19 Dec): the heatmap, and at half time changes to the team (and player 2's).
 	screen.can_heat = OriginalAssets.practice == ""
 	screen.can_change = not full and not Lan.active() and not OriginalAssets.home_computer and OriginalAssets.practice == ""
 	_break_layer.add_child(screen)
@@ -1063,14 +1063,14 @@ func _leave(screen_name: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
-## --perf=SECONDS (8 Dec, andre: "check the game and match run very smoothly"): times each
+## --perf=SECONDS (8 Dec, the owner: "check the game and match run very smoothly"): times each
 ## display frame, simulation update and _draw for that many seconds of play, then prints a summary
 ## (PERF ...) and quits. With --cvc the computer plays both sides.
 var perf_seconds := 0.0
 var _perf := {}
 
 
-## F4's readout (andre, 12 Dec: "when there is a corner or throw in the fps goes down"): what a
+## F4's readout (owner, 12 Dec: "when there is a corner or throw in the fps goes down"): what a
 ## frame costs, smoothed: the match update, the drawing, the crowd's sound.
 var _cost_sim := 0.0
 var _cost_draw := 0.0
@@ -1161,7 +1161,7 @@ func _physics_step() -> void:
 			_hl_history = history
 			_hl_swapped = _ends_swapped
 			_hl_horizontal = horizontal
-			# v2 (andre, 18 Dec: "maybe also show the goal on the virtual view as an option"): option
+			# v2 (owner, 18 Dec: "maybe also show the goal on the virtual view as an option"): option
 			# match/highlights_view: "same" view as the match, the "other" one, or "both", the goals in
 			# this view and then all again in the other (one change of view, as it takes a moment).
 			var which := str(Settings.get_value("match", "highlights_view"))
@@ -1245,7 +1245,7 @@ func _physics_step() -> void:
 			direction = extra.direction
 		fire = fire or extra.fire
 		# The field is drawn half a turn round at a change of ends: the stick turned with it, for
-		# running. Not while aiming a set piece (andre, 14 Dec: free kicks "go wrong sometimes"):
+		# running. Not while aiming a set piece (owner, 14 Dec: free kicks "go wrong sometimes"):
 		# there up/down is power (loft with fire held) and left/right turns the aim clockwise or
 		# back, the same however the field is drawn; turned, they worked backwards in the second
 		# half and at the bottom goal in practice.
@@ -1283,7 +1283,7 @@ func _physics_step() -> void:
 			_quit_ask = true   # screenshots: the quit question
 			_quit_last_fire = false
 	if _quit_ask:
-		# v2 (andre, 17 Dec: "the button to quit a match should pop up with a warning"): the
+		# v2 (owner, 17 Dec: "the button to quit a match should pop up with a warning"): the
 		# match waits; fire leaves, Esc / Back or B carries on.
 		if fire and not _quit_last_fire:
 			_quit_ask = false
@@ -1309,13 +1309,13 @@ func _physics_step() -> void:
 			_log_practice_state = flow.state
 		if flow.state != S.PLAY:
 			# The ball out, a foul, or the kick-off after a goal: not a corner or goal kick of
-			# their own but straight on to the next one (andre, 13 Dec: "practising penalties
+			# their own but straight on to the next one (owner, 13 Dec: "practising penalties
 			# seems to enable corners if it goes out ... just go back to taking the next penalty").
-			# The first one at once, at the first update (andre, 13 and 14 Dec: "practise penalties
+			# The first one at once, at the first update (owner, 13 and 14 Dec: "practise penalties
 			# should not have kick offs"; with no kick-off the clock never starts: no time limit).
 			# After a goal, not the walk back to places for a kick-off: the next one.
 			if flow.state == S.OUT and not flow._restart.get("practice", false) and _practice_after < PRACTICE_AFTER:
-				# 19 Dec (andre: "cuts off your shot too quick so you never see how far you have missed, it
+				# 19 Dec (owner: "cuts off your shot too quick so you never see how far you have missed, it
 				# needs to carry for 2-3 seconds after"): the ball runs on before the next one.
 				_practice_after += 1
 				flow._timer = maxi(flow._timer, 3)
@@ -1469,7 +1469,7 @@ func _physics_step() -> void:
 					_lob_top = -1
 	for request in flow.sounds:
 		var effect := int(request[1])
-		# andre, 13 Dec, after hearing the disks' sounds: "don't use 13_chant10". The post's
+		# the owner, 13 Dec, after hearing the disks' sounds: "don't use 13_chant10". The post's
 		# "oooh" (effects 41-42, chant10) is the clang (39-40) instead, but for the original crowd.
 		if effect in [41, 42] and str(Settings.get_value("match", "crowd_style")) != "original":
 			effect -= 2
@@ -1520,7 +1520,7 @@ func _physics_step() -> void:
 			var off: bool = flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME]
 			if _referee.hidden and not off:
 				_referee.reset()  # back on for the kick-off
-			# v2 (andre, 18 Dec): he holds the card up (option match/referee_cards).
+			# v2 (owner, 18 Dec): he holds the card up (option match/referee_cards).
 			for k in range(_cards_seen, flow.card_log.size()):
 				if Settings.get_value("match", "referee_cards"):
 					var booked: OriginalLocomotion = flow._foul_state.get("mover") if not flow._foul_state.is_empty() else null
@@ -1580,7 +1580,7 @@ func _process(delta: float) -> void:
 		_look_texture(next[0], next[1])
 	if replaying:
 		replay_pos += delta * Engine.physics_ticks_per_second * replay_speed
-		# v2 (andre, 13 Dec: "if you want to skip replays hit the kick button"): a new press of
+		# v2 (owner, 13 Dec: "if you want to skip replays hit the kick button"): a new press of
 		# fire ends the replay (at full time, on to the next goal's highlight). Not for a saved
 		# replay being watched (Esc leaves those) or the tests.
 		var kick := false
@@ -1811,7 +1811,7 @@ func _draw_crowd(visible: Rect2) -> void:
 			_crowd_joy_at[k] = now
 			_crowd_ripple = _world(model.ball) - _pitch_offset()
 		_crowd_joy[k] = float(joy[k])
-	# The stands' crowd is redrawn on alternate frames, half of them each frame (andre, 13 Dec:
+	# The stands' crowd is redrawn on alternate frames, half of them each frame (owner, 13 Dec:
 	# the Steam Deck slowed at corners, where the zoomed-out view shows the most crowd; each band
 	# is a SubViewport running the crowd shader). A band off screen isn't redrawn at all; one
 	# between redraws shows its last picture.
@@ -1880,7 +1880,7 @@ func _build_crowd() -> Array:
 				c = teams[0][1]
 			if c.get_luminance() >= 0.15:
 				seats = c.darkened(0.15)
-	# 17 Dec (andre: "crowd in the old format and not animated", on a wet pitch): the grass is
+	# 17 Dec (owner: "crowd in the old format and not animated", on a wet pitch): the grass is
 	# the picture's own (the wet, muddy, Wembley and v2 pitches have other greens than $694 and
 	# $392): the two commonest colours at the centre of the pitch.
 	var grass := {}
@@ -1916,11 +1916,11 @@ func _build_crowd() -> Array:
 				k = mini(index.size(), 62)
 				index[c] = k
 			bit[i] = 1 << k
-		# Not the players' tunnel (andre, 14 Dec, a photo: fans sat on its roof): its roof is
+		# Not the players' tunnel (owner, 14 Dec, a photo: fans sat on its roof): its roof is
 		# mostly the light blue #88aacc, which in the stands is only thin rails, and its walls
 		# have a colour the stands don't (#444455). A pixel whose 7x7 around
 		# scores TUNNEL_SCORE or more (light blue 1, the others 3) is no crowd. v2's figures.
-		# The upright view only (andre, 14 Dec: "they are the old crowds now"): the view across's
+		# The upright view only (owner, 14 Dec: "they are the old crowds now"): the view across's
 		# stands are drawn in those colours too, and it took away nearly all its fans.
 		# 17 Dec: the wet, muddy and Wembley pictures draw the crowd itself in #444455 (the normal
 		# pitch's #444477): there, with that colour a large share of the stand, it isn't the
@@ -1939,7 +1939,7 @@ func _build_crowd() -> Array:
 				var c: int = src[o] << 16 | src[o + 1] << 8 | src[o + 2]
 				row += 1 if c == 0x88aacc else (wall_score if c == 0x444455 else 0)
 				tun[(y + 1) * (rw + 1) + x + 1] = tun[y * (rw + 1) + x + 1] + row
-		# Not on the roof (andre, 14 Dec: "what has happened to the stadium roofs?"): a roof in the
+		# Not on the roof (owner, 14 Dec: "what has happened to the stadium roofs?"): a roof in the
 		# club's colour with rust patches has colours enough to pass for crowd.
 		var roof_at: int = roofs[bi]
 		var crowd := PackedInt32Array()
@@ -2004,7 +2004,7 @@ func _setup_pitch_wear() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch-condition="): forced = a.get_slice("=", 1)
 	if forced == "":
-		# v2 (andre, 18 Dec): a small ground's unseen bumps (option match/small_ground_bumps). Not over
+		# v2 (owner, 18 Dec): a small ground's unseen bumps (option match/small_ground_bumps). Not over
 		# LAN, where the two computers' options may differ, nor in scripted runs unless asked.
 		var bumpy: bool = Settings.get_value("match", "small_ground_bumps") and smoke_frames == 0 and not original_look or "--ground-bumps" in OS.get_cmdline_user_args()
 		if bumpy and _ground != null and _ground_level >= 2 and not Lan.active() and OriginalAssets.intl_match < 0 and OriginalAssets.practice == "":
@@ -2038,7 +2038,7 @@ func _setup_ground() -> void:
 	if forced == "" and OriginalAssets.intl_match >= 0:
 		forced = "stadium"
 	if forced == "" and OriginalAssets.practice != "":
-		forced = "training"   # practice: a training pitch, no stands (andre, 13 Dec)   # a tournament: a full stadium (andre, 11 Dec: "WC and Euro presentation needs ramping up")
+		forced = "training"   # practice: a training pitch, no stands (owner, 13 Dec)   # a tournament: a full stadium (owner, 11 Dec: "WC and Euro presentation needs ramping up")
 	match forced:
 		"original": _ground = null
 		"stadium": _ground.by_club(0)
@@ -2048,7 +2048,7 @@ func _setup_ground() -> void:
 			_ground.by_club(2)
 			_ground.kind = _ground.Kind.TRAINING
 			if OriginalAssets.practice in ["penalty", "penalty_save"]:
-				_ground.seat_rows = 4   # four rows of seats, empty (andre, 14 Dec)
+				_ground.seat_rows = 4   # four rows of seats, empty (owner, 14 Dec)
 		_:
 			_ground.by_club(0 if choice == "no_track" else _ground_size_level())
 	# Each club's own roof and levels (v2_ground.gd choose()), from its name, level and kit.
@@ -2136,7 +2136,7 @@ func _mud_near(wear, col: int, row: int) -> bool:
 	return false
 
 
-## v2 (andre, 17 Dec: "show empty seats and small stadiums"): the home ground's size from its
+## v2 (owner, 17 Dec: "show empty seats and small stadiums"): the home ground's size from its
 ## capacity (Stadiums.crowd; estimated from the side's overall when not listed): 35,000 and up a
 ## big stadium, 12,000 and up a middling one, else a small ground. Before, the human side's
 ## players' skill picked it (v2_pitch.gd level()). v2's figures.
@@ -2163,7 +2163,7 @@ func _is_nation(side: int) -> bool:
 	return OriginalAssets.side_spec(side).to_lower().contains("nation")
 
 
-## v2 (andre, 18 Dec: "explore evening games with floodlights and the crowds and roofs are darker, this
+## v2 (owner, 18 Dec: "explore evening games with floodlights and the crowds and roofs are darker, this
 ## is experimental"): option match/evening: "off" (the default), "sometimes" (one fixture in four,
 ## always the same ones) or "always". Presentation only: the stands and roofs go dark, the pitch is
 ## lit from the four corners, and there is no sun to cast the stand's shadow.
@@ -2222,7 +2222,7 @@ func _load_pitch() -> void:
 		# With the fans drawn (v2_crowd.gd), empty seats are theirs to show: the ground keeps its
 		# stands full and the crowd leaves seats empty.
 		# Owner, 28 Nov: "the stadiums need to be full up": nearly full at every club. 17 Dec
-		# (andre: "lower division games and the crowds are too full, show empty seats"): as full
+		# (owner: "lower division games and the crowds are too full, show empty seats"): as full
 		# as the day's crowd (Stadiums.crowd: a big ground 80-100%, a small one a quarter to a
 		# half); a tournament full.
 		_attendance = 1.0 if OriginalAssets.intl_match >= 0 else _crowd_share()
@@ -2245,7 +2245,7 @@ func _load_pitch() -> void:
 		_goals.erase(grass, _pitch_offset())
 		_flags.erase(grass, _pitch_offset(), _world)
 		tex["pitch"] = ImageTexture.create_from_image(grass)
-	# v2 (andre, 13 Dec): LED boards. Option match/led_boards (14 Dec, andre: "an option for led
+	# v2 (owner, 13 Dec): LED boards. Option match/led_boards (14 Dec, the owner: "an option for led
 	# adverts or not"): false off, true at the big clubs' grounds, "all" at every ground.
 	_led = null
 	var led_forced := "--led-boards" in OS.get_cmdline_user_args()
@@ -2324,7 +2324,7 @@ var _name_side := 0   # whose player _controlled_name() last named (the bar's co
 func _controlled_name() -> String:
 	if home == null:
 		return ""
-	# v2 (andre, 8 Dec: "when the opposition player has the ball his name isn't shown"): the
+	# v2 (owner, 8 Dec: "when the opposition player has the ball his name isn't shown"): the
 	# opponents' man on the ball, or their keeper holding it, instead of your controlled player.
 	var opp := -1
 	_name_side = 0
@@ -2384,7 +2384,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			interpolate = not interpolate
 			Settings.set_value("match", "interpolation", interpolate)
 		KEY_H when _hl_index >= 0:
-			# v2 (andre, 18 Dec: "can the highlighted goals at the end be seen vertically and also horizontally?"):
+			# v2 (owner, 18 Dec: "can the highlighted goals at the end be seen vertically and also horizontally?"):
 			# this goal again from its start in the other view; the match's own view is put back after them.
 			_highlights[_hl_index]["horizontal"] = not horizontal
 			_hl_index -= 1
@@ -2479,7 +2479,7 @@ func _auto_zoom(delta: float) -> void:
 
 ## How far Scale: Auto zooms out: the original's half scale, but a free kick close enough to
 ## shoot from (OriginalSetPieces.direct_free_kick, the edge of the box) only to FREE_KICK_NEAR_ZOOM, so the
-## wall, the keeper and the goal stay big (andre, 13 Dec: "too zoomed out"; v2, presentation only).
+## wall, the keeper and the goal stay big (owner, 13 Dec: "too zoomed out"; v2, presentation only).
 const FREE_KICK_NEAR_ZOOM := 0.8
 
 
@@ -2928,7 +2928,7 @@ func _held_ball() -> Array:
 		var at: Vector2 = m.position_pixels()
 		if k.mode in ["save", "recovery"]:
 			# Caught in a save: the ball where the original puts it for the frame drawn (before,
-			# its place on the pitch, turned with the pitch: below his feet; andre, 10 Dec).
+			# its place on the pitch, turned with the pitch: below his feet; the owner, 10 Dec).
 			var off = PoseTurn.save_ball(String(k.save_kind), k.pose, _ends_swapped)
 			return [at, off if off != null else Vector2(model.ball) - at]
 		var d: int = (m.direction + 2 * turns) & 7
@@ -3232,7 +3232,7 @@ func _keep_highlight() -> void:
 		_clip_due = -1
 		var clip := history.filter(func(h): return int(h.frame) >= flow.goal_frame - HIGHLIGHT_BEFORE)
 		if clip.size() > 10:
-			# 17 Dec (andre: the highlights at full time showed the goal going in at the wrong
+			# 17 Dec (owner: the highlights at full time showed the goal going in at the wrong
 			# end): the view is turned at the change of ends, and a first-half goal played back
 			# at full time was drawn the second half's way round. Each clip keeps its own.
 			_highlights.append({"clip": clip, "text": _clip_text, "swapped": _ends_swapped})
@@ -3328,7 +3328,7 @@ func _draw() -> void:
 
 
 ## As the players go off, the picture moves on to the stand by the tunnel, its fans on their feet clapping
-## (andre, 18 Dec: "show the fans clapping when the players come off for half time or full time"): field pixels
+## (owner, 18 Dec: "show the fans clapping when the players come off for half time or full time"): field pixels
 ## across, from LOOK_FROM updates after the whistle, over LOOK_TIME. Not with the original look or no crowd.
 const LOOK_FROM := 90
 const LOOK_TIME := 90.0
@@ -3556,7 +3556,7 @@ func _draw_card(feet: Vector2, card: int, skin := 0) -> void:
 	draw_rect(Rect2(f + Vector2(2, -20), Vector2(3, 8)), Color8(0x18, 0x18, 0x1c))      # the sleeve
 	draw_rect(Rect2(f + Vector2(3, -19), Vector2(1, 6)), _referee_colour)
 	draw_rect(Rect2(f + Vector2(2, -23), Vector2(3, 3)), Looks.SKINS[clampi(skin, 0, Looks.SKINS.size() - 1)])      # the hand
-	# The card: 3 x 4 px with a shaded edge (andre, 18 Dec: "cards are too big"; it was 6 x 8 with a black one).
+	# The card: 3 x 4 px with a shaded edge (owner, 18 Dec: "cards are too big"; it was 6 x 8 with a black one).
 	var paint := Color8(0xff, 0xdd, 0x11) if card == 1 else Color8(0xe8, 0x18, 0x20)
 	draw_rect(Rect2(f + Vector2(2, -27), Vector2(3, 4)), paint.darkened(0.4))
 	draw_rect(Rect2(f + Vector2(2, -27), Vector2(2, 3)), paint)
@@ -3579,7 +3579,7 @@ func _draw_lob_bar(feet: Vector2) -> void:
 ## v2 (owner, 7 Dec): over a player's head, a small white square with a red cross while he plays
 ## on injured, and a bar of what energy he has left once he is tired (below MARK_TIRED of his
 ## top speed: green to red as it runs down). World pixels; feet: the sprite's anchor point.
-const MARK_TIRED := 0.85   # 7 Dec: 0.88 marked too many by half time; 0.8 hardly any (andre: none in a friendly)
+const MARK_TIRED := 0.85   # 7 Dec: 0.88 marked too many by half time; 0.8 hardly any (owner: none in a friendly)
 var _condition_on := true
 
 func _draw_condition(who: Vector2i, feet: Vector2) -> void:
@@ -3753,7 +3753,7 @@ func _toggle_sub_panel() -> void:
 		_toast = "NO SUBSTITUTIONS OR TACTICS IN LAN GAMES YET"
 		_toast_time = 1.5
 		return
-	# v2 (andre, 13 Dec: "I should be able to change tactics during a game and at half time"):
+	# v2 (owner, 13 Dec: "I should be able to change tactics during a game and at half time"):
 	# the panel opens for the tactic even with no substitutions left.
 	if replaying:
 		# Booked during a replay: the panel opens when play is back at the stoppage.
@@ -4008,7 +4008,7 @@ func _draw_radar(at: Vector2, k: float, colours: Array) -> void:
 			team = 1
 		var p: Vector2 = to_radar.call(e.at)
 		draw_rect(Rect2(p - Vector2(k, k), Vector2(2.0 * k, 2.0 * k)), colours[team])
-	# The ball (andre, 18 Dec: "ball doesn't show on the radar"): white with a dark edge, on top.
+	# The ball (owner, 18 Dec: "ball doesn't show on the radar"): white with a dark edge, on top.
 	if curr.has("ball"):
 		var b: Vector2 = to_radar.call(curr["ball"].at)
 		if box.grow(k).has_point(b):
@@ -4028,7 +4028,7 @@ func referee_shirt() -> Color:
 			if not kit.is_empty():
 				worn.append(pal[kit.main & 15].colour)
 				worn.append(pal[kit.second & 15].colour)
-	worn.append_array(keeper_colours)   # andre, 18 Dec: a yellow referee by a yellow keeper
+	worn.append_array(keeper_colours)   # the owner, 18 Dec: a yellow referee by a yellow keeper
 	return pick_referee_shirt(worn)
 
 
@@ -4071,7 +4071,7 @@ func _work_out_team_colours() -> Array:
 ## Owner's request: zoom to any distance with the pad. Holding L1/R1 zooms out/in smoothly; the
 ## analog triggers L2/R2 do the same, faster the harder they're pressed. The level is kept.
 var _zoom_changed := false
-## v2 (andre, 18 Dec: "should be able to zoom in and out on a replay"): in a replay or the highlights L2/R2 or
+## v2 (owner, 18 Dec: "should be able to zoom in and out on a replay"): in a replay or the highlights L2/R2 or
 ## - and = zoom too (L1/R1 are its speed there). Times the match's own zoom, which is back when play is.
 const REPLAY_ZOOM := Vector2(0.5, 4.0)
 var _replay_zoom := 1.0
@@ -4110,7 +4110,7 @@ func _practice_restart() -> void:
 			model.ball = MatchFlow.PENALTY_SPOTS[0]
 			flow._restart = {"kind": "penalty", "team": 0, "spot": MatchFlow.PENALTY_SPOTS[0], "practice": true}
 			flow._start_penalty(model)
-		"penalty_save":   # andre, 13 Dec: "can we practise saving penalties too"
+		"penalty_save":   # the owner, 13 Dec: "can we practise saving penalties too"
 			model.ball = MatchFlow.PENALTY_SPOTS[1]
 			flow._restart = {"kind": "penalty", "team": 1, "spot": MatchFlow.PENALTY_SPOTS[1], "practice": true}
 			flow._start_penalty(model)

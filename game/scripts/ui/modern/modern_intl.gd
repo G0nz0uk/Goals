@@ -1,5 +1,5 @@
 extends Control
-## The modern style's International screens (andre, 11 Dec: "it's awful presentation, no team
+## The modern style's International screens (owner, 11 Dec: "it's awful presentation, no team
 ## ratings, kits, flags, it just all a bit flat and boring"). v2's own; the original-style lists
 ## (main.gd _intl_menu, _intl_pick, _intl_table with c26_list.gd) stay for Menu style ORIGINAL.
 ## One control, three views (`view`):
@@ -595,7 +595,7 @@ func _banner(r: Rect2) -> void:
 		return
 	if next < 0:
 		return
-	# v2 (andre, 13 Dec: "you can't see the match scores ... show the scorers"): the match just
+	# v2 (owner, 13 Dec: "you can't see the match scores ... show the scorers"): the match just
 	# played on the left, large, with both sides' scorers; the next match on the right.
 	var last := t.last_index
 	if last >= 0 and last < t.fixtures.size() and bool(t.fixtures[last].played):

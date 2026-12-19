@@ -235,7 +235,7 @@ func add_random(any := false) -> void:
 		if k != file_index and (only_files.is_empty() or FILES[k][0] in only_files):
 			order.append(k)
 	if any:
-		# Shift+R (andre, 8 Dec): from every list's teams at once, not the list shown first.
+		# Shift+R (owner, 8 Dec): from every list's teams at once, not the list shown first.
 		var all := []
 		for k in order:
 			all += Teams.original(FILES[k][0]).map(func(t): return "%s:%s" % [FILES[k][0], t.name])

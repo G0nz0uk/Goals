@@ -148,7 +148,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		if c.strength.has(id):
 			C26Market._restrength(c, id)
 	# Your club starts with its best eleven, as the computer clubs pick theirs (C26Market.best_eleven;
-	# andre, 13 Dec: a 68 forward in Manchester City's listed eleven). v2's rule.
+	# the owner, 13 Dec: a 68 forward in Manchester City's listed eleven). v2's rule.
 	var own: Dictionary = c.squads.get(club_id, squads.get(club_id, {}))
 	if not own.is_empty():
 		c.squads[club_id] = C26Market.best_eleven(own, {})
@@ -197,7 +197,7 @@ func _fill_in() -> void:
 	C26Money.sign_sponsors(self)
 
 
-## v2 (19 Dec; andre: Bayern 7th "is major for them"): a club's strength follows its eleven's average rating. It followed
+## v2 (19 Dec; the owner: Bayern 7th "is major for them"): a club's strength follows its eleven's average rating. It followed
 ## the sum of the skills to a high power, so a few points' change within a club counted over twice what the same gap
 ## between two clubs does: Frankfurt with an eleven of 81 passed Bayern's 84 by half as much again. The curve is the
 ## start's own: all the English career's clubs (scale, in other countries), strength against rating. What sets a club off it (the reference tables) fades by

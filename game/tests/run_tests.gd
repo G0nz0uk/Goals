@@ -311,7 +311,7 @@ func _init() -> void:
 		ko_to.append(pm.passing_target)
 	_check(ko_to[0] < 0 and ko_to[1] >= 0, "kick-off pass: off, a loose tap (target %d); on, passed to team-mate %d" % ko_to)
 	# The kick-off's tap, let go once play has started, isn't a tap for the receiver to shoot
-	# with (andre, 11 Dec: "the player you pass to immediately kicks the ball").
+	# with (owner, 11 Dec: "the player you pass to immediately kicks the ball").
 	var kr_m: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	kr_m.v2_release_fire = true
 	kr_m.v2_tap_buffer_on = true
@@ -402,7 +402,7 @@ func _init() -> void:
 	# Match tuning (owner, 7 Dec): the keeper's save reach, 12 pixels in the original.
 	_check(not OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false) and OriginalGoalkeeper.save_window("low", 0, 0, 200, 0, false, false, GoalSimulation.KEEPER_REACH),
 		"a ball 14 pixels away: out of the original keeper's reach, in reach with the v2 tuning")
-	# 1.2.3 (andre: Derby County had players over 80): no lower-league player reaches 80; the top
+	# 1.2.3 (owner: Derby County had players over 80): no lower-league player reaches 80; the top
 	# leagues keep 90+; under the ceiling nothing changes and the order stays.
 	var champ := ClubStrength.cap_for(73.0, 69.6)
 	var top_league := ClubStrength.cap_for(85.0, 77.7)
@@ -425,7 +425,7 @@ func _init() -> void:
 	var late := af.clock_text()
 	_check(mid == "27:00" and late.begins_with("45+") and af.added_minutes() > 0,
 		"added time: half-way with a tenth stopped shows %s; near the end %s (+%d)" % [mid, late, af.added_minutes()])
-	# 18 Dec (andre, "like original"): by default the clock shown stands still at every stoppage.
+	# 18 Dec (owner, "like original"): by default the clock shown stands still at every stoppage.
 	_check(Settings.DEFAULTS.match.added_time == false, "added time is off by default")
 	var stands := true
 	for st in [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.State.GOAL_KICK, MatchFlow.State.THROW_IN, MatchFlow.State.FOUL, MatchFlow.State.FREE_KICK, MatchFlow.State.PENALTY]:
@@ -453,7 +453,7 @@ func _init() -> void:
 		kk_img.set_pixel(x, 5, V2KeeperKits.ORIGINAL_GREEN)
 	kk_img.set_pixel(6, 5, Color.BLACK)
 	kk_img.set_pixel(7, 5, V2KeeperKits.ORIGINAL_GREEN)
-	# 13 Dec (andre: bleed on one dive): a strip of shadow on its own (a gap after it) with a boot
+	# 13 Dec (owner: bleed on one dive): a strip of shadow on its own (a gap after it) with a boot
 	# far to its right on the row stays dark; a sleeve under coloured kit, cut off by a gap, is kit.
 	for x in range(2, 5):
 		kk_img.set_pixel(x, 9, V2KeeperKits.ORIGINAL_GREEN)
@@ -828,7 +828,7 @@ func _init() -> void:
 		hob_wait += 1
 	_check(hob.player_names[0][9] == "P15" and (hob_x <= -9 or hob_x >= 921) and hob.state == MatchFlow.State.FREE_KICK and hob_wait > MatchFlow.SUB_WAIT + 20,
 		"injured player hobbles off (at x %d) before %s comes on, after %d updates, then the free kick" % [hob_x, hob.player_names[0][9], hob_wait])
-	# v2 (andre, 17 Dec): the human picks his injured player's substitute: the match waits
+	# v2 (owner, 17 Dec): the human picks his injured player's substitute: the match waits
 	# (injury_sub_choice) until choose_injury_sub, and the one ichosen comes on.
 	var ipick_sim: GoalSimulation = load("res://scripts/simulation.gd").new(true)
 	var ipick := MatchFlow.new(0)
@@ -862,7 +862,7 @@ func _init() -> void:
 		"injured player: the human is asked (slot %s), the match waits, %s (his choice) comes on" % [ipick.injury_sub_choice.get("slot", 9), ipick.player_names[0][9]])
 	# v2 (17 Dec): a second leg's aggregate (the first leg's goals carried in, this match's,
 	# not the shoot-out's), and the ratings: a keeper with a clean sheet and one save in a win is
-	# no star (andre: 7.8 "has done nothing"); every entry has a position.
+	# no star (owner: 7.8 "has done nothing"); every entry has a position.
 	var agg2 := MatchFlow.new(0)
 	agg2.carried = [1, 2]
 	agg2.goals = [{"side": 0, "name": "A"}, {"side": 0, "name": "A"}, {"side": 1, "name": "B", "shootout": true}]
@@ -903,7 +903,7 @@ func _init() -> void:
 		wl_ticks += 1
 	_check(wall0[0] == 5 and wall1[0] == 7 and depth1 == depth0 - 10 and wl.state != MatchFlow.State.FREE_KICK and wl_ticks > 300,
 		"human wall: %d players then %d, depth %d then %d, kick after %d updates" % [wall0[0], wall1[0], depth0, depth1, wl_ticks])
-	# v2 option free_kick_distance (andre, 11 Dec: "no 10 yards or delay to take kick"): the
+	# v2 option free_kick_distance (owner, 11 Dec: "no 10 yards or delay to take kick"): the
 	# human's free kick at halfway waits with the other side 10 yards back, then he has the ball
 	# and they stay back until it is played; at the computer's, the human's players move back.
 	for fk_team in [0, 1]:
@@ -1542,7 +1542,7 @@ func _init() -> void:
 	Settings.set_value("match", "zoom", 1.5)
 	Settings.reread()
 	_check(Settings.get_value("keys", "fire") == [KEY_J] and is_equal_approx(float(Settings.get_value("match", "zoom")), 1.5), "settings saved and reloaded")
-	# v2 (andre, 12 Dec): a tactic and line-up chosen on PICK/VIEW TEAMS is remembered for the
+	# v2 (owner, 12 Dec): a tactic and line-up chosen on PICK/VIEW TEAMS is remembered for the
 	# team's next match; the team file is untouched; a line-up that no longer fits is ignored.
 	Settings.set_value("match", "best_eleven", false)   # a new settings file: off again
 	OriginalAssets.remember_lineups = true
@@ -1576,7 +1576,7 @@ func _init() -> void:
 	var anim := OriginalAssets.keeper_animation()
 	_check(anim.tables.high_standing.poses.size() == 24 and anim.carry_offsets.running.size() == 56, "keeper animation tables from master.dex")
 	# A ball caught in a high dive, ends changed: the turned frame's own place, up at his hands
-	# (andre, 10 Dec: it showed at his feet), and the high dive's own anchor.
+	# (owner, 10 Dec: it showed at his feet), and the high dive's own anchor.
 	var hd: Array = anim.tables.high_diving.poses
 	var caught_at = PoseTurn.save_ball("high_diving", int(hd[5]), true)
 	var turned_hd: Array = PoseTurn.half_turned(int(hd[5]), "high_diving")
@@ -1875,8 +1875,8 @@ func _test_team_edits() -> void:
 			break
 	_check(tailed != "" and Looks.has_tail({}, tailed) and not Looks.has_tail({"hair": 1}, tailed)
 		and Looks.has_tail({"hair": 1, "tail": true}, tailed) and not Looks.has_tail({"tail": false}, tailed),
-		"ponytail: by the name only for a player with no looks given (andre, 13 Dec)")
-	# Computer clubs play their best players in their positions (andre, 13 Dec).
+		"ponytail: by the name only for a player with no looks given (owner, 13 Dec)")
+	# Computer clubs play their best players in their positions (owner, 13 Dec).
 	var xi_players := []
 	var xi_pos := [0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]
 	for k in 11:
@@ -2007,7 +2007,7 @@ func _test_attributes() -> void:
 
 
 
-## Match ratings (C26Stats, andre 13 Dec): a scorer in a win rates above a team-mate, a keeper
+## Match ratings (C26Stats, the owner 13 Dec): a scorer in a win rates above a team-mate, a keeper
 ## with a clean sheet above one who let in three, a red card costs; 3.0-10.0.
 func _test_career26_stats() -> void:
 	var r := RandomNumberGenerator.new()
@@ -2060,13 +2060,13 @@ func _test_career26_market(pack: Dictionary) -> void:
 	var swapped: bool = int(mine[18].shirt) == 10 and int(mine[9].shirt) == 19
 	var s := C26Market.sell(c, 0)
 	var after: int = C26Market.squad(c, "t1_00").players.size()
-	# Bids turned down three times: the club breaks off talks for the window (andre, 13 Dec).
+	# Bids turned down three times: the club breaks off talks for the window (owner, 13 Dec).
 	var low := [C26Market.bid(c, "t1_02", 14, 1000), C26Market.bid(c, "t1_02", 14, 1000), C26Market.bid(c, "t1_02", 14, 1000)]
 	var fourth := C26Market.bid(c, "t1_02", 14, 1000000000)
 	_check(low.all(func(b): return not b.ok) and not fourth.ok and String(fourth.error).contains("BROKEN OFF")
 		and String(low[1].error).contains("PATIENCE"),
 		"career26 market: three low bids and the club stops talking (%s)" % fourth.error)
-	# Loans, the wish list, unhappy players (C26Moves, andre 13 Dec).
+	# Loans, the wish list, unhappy players (C26Moves, the owner 13 Dec).
 	var their_n: int = C26Market.squad(c, "t1_02").players.size()
 	var my_n: int = C26Market.squad(c, "t1_00").players.size()
 	var loan_name := String(C26Market.squad(c, "t1_02").players[15].name)
@@ -2103,7 +2103,7 @@ func _test_career26_market(pack: Dictionary) -> void:
 	_check(swapped and s.ok and after == 18 and not shut.ok and C26Market.value_of_price(38) > 20000000 and C26Market.money(25400000) == "£25.4M"
 		and C26Market.season_income(1, 1, 20) == 127600000,
 		"career26 market: swap, sell to %s, window shut on day 10, values and prize money" % [s.get("buyer", "?")])
-	# Wages from the rating (andre, 8 Dec): an 88 at 32 earns more than an 84 at 26; 34 and over
+	# Wages from the rating (owner, 8 Dec): an 88 at 32 earns more than an 84 at 26; 34 and over
 	# less; a player valued over £100M at least £250K.
 	var w88 := C26Market.wage({"overall": 88, "born": 1994, "position": 2, "value_set": 45000000})
 	var w84 := C26Market.wage({"overall": 84, "born": 2000, "position": 2, "value_set": 77000000})
@@ -2111,7 +2111,7 @@ func _test_career26_market(pack: Dictionary) -> void:
 	var wstar := C26Market.wage({"overall": 72, "position": 2, "value_set": 120000000})
 	_check(w88 == 312000 and w84 == 157000 and w84old == 78000 and wstar == 250000 and int(C26Market.wage_of_rating(91)) == 530000,
 		"career26 wages from the rating: 88 %d, 84 %d, 84 at 36 %d, valued £120M %d" % [w88, w84, w84old, wstar])
-	# Keepers earn less, and so do lower divisions (andre, 8 Dec).
+	# Keepers earn less, and so do lower divisions (owner, 8 Dec).
 	var wk := C26Market.wage({"overall": 84, "born": 2000, "position": 0, "value_set": 30000000})
 	var w2 := C26Market.wage({"overall": 84, "born": 2000, "position": 2, "value_set": 77000000, "tier": 2})
 	_check(wk < w84 and w2 < w84 and wk == 110000 and w2 == 86000,

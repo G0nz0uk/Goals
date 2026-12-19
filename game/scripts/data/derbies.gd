@@ -1,8 +1,8 @@
 class_name Derbies
 extends RefCounted
-## v2 (andre, 18 Dec: "for derby games they are usually slightly louder and sometimes more fouls and sometimes
+## v2 (owner, 18 Dec: "for derby games they are usually slightly louder and sometimes more fouls and sometimes
 ## lots of fouls ... sometimes the games are fine, but usually there is a difference when these teams play each
-## other"): the fixtures, from andre's own lists of rivalries, under the names the game's files use where the club
+## other"): the fixtures, from the owner's own lists of rivalries, under the names the game's files use where the club
 ## is in them (others too, for a club added in the team editor). Each line is one country's, the fiercest first.
 ## heat() is how fierce, mood() what sort of game it is this time. Option match/derbies.
 
@@ -27,7 +27,7 @@ const CLUBS := [
 	"Gamba Osaka v Cerezo Osaka|Urawa Reds v Omiya Ardija|FC Tokyo v Tokyo Verdy|Urawa Reds v Kashima Antlers|Yokohama F. Marinos v Yokohama FC|Shimizu S-Pulse v Jubilo Iwata|Kawasaki Frontale v FC Tokyo|Gamba Osaka v Urawa Reds|Albirex Niigata v Montedio Yamagata|Avispa Fukuoka v Sagan Tosu",
 	"Sydney FC v Western Sydney Wanderers|Melbourne Victory v Melbourne City|Sydney FC v Melbourne Victory|Adelaide United v Melbourne Victory|Newcastle Jets v Central Coast Mariners|Brisbane Roar v Sydney FC|Melbourne Victory v Western United|Sydney FC v Central Coast Mariners|Melbourne City v Western United|Auckland FC v Wellington Phoenix",
 ]
-## andre's lists of one or two a country: all OTHER_HEAT.
+## the owner's lists of one or two a country: all OTHER_HEAT.
 const OTHERS := "Cardiff City v Swansea City|Wrexham v Newport County|Red Star v Partizan|Dinamo Zagreb v Hajduk Split|Rapid Vienna v Austria Vienna|Sturm Graz v Grazer Ak|Basel v Zurich|Zurich v Grasshoppers|Sparta Praha v Slavia Prague|Slo. Bratislava v Spartak Trnava|Legia Warszawa v Lech Poznan|Wisla Krakow v Cracovia|Widzew Lodz v LKS Lodz|Ferencvarosi TC v Ujpest|FCSB v Dinamo|Rapid v Dinamo|CSKA Sofia v Levski Sofia|Copenhagen v Brondby|AIK v Djurgardens|AIK v Hammarby|Djurgardens v Hammarby|IFK Goteborg v GAIS|Rosenborg v Molde|Valerenga v Lillestrom|HJK Helsinki v HIFK|Dynamo Kyiv v Shakhtar Donetsk|Spartak Moscow v CSKA Moscow|Spartak Moscow v Dynamo Moscow|Shamrock Rovers v Bohemian|Linfield v Glentoran|Sarajevo v Zeljeznicar|Maribor v Olimpija|Apoel Nicosia v Omonia Nicosia|Maccabi Tel Aviv v Hapoel Tel Aviv|Nacional Montevideo v Penarol|Colo-Colo v Universidad de Chile|Universidad de Chile v Universidad Catolica|Atletico Nacional v Independiente Medellin|Millonarios v Santa Fe|America de Cali v Deportivo Cali|Barcelona SC v Emelec|Alianza Lima v Universitario|Olimpia v Cerro Porteno|Bolivar v The Strongest|Caracas v Deportivo Tachira|Saprissa v Alajuelense|Olimpia v Motagua|Comunicaciones v Municipal|Al Ahly v Zamalek|Raja Casablanca v Wydad Casablanca|Kaizer Chiefs v Orlando Pirates|Esperance v Club Africain|MC Alger v USM Alger|Hearts of Oak v Asante Kotoko|Simba v Young Africans|Gor Mahia v AFC Leopards|Persepolis v Esteghlal|Al Zawraa v Al Quwa Al Jawiya|East Bengal v Mohun Bagan|FC Seoul v Suwon|Shanghai Port v Shanghai Shenhua|Persija v Persib|Johor v Selangor"
 const OTHER_HEAT := 0.85
 ## The countries: the fiercest at FIERCE_HEAT, the rest at NATION_HEAT.
@@ -35,7 +35,7 @@ const FIERCE := "Brazil v Argentina|England v Scotland|England v Germany|England
 const NATIONS := "England v France|England v Rep. of Ireland|England v Wales|England v Brazil|Germany v Italy|Germany v France|Germany v Poland|Germany v Austria|Germany v Argentina|France v Portugal|France v Brazil|France v Argentina|France v Algeria|Spain v Portugal|Spain v Italy|Poland v Russia|Sweden v Denmark|Norway v Sweden|Czechia v Slovakia|Hungary v Romania|Switzerland v Austria|Belgium v Netherlands|Brazil v Uruguay|Chile v Peru|Argentina v Chile|Brazil v Colombia|Colombia v Ecuador|Uruguay v Chile|Bolivia v Chile|Paraguay v Argentina|Brazil v Italy|Portugal v Brazil|Argentina v Netherlands|Argentina v Mexico|USA v Canada|Mexico v Costa Rica|Costa Rica v Honduras|Costa Rica v Panama|Guatemala v El Salvador|Jamaica v Trinidad and Tobago|Honduras v Guatemala|Mexico v Honduras|Morocco v Algeria|Nigeria v Cameroon|Egypt v Morocco|Algeria v Tunisia|Morocco v Tunisia|Senegal v Cameroon|Ghana v Ivory Coast|South Africa v Zimbabwe|Egypt v Tunisia|Kenya v Uganda|Iran v Saudi Arabia|Japan v China|Japan v Australia|Malaysia v Indonesia|Thailand v Vietnam|Saudi Arabia v Iraq|Saudi Arabia v Qatar|Iran v South Korea|Saudi Arabia v UAE|Qatar v UAE|Thailand v Malaysia|Fiji v New Caledonia|New Zealand v New Caledonia|Tahiti v New Caledonia|Fiji v Solomon Islands"
 const FIERCE_HEAT := 1.0
 const NATION_HEAT := 0.7
-## Other names for a club in the lists above (the disks' teams, the team editor, andre's own names).
+## Other names for a club in the lists above (the disks' teams, the team editor, the owner's own names).
 const ALSO := {"man utd": "manchester united", "man united": "manchester united", "manchester utd": "manchester united", "man city": "manchester city", "tottenham": "tottenham hotspur", "spurs": "tottenham hotspur", "newcastle": "newcastle united", "west ham": "west ham united",
 	"birmingham": "birmingham city", "sheff utd": "sheffield united", "sheffield utd": "sheffield united", "sheff wed": "sheffield wednesday", "nott'm forest": "nottingham forest", "notts forest": "nottingham forest", "derby": "derby county",
 	"blackburn": "blackburn rovers", "norwich": "norwich city", "ipswich": "ipswich town", "wolverhampton wanderers": "wolves", "west bromwich albion": "west brom", "preston": "preston north end", "stoke": "stoke city", "plymouth": "plymouth argyle", "exeter": "exeter city",
@@ -68,7 +68,7 @@ static func _add(list: String, first: float, last: float) -> void:
 		_heat[_pair(two[0], two[1])] = lerpf(first, last, float(i) / maxi(games.size() - 1, 1))
 
 
-## How fierce home against away is: 0 no derby, 0.6 to 1 a derby (v2's scale, by andre's order).
+## How fierce home against away is: 0 no derby, 0.6 to 1 a derby (v2's scale, by the owner's order).
 static func heat(home: String, away: String) -> float:
 	if _heat.is_empty():
 		for list in CLUBS:

@@ -1,6 +1,6 @@
 class_name C26Stats
 extends RefCounted
-## v2 (andre, 13 Dec): the career's fun stats. "Top highest average player ratings each game so
+## v2 (owner, 13 Dec): the career's fun stats. "Top highest average player ratings each game so
 ## you can see who is in form", "manager and player of the month and season and also records",
 ## "a stats page for the manager: clubs managed, wins, losses, draws, win %, players bought,
 ## sold, awards", and "on each player ... his history of clubs he has been sold to and his

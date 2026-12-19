@@ -1,6 +1,6 @@
 class_name PlayerAges
 extends RefCounted
-## v2 (andre, 19 Dec: "can you not search there for player ages?"): the 2026/27 players' birth years,
+## v2 (owner, 19 Dec: "can you not search there for player ages?"): the 2026/27 players' birth years,
 ## from Wikidata (public domain, CC0), matched by tools/make_ages.py. Used where the player's own
 ## ratings file gives none, so a released game has real ages too.
 

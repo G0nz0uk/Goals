@@ -33,16 +33,16 @@ var score := [0, 0]
 ## key -> [home, away]; a missing key shows "-" (not counted by v2).
 var stats := {}
 var scorers := ["", ""]
-## v2 (andre, 7 Dec): the crowd (Stadiums.attendance), shown in the title box; 0 shows nothing.
+## v2 (owner, 7 Dec): the crowd (Stadiums.attendance), shown in the title box; 0 shows nothing.
 var attendance := 0
 ## v2 (17 Dec): a second leg's "AGGREGATE 3-2" (MatchFlow.aggregate_text), in the title box.
 var aggregate := ""
-## v2 (andre, 8 Dec: "can the match report show all player ratings based on how they performed
+## v2 (owner, 8 Dec: "can the match report show all player ratings based on how they performed
 ## in the game?"): MatchFlow.player_ratings(), [{side, name, rating, goals}]; when there are
 ## any, fire on the figures goes on to a second page, each side's players with their ratings
 ## (the man of the match starred), and fire there goes on.
 var ratings: Array = []
-## v2 (andre, 11 Dec: "if you click on one it shows even more stats"): on the ratings page a
+## v2 (owner, 11 Dec: "if you click on one it shows even more stats"): on the ratings page a
 ## player is chosen with the pointer (or, in the modern style, the stick: -1 is CONTINUE) and
 ## page 2 shows his figures (MatchFlow.player_stats); fire there goes back.
 var _page := 0
@@ -122,7 +122,7 @@ func draw_screen() -> void:
 	_continue_button(_word(0, "CONTINUE"), _hover or modern())
 
 
-## CONTINUE and BACK (andre, 18 Dec: "fully highlighted and not just the edge"): chosen, the whole
+## CONTINUE and BACK (owner, 18 Dec: "fully highlighted and not just the edge"): chosen, the whole
 ## button lights up: white with dark words as the modern menus' buttons, or the original
 ## style's blue turned light.
 func _continue_button(words: String, lit: bool) -> void:
@@ -136,7 +136,7 @@ func _continue_button(words: String, lit: bool) -> void:
 	label(CONTINUE_B, words, GoalFont.Style.BIG_ORANGE)
 
 
-## v2 (andre, 18 Dec: "highlight the best values so you can see what team did better"): which side
+## v2 (owner, 18 Dec: "highlight the best values so you can see what team did better"): which side
 ## did better in a row: 0, 1, or -1 (level, not counted, or a row that says nothing about who
 ## did better: throw-ins, goal kicks, penalties, substitutions). For fouls, cards and injuries
 ## fewer is better.
@@ -218,7 +218,7 @@ func _back() -> void:
 	queue_redraw()
 
 
-## Fire goes on wherever the pointer is: CONTINUE is the only choice. (andre, 8 Dec: "on the match
+## Fire goes on wherever the pointer is: CONTINUE is the only choice. (owner, 8 Dec: "on the match
 ## report half time screen I can't select continue": in the modern style there is no pointer,
 ## and fire became a click where the hidden one was, off the button.) Fire is Enter or Space,
 ## K, or any pad button; Escape too.
@@ -331,7 +331,7 @@ func _draw_ratings() -> void:
 			_inset(hit, FIELD if chosen else (BEST_BOX if i == 0 else BLACK))
 			if chosen and modern():
 				ModernStyle.box(self, hit.grow(1.5), Color(0, 0, 0, 0), 2.0, ModernStyle.ACCENT, 1.0)
-			# 17 Dec (andre: "add the players' faces and positions", "see who was subbed on or
+			# 17 Dec (owner: "add the players' faces and positions", "see who was subbed on or
 			# off"): his head, G/D/M/F, the name, an arrow up (came on) or down (went off) with
 			# the minute, and the rating.
 			var face := _face(r)
@@ -340,7 +340,7 @@ func _draw_ratings() -> void:
 			label(Rect2(x + 10, y, 9, 8), _position(r), GoalFont.Style.SMALL_SILVER)
 			var starred: bool = r == best
 			var sub := _sub_text(r)
-			# 19 Dec (andre: "show the goal scorers here and if it was a penalty and any yellow or red cards too").
+			# 19 Dec (owner: "show the goal scorers here and if it was a penalty and any yellow or red cards too").
 			var right := x + (ROW_WIDE - 36.0 if sub != "" else ROW_WIDE - 18.0)
 			var name_w := right - _marks(r, right, y) - (x + 20.0)
 			label(Rect2(x + 19, y, name_w, 8), ("*" if starred else "") + String(r.name), GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
@@ -469,7 +469,7 @@ func pad_pointer() -> bool:
 
 
 ## Page 2: one player's figures (MatchFlow.player_ratings entries; v2's own counting).
-## 17 Dec (andre: "should look better"): his head, name, club, position and rating along the
+## 17 Dec (owner: "should look better"): his head, name, club, position and rating along the
 ## top; then his figures as tiles, three across.
 func _draw_detail() -> void:
 	var r := _detail
@@ -526,7 +526,7 @@ func _draw_detail() -> void:
 		_card(Vector2(cards_at - 60.0, 41), YELLOW)
 	if int(r.get("own_goals", 0)) > 0:
 		tiles[0][1] += " (%d OG)" % int(r.own_goals)
-	# 18 Dec (andre: "highlight the best values ... in the player stats too"): a figure that is the
+	# 18 Dec (owner: "highlight the best values ... in the player stats too"): a figure that is the
 	# best of all the players in the match is green.
 	var figure := {"SAVES": func(o): return int(o.get("saves", 0)), "GOALS": func(o): return int(o.get("goals", 0)), "SHOTS": func(o): return int(o.get("shots", 0)),
 		"TIME ON THE BALL": func(o): return int(o.get("on_ball_seconds", int(o.get("on_ball", 0)) / 50)), "TIMES ON THE BALL": func(o): return int(o.get("touches", 0)),

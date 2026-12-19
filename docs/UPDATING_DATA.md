@@ -5,7 +5,7 @@ Four things go into a build. None of them updates itself: a new release carries 
 | What | Where it comes from | Where it is |
 |---|---|---|
 | Squads | OpenSWOS "World 2026-27" zip | `game/data/football/` (not in the repository) |
-| Ratings and edits | andre's exported `teams.csv` | `game/data/football/teams_2627.json` (not in the repository) |
+| Ratings and edits | the owner's exported `teams.csv` | `game/data/football/teams_2627.json` (not in the repository) |
 | Birth years | Wikidata | `game/data/player_ages.json` |
 | Divisions, fixtures, rules | the Goal! English football pack | `game/data/football/` (not in the repository) |
 
@@ -24,7 +24,7 @@ Delete the `ages_work` folder afterwards.
 
 ## New squads
 
-**Don't just swap the zip.** andre's ratings are kept by a player's place in the squad, not his name, so a squad in a
+**Don't just swap the zip.** the owner's ratings are kept by a player's place in the squad, not his name, so a squad in a
 different order would give them to the wrong players. Moving them across by name needs a tool that isn't written yet.
 
 Check first that a zip really is newer: on 19 Dec 2026 the one at worldofswos.com had files dated 2 November and 16 players

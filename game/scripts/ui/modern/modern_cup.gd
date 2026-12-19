@@ -1,6 +1,6 @@
 class_name ModernCup
 extends Control
-## v2 (andre, 13 Dec: "career mode needs the World Cup and Euro menus as they are great"): a
+## v2 (owner, 13 Dec: "career mode needs the World Cup and Euro menus as they are great"): a
 ## career cup (the Champions League, Europa League, Conference League, the FA Cup ...) drawn as
 ## the World Cup's hub is (ModernIntl): a banner with the last match played (large, with both
 ## sides' scorers) and the next, then the draw, round by round, each half of it on its side and

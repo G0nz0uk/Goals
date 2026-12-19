@@ -2162,10 +2162,10 @@ draws, history, save/load) with the player's match played in the real match usin
   carried goals, penalties-only), views (competitions, cup and play-off rows, history, next
   matches in order), the stand-in team.
 
-Next: screenshots of each screen and a played career match checked by andre; then A (computer
+Next: screenshots of each screen and a played career match checked by the owner; then A (computer
 v computer) so other matches can be played out.
 
-## 2 December 2026 (later): the 2026/27 zips baked into andre's builds
+## 2 December 2026 (later): the 2026/27 zips baked into the owner's builds
 
 - Owner, 2 Dec: "bake into my build" (reverses "kept out of releases" for his own builds).
   Put the zips in game/data/football/ (git-ignored: never committed); export_presets.cfg's
@@ -2296,13 +2296,13 @@ original: all v2 (scripts/career26/c26_market.gd, C26Market; rules in its header
 
 ## Next (for 3 December)
 
-- andre to try: the modern menus, the 2026/27 career (squad, transfers, a played match), the
+- the owner to try: the modern menus, the 2026/27 career (squad, transfers, a played match), the
   2026/27 and European teams in Single Match and the League (build/Goal-v2.exe is current).
 - 2026/27 quick results with the original's formula (OriginalQuickResult) instead of v2's.
 - Computer clubs buying and selling among themselves; wages, loans, contracts if wanted.
 - Step A of the career plan: computer v computer played out.
 - Widescreen layouts for the original-style screens; Menu style on the original OPTIONS screen.
-- andre, 2 Dec: "a single match needs to be updated and use the 2026/27 teams, as does when
+- the owner, 2 Dec: "a single match needs to be updated and use the 2026/27 teams, as does when
   creating a league". Today the 2026/27 and European lists are already in both team pickers,
   but only after the eight disk files (reached with < > in the blue bar, 83 more lists), and
   the screens keep the original's 4:3 layout. To do: a modern Single Match and Design League
@@ -2549,7 +2549,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   C26Season.result() is now the one place quick results are made (the day's matches, QUICK
   RESULT and simulate_season all use it; simulate_season's level ties now get extra-time goals
   as the others did). Measured: about 2.2-2.3 goals a game in a Premier League season. Default
-  V2 until andre has tried it.
+  V2 until the owner has tried it.
 - Computer clubs trade among themselves (Options "Computer transfers", teams/computer_transfers,
   on by default; C26Market.computer_deals). v2 rules, all guesses to tune: on each window day a
   club shops with chance 15%; it looks for a better player (by 3 or more on PlayerRating) in the
@@ -2581,7 +2581,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   - Not yet verified against the original: results come out high (about 5-10 goals a match;
     attackers often run through and chip the keeper). The original's own computer v computer
     play isn't recorded, so I can't tell whether that's the original's or a v2 mistake. Not
-    used for career results yet: andre to watch some and judge first.
+    used for career results yet: the owner to watch some and judge first.
   - Test: tests/cvc_probe.gd (full time with no input, both sides play and shoot, the same
     teams give the same match, every goal has a scorer).
 - tools/sync_rewrites.py: the computer v computer edits are registered. Found on the way: three
@@ -2660,7 +2660,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   Liverpool 90, Atletico 89, Dortmund 88. The 85-96 scale and the 84 cap are v2's choices.
 - Tests: full suite passing; the menu test now checks the rating is the skills' with the option off.
 
-## 6 December 2026 (night): wages; andre's player file
+## 6 December 2026 (night): wages; the owner's player file
 
 - Every player now shows a weekly wage beside his transfer value (owner: "in each players stats
   show their transfer value and wages"): the career player page, the squad screen's player
@@ -2669,7 +2669,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   C26Market.wage(): £5K a week for a £1M player, rising as value ^ 0.89 (£100M about £300K,
   £250K about £1.5K), at least £500. v2's figures, unverified. Wages aren't paid in the career yet.
 - Screenshot switch --menu-style=original/modern (not saved).
-- andre's own player file (OneDrive "players (1).csv", about 17,800 men's players with
+- the owner's own player file (OneDrive "players (1).csv", about 17,800 men's players with
   attributes): compared with the squads, not imported yet. About 90% of England's squads and
   most top European divisions match by name and club (some clubs named differently: Spurs,
   Man Utd, Newcastle Utd, Lombardia FC = Inter, Milano FC = Milan, Latium = Lazio, Bergamo
@@ -2680,7 +2680,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   has no dribbling skill, so Yamal and Kvaratskhelia rate about 84; check in v1 whether the
   original's close control reads one of the eight skills.
 
-## 6 December 2026 (late): andre's player file in the game, star ratings, values
+## 6 December 2026 (late): the owner's player file in the game, star ratings, values
 
 - Owner: "use all these and the csv files and work it all out": his player file, ClubElo, a
   market-value list, a top-ten ranking, Harry Kane's 2026 Ballon d'Or, the top speeds; "each
@@ -2688,7 +2688,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - PlayerFile (scripts/data/player_file.gd): Options > Teams > Import a player file reads a CSV
   and keeps, per men's player, only the eight values Goal!'s skills need (sprint speed, stamina,
   strength, aggression, short+long passing, finishing, standing+sliding tackle, the four keeping
-  ones) in user://packs/players.json (on this computer only; andre's file was imported: 17,849
+  ones) in user://packs/players.json (on this computer only; the owner's file was imported: 17,849
   players). Option "Your player file", on.
   - Matching: full name, common name, surname or initial+surname, at the club sharing most name
     words (ALIASES for Spurs, Man Utd, Lombardia FC = Inter and so on); a club the file names
@@ -2740,7 +2740,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - main.gd's _modern() now honours --menu-style= for screenshots (AmigaScreen.modern()).
 - Version 1.1.0: docs/release-notes-v1.1.0.md; builds made (tools/export.ps1, Windows smoke OK).
   Steam Deck: checked on Windows at 1280x800 with SteamDeck=1 only (no Linux on this PC);
-  andre's checklist added to docs/STEAM-DECK.md. Full suite passing.
+  the owner's checklist added to docs/STEAM-DECK.md. Full suite passing.
 - Asked for, not done yet: the World Cup and the European Championship for the national teams
   (an International section): next.
 
@@ -2763,7 +2763,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   (results, scorers, cards, MOTM). Saved as you go in user://intl_current.json.
 - Your matches: match_view takes OriginalAssets.intl_match; knockout matches go to extra time and
   penalties; the result, scorers and cards go back to the tournament. Not yet tried in a real
-  played match here (the same path as the Cup's): andre to check.
+  played match here (the same path as the Cup's): the owner to check.
 - tests/intl_probe.gd (10 checks) in the suite; tests/intl_shot_setup.gd makes a part-played
   World Cup in a test file for screenshots (--intl-file=). Full suite passing.
 
@@ -2879,12 +2879,12 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
 - (Fixed on 7 Dec, see below.) The suite had 1 failure. In run_tests.gd _test_career26_market, the buy of
   t1_01 P9 (asking £6.0M, budget raised to £1,000M) no longer succeeds: find why (C26Market.buy
   with the new values). The season income check has been updated to £127.6M but not re-run.
-- Owner's question: Jeremy Doku is 84 in andre's FC 27 file but 78 in the game. Our overall is
+- Owner's question: Jeremy Doku is 84 in the owner's FC 27 file but 78 in the game. Our overall is
   worked out from the eight Goal! skills (PlayerRating, fitted on 6 Dec, typically 2-3 out). It
   loses a winger's dribbling, agility and ball control, which Goal! has no skill for, so
   dribblers come out low. Fix to look at: when the player file has the player, show the file's
   own overall_rating (and base the value on it), and use the fitted one only for players not in
-  the file. Then check the values against the real ones again. (andre: column E of the FC 27
+  the file. Then check the values against the real ones again. (owner: column E of the FC 27
   sheet, overall_rating, is the overall. PlayerFile already keeps it per player, at OVERALL.)
 
 ## 7 December 2026: the market test, the player file's overall
@@ -2894,7 +2894,7 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   30% more. The test bought him with C26Market.buy and no fee, which charges the plain price.
   The game always buys through bid(), which pays the listed price. The test now pays the listed
   price too. Full suite passing.
-- Overall ratings (owner: Doku 84 in the file, 78 in the game). A player andre's player file has
+- Overall ratings (owner: Doku 84 in the file, 78 in the game). A player the owner's player file has
   now shows the file's own overall (TeamFile.Player.overall, "overall" in a career squad),
   set by PlayerFile.apply. His value (C26Market.value) follows from it. The fitted rating from
   the eight skills is still used for players the file hasn't got. It is also used again once a
@@ -2904,10 +2904,10 @@ Owner: "please do all this" (the list from NOTES' Next and docs/ROADMAP.md).
   C26Squads.load_squads). A club a career has already bought or sold players at keeps its saved
   squad, so in an old save those players show the skills' rating until a new career is started.
   Checked in playerfile_probe.
-- Still to do: check the values against the real ones again with andre's file (Doku should
+- Still to do: check the values against the real ones again with the owner's file (Doku should
   now be 84 and valued from it).
 
-## 7 December 2026: andre's match list (keeper, referee, flags, crowd, dugouts, kick-off, age)
+## 7 December 2026: the owner's match list (keeper, referee, flags, crowd, dugouts, kick-off, age)
 
 Full suite: 1005 checks, 0 failures; menu flow 153, 0 failures; every match smoke and probe passes
 (player file 18 checks, 0 failures).
@@ -2955,7 +2955,7 @@ Builds remade (tools/export.ps1): build/Goal-v2.exe and build/Goal-v2.x86_64; Wi
   yyyy-mm-dd) and the year kept with the player (TeamFile.Player.born, carried like the overall).
   The value from the rating is multiplied by C26Market.age_factor (age = 2026 less the year
   born): 21 and under 1.35, 22-24 1.15, 25-28 1.0, 29 0.85, 30 0.72, 31 0.6, 32 0.5, 33+ 0.38.
-  v2's figures, unverified. andre needs to import his file again (Options > Teams) for the dates.
+  v2's figures, unverified. the owner needs to import his file again (Options > Teams) for the dates.
   Test in playerfile_probe.
 
 ## 7 December 2026 (later): the career rework (other countries, club choice, Import Data)
@@ -3020,20 +3020,20 @@ match stage pass. Builds remade (tools/export.ps1).
   (offers, refused). v2's figures. Test in market_probe.
 - The career hub's EXIT went to the old 1992 career menu: now the 2026/27 menu.
 
-Not done from the list, needing andre:
+Not done from the list, needing the owner:
 - LAN friendly: the match has one human side only; the other is always the computer's team code
   (GoalSimulation.opponents, from v1's rewrites). A friendly over the network needs a second
   human side first (a two-player match on one computer, which would also be a feature of its
   own), then the lockstep link. To agree before starting: is a two-player match on one computer
   wanted first?
-- Career results played out (computer v computer): waits on andre judging the cvc matches (a
+- Career results played out (computer v computer): waits on the owner judging the cvc matches (a
   played-out match takes seconds, so a whole day of results would take minutes; perhaps only
   the player's division).
 - Wages, loans and contracts: "if wanted".
 
 ## 7 December (evening): Edit Teams with a pad, suspensions, the GOALS! logo
 
-- **Edit Teams** (andre: "goes wrong for me", no kick-off wanted, hard with a joypad):
+- **Edit Teams** (owner: "goes wrong for me", no kick-off wanted, hard with a joypad):
   - The cause: opening the editor hid every child of the page, including the modern menu's
     animator node, which isn't a control. That raised an error and the editor never opened.
     Only controls are hidden now, and only the ones that were showing come back.
@@ -3043,7 +3043,7 @@ Not done from the list, needing andre:
     up/down by 10, then A or B to finish. A on a name or position edits it. B closes the editor.
   - The Value column is wider, so £106.7M is no longer cut short.
   - Menu flow test: a pad walk-through (4 new checks, 170 in all).
-- **Suspensions in the 2026/27 career** (andre's rule):
+- **Suspensions in the 2026/27 career** (the owner's rule):
   - Two yellow cards in one match, then a red: banned for the next match.
   - A straight red: banned for the next 3 matches.
   - Bans are served in the club's next matches, in any competition, like injuries. The player
@@ -3058,13 +3058,13 @@ Not done from the list, needing andre:
   grey edge, and the "!" moves right to make room. Nothing from the disk is stored. If the
   picture isn't the one expected, it is shown unchanged. Both menu styles use it.
 
-- **Match report: saves and shots on goal** (andre: they showed "-" at half time):
+- **Match report: saves and shots on goal** (owner: they showed "-" at half time):
   - A save is counted when a keeper's save ends with the ball still in play, or out for a
     corner. It isn't counted for a goal, or a goal kick (a shot wide).
   - Shots on goal are a side's goals (not own goals) plus the other keeper's saves. This is
     v2's measure; the original's counting isn't traced.
   - Cards and injuries now show 0 before the first foul, not "-".
-- **Tiring** (andre: "players should get tired in games based on their fitness"):
+- **Tiring** (owner: "players should get tired in games based on their fitness"):
   - The original's tiring was already in, but it stops at a top speed of 150, so a player
     loses only 1-5% in a match. Also, the kick-off reset after every goal and at half-time
     rebuilt the players at full speed.
@@ -3080,10 +3080,10 @@ Not done from the list, needing andre:
   - `--marks` forces some marks on for screenshots.
 - **Substitutions** were already there: U, or a click of the left stick, at a stoppage opens
   the panel. A badly injured player is replaced automatically.
-- **Values** (andre: Senesi's is too high): Senesi is overall 82, has no reference value and no
+- **Values** (owner: Senesi's is too high): Senesi is overall 82, has no reference value and no
   birthdate in the player file, so his value is the rating's alone, £92.7M (his OpenSWOS price
   gives £4.1M). The rating curve climbs too fast above 80, especially for defenders.
-  andre chose both (3):
+  the owner chose both (3):
   - A value set by hand (`TeamFile.Player.value_set`, saved in the team edits as "value",
     carried into new careers like the other edits) wins over everything. It's typed into the
     Value cell in Edit Teams ("15m", "500k", "£15.5M"; empty works it out again; a set value
@@ -3095,12 +3095,12 @@ Not done from the list, needing andre:
     rating. This is unverified; the Tonali calibration (82, about £93M) stands. Senesi: £64.9M
     from the rating; less once a birthdate gives his age (29, x0.85), or set it by hand.
   - Data probe: value set in the CSV, money amounts read, the defender factor.
-- **The keeper carrying the ball** (andre: "the goal keeper at the bottom the ball drags behind
+- **The keeper carrying the ball** (owner: "the goal keeper at the bottom the ball drags behind
   him"): the original puts a held ball 6-13 px up the screen from the keeper's feet, at his
   chest. In a turned view (the change of ends, the view across) that offset was turned with the
   pitch, so the ball showed below his feet, trailing. It is now drawn from his place with the
   original's offset for the way he is shown facing (MatchView._held_ball). Not yet seen in a
-  picture: andre to check.
+  picture: the owner to check.
 - **Career pitches by season** (option, on): each career match's pitch comes from the month (the
   season's days spread August to May) and the country's climate.
   - In-between countries (England, Scotland, France ...): mostly wet or muddy in midwinter, now
@@ -3135,20 +3135,20 @@ Steam Deck (docs/release-notes-v1.2.1.md). Also in 1.2.1:
   kick-offs, corners, throw-ins, direct free kicks and penalties, and faces player 1's
   penalties in goal. Goal kicks and indirect free kicks stay the computer's (player 1's are
   automatic too). Keepers: player 1 doesn't steer his own keeper either, so nothing to add.
-- **Team editor** (andre): each player's flag beside his name (country as the tooltip); shorter
+- **Team editor** (owner): each player's flag beside his name (country as the tooltip); shorter
   headings (Stam, Resil, Aggr ...; the full name while changing a value) so it fits the window
   again; Export CSV (this team, TeamCsv.export_team) beside Export .tms (the original game's
   file, for the Amiga game).
-- **Overall ratings** (andre): on Pick Players (Ovr column) and on the team sheet before
+- **Overall ratings** (owner): on Pick Players (Ovr column) and on the team sheet before
   kick-off, with each team's overall (PlayerRating.team_overall: the starting eleven's average).
 - **Substitutions moved to Start** (see below).
-- **Team editor's Export .tms removed** (andre: no Amiga files needed, this is a PC, Linux and
+- **Team editor's Export .tms removed** (owner: no Amiga files needed, this is a PC, Linux and
   Steam Deck port). Export CSV stays; the game still reads .tms files from the disks.
 
 ## 7 December (later): match tuning, own goals, cards, competitions, subs on the d-pad
 
-andre's answers and notes after the computer v computer report:
-- **Match tuning** (andre: goals and out of play "tuned and tested"): Options "Match balance",
+the owner's answers and notes after the computer v computer report:
+- **Match tuning** (owner: goals and out of play "tuned and tested"): Options "Match balance",
   v2 (default) or Original. GoalSimulation.v2_tuning: keepers reach 18 pixels for a save
   (KEEPER_REACH 324 squared; the original's 12, $19416), and computer passes, long balls and
   clearances go up to 30 degrees astray and 15% long or short (PASS_ERROR). v2 figures, picked
@@ -3160,25 +3160,25 @@ andre's answers and notes after the computer v computer report:
     12 draws, 1 own goal in 122 goals; every match reached full time.
   The ball still goes out less than in real football: the computer players collect nearly
   everything. More would need changes to the computer's play itself.
-- **Own goals** (andre: "lots of own goals ... sometimes the defender gets in the way too and
+- **Own goals** (owner: "lots of own goals ... sometimes the defender gets in the way too and
   confuses the keeper"): MatchFlow keeps a trail of who touched the ball (touch_trail). A goal
   the defending side only touched within DEFLECTION_WINDOW (50 updates, about a second) of an
   attacker's touch is the attacker's (deflected_from), as well as shots in off the keeper.
   Same option as before, reworded: "A shot that goes in off the keeper or a defender is the
   shooter's goal". Own goals went from 0.33 a match (5% of goals) to about 1 in 100 goals.
-- **Cards** (andre: "lots of yellow cards, maybe check that"): checked. The original's draw
+- **Cards** (owner: "lots of yellow cards, maybe check that"): checked. The original's draw
   ($18af4, OriginalReferee.discipline) over the 16 referees books about 20% of fouls and sends
   off nearly 30% (strict referees' red draw, or a warning then a card), in matches of up to 5
   minutes a half (A5-$308 at its floor of 100). Options "Cards": Fewer (v2, default) divides
   the [red, yellow, warning] draws by MatchFlow.FEWER_CARDS [20, 3, 3]: about 13% yellow, 3%
   red. Injuries unchanged.
-- **Referee, pitch and wind in competitions** (andre: you can choose them, but shouldn't in a
+- **Referee, pitch and wind in competitions** (owner: you can choose them, but shouldn't in a
   career, cup or league match; an option to allow it): the match screen's `locked`, set when
   OriginalAssets.competition() (league, career, cup, international, 2026/27 career) and the
   option "Choose the referee, pitch and wind in league, cup and career matches" is off
   (default). Shown, not changeable; the Options referee, pitch and wind settings and the career
   pitches still apply. Quitting the match screen now clears cup_match and intl_match.
-- **Substitutions on the pad** (andre): first d-pad left at stoppages (in 1.2.0). andre found
+- **Substitutions on the pad** (owner): first d-pad left at stoppages (in 1.2.0). the owner found
   it took over passing left at the kick-off and opened the panel ("could not get off it"), so
   after 1.2.0 it is Start (or L3, or U): at a stoppage the panel opens; in play or during a
   replay one is booked ("SUBSTITUTION AFTER THE REPLAY"). B, Start or U closes the panel. The
@@ -3187,7 +3187,7 @@ andre's answers and notes after the computer v computer report:
 
 ## 7 December (night): computer v computer testing, flags, fouls, player 2 slides
 
-- **Computer v computer batch** (andre: "run a computer to computer match against different
+- **Computer v computer batch** (owner: "run a computer to computer match against different
   teams and test everything"): 100 normal-length matches between random 2026/27 teams (clubs
   and national teams of every level). Every one reached full time; both sides always played the
   ball. Found and fixed:
@@ -3198,12 +3198,12 @@ andre's answers and notes after the computer v computer report:
   - A keeper's own goal in about half the matches: a shot going in off the keeper was his own
     goal (the original's last-touch rule). Now the shooter's (MatchFlow.shooter_credit, option
     "A shot that goes in off the keeper is the shooter's goal", on). v2.
-  - Still to decide with andre (not changed, as it is the original's computer play):
+  - Still to decide with the owner (not changed, as it is the original's computer play):
     6.6 goals a match on average (home 28 wins, 8 draws, away 24 in the first 60), and the
     ball hardly ever goes out (2-8 throw-ins, corners and goal kicks a match; corners nearly
     never).
   - The batch runner: scratchpad batch.gd (not kept in the repo); a probe could be added.
-- **Flags** (andre's idea): every player's country from OpenSWOS (Nations). The numbers are
+- **Flags** (the owner's idea): every player's country from OpenSWOS (Nations). The numbers are
   named from the national teams' squads at the import (211 of 214; 99.9% of players). Kept
   as TeamFile.Player.nation (squads' "nat"), and in user://packs/nations.json with an index
   of names for older career saves. The bundled import's FORMAT is now 8, so the owner's build
@@ -3214,9 +3214,9 @@ andre's answers and notes after the computer v computer report:
   computer's slide code (contact, fouls). CVC probe: a check.
 
 Next:
-- andre: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
+- the owner: try LAN between the PC and the Deck; substitutions over LAN; the away player's view.
 - Flags on the Amiga-style screens (left out: the original's look).
-- **After 1.2.3 (7 Dec, late; not committed):** andre on the Deck: the player file imported
+- **After 1.2.3 (7 Dec, late; not committed):** the owner on the Deck: the player file imported
   but "a weird menu came up" (the system's own file dialog in Game Mode, through the portal);
   he quit, went back in and the players were there. Exports "don't work": they went to a hidden
   folder (user://packs/export) and Open the folder can't open anything in Game Mode. Now:
@@ -3228,7 +3228,7 @@ Next:
   - Extras has two pages: Import data (pack, squads, player file) and Export and import teams
     (export, import, open the folder; on the Deck it shows the folder's path instead).
   - README updated. Untested on the Deck.
-- **To do (andre, 7 Dec):** all four done on 8 December (see that section).
+- **To do (owner, 7 Dec):** all four done on 8 December (see that section).
   1. League and cup set-up: choose teams from any league or country (and random from all of
      them), keeping today's way of choosing from one league.
   2. The cup menu has an odd "add this league" option: look at it (wording or a leftover).
@@ -3236,27 +3236,27 @@ Next:
      Cause: C26Market.wage() is worked out from the value, and the value has the age factor
      (0.6 at 31, 0.5 at 32), so older stars earn less. Fix: wages from the rating (and a much
      smaller age effect), not from the value.
-     andre's guide: Bruno is United's best paid in the real world; Mainoo, Sesko, Mbeumo and
+     the owner's guide: Bruno is United's best paid in the real world; Mainoo, Sesko, Mbeumo and
      Tielemans would never be on 300K+; 250K or more only for the world's best (Mbappe about
      500K, Haaland 450K, Bellingham 400K). Now (no player file): Bruno 88 at 32 GBP 148K,
      Cunha/Mbeumo/Sesko 319K, Mainoo 316K, Maguire 87K. Proposed (unverified v2 figures):
-     these points, in between in proportion (andre: 85 about 180K): 91 530K, 90 450K, 85 180K,
-     80 90K, 75 40K, 70 18K, 65 8K, 60 3.5K (so 89 about 375K, 88 310K, 84 155K, 82 120K); age (andre: "younger should not mean higher
+     these points, in between in proportion (owner: 85 about 180K): 91 530K, 90 450K, 85 180K,
+     80 90K, 75 40K, 70 18K, 65 8K, 60 3.5K (so 89 about 375K, 88 310K, 84 155K, 82 120K); age (owner: "younger should not mean higher
      wages; 34 or older lower"): the same wage for any age up to 33, then 34 x0.8, 35 x0.65,
-     36 and over x0.5 (v2 figures, unverified). Tonali (85, 26, Spurs) now 340K, would be 180K; and, as an addition (andre: "if a player is valued
+     36 and over x0.5 (v2 figures, unverified). Tonali (85, 26, Spurs) now 340K, would be 180K; and, as an addition (owner: "if a player is valued
      at over 100 million then they will be over 250k"), a value over GBP 100m means at least
      250K. With it, values come down so only the world's best (about 87+, or an outstanding
      young player) pass 100m: now Tonali 85 114m, Cunha/Mbeumo 84 107m, Sesko 82 107m, Mainoo 81
      106m (real fees: Sesko about 74m, Mbeumo 71m, Cunha 62.5m); the young players' boost
      (x1.35 at 21 and under) smaller. Aim: Sesko or Mainoo about 60-75m; above 91 the
-     wage stops at 550K (Kane 92, 33: 550K; real about 400K: andre may want 500K). andre
+     wage stops at 550K (Kane 92, 33: 550K; real about 400K: the owner may want 500K). the owner
      agreed the planned wages (7 Dec: "much better"): Bruno 310K, Tonali 180K, Kane 550K; perhaps less in lower divisions (clubs' income).
-  4. The lob (andre: "the button needs improving, I can't get it to lob high"). Now: the chip
+  4. The lob (owner: "the button needs improving, I can't get it to lob high"). Now: the chip
      button (B / L, match_view CHIP_WAIT) only plays the original's chip gesture (stick one
      way, then the opposite way, without fire, within 20 px of a low ball), and the original
      chip is one fixed kick (OriginalShooting.chip: ground speed 400, upward 120000): always
      the same height and length, and it often doesn't come at all while dribbling. Ideas, for
-     andre to agree (a gameplay change: option toggle): hold the button longer for a higher,
+     the owner to agree (a gameplay change: option toggle): hold the button longer for a higher,
      longer lob (two or three heights); the press kept until the ball is in reach rather than
      25 updates; a lob over the keeper when he's off his line.
 - **1.2.2 and 1.2.3 committed (7 Dec, late).** 1.2.2: the list below (report, attendance,
@@ -3269,26 +3269,26 @@ Next:
   One 74, League Two 69, LaLiga 92, LaLiga 2 79, Bundesliga 94, 2. Bundesliga 77, Serie A 85,
   Eredivisie 80, Scottish Premiership 75; nobody 80+ outside the top leagues (before: 30 in
   the Championship, one 91). Derby's best 79 and 79 (were 87, 85). With the file: as before.
-  andre: lower leagues mostly not better than the league above, a few exceptions; a relegated
+  the owner: lower leagues mostly not better than the league above, a few exceptions; a relegated
   club better than most of its new league (its club ceiling is higher). Values follow the
   ratings (Derby's 79: GBP 55.7m; the value curve doesn't know the league: maybe later).
   Release steps for both: docs/GITHUB.md. Items 1 and 4 below are done by these.
-- **Where we stopped (7 Dec, late; andre stopped for now).** To pick up:
+- **Where we stopped (7 Dec, late; the owner stopped for now).** To pick up:
   1. Nothing since "No Godot logo at start-up" (e8cda17, pushed, and the 1.2.1 release's builds
-     replaced) is committed: the list below. The build in build/ has it all. Commit, andre
+     replaced) is committed: the list below. The build in build/ has it all. Commit, the owner
      pushes, `gh release upload v1.2.1 ... --clobber`, then pscp the Linux build to the Deck
      (the repository is private, so curl can't download it; see docs/GITHUB.md).
-  2. andre to listen to the new crowd sounds (kick-off and save cheers, fewer chants).
-  3. andre to try a fresh import in Game Mode (move gamedata aside; steps in the chat of 7 Dec)
+  2. the owner to listen to the new crowd sounds (kick-off and save cheers, fewer chants).
+  3. the owner to try a fresh import in Game Mode (move gamedata aside; steps in the chat of 7 Dec)
      and send the log if Find my Goal! files fails there again.
-  4. **Ratings without the player file are far too high for lower leagues** (andre, playing
+  4. **Ratings without the player file are far too high for lower leagues** (owner, playing
      Derby County on the Deck: two players over 80 and worth over GBP 100 million). Cause: the
-     Deck has no player file (user://packs/players.json, from andre's spreadsheet; on the PC
+     Deck has no player file (user://packs/players.json, from the owner's spreadsheet; on the PC
      only), so the 2026/27 squads' ratings come from the bundled skills (v2 estimates by
      position, then scaled to club strength) through PlayerRating.overall. Measured on the PC:
      Derby's best with the file: Morris 74 (GBP 23.8m), Clarke 73, Meister 73; without it:
      Agyemang 87 (GBP 131.6m), Meister 85 (GBP 114.4m), Brewster 81, Fuseini 81.
-     andre's guide: top leagues' players mostly 70s and 80s, the world's best 90+, lower
+     the owner's guide: top leagues' players mostly 70s and 80s, the world's best 90+, lower
      leagues lower; 80+ only for top players.
      To do: (a) quick: copy players.json to the Deck (same path under
      ~/.local/share/godot/app_userdata/Goal! v2/packs/); (b) the real fix: calibrate the
@@ -3296,38 +3296,38 @@ Next:
      scale: Derby's forwards have pace/finishing 160-177 of 200), and values from those, so
      the game is right for anyone without a spreadsheet. Needs a test over every league:
      average and top overall per division.
-     andre asked to build his players.csv (Downloads) into the game: it is the EA Sports FC
+     the owner asked to build his players.csv (Downloads) into the game: it is the EA Sports FC
      player database (EA ids, playstyles, FC attributes; 19,789 rows), so it stays a local
-     import only, never in the repository or a release. Then (andre: "don't bake it in, allow
+     import only, never in the repository or a release. Then (owner: "don't bake it in, allow
      users to import it if they have it"): PlayerFile.import also accepts plain column names
      (COLUMN_NAMES: sprint_speed, ability_rating, keeper_diving ...) and dd/mm/yyyy dates;
-     README "Your own player ratings". Imported andre's myplayers_generic_attributes.csv on
+     README "Your own player ratings". Imported the owner's myplayers_generic_attributes.csv on
      the PC (17,849 players; the old file kept as packs/players-before-7dec.json): Derby's best
      74, 73, 73, 72. The calibration must not copy figures
      from it either: v2's own scaling by league level and club strength.
-- **After andre's Deck test (7 Dec, evening; not committed yet):**
+- **After the owner's Deck test (7 Dec, evening; not committed yet):**
   - Match report in the modern style: no v1 ball; CONTINUE highlighted (AmigaScreen.pad_pointer).
   - Pick/View Teams: right on the squad list jumps to PICK PLAYERS, left goes back.
   - Crowd (crowd_atmosphere.gd): a cheer and applause at each kick-off and for each save (the
     original has no gasp sample, so the cheering swells); chants rarer (35-70 s), drums under a
-    quarter of them, the bed's pitch swell smaller (andre found odd cheers in play).
-  - Tired marks from 0.85 of top speed (0.8 showed none in andre's friendly; full-time energy
+    quarter of them, the bed's pitch swell smaller (the owner found odd cheers in play).
+  - Tired marks from 0.85 of top speed (0.8 showed none in the owner's friendly; full-time energy
     0.7-0.95 with stronger tiring, depending on the teams' stamina).
-  - Attendance on the match report (Stadiums, scripts/data/stadiums.gd): grounds from andre's
+  - Attendance on the match report (Stadiums, scripts/data/stadiums.gd): grounds from the owner's
     lists (England by club; Spain, Germany, France, Italy, Portugal, Netherlands, Sweden,
     Mexico, Brazil, Argentina matched to clubs by v2), else estimated from the home side's
     overall; 80-100% full. All v2 figures, unverified.
   - The keeper's injury: injuries only come from fouls (the $18bae check on the fouled
     player), so he was fouled, probably by a slide; the "IS HURT" message shows at the
     restart.
-- **Deck import in Game Mode** (andre, 7 Dec): Find my Goal! files with Goal_v1.01_1817.lha in
+- **Deck import in Game Mode** (owner, 7 Dec): Find my Goal! files with Goal_v1.01_1817.lha in
   ~/goals failed when started from Steam in Game Mode, but worked in Desktop Mode (same file,
   sha1 9d12813e...; the same search finds it on Windows). Cause unknown: get the Game Mode
   run's log from ~/.local/share/godot/app_userdata/Goal! v2/logs/. Over SSH the game needs
   DISPLAY=:0 (Desktop Mode).
-- Godot's logo at start-up turned off (boot_splash/show_image=false, black; andre, 7 Dec).
-- **Updates (andre, 7 Dec: to add and think about).** The game can't update itself; Steam
-  doesn't update non-Steam games. Two ways, andre agreed to the first:
+- Godot's logo at start-up turned off (boot_splash/show_image=false, black; the owner, 7 Dec).
+- **Updates (owner, 7 Dec: to add and think about).** The game can't update itself; Steam
+  doesn't update non-Steam games. Two ways, the owner agreed to the first:
   1. Update notice: at start-up ask GitHub's API for the newest release
      (api.github.com/repos/<owner>/<repo>/releases, pre-releases included while testing) and,
      if newer than config/version, say "Goals! x.y.z is out" on the main menu. An Options
@@ -3337,9 +3337,9 @@ Next:
      leave a build that won't start (download beside it, check it, then swap).
   If the repository is renamed (Goal-Port -> Goals), use the new name; GitHub redirects the old.
 
-## 7 December (late): two players, winter wind, keeper shadows, andre's match notes
+## 7 December (late): two players, winter wind, keeper shadows, the owner's match notes
 
-- **Two players on one computer** (andre: both this and LAN; this first):
+- **Two players on one computer** (owner: both this and LAN; this first):
   - Single Match: set the away side's C to J (PLAYER 2).
   - Controls: player 1 has the first pad (or WASD with Space or K); player 2 has the second pad
     (or the arrows with Numpad 0 or /).
@@ -3355,16 +3355,16 @@ Next:
 - **Winter wind in the career:** each career match is windy by the part of the season:
   45% in midwinter, 30% in the autumn months, 15% at the ends. The same fixture is always the
   same. Part of the "Career pitches and wind by season" option. v2 figures.
-- **Keeper shadows** (andre: a green keeper's shadow was green): the original draws the keeper's
+- **Keeper shadows** (owner: a green keeper's shadow was green): the original draws the keeper's
   kit in the shadow colour, so recolouring the kit recoloured the shadow. Shadow and kit are
   now told apart by shape (V2KeeperKits.recolour). Checked by eye on every pose.
-- **Tiring** (andre: bars too big, too many by half time, some back at half time):
+- **Tiring** (owner: bars too big, too many by half time, some back at half time):
   - The bar is 9 x 2 and shows below 80% of top speed (was 13 x 3, below 88%).
   - At half time each player gets half his lost speed back (HALF_TIME_REST, v2).
-- **Keeper tips** (andre: "100 miles per hour"): the tip now goes straight to a point past the
+- **Keeper tips** (owner: "100 miles per hour"): the tip now goes straight to a point past the
   post at 45% of the shot's speed, 1.5-3.5 px an update. It used to be sent across in the
   updates left before the line, very fast near it.
-- **Slide after the kick-off** (andre: "when i kick off and press fire the player slid tackles
+- **Slide after the kick-off** (owner: "when i kick off and press fire the player slid tackles
   for miles"): the press that took the kick-off was read again when let go, as a tap for a
   slide. It is now used up (V2Slide.consume_press). Main tests: a check.
 - **Substitutions:** U, or a click of the left stick, in play now books one, and the panel
@@ -3372,12 +3372,12 @@ Next:
   opens at once.
 - **Cup rounds page:** the shaded "not drawn yet" row is the round your club enters; it
   now says "yours among them".
-- **Referee, pitch and wind in League, Cup and career matches** (andre: can't choose): every
-  kind of match opens the same match screen. The tests change all three on it, so andre has
+- **Referee, pitch and wind in League, Cup and career matches** (owner: can't choose): every
+  kind of match opens the same match screen. The tests change all three on it, so the owner has
   been asked for a picture of what he sees.
 
 Next:
-- Player flags in squad lists (andre's idea): the OpenSWOS files give each player a
+- Player flags in squad lists (the owner's idea): the OpenSWOS files give each player a
   nationality number, which can be matched to countries from the national teams' squads.
   Flags would be drawn simply by v2 (nothing copied). Needs the nationality kept in the
   squads, so a re-import of the world file.
@@ -3389,7 +3389,7 @@ Next:
 Committed as **1.2.4** with the "After 1.2.3" Deck changes above (release notes
 docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
 
-- **Smoothness** (andre: "check the game and match run very smoothly and no slowdowns"). New
+- **Smoothness** (owner: "check the game and match run very smoothly and no slowdowns"). New
   `--perf=SECONDS` on the match scene (with --cvc the computer plays both sides) prints frame
   times, the simulation update, _draw by section and the renderer's CPU and GPU time, then quits.
   Measured on the PC (windowed, 60 Hz, computer v computer, 60 s):
@@ -3406,8 +3406,8 @@ docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
     (Looks.plan/planned) find each sheet's skin, hair and eye pixels once, and each player's
     look is made one a frame as soon as it's known. The nets look the same (screenshots
     compared). The Deck's CPU is slower, but these costs are now a small part of a frame there
-    too. andre to try on the Deck.
-- **Shots that connect** (andre: "the ball connects to the player ok for shooting"): a fire tap
+    too. the owner to try on the Deck.
+- **Shots that connect** (owner: "the ball connects to the player ok for shooting"): a fire tap
   only kicked if the ball was within 20 px at the moment it was let go; dribbling at speed the
   ball is 20-25 px ahead about a third of the time (measured), so about a third of shot taps
   did nothing. Now a tap let go with the ball within 45 px waits up to 12 updates (a quarter of
@@ -3424,12 +3424,12 @@ docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
   "lob: the highest rose to 74 px".
 - **Wages** (item 3, as agreed): C26Market.wage(player) from the overall rating (the agreed
   points), age 34 x0.8, 35 x0.65, 36+ x0.5, at least £250K for a player valued over £100M.
-  Values lowered (andre's aim: only the world's best over £100M): £55M at 80, 8.5% a point to 87
+  Values lowered (the owner's aim: only the world's best over £100M): £55M at 80, 8.5% a point to 87
   (£100M), then 10%; young players' boost 1.15 (21 and under) and 1.05 (22-24). Without the
   player file: Bruno 88 £312K (value £45M), Tonali 85 £180K (£84M), Kane 92 £550K, Sesko 82
   £119K (£68.5M), Mainoo 81 £103K (£68.9M), Cunha/Mbeumo 84 £157K (£77M), Bellingham 90 £450K
   (£138M), Haaland 92 £550K (£189M). Not done: less in lower divisions; keepers earn as
-  outfield players of the same rating (andre to say).
+  outfield players of the same rating (the owner to say).
 - **Picking teams** (items 1 and 2): the picker already kept teams chosen when changing
   country or division (now said on screen). New RANDOM, ANY: from every country's teams;
   RANDOM HERE is the old RANDOM. The Cup's "ADD THIS LEAGUE" is now FILL FROM HERE (the
@@ -3439,17 +3439,17 @@ docs/release-notes-v1.2.4.md; push, tag and release steps in docs/GITHUB.md).
 - Tests: run_tests all pass (1013 checks, menus 172), v1 equivalence PASS.
 
 Next:
-- andre: play a match on the PC and the Deck (smoothness, shots, the lob button and its bar);
+- the owner: play a match on the PC and the Deck (smoothness, shots, the lob button and its bar);
   check wages and values in Edit Teams and the career; try RANDOM, ANY in a cup.
 - The version is shown on the title screen (GameData.version(), from config/version), bottom
-  right in both menu styles (andre, 8 Dec). Part of 1.2.4.
-- andre: push, tag and release 1.2.4 (docs/GITHUB.md), copy the Linux build to the Deck.
-- andre to decide: keeper tips over the bar and onto the post or bar, and keeper tips on by
+  right in both menu styles (owner, 8 Dec). Part of 1.2.4.
+- the owner: push, tag and release 1.2.4 (docs/GITHUB.md), copy the Linux build to the Deck.
+- the owner to decide: keeper tips over the bar and onto the post or bar, and keeper tips on by
   default; wages lower in lower divisions; keepers' wages.
 
 ## 8 December (later): the original's crowd, heads and stars, the moving formation
 
-andre: "check the crowd sounds with the original": no gasp at a near miss, the save gasp late,
+the owner: "check the crowd sounds with the original": no gasp at a near miss, the save gasp late,
 the kick-off sound wrong, crowd sounds cut off; heads on Pick/View Teams and the player view;
 stars for 85+ (bronze, silver, gold; 90+ spinning or flashing); the tactics pitch's icons to
 move; an odd crowd sound before the match; the opponent on the ball not named at the top.
@@ -3492,11 +3492,11 @@ move; an odd crowd sound before the match; the opponent on the ball not named at
   v1 equivalence PASS.
 
 Next:
-- andre: play a match and listen: the murmur rising near the goals, gasps at saves and near
+- the owner: play a match and listen: the murmur rising near the goals, gasps at saves and near
   misses, nothing odd before the kick-off; look at Pick/View Teams (heads, stars, the moving
-  formation). Pick/View Teams: done (andre, 10 Dec).
+  formation). Pick/View Teams: done (owner, 10 Dec).
 
-Then (andre: "yes to all those questions", and "create a new release"):
+Then (owner: "yes to all those questions", and "create a new release"):
 - **Keeper tips on by default**, and now three kinds (OriginalKeeperActor; option
   match/keeper_tips, tip_chance 33): a high shot (18 px or more up) is tipped over the bar (3 in
   4) or onto it; a wide low one round the post (3 in 4) or onto it. The tip's lift is found by
@@ -3508,10 +3508,10 @@ Then (andre: "yes to all those questions", and "create a new release"):
   The tier is the club's division in the world file (C26World.tier_of: "England 2" is 2; Goal!
   disk teams 1), in the career the club's division this season. v2's figures.
 - **Release 1.2.5** (docs/release-notes-v1.2.5.md, docs/GITHUB.md): committed, builds made;
-  andre to push, tag and release.
+  the owner to push, tag and release.
 - Tests: run_tests 1014 checks (a new wage check), menus 172, all pass; v1 equivalence PASS.
 
-Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, commit 95ea5e0):
+Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, commit 95ea5e0):
 - **Sound driver** (SoundBank, from SR $a6a2/$a86c, read this time): an effect is a chain of
   18-byte segments from record +4 (flags, sample, updates the sample plays, period from/to/
   updates, volume from/to/updates, start). The sample loops (Paula repeats it) for its time,
@@ -3520,7 +3520,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   number isn't interrupted. Callers can hold a voice's period or volume ($26/$28: the crowd's
   murmur). Traced: effect 33 (save whistles) lasts 5.3 s and fades, 3 (chant4) 12 s, 28 (kick)
   0.1 s. Before, only segment one played, once. Assumed: 50 updates a second (vertical blank).
-  andre to judge whether it now sounds like the original.
+  the owner to judge whether it now sounds like the original.
 - **Free kicks:** OriginalFreeKickAIShot made its pass inside assert(), which release builds
   leave out: in the exported game the computer never kicked its free kicks (the taker ran on).
   Fixed there and in three roster sweeps (not used in matches); run_tests now fails on an
@@ -3539,10 +3539,10 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   any pad button goes on.
 - **Shirt numbers** (match/kit_details) off by default.
 - **Not reproduced:** "they just fouled me but they got the free kick". A long scripted match
-  gave every free kick to the side fouled. andre: what did the FOUL message say (who on whom)?
+  gave every free kick to the side fouled. the owner: what did the FOUL message say (who on whom)?
 - Tired players: Options > Rules > "Marks over players" (on by default) shows a small bar over
   a tired player, red when very tired.
-- andre may send menu music as a WAV (his own) to add to the menus.
+- the owner may send menu music as a WAV (his own) to add to the menus.
 - Later the same evening (1.2.7; 1.2.6 is tag v1.2.6, commit a586615): option match/skill_effects (passing stray from the
   passing skill, shooting skill counts more, harder shots from good shooters; GoalSimulation);
   match/penalty_pause (150 updates, then a whistle); the crowd's murmur from each half's start
@@ -3551,16 +3551,16 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   separation, assumed) and samples held x4 (no smoothing); celebration timing fix (the
   scorer/replay checks subtracted celebrate_extra); team badges (PlayerFaces.team_badge) and
   team-sheet flags; long kicks stray at most 20 degrees and never backwards; face 1 always blond.
-- 1.2.8 (1.2.7 is tag v1.2.7, commit ee693bb). Levels (andre: "the game is just too fast at higher levels ... harder teams pass the ball
+- 1.2.8 (1.2.7 is tag v1.2.7, commit ee693bb). Levels (owner: "the game is just too fast at higher levels ... harder teams pass the ball
   quicker and shoot better and make better decisions"): option match/levels "v2" (default):
   OriginalAssets.effective_speed maps the speed setting to V2_LEVEL_SPEEDS [195 210 225 235 245]
   (the original 150 200 250 300 320); GoalSimulation.v2_levels moves each computer team's
   difficulty by LEVEL_DIFFICULTY [20 10 0 -12 -25] (lower chases more, $1ab7e) and scales its
   pass error by LEVEL_PASS_ERROR. Tests set OriginalAssets.level_style = "original" (captures).
-  match/career_level (2) for both careers (before: always 250). v2 figures; andre to judge feel.
+  match/career_level (2) for both careers (before: always 250). v2 figures; the owner to judge feel.
 - Wrong-side free kick: likely the 1.2.5 free-kick bug (the computer never kicked, so the free
   kick was set up again after SET_PIECE_LIMIT). Check in 1.2.6.
-- andre's throw-in bug ("he threw it and it just spun on the spot and no player could get the
+- the owner's throw-in bug ("he threw it and it just spun on the spot and no player could get the
   ball"), 9 Dec: the pass_to suspicion was wrong (46 computer throws in 40 matches, none stuck).
   Cause: a human throw at the aim's limits (along the line, lowest power; e.g. yaw 5, power
   100) on the left touchline drops at x -2 to -9, outside the pitch. The boundary stays status 1
@@ -3569,12 +3569,12 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   running at it only pushes it further out. Fix (v2 option match/throw_retake, on; Options >
   Rules): if the ball is still out THROW_RETAKE (50) updates after the release, the same side
   throws again (MatchFlow._retake_throw). The original's own handling of this case is untraced.
-  andre to agree the rule. Probe: tests/throw_probe.gd [matches] [human|extreme].
+  the owner to agree the rule. Probe: tests/throw_probe.gd [matches] [human|extreme].
 - LAN, 9 Dec: the away player (Lan.role "client") sees the match from his own end: match_view's
   _ends_swapped = (swap_ends and second period) XOR client, so the existing change-of-ends view
   (pitch, poses, radar, arrows, the stick) does it. Drawing and input only; two copies over
   localhost, 3000 updates: 71 fingerprints compared, none different.
-- Sound, 10 Dec (andre: "sounds like it's in slow motion ... the crowd ... need to be
+- Sound, 10 Dec (owner: "sounds like it's in slow motion ... the crowd ... need to be
   singing/cheering and get louder as the team attacks the opposition's goal, hit a post, keeper
   saves, goal scored"):
   - **Bug since 1.2.6:** SoundBank stores each sample value HOLD (4) times but set pitch_scale
@@ -3590,9 +3590,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     swells to 0.9 with a cheer and applause 0.8 s later, applause at near misses and saves.
     v2's mix, all figures v2's; presentation only.
   - Tests: 1015 checks pass.
-  - andre to listen: the effects' speed against the original, and the Stadium crowd.
+  - the owner to listen: the effects' speed against the original, and the Stadium crowd.
 
-## 10 December (evening): andre's notes after playing 1.2.8 (for 1.2.9)
+## 10 December (evening): the owner's notes after playing 1.2.8 (for 1.2.9)
 
 - **Keeper's ball at his feet after a diving save:** with the ends changed, _held_ball drew a
   caught ball at its place on the pitch, turned with the pitch, so the original's "up to his
@@ -3608,18 +3608,18 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **"I got fouled and one of the opposition just ran off with it":** the original's referee
   only gives a foul when random % 100 < his threshold ($180d6), from the disk's referee table:
   50 (D.Allison) to 95 (J.Worrall, R.Milford); otherwise play goes on and the loose ball is
-  anyone's. So this is probably the original's behaviour. Asked andre: was "FOUL" shown? Does he
+  anyone's. So this is probably the original's behaviour. Asked the owner: was "FOUL" shown? Does he
   want an option (e.g. the referee sees every foul, or the side fouled keeps the ball)?
 - **Kick-off pass:** probe (MatchFlow + simulation, Aberdeen): the taker (9) at (457,697), the
   man beside him (7) at (432,708). Stick left, up-left or centred: pass to 7, who gets it 10
   updates later, also with the stick held on after the kick. Right: passes to 2 behind-right
-  (nobody to the right). Up: the long ball. Not reproduced; asked andre which way he pushes and
+  (nobody to the right). Up: the long ball. Not reproduced; asked the owner which way he pushes and
   what the ball does. Note: a team-mate closer than 16 px is never chosen.
-- **"People watching the crowd don't look right":** asked andre (the police and stewards facing
+- **"People watching the crowd don't look right":** asked the owner (the police and stewards facing
   the crowd, v2_touchline.gd?) for a screenshot.
 - Tests: 1016 checks pass. Release notes started: docs/release-notes-v1.2.9.md.
 
-## 11 December: andre's list after 1.2.9 (for 1.2.10)
+## 11 December: the owner's list after 1.2.9 (for 1.2.10)
 
 - **Kick-off pass, the receiver kicked it at once:** reproduced (tests/ko_pass_probe.gd). The
   simulation doesn't run during the kick-off, so the press that took it looked fresh when play
@@ -3665,12 +3665,12 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     limiter on the master bus (SoundBank._limit_master). The recording after: no steady tone,
     no repetition (best correlation 0.06-0.09), no clipping. "Original" and "v2" crowds unchanged.
   - Cost: 3-6% of a desktop core (tests/crowd_noise_probe.gd); to check on the Steam Deck.
-  - andre suggested real recorded crowd samples: possible as v2's own files if they are free to
-    use (CC0); not done, andre to say if wanted.
+  - the owner suggested real recorded crowd samples: possible as v2's own files if they are free to
+    use (CC0); not done, the owner to say if wanted.
 - **World Cup and Euros:** a start: a full stadium (unless Options has the original ground),
   each nation's fans along half of each stand, four times the flags (12%), and the walk-out
   announces the match first ("WORLD CUP GROUP A", "EUROS QUARTER-FINAL", Tournament.occasion).
-  andre then said (11 Dec): he meant the menus: "the presentation area when you go into
+  the owner then said (11 Dec): he meant the menus: "the presentation area when you go into
   International ... it's awful presentation, no team ratings, kits, flags, it just all a bit
   flat and boring".
 - **International screens, modern style** (ui/modern/modern_intl.gd; the original style keeps
@@ -3689,12 +3689,12 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   tests/flag_sheet.gd draws them all on one picture to check by eye; tests/intl_demo.gd writes a
   part-played tournament for screenshots (--screen=intl_table --intl-file=...).
 - **1.2.10 built** (11 Dec): version 1.2.10, both builds made (tools/export.ps1, the exe's smoke
-  OK), release commands in docs/GITHUB.md; andre to release and test on the Steam Deck (the new
+  OK), release commands in docs/GITHUB.md; the owner to release and test on the Steam Deck (the new
   crowd sound's cost there, the International screens at 1280x800).
 - Tests: 1019 checks pass; MENU FLOW 188 (new: International in the modern style, choosing
   England by typing, the hub's knockout and SKIP; the three screens in both styles).
 
-## 12 December: andre's list after 1.2.10
+## 12 December: the owner's list after 1.2.10
 
 - **Passes in the player figures** ("passing player stats not working"): two faults in
   MatchFlow._track_stats. (1) The human side's passes and kicks were never counted: the check
@@ -3729,18 +3729,18 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   few standing ones (kit and shadow are one colour on the disk, so the split is a guess).
 - **Crowd size:** the default has been "Biggest" (1.4) since 1.2.10; a value chosen before in
   Options > Looks stays.
-- **Recorded crowd sound:** andre found four ZapSplat MP3s ("crowd sounds/", 48 kHz stereo,
+- **Recorded crowd sound:** the owner found four ZapSplat MP3s ("crowd sounds/", 48 kHz stereo,
   54-105 s). Kept out of git (.gitignore: "crowd sounds/", game/audio/crowd/): bundled in his
-  builds only, like the 2026/27 pack. ZapSplat's Standard licence (8 May 2026, andre pasted it):
+  builds only, like the 2026/27 pack. ZapSplat's Standard licence (8 May 2026, the owner pasted it):
   games allowed; free accounts must credit "ZapSplat" wherever reasonably possible (credits,
   README, release notes); never share or redistribute the sounds themselves (so never in the
   public repo; inside the built game is fine). The game must work without them (others building
   from the repo won't have them): the generator stays as the fallback. ffmpeg installed (winget Gyan.FFmpeg). Loudness mapped; 16 candidate clips cut to
-  "crowd sounds/clips/" (list and times in CUTS.txt) for andre to listen to and pick.
+  "crowd sounds/clips/" (list and times in CUTS.txt) for the owner to listen to and pick.
 - **Recorded crowd in the Stadium crowd** (audio/recorded_crowd.gd, from crowd_atmosphere.gd):
-  clips in game/audio/crowd/ (never committed; in andre's builds; the exports' all_resources
+  clips in game/audio/crowd/ (never committed; in the owner's builds; the exports' all_resources
   takes them), loaded if there; without them the crowd is as before. The bed: Leipzig's first
-  20 s (andre: "good for the normal background ambience"), the only bed, on two players, each
+  20 s (owner: "good for the normal background ambience"), the only bed, on two players, each
   part from a random place, crossed over 2.5 s at equal power; louder with the excitement, dips
   under a goal, cheer or song. The build-up (Chelsea 46.5-59 s) fades in above level 0.45 (the
   roar of an attack). One-shots fade in (0.15 s) and out (1 s); a second of the same kind fades
@@ -3748,21 +3748,21 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   recorded "oooh" with the disks' chant10 at half under it, then recorded applause with the
   generator's. Songs: half recorded, half the disks'. A foul (new crowd event "foul" from
   MatchFlow._foul): the original's whistles (33 and 34; one for a home foul), the roar up, and
-  boo_n.ogg if there is one (none yet: andre to find a booing recording). The generator stays
+  boo_n.ogg if there is one (none yet: the owner to find a booing recording). The generator stays
   under at 0.7. A 2.5-minute recording: no clipping (peak -0.5 dB, the limiter), no sudden
   drops; preview in "crowd sounds/preview_test_match.mp3".
-- andre said he removed some clips and renamed one, but "crowd sounds/clips/" was unchanged
+- the owner said he removed some clips and renamed one, but "crowd sounds/clips/" was unchanged
   when checked (12 Dec): to ask which.
 - Tests: 1020 checks pass (new: remembered line-ups); human passes probe; MENU FLOW 188; all
   others pass. run_tests.ps1 now fails if run_tests.gd doesn't load (a parse error used to
   print nothing and still pass).
 - **1.2.11 built** (12 Dec): version 1.2.11, both builds made (tools/export.ps1, the exe's smoke
   OK), release notes docs/release-notes-v1.2.11.md, commands in docs/GITHUB.md (commit first:
-  not committed). andre to try in a match: the passes and MOTM on the ratings page, a tactic
+  not committed). the owner to try in a match: the passes and MOTM on the ratings page, a tactic
   change kept for the next match, a coloured keeper diving.
-- Committed (12 Dec, andre asked): 1.2.11 by andre (50e29fb); the recorded crowd and the foul
+- Committed (12 Dec, the owner asked): 1.2.11 by the owner (50e29fb); the recorded crowd and the foul
   boos (ee3f48f). Not pushed.
-- **Defenders step out** (andre: "from kickoff I can run in a straight line to the keeper and
+- **Defenders step out** (owner: "from kickoff I can run in a straight line to the keeper and
   shoot, no midfielder or defender tries to block me"). Found (tests/run_through_probe.gd: a
   human who only runs straight at goal): in the original only the player nearest the ball
   chases it ($1a7ae); once the runner is past him, that is the man behind, at the same top speed,
@@ -3774,16 +3774,16 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   Both computer teams (also the home side in computer v computer). Measured, seeds 1-8, straight
   runs reaching 200 px from goal centrally with the ball: original 18 of 41, stepping out 2 of
   31. The lob test runs with --no-close-down (a defender meeting the kicker cut its lob off).
-  run_tests.ps1: the probe at seed 2 both ways. andre to try: does it feel right, too hard?
-- **1.2.12 built** (12 Dec): andre had pushed 1.2.11 and its tag, but no release page was made
+  run_tests.ps1: the probe at seed 2 both ways. the owner to try: does it feel right, too hard?
+- **1.2.12 built** (12 Dec): the owner had pushed 1.2.11 and its tag, but no release page was made
   (gh release create didn't run), and the tag is before the crowd and defending. So 1.2.12 has
   everything: version, docs/release-notes-v1.2.12.md (lists the 1.2.11 changes too), commands
   in docs/GITHUB.md. Both builds carry the 13 crowd clips. ZapSplat credit (their licence): the
   title screen (only when the clips are in), README Credits, the release notes. Not committed.
 
-## 12 December (night): andre's list after the Euros and the World Cup
+## 12 December (night): the owner's list after the Euros and the World Cup
 
-- **Favourites / ratings** (andre: only European teams, "portugal have a score of 90, this is not
+- **Favourites / ratings** (owner: only European teams, "portugal have a score of 90, this is not
   realistic"; pasted FIFA's ranking of 25 Nov 2026, all 211). data/club_reference.json
   fifa_ranking (the game's names: Turkey, Rep. of Ireland, Taiwan ...). ClubStrength.targets now
   sets national teams too: rating 90 for Spain's 2004 points, a point less per 30 points
@@ -3795,7 +3795,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
 - **Tournament scores and scorers:** a RESULTS view (hub tab and the list's buttons): every match
   played, by group and round, as result cards (score, scorers and minutes, cards, MOTM). The
   hub's "Last:" line also names the scorers.
-- **Shoot-out** (andre: "terrible", both goals, ball missing, "only go in a few pixels and not hit
+- **Shoot-out** (owner: "terrible", both goals, ball missing, "only go in a few pixels and not hit
   the net"). Found and fixed:
   - one goal: every kick at PENALTY_SPOTS[0]; for the away side's kicks the keeper there plays the
     home keeper (MatchFlow.shootout_swap: his keeping and speed, his kit in the view, the human's
@@ -3810,54 +3810,54 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - a kick back out past the spot ends that kick (it played on up to 150 updates).
   The test's shoot-out went from 1 goal in 18 kicks to the computer scoring 3 of 4. The camera no
   longer crosses the pitch between kicks (likely the missing ball). --log-shootout prints each kick.
-- **Frame rate at corners and throw-ins** (andre: "I think it's the crowd"): not reproduced here
+- **Frame rate at corners and throw-ins** (owner: "I think it's the crowd"): not reproduced here
   (whole frame about 1 ms, the stands' drawing 0.01 ms, camera at a corner too). The crowd
   generator's sample loops were the one cost that grows at set pieces (the applause swell, ten
   grains): locals instead of dictionaries and arrays in the loops, same sound: calm 0.51 to
   0.20 ms a frame, full swell 1.69 to 0.51 ms. F4's readout now has a second line: PLAY, DRAW and
-  CROWD ms (smoothed). andre to press F4 at a corner and say what it shows.
-- **Injuries** (andre: no substitution, "normally you see the walk or hobble off"): the original
+  CROWD ms (smoothed). the owner to press F4 at a corner and say what it shows.
+- **Injuries** (owner: no substitution, "normally you see the walk or hobble off"): the original
   only replaces a seriously injured player ("IS INJURED", swapped where he lies); "IS HURT" plays
   on slower. New v2 option match/injury_subs (Options > Rules, on): a hurt player is replaced
   too, and either kind hobbles off to the nearest touchline first (his injured speed, 300
   updates at most, "X GOES OFF INJURED"); the substitute comes on there. Main tests: a check.
 - **Still running from the kick-off:** with close_down on, straight runs from the centre (seeds
   1-6) were all stopped (0 of 6). This PC has no settings.cfg and its last tournament save is
-  6 Dec, so andre played elsewhere (the Deck?): to ask which build, and whether Options > Rules
+  6 Dec, so the owner played elsewhere (the Deck?): to ask which build, and whether Options > Rules
   shows "Defenders step out" ticked (it is in 1.2.12, not 1.2.11).
 - Tests: 1021 checks; shoot-out, lob, run through, MENU FLOW 188, WORLD 17 and the rest pass.
-- **13 Dec: finish the next release with this list** (andre). His aim for the crowd: the recordings
+- **13 Dec: finish the next release with this list** (owner). His aim for the crowd: the recordings
   blended with each other and with the original's own sounds for the atmosphere, and each clip
   used at the right moment by what it really is ("using the correctly named ones at the right time
-  is critical"): check every clip's name against what it sounds like and where it plays. andre may
+  is critical"): check every clip's name against what it sounds like and where it plays. the owner may
   find more recordings.
-- **For 13 Dec (andre):** (1) a "particular chap singing that is annoying and repetitive" in the
-  crowd: andre to say which clip and roughly when (bed_1 most likely: the 20 s background plays all
+- **For 13 Dec (owner):** (1) a "particular chap singing that is annoying and repetitive" in the
+  crowd: the owner to say which clip and roughly when (bed_1 most likely: the 20 s background plays all
   match on two players); then cut it out or pick another stretch of Leipzig. (2) New recording
   "crowd sounds/sport_soccer_match_stadium_crowd_chant_cheer_001.mp3" (ZapSplat, as the others):
-  map its loudness, cut candidate clips for andre to hear, add the ones he keeps.
-  (3) World Cup and Euros, PLAY (QUICK) (andre): "you can't see the match scores, they are too
+  map its loudness, cut candidate clips for the owner to hear, add the ones he keeps.
+  (3) World Cup and Euros, PLAY (QUICK) (owner): "you can't see the match scores, they are too
   small and you need to show the scorers". The only result on the hub is the small "Last:" line
   at the bottom (ModernIntl._draw_hub, 15 px). To do: show the result just played large (flags,
   score, both sides' scorers and minutes), e.g. in the banner until the next match, and bigger
   text on the RESULTS view's cards.
-  (4) chant_4 stays out (andre: "don't use chant_4"; it never was in game/audio/crowd).
-  (5) applause_2 is "more of a booing" (andre): copied to game/audio/crowd/boo_1.ogg (imported;
+  (4) chant_4 stays out (owner: "don't use chant_4"; it never was in game/audio/crowd).
+  (5) applause_2 is "more of a booing" (owner): copied to game/audio/crowd/boo_1.ogg (imported;
   fouls play it: a foul on the home side 0.8, by it 0.3); other applause now any applause clip
   (OTHER_APPLAUSE 0); applause_2 deleted from game/audio/crowd.
-  (7) Keeper colour bleed again (andre), only when he dives one way (the other looks fine): check
+  (7) Keeper colour bleed again (owner), only when he dives one way (the other looks fine): check
   V2KeeperKits.recolour on the mirrored dive (the 32 px pose cells joined by _joined; the flip may
   put the body edge in the other cell), with pink dumps of both directions (scratchpad kp/).
-  (8) Jude Bellingham has a ponytail but andre's CSV doesn't say so: an empty ponytail cell erases
+  (8) Jude Bellingham has a ponytail but the owner's CSV doesn't say so: an empty ponytail cell erases
   look.tail (TeamCsv), and then Looks.ponytail(name) gives one player in 25 a ponytail by his name's
-  hash. To do: a player whose looks come from andre's file/CSV gets no ponytail unless it says yes
+  hash. To do: a player whose looks come from the owner's file/CSV gets no ponytail unless it says yes
   (an empty cell = no for him); the random one only for players with no looks given.
-  (6) The annoying singer was oooh_2 (Chelsea 28.5-35 s; andre found it): deleted; the old oooh_3
+  (6) The annoying singer was oooh_2 (Chelsea 28.5-35 s; the owner found it): deleted; the old oooh_3
   (Chelsea 12-18 s) is now oooh_2 (clips load by number and stop at a gap). Done (12 Dec).
-- applause_1 (andre: "great for shots on target or close shots or keeper saves"): now always the
+- applause_1 (owner: "great for shots on target or close shots or keeper saves"): now always the
   one after a save, a near miss or the post (RecordedCrowd.shot number); applause_2 at kick-offs,
   the breaks and restarts. Not committed (after 1.2.13; goes in the next version).
-- **Added to the list, 13 Dec (andre):**
+- **Added to the list, 13 Dec (owner):**
   (9) Crowd size by ground: small clubs get smaller stands (v2_ground.gd already does small /
   middle / big by V2Pitch.level(), with "Grounds" in Options) and the crowd SOUND should follow:
   fewer people, quieter and thinner. Now a World Cup final sounds as loud as a League Two game.
@@ -3884,11 +3884,11 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   stats kept per player and manager), then c, then f.
 - **Done 13 Dec (not committed):**
   - (8) Ponytails: Looks.has_tail(look, name): the look's "tail" if set; no for a player whose
-    looks were given (skin, hair or eyes: andre's file or CSV); the name's 1-in-25 only for players
+    looks were given (skin, hair or eyes: the owner's file or CSV); the name's 1-in-25 only for players
     with no looks. The match view is the only place ponytails are decided. Test added.
   - (2) New recording cut: 6 candidates in "crowd sounds/clips/new_001/" (CUTS.txt there):
     fading_cheer, burst, lumpy, rise_and_roar, rise_only, murmur (named by loudness shape, not
-    yet heard). andre to listen and say which to keep and what each is.
+    yet heard). the owner to listen and say which to keep and what each is.
   - (3) World Cup / Euros hub: the banner shows the match just played (flags, 36 px score, each
     side's scorers and minutes, AET/pens) beside the next match; Tournament.last_index (saved;
     older saves keep the small "Last:" line). Result cards (all result lists: league, cup,
@@ -3904,7 +3904,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     shorts' shadow touches a leg. Test updated (a solid shirt row; the dive strip; the sleeve).
   - 1022 checks; MENU FLOW 188, WORLD 17 pass.
 - Next: (9) crowd sound by ground size; then the career list (10).
-- **andre's list, 13 Dec (he is out for 3 hours: carry on without questions):**
+- **the owner's list, 13 Dec (he is out for 3 hours: carry on without questions):**
   (11) A computer player was injured and went off, then came back on: couldn't tell if it was a
   new player. (12) Change tactics during a match and at half time. (13) Teams play their best
   players (unless injured) in their right positions. (14) Free kicks on the edge of the box near
@@ -3913,12 +3913,12 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   the ball kept closer when dribbling, easier to turn with it. (17) Odd goals where the ball
   doesn't go in and hit the net: play long games, ace v novice, and look. (18) Play matches
   between all sorts of teams: are the scores realistic? (19) Temporary relaxing menu music
-  until andre finds some.
-  (20) European competitions in the career (andre, 13 Dec): Champions League and the others;
+  until the owner finds some.
+  (20) European competitions in the career (owner, 13 Dec): Champions League and the others;
   the top 4 (for example) go into the Champions League the next season; a new career starts
   with them already filled (pick the top teams). Promotion, relegation and play-offs already
   work (C26Career; rules european_places: the top 7 now only skip early EFL Cup rounds).
-- **Done 13 Dec while andre was out (not committed):**
+- **Done 13 Dec while the owner was out (not committed):**
   - (11) Injured computer player "came back on": the substitution message was wiped at once by
     the free kick (_start_free_kick's message = ""), and the substitute appeared where the injured
     man had walked off. Now "SUB: X ON FOR Y" stays its 150 updates (restarts use
@@ -3944,7 +3944,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     bar_rebound, on): such a ball is a rebound, play on (GoalSimulation.v2_bar_rebound, in
     _v2_goal_frame; simulation.gd edited directly: tools/sync_rewrites.py's GOAL_FRAME_FUNC was
     already behind it). After: 75 goals in 18 full matches, none odd. Not found: anything else;
-    andre's odd goals may have come from this (to see if they still happen).
+    the owner's odd goals may have come from this (to see if they still happen).
   - (18) Scores: tests/score_probe.gd plays a career season of quick results: Premier League
     2.76 goals a match, home 45% draw 23% away 32% (real about 2.75, 45/25/30), Championship
     2.70, League One 2.58, League Two 2.66: realistic. 1-0 is too common (21% v about 10%) and
@@ -3956,13 +3956,13 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     v2's own slow loop of four pad chords (Fmaj7 Em7 Dm7 Cmaj7, 8 s each, 4 s crossfades) and
     quiet pentatonic bells, from a 1 s tone sample and a bell strike made at start, played by
     AudioStreamPlayers at each note's pitch. Option Sound > "Menu music" (sound/menu_music, on).
-    Not heard here (no sound device on this PC): andre to listen. (A first try rendering the
+    Not heard here (no sound device on this PC): the owner to listen. (A first try rendering the
     whole loop in GDScript took over 5 minutes: dropped.)
   - (9) Crowd sound by ground size: CrowdAtmosphere.crowd_size (MatchView: the home club's
     V2Pitch.level as the ground picture's attendance, 1 / 0.7 / 0.5; internationals 1.2). The
     stadium crowd's players (recordings, generator, bed, one-shots) go through a "Crowd" bus at
     size_db (0, about -4, -8 dB, +2 for internationals), and songs come less often in a small
-    crowd. The disks' own effects (SoundBank voices) unchanged. By ear: andre to judge.
+    crowd. The disks' own effects (SoundBank voices) unchanged. By ear: the owner to judge.
   - (12) Tactics in a match: the substitution panel (U, or Start/L3 on a pad) shows "TACTIC < 4-4-2 >":
     stick left/right changes it at once (MatchView._set_tactic: the tactic file's roles into
     model.formation.roles, and the team's remembered tactic). It opens at half time too
@@ -4012,18 +4012,20 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     (C26Career.player_history, records: saved). Months: the league's days split August-May.
     tests/stats_probe.gd plays seasons and prints the pages (about 2 s a season; a save 750 KB
     after a season). main.gd --c26-slot= and --c26-stats= for screenshots.
-- **Still to do from andre's lists:** crowd: (2) andre to hear the 6 new clips.
-- andre to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
+- **Still to do from the owner's lists:** crowd: (2) the owner to hear the 6 new clips.
+- the owner to try: menu music; crowd by ground; tactics on the substitution panel (U / Start);
   star dribbling; free-kick zoom; injured sub message; form column; Europe in a new career.
-- **README (17 Dec, andre: "update the github front page with the instructions and controls and how
+- **README (17 Dec, the owner: "update the github front page with the instructions and controls and how
   to install the game and how to import the spreadsheet"):** the release's files, the player file
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
-- **1.3.4 built and committed (19 Dec; andre: "commit and build, then I need to make public so others can test"; not pushed, andre pushes
+- **19 Dec: public, and the owner's name taken out** of the code, notes and builds (asked: "not my name anywhere"); write "the owner".
+  The repository is public, MIT licence, 1.3.4 its only release (rebuilt for this). Older commits still have the name.
+- **1.3.4 built and committed (19 Dec; the owner: "commit and build, then I need to make public so others can test"; not pushed, the owner pushes
   and makes the repository public):** the entries below marked "in 1.3.4". Checked first: no original game data, keys or private
-  addresses in the code or its history. Licence: MIT for the code (andre:
-  "create one"), held by "The Goals! contributors", as andre takes no credit as author. andre is to delete the releases before 1.3.4.
+  addresses in the code or its history. Licence: MIT for the code (owner:
+  "create one"), held by "The Goals! contributors", as the owner takes no credit as author. the owner is to delete the releases before 1.3.4.
 - **19 Dec, in 1.3.4: the first run, and a fresh copy for developers.**
   - Bug (found in 1.3.3's code; earlier ones not tried): in the session where the disks are first imported, no match works until
     the game is restarted. OriginalBinary's tables are read by static initialisers when main.gd loads the match
@@ -4031,9 +4033,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     first and only then loads main.tscn. Test: tests/first_import.tscn, in run_tests.ps1 ("first run").
   - A fresh clone opens, imports the disks, plays a match and exports for Windows. Without data/football the menu,
     international and data tests fail (no 2026/27 teams; the data test hangs until its limit). README "For developers" says so.
-  - GITHUB.md: "Letting a developer help". andre wants the repository public soon; his decision: the squads and
+  - GITHUB.md: "Letting a developer help". the owner wants the repository public soon; his decision: the squads and
     ratings stay in the releases.
-- **19 Dec: the career findings below fixed (andre: "fix all those!  and run again"; in 1.3.4).**
+- **19 Dec: the career findings below fixed (owner: "fix all those!  and run again"; in 1.3.4).**
   All figures v2's own.
   - Elevens: every club starts with, and keeps after each deal, its best eleven in shirts 1-11 (C26Market._restrength), so the
     market knows who starts. Strengths unchanged: C26Market.rebase.
@@ -4045,16 +4047,16 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Ages (c26_ages.gd, option teams/ageing): change by age, talent, games and the level of the club; retirement from 33 (keepers
     37); a youth player for each who retires. LEVEL tuned over 3 careers of 10 seasons: the divisions' average elevens end
     within 1.6 of where they began (with the first figures the Premier League fell from 79 to 74.5).
-  - Not playing (andre, 19 Dec): under a fifth of the side's matches, a player may lose a point in January and 0.4-1.6 in the
+  - Not playing (owner, 19 Dec): under a fifth of the side's matches, a player may lose a point in January and 0.4-1.6 in the
     summer, his value with it; boys to 20 improve at half pace instead; keepers half. C26Ages.january, rusty; hub news lines.
   - National League: made-up squads of 21 for the 24 clubs (no imported file has them); colours from memory, unverified.
-  - Older careers get all this on loading, with their money as it was (tried on copies of andre's five saves).
-  - The hub's summer news also says who improved (andre: "show playersd improving too"): the four biggest, then how many more.
-  - Real ages (andre: "can you not search there for player ages?"): game/data/player_ages.json, 26,120 players' birth years from
-    Wikidata (CC0), made by tools/make_ages.py; PlayerAges, used where the ratings file gives none. Nothing from andre's file is
+  - Older careers get all this on loading, with their money as it was (tried on copies of the owner's five saves).
+  - The hub's summer news also says who improved (owner: "show playersd improving too"): the four biggest, then how many more.
+  - Real ages (owner: "can you not search there for player ages?"): game/data/player_ages.json, 26,120 players' birth years from
+    Wikidata (CC0), made by tools/make_ages.py; PlayerAges, used where the ratings file gives none. Nothing from the owner's file is
     in it. Checked against his file (England, 1,583 names in both): 97.7% the same, 98.9% within a year; 17 wrong, mostly
     namesakes in the lower divisions. 1,755 of the career's 2,475 players get one without his file (Premier League 502 of
-    542); the rest are still guessed (18-31). fminside.net (andre's link) not used: its data is Football Manager's.
+    542); the rest are still guessed (18-31). fminside.net (the owner's link) not used: its data is Football Manager's.
   - Tests: ages_probe.gd (new, 29 checks, in run_tests). "run through" had judged by one match of 3 to 5 runs; now six each way:
     12 of 26 runs reach goal as the original plays, 2 of 21 with the defenders stepping out.
   - Again as Bromley (seed 2026, quick results): 17th, then champions of League One; budget 12.4M to 4.6M to 18.0M. Five more:
@@ -4062,16 +4064,16 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Building: a seat costs by the ground's size now (C26Stadium.SEAT_COST): 1,200 to 10,000 seats, 3,000 at 20,000, 8,000 at 45,000,
     11,000 from 60,000. Was 1,200 for all.
   - Rated over 80, a player gains at most 3 a summer (C26Ages.TOP, TOP_STEP). Values keep falling from 36 (Modric at 41 was 32M).
-  - Who goes where (andre: Bruno wouldn't join another Premier League club, Haaland maybe only Real Madrid): C26Moves STAR 82 only to a
+  - Who goes where (owner: Bruno wouldn't join another Premier League club, Haaland maybe only Real Madrid): C26Moves STAR 82 only to a
     club in his league as strong as his own, LOYAL 85 to none in it unless he isn't playing, SUPERSTAR 90 only to Real Madrid. Clubs don't
     lend an 82 to a rival.
-  - Transfers abroad (andre: "you sell and buy from abroad teams and leagues?"): c26_abroad.gd, option teams/abroad. The 8 strongest first
+  - Transfers abroad (owner: "you sell and buy from abroad teams and leagues?"): c26_abroad.gd, option teams/abroad. The 8 strongest first
     divisions abroad buy, sell and lend; in Transfers they follow the divisions in the list. Their squads age too. Careers in other
     countries now have the Premier League to deal with, and in their European cups (they had no English clubs). abroad_probe.gd: 19 checks.
   - Managed for two seasons each, quick results, no errors, books balanced: Tottenham (about 5th to 9th now, was 2nd), Salford, Bromley, PSG,
     Paris FC, Real Madrid, Barcelona, Inter, Celtic, Middlesbrough, Huddersfield, Crawley. Ten seasons, 3 seeds: the divisions' elevens
     end within about 2 points of where they began.
-  - Lower-division money (andre: "alot of money for such a poor small club", Crawley): values fall 32% a point under 75 (RATING_STEP_LOW), so
+  - Lower-division money (owner: "alot of money for such a poor small club", Crawley): values fall 32% a point under 75 (RATING_STEP_LOW), so
     League Two's middle budget is 1.3M (was 8.6M), League One's 3.7M (15.4M), Championship's 19.4M (38.3M). Prize money below the
     Premier League cut to match (C26Money.PLACE), and sponsors and television now pay a share of wages in every division. Unverified figures.
   - One strength scale for careers in every country (C26Europe.world_scale: the English clubs'). Without a reference table Bayern won 44% of
@@ -4079,14 +4081,14 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Strength follows the eleven's average rating (C26Career.curve, strength_now); what the reference tables predict fades 15% a season (FADE).
     It was the sum of the skills to the power 11.4. New careers only: older ones keep their sum and their scale.
   - European places by country (C26Europe.PLACES, unverified), cup winners included; leagues abroad send the clubs that finished highest.
-  - Clubs keep their best (C26Market.keeps, andre: "not sure they would sell Musiala, Kimmich if playing well"). Great clubs (an eleven of
+  - Clubs keep their best (C26Market.keeps, the owner: "not sure they would sell Musiala, Kimmich if playing well"). Great clubs (an eleven of
     83.5) buy the best rated they can afford, up to 3 a season (_great_deal). No club sells its last keeper; one keeper in an eleven.
-  - Ground work is rare (andre): none for 2 seasons, then a job every 5 (C26Stadium.SETTLE, GAP), with the board on.
-  - Real Madrid and Barcelona are level in a Spanish career (ClubStrength.LEVEL, andre).
+  - Ground work is rare (owner): none for 2 seasons, then a job every 5 (C26Stadium.SETTLE, GAP), with the board on.
+  - Real Madrid and Barcelona are level in a Spanish career (ClubStrength.LEVEL, the owner).
   - Computer-run leagues, five seasons: Celtic 15 titles of 15; Barcelona and Real Madrid every Spanish title; Bayern about 3 in 5.
-  - Manchester United stay at 42 predicted points though their eleven is the 4th best (andre: "keep man united like that as they are doing
+  - Manchester United stay at 42 predicted points though their eleven is the 4th best (owner: "keep man united like that as they are doing
     bad in real life atm even though they are huge and very rich").
-  - Jobs (C26Jobs, option teams/jobs; andre: "other clubs might try and get you to manage them ... you might get sacked and wait for a new
+  - Jobs (C26Jobs, option teams/jobs; the owner: "other clubs might try and get you to manage them ... you might get sacked and wait for a new
     job"): a reputation of 0 to 100, offers from bigger clubs in August and January, a warning then the sack after a long bad run, or the
     sack for going down; out of work you wait for an offer. Same country only. All its figures are v2's own. JOBS page on the hub.
   - Summer tournaments (C26Summers, option teams/internationals): the World Cup (2030, 2034 ...), the Euros (2028, 2032 ...) and the Africa Cup
@@ -4097,8 +4099,8 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Open: the clubs promoted from the National League are drawn at random; abroad no play-offs, nobody goes down from the lowest division. Past
     seasons' match scores and the leagues abroad's final tables aren't kept. Change clubs mid-season and
     your record counts the new club's whole season, not only your part of it.
-  - README credits the squads' makers (worldofswos.com/static/openswos/README.txt, found by andre).
-- **19 Dec: two career seasons as Bromley, tested (andre asked), quick results, 11 careers (6 with transfers and
+  - README credits the squads' makers (worldofswos.com/static/openswos/README.txt, found by the owner).
+- **19 Dec: two career seasons as Bromley, tested (the owner asked), quick results, 11 careers (6 with transfers and
   building, 5 left alone).** No script errors; books, squads, fixtures, promotions and save/load all right. What it found (all fixed since, above):
   - 356 of the 1,012 players who start for their clubs are listed outside shirts 1-11, so the market takes them for
     reserves (C26Market.asking, stars, stance use the listed shirts; matches use best_eleven): Van Dijk asks 32.2M,
@@ -4108,19 +4110,19 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Wages are shown but never paid; nobody ages or retires (SEASON_YEAR is fixed at 2026).
   - All 24 National League clubs have no squad, so the two that come up to League Two each year play with stand-ins.
   - A player can move again straight after a transfer (Bruno Fernandes: 3 clubs in January).
-- **1.3.3 built and committed (19 Dec; andre: "commit and release"; not pushed, andre pushes):** the entries below marked "in 1.3.3". To listen to the crowd without
+- **1.3.3 built and committed (19 Dec; the owner: "commit and release"; not pushed, the owner pushes):** the entries below marked "in 1.3.3". To listen to the crowd without
   scoring: scenes/match.tscn with `--sound-keys` (1 goal, 2 save, 3 near miss, 4 foul, 5 song, 6 on to the whistle) or `--sound-goals` (a goal
-  sound every 25 s). andre
+  sound every 25 s). the owner
   chose the new big-ground goal ("keep new goal sound"). Next: the free kick that "gets stuck".
 - **18 Dec, in 1.3.3: stadium menu backgrounds, ground pictures, Controls page.**
-  - Throw-ins and free kicks (andre): option match/no_double_touch, on. MatchFlow._bar_taker sets
+  - Throw-ins and free kicks (owner): option match/no_double_touch, on. MatchFlow._bar_taker sets
     GoalSimulation.v2_barred [side, slot] when the set piece is released; the taker can't gain, kick, slide or
     head the ball, and isn't picked for control or as the nearest chaser, until _another_touched(). A free
     kick at your player's feet: _hold_taker keeps him at the ball. The computer's taker passes to the nearest
     man after 75 updates if all are marked (he used to stand for 1500, then dribble): may be the "stuck"
-    free kick andre saw. tests/taker_probe.gd (-- on, off, person): off, 51 of 212 played twice; on, none.
-    Corners, goal kicks and the kick-off too since 19 Dec (andre). Unverified what the original did.
-  - 19 Dec (andre): derbies (data/derbies.gd, option match/derbies): louder crowd (+2.5 dB), more songs; fouls by
+    free kick the owner saw. tests/taker_probe.gd (-- on, off, person): off, 51 of 212 played twice; on, none.
+    Corners, goal kicks and the kick-off too since 19 Dec (owner). Unverified what the original did.
+  - 19 Dec (owner): derbies (data/derbies.gd, option match/derbies): louder crowd (+2.5 dB), more songs; fouls by
     MatchRunner.derby_mood: fine, more, or lots (about 0.3, 0.9, 1.8 a shortest match). All v2's figures.
     tests/derby_probe.gd (-- fouls measures them).
   - 19 Dec: goal celebrations: v2_pitch_fans.gd (fans to the boards, stewards, paper; option match/pitch_fans; not by the
@@ -4130,7 +4132,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - 19 Dec: half time: ui/modern/break_page.gd (tactic, substitutions, heatmap; heatmap also at full time) from
     v2_heatmap.gd. Changes not in LAN, computer v computer or practice.
   - 19 Dec: practice set pieces: a missed ball runs on for 2.5 s (PRACTICE_AFTER) before the next one.
-  - Adverts: MR EKE'S BARBERS and ARTHERY'S BAKERY (andre's), all grounds, twice in the draw at small ones.
+  - Adverts: MR EKE'S BARBERS and ARTHERY'S BAKERY (the owner's), all grounds, twice in the draw at small ones.
   - Fans' faces by their side's country (v2_crowd_faces.gd MIXES, each end its own; v2's rough mixes).
   - More options (options_screen.gd): 13 groups on the left, one shown at a time, search over all, the option's
     explanation at the foot; L1/R1 change group. _check/_choice texts are still "Name: explanation".
@@ -4141,10 +4143,10 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     (--log-boards prints where they are).
   - The referee's card 3 x 4 px (was 6 x 8). Replay zoom (REPLAY_ZOOM in match_view.gd).
   - Crowd: raised arms with elbows, crowd.gdshader arm_style (0 old, 1 fine, 2 a game pixel wide, the default);
-    andre asked for examples, to choose.
+    the owner asked for examples, to choose.
   - Menu background: PITCH (default), All changing (45 s), By the clock, or one of 21 (5 morning, 5 afternoon,
     5 evening, 6 night) (StadiumPage). Stadium names: StadiumNames, 660 of 1215 clubs, from memory, unverified. The pictures are ours, drawn by
-    tests/make_menu_art.gd into game/art/menu from andre's two examples of the style; nothing copied.
+    tests/make_menu_art.gd into game/art/menu from the owner's two examples of the style; nothing copied.
   - StadiumPicture (scripts/ui/stadium_picture.gd): a ground from above, the long sides from v2_ground.gd choose()
     (the match's roof, levels, rust). The ends are never seen in a match: v2's choice by size. Career jobs are now
     remembered (C26Stadium jobs(), job(); older saves judged by seats); "rebuild" also takes the rust off in the match.
@@ -4152,7 +4154,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     README's docs/images/controller.png.
   - At half time and full time the camera moves towards the stand (match_view.gd _stand_look()) to show the fans clapping.
 - **18 Dec, in 1.3.3: small grounds' crowd, clean backgrounds, roofs, shadows, boards.**
-  - andre after Crawley v Barnet: "too repetitive ... a weird clapping ... the goal celebrations were way too loud".
+  - the owner after Crawley v Barnet: "too repetitive ... a weird clapping ... the goal celebrations were way too loud".
     A small ground (crowd_size < RecordedCrowd.SMALL, recordings "mixed") now has two 75 s murmurs
     (bed_small_long_1/2; was one of 10 s), goal_small_1 alone at a home goal (the disks' roar muted there, no
     made-up cheering, no songs after; an away goal very quiet; since thickened, below), an "ooh" for near misses, the post and the
@@ -4163,7 +4165,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     attacks and stir_small_1-4, a short swell every 12-30 s of play (STIR_GAP).
   - After England v Croatia: boo_1 out (an odd sound at 3 s; a foul has the disks' whistles only), goal_1 from 2 s,
     and at the bigger grounds the recorded goals 6 dB up with the disks' roar 7 dB down (ROAR_UNDER), so they are heard.
-  - Then: buildup_big_2 and cheer_big_1 out; goals the loudest thing (at a bigger ground goal_big_3 alone, from andre's crowd-goal.wav; CrowdAtmosphere.BIG_GOAL
+  - Then: buildup_big_2 and cheer_big_1 out; goals the loudest thing (at a bigger ground goal_big_3 alone, from the owner's crowd-goal.wav; CrowdAtmosphere.BIG_GOAL
     false brings back the disks' roar, which he had liked "until i find a better big goal sound"; the rest ducked,
     GOAL_DUCK), the Crawley goal up 8 dB in all; the "oohs" 3 dB up (4 at a small ground) and the small ground's
     build-up 7 dB up, earlier and quicker; its odd song (recordings only, every 45-80 s, one 9 s after a home goal) and applause for every save
@@ -4177,19 +4179,19 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     the players off at half and full time (CrowdAtmosphere._clap_off(), shader applaud). 30 more LED adverts, 24 more
     printed ones and 3-4 more in each language, six new animations, another order each match. H (pad B) during the
     highlights plays that goal again in the other view. Boards' lettering in colours, not nearly all white. No advertising behind them (clear_boards()), so they reach back further. The substitutes are
-    the players' own sprites (andre: "can just look like the on field players side view"), up and jumping at their side's goal. The manager and two coaches (one at a small ground; in club tops) walk about, turn
+    the players' own sprites (owner: "can just look like the on field players side view"), up and jumping at their side's goal. The manager and two coaches (one at a small ground; in club tops) walk about, turn
     to the ball, point at a team-mate and shout, throw their arms out, and celebrate or despair at a goal.
   - A bug: a new crowd sound was put on the Crowd bus only every 25th frame, so for up to half a second it
     played at a big ground's loudness. Now on it from the start.
   - "someone shouting and kids screaming ... before kick off" (England v Croatia): by measurement bed_2 (and the
-    quiet bed_3); andre to confirm by ear. With the new recordings the big grounds use bed_big_long_1/2, made from
+    quiet bed_3); the owner to confirm by ear. With the new recordings the big grounds use bed_big_long_1/2, made from
     the clean parts of bed_1 and bed_4. "Before only" in the options still has the old ones.
   - Run from the editor, the Output panel names each crowd clip as it starts ("crowd clip ...").
   - Roofs run the whole length of every stand; no missing sheets, skylights or glass style (those clubs: sheet).
   - Shadows: the striped style (sun through a see-through roof) is gone; solid ones only, straight or stepped.
   - Printed boards at small grounds: strong colours, no fading, flaking or blank panels.
-  - How the clips were cut: andre's goals-sounds/clips/CUTS.txt. They are git-ignored (game/audio/crowd_new).
-- **After 1.3.2 (18 Dec), in 1.3.3:** free kicks at goal harder (andre: "too easy to
+  - How the clips were cut: the owner's goals-sounds/clips/CUTS.txt. They are git-ignored (game/audio/crowd_new).
+- **After 1.3.2 (18 Dec), in 1.3.3:** free kicks at goal harder (owner: "too easy to
   score", "maybe the line moves automatically", "hit it in the grey or red with Saka he scored"):
   the line runs along the bar and back by itself, fire stops it, letting go shoots. Grey is a scuff at
   the keeper, red always goes over: none scored in the probe. Every player's bar is his own ("the bar
@@ -4201,15 +4203,15 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   Also: the keeper goes back to the middle of his line (he stayed where the foul caught him, outside the
   post); players placed at set pieces are drawn facing the way they stand; the taker stands beside the
   ball, facing it. LAN: both need the same version. free_kick_probe 31 checks.
-  OPEN: andre: aiming at a post or the bar and shooting, trying to curl or dip, "it gets stuck". Not
+  OPEN: the owner: aiming at a post or the bar and shooting, trying to curl or dip, "it gets stuck". Not
   reproduced in the match flow (over 1,000 kicks at the frame, stick held); what sticks isn't known yet.
-- **New crowd recordings mixed in (18 Dec), in 1.3.3:** 13 clips cut from andre's eleven
-  files (C:\Users\andre\Downloads\goals-sounds, cuts and times in clips\CUTS.txt) in game/audio/crowd_new/,
+- **New crowd recordings mixed in (18 Dec), in 1.3.3:** 13 clips cut from the owner's eleven
+  files (C:\Users\<you>\Downloads\goals-sounds, cuts and times in clips\CUTS.txt) in game/audio/crowd_new/,
   played at random with the ones before (RecordedCrowd.add_new), by the ground's size (under about 8,000
   people: its own background, goal and cheers). Near miss, wide, post: the new "ooh", 6 in 10 alone with
   its quiet end, else with applause as before; jeers with the home side three behind. Options > Sound >
   Crowd recordings: All (default) or Before only. The first
-  backgrounds left out and a cheer shortened (andre: "i can hear talking in one of them", "a weird clapping
+  backgrounds left out and a cheer shortened (owner: "i can hear talking in one of them", "a weird clapping
   sound and also a whistle"); the small ground's is now built from the plain murmur only ("better yes"). Levels not yet judged by ear.
   From Freesound (each file's page read off Windows' download record, licences checked 18 Dec): used, CC BY
   4.0 paulw2k 196464, 196461, 196463 and YannSauvin 778329; CC BY 3.0 Quistard 237682; CC0 audiosmedia
@@ -4217,8 +4219,8 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   Credited in README and on the Extras screen; release notes must credit them too. In the exports; the
   clips stay in .gitignore like the others.
   Snapshot of the sound before this (clips and code): C:\ports\goal-v2-port-sound-snapshot-2026-12-18.
-- **1.3.2 (18 Dec; andre: "commit and release"):**
-  - The career's board (C26Board; andre: "the board have to agree"; Options > MORE OPTIONS > "The
+- **1.3.2 (18 Dec; the owner: "commit and release"):**
+  - The career's board (C26Board; the owner: "the board have to agree"; Options > MORE OPTIONS > "The
     board", on): each window they set aside 80 / 60 / 35% of the money for players (delighted /
     satisfied / unhappy: the place against the one expected from the club's strength); every sale adds
     its fee. Money under 4% of the squad's value is low: nothing until you sell. Building work needs
@@ -4227,7 +4229,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     than your eleven won't drop down; those who hardly play (under 35% of matches) may, if not too good
     for you; nobody joins a much weaker club unless he's keen. His page says what he thinks, and
     FILTERS has "Would join you". Your own substitutes who never play ask to leave more often.
-  - Dates instead of "day 12" (C26Calendar; andre: "why do the fixtures say day?"): Saturdays from
+  - Dates instead of "day 12" (C26Calendar; the owner: "why do the fixtures say day?"): Saturdays from
     August to mid-May, five midweek league rounds, cups Tuesday to Thursday. The second window is now
     in January (match days 24-28, was 22-26). Pitches and monthly awards follow the dates.
   - Other countries: 46 match days as England's, so their windows and European rounds fit; league cups
@@ -4235,8 +4237,8 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     already begun get these from their next season.
   - Tests: 1033, menu flow 216, world 21, board 64 (new, in run_tests.ps1), others as before; "FAIL
     run through" still there from before. Not played by hand.
-- **1.3.1 (18 Dec; andre: "commit and release"):**
-  - andre's teams.csv comes with the game ("this file is what needs to be included in the game"):
+- **1.3.1 (18 Dec; the owner: "commit and release"):**
+  - the owner's teams.csv comes with the game ("this file is what needs to be included in the game"):
     TeamBase, data/football/teams_2627.json (git-ignored, 1.9 MB), what differs from the imported
     squads, applied in C26Teams._rate under the player's own edits; careers too. A ratings file
     imported before it is passed over, one imported since is used instead. To put a newer spreadsheet
@@ -4244,12 +4246,12 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     same; without a ratings file 8,281 values and 661 wages differ (worked out from birth dates,
     which aren't in teams.csv). Also on the v1.3.0 release page as a download.
   - The squads that come with the game are read at the start, not on the first visit to the career.
-  - One place to import and export (andre: "too many areas ... it's confusing"): Extras > Import and
+  - One place to import and export (owner: "too many areas ... it's confusing"): Extras > Import and
     export; Import tells teams.csv, a ratings file, the pack and the squads apart. Gone: Export and
     import teams, the buttons on Edit Teams, in the team editor (one team's CSV) and in Options, and
     the career menu's Import data once the pack is there.
   - Edit Teams: search for a team or a player (TeamSearch), Y / Ctrl+F; opens on his row.
-- **1.3.0 (18 Dec; andre's list after 1.2.29; andre: "commit and release"):**
+- **1.3.0 (18 Dec; the owner's list after 1.2.29; the owner: "commit and release"):**
   - **The tests were wiping the player's options (old bug, fixed).** Settings.reload() (and the same
     in Teams, C26Teams, ClubStrength) called Godot's own Script.reload(), which put Settings.PATH back
     to the real settings.cfg: the pack, player file and market tests then deleted it and the menu test
@@ -4287,7 +4289,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     remains: it failed the same way before these changes (defenders stepping out don't stop more
     straight runs than the original's on that seed); to look at. run_tests.gd also wrote into the
     player's options; it now uses its own file.
-  - Free kicks at goal (andre: "we should be able to aim and play with the colour bar and power and
+  - Free kicks at goal (owner: "we should be able to aim and play with the colour bar and power and
     the shot is fast, plus you can curve it. Better players can shoot faster and have a better chance
     of scoring"): option match/free_kick_aim, "target" by default ("dots": the original's aim).
     v2_free_kick.gd: a mark in the goal (a front view of it on the screen), fire held fills the bar
@@ -4300,32 +4302,32 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     hardly ever. Tests after it and the clock change: 1033 checks, menu flow 204, free kicks 11, v1
     equivalence PASS ("FAIL run through" as before). Not tried by hand, nor the aim itself over LAN.
     Pictures: --practice=free_kick --human-set-pieces --aim-hold.
-  - The computer shoots from free kicks too (andre: "yes"), with the same option: always within 250 px,
+  - The computer shoots from free kicks too (owner: "yes"), with the same option: always within 250 px,
     less often out to 330, its best shooter, the same kick (pace, stray, dip, curl, keeper's reach).
     Its own are its aim (anywhere in the goal) and its eye for the bar (FreeKick.computer,
     COMPUTER_SLIP). First figures scored about half; now about 7, 17 and 21 in 100 free kicks at
     shooting 50, 70 and 90 (96 at each end in free_kick_probe.gd, 4 checks; -- human / -- computer
     runs half of it). Off ("dots"): it passes, as the original's.
-  - Tiny, run-down grounds for the listed clubs under 6,000 seats, whatever their rating (andre:
+  - Tiny, run-down grounds for the listed clubs under 6,000 seats, whatever their rating (owner:
     "yes"): Stadiums.ground_level, TINY_SEATS; in the 2026/27 leagues Accrington, Crawley, Fleetwood and Salford. No English
     club had one: the rule wanted under 60 and a hash of the name, and only Newport (58) and York
     (59) were under 60. A career club that builds past 6,000 gets the ordinary small ground.
   - Tests after both: 1033 checks, menu flow 204, v1 equivalence PASS, "FAIL run through" as before.
-  - andre decided (18 Dec): the clock stops when the ball is out, "like original" (match/added_time
+  - the owner decided (18 Dec): the clock stops when the ball is out, "like original" (match/added_time
     now off by default; still in Options > Rules); bumps stay off by default; the old releases are
     kept; no Amiga 1200 version for now.
-- **1.2.29 (17 Dec; andre: "commit and release"):**
-  - Small grounds' sound "cut off sharply" (andre: the save applause and goal): at -23 dB for 500
+- **1.2.29 (17 Dec; the owner: "commit and release"):**
+  - Small grounds' sound "cut off sharply" (owner: the save applause and goal): at -23 dB for 500
     people the background all but went, so each recorded one-shot ended in near silence. Now
     people_size by the 0.3rd power (-15 dB at 500, -7 at 5,000) and a one-shot's fade-out
     (RecordedCrowd.shot_out) 3 s in a small crowd, 1 s (SHOT_OUT) at a big ground. By reasoning,
-    not heard: andre to listen. Suggested he find small-crowd recordings (see below).
+    not heard: the owner to listen. Suggested he find small-crowd recordings (see below).
   - Crowd "a little more pixelated like the players": V2Crowd.SCALE 3 -> 2 picture pixels a pitch
     pixel, nearest filtering (was linear). 1 was tried: specks, not people. --crowd-px=N.
-  - Small grounds' roofs rusty (andre: "to show they are poor or run down"): level 2 always a
+  - Small grounds' roofs rusty (owner: "to show they are poor or run down"): level 2 always a
     metal roof (sheet or club colour), weathered, rust_from 60 (72 elsewhere).
-- **1.2.28 (17 Dec, andre on the Deck; andre: "commit and release"):**
-  - Injured player's substitute: picking one did nothing and the panel stayed (andre had to quit
+- **1.2.28 (17 Dec, the owner on the Deck; the owner: "commit and release"):**
+  - Injured player's substitute: picking one did nothing and the panel stayed (the owner had to quit
     the game). choose_injury_sub() set the answer, but injury_sub_choice was only cleared at the
     flow's next update, and MatchView saw it still set before that update and opened the panel
     again, so the match never moved on. Cleared when answered now. Test: --pick-injury-sub-panel
@@ -4340,9 +4342,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     with Curl shots (match/shot_bend, SHOT_BEND 2.5) 27 of 72. Stronger curl (3.5-5.5, tried
     against another side) only goes wide more.
     With the original's keeper reach too (reach 144, 12 px), 0 of 72: the original is as hard
-    from the middle (v1 itself not run). Told andre: try Curl shots; his call whether it should
+    from the middle (v1 itself not run). Told the owner: try Curl shots; his call whether it should
     be on by default. (12 px a yard across the goal: the edge of the box is about 216 px.)
-  - Crowds by ground size (andre: lower divisions "too full", Annan v Forfar "sound like a 50000
+  - Crowds by ground size (owner: lower divisions "too full", Annan v Forfar "sound like a 50000
     seater stadium"): Stadiums.crowd() {capacity, attendance, share}: how full by capacity
     (FULL: 2,000 seats 18-40%, 5,000 22-50%, 10,000 35-70%, 25,000 60-90%, 40,000+ 80-100%;
     v2 figures, unverified), also the report's attendance. The drawn crowd is that share
@@ -4354,8 +4356,8 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     _ground_size_level), was the human side's skill; the roof colour from the home side's kit.
     Annan: 680 of 3,000 (estimated capacity). Fans leaving when losing was already there
     (1.2.x, crowd_atmosphere leave). (The 21,470 "Hull" was another side: Hull City is in the Premier League file.)
-  - To do: more kinds of ground (andre: "lots of different stadiums"): asked him which.
-- **1.2.27 (17 Dec, andre's list and screenshots; andre: "commit and release"):**
+  - To do: more kinds of ground (owner: "lots of different stadiums"): asked him which.
+- **1.2.27 (17 Dec, the owner's list and screenshots; the owner: "commit and release"):**
   - Crowd "in the old format and not animated": on the wet, muddy and Wembley pitch pictures the
     crowd itself is drawn in #444455 (the normal pitch's #444477), the colour 1.2.24's tunnel
     filter scores as tunnel wall, so about 5 in 6 fans were dropped and the disks' crowd showed
@@ -4393,7 +4395,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     from 120 px (15 yards) or more has the keeper reach 10 px for an 85+ shooter, 12 for 70+,
     14 below (GoalSimulation.LONG_SHOT_REACH), until he touches it or anyone has the ball (75
     updates at most). Haaland: 27 of 140 (12 of 18 on target from 19 yards, 8 of 10 from 29;
-    from 34 yards he still has time). Computer shots unchanged. andre to judge in play.
+    from 34 yards he still has time). Computer shots unchanged. the owner to judge in play.
   - Tests: injured player's substitute chosen, the aggregate, a quiet keeper's rating (1031
     checks). The run-through check fails, as it already does at 1.2.26 (1 of 4 runs through with
     defenders stepping out, 0 of 3 without): not from today's changes, still to look at.
@@ -4401,14 +4403,14 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Also in 1.2.27, from 14 Dec after 1.2.26: the free-kick tap keeps its loft (stick up straight
     after the tap no longer raises it), v2_lob_flight cleared at a free kick and when a lob's touch
     ends, and the keeper's shadow between his legs (V2KeeperKits._between_legs).
-- **1.2.26 (14 Dec, from andre's play):**
+- **1.2.26 (14 Dec, from the owner's play):**
   - Crowd clip levels by ear (recorded_crowd.gd CLIP_DB, with each change's history in its
     comment): bed_3, chant_5, chant_6 -18; bed_1, bed_4 +7; build-ups -1; the applause +4.
     bed_1 never plays its first 6 s (CLIP_SKIP).
-  - Crowd back in the view across (andre: "they are the old crowds now"): 1.2.24's tunnel filter
+  - Crowd back in the view across (owner: "they are the old crowds now"): 1.2.24's tunnel filter
     scored the view across's stands as tunnel (the same colours) and left about 6,000 fans of
     70,000, so the disks' crowd showed. The filter is for the upright view only now.
-  - Free kicks could not be scored (andre: "impossible to score from", "you can't shoot fast"):
+  - Free kicks could not be scored (owner: "impossible to score from", "you can't shoot fast"):
     over the wall the keeper's 18 px reach (v2) caught everything, and the original's 12 still
     caught shots into the corners (he tracks the ball along his line). With free_kick_aftertouch
     a human's direct free kick has the keeper reach 6 px (MatchFlow.FK_REACH 36) until anyone
@@ -4416,21 +4418,21 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     kick over the wall comes down under the bar. Tried in practice (--demo-fk): aim 5 right,
     loft 16-20, power 500-550, stick forward-right after 14 updates: goal; four of seven tried
     went in, straight at him saved.
-- **1.2.25 (14 Dec, from andre's play):**
-  - Floodlight shadows removed (andre: "stadium flood light shadows remove"), with option
+- **1.2.25 (14 Dec, from the owner's play):**
+  - Floodlight shadows removed (owner: "stadium flood light shadows remove"), with option
     match/floodlight_shadows.
-  - Roofs (andre: "what has happened to the stadium roofs?", a photo): a roof in the club's
+  - Roofs (owner: "what has happened to the stadium roofs?", a photo): a roof in the club's
     colour with rust patches passed the crowd finder's 4-colour test, so fans (and empty seats)
     were drawn across it. The finder now skips each stand's roof (V2Ground.roofs). Checked with
     --roof=colour --weathered, before and after.
-  - LED boards option is now a choice (andre: "an option for led adverts or not"): off, the big
+  - LED boards option is now a choice (owner: "an option for led adverts or not"): off, the big
     clubs' grounds (true, as before), every ground ("all").
-  - Keeper rolls it out (option match/keeper_roll, on; andre: "when the keeper has the ball he
+  - Keeper rolls it out (option match/keeper_roll, on; the owner: "when the keeper has the ball he
     should be able to roll it out to a defender"): Simulation._v2_keeper_roll. While the human's
     keeper holds the ball, a press of fire passes it (the outfield pass, low hops under 10 px)
     to the team-mate the stick points at, or the nearest up the field; that press makes no slide
     or kick. Left alone he kicks long as before. tests/keeper_roll_probe.gd: 6 of 6 received.
-  - Bend made realistic (andre, after the first recordings: "bending the ball needs to be
+  - Bend made realistic (owner, after the first recordings: "bending the ball needs to be
     realistic, not crazy bending/curving"): with boost above 1 (direct free kicks, and shots with
     option match/shot_bend, off) OriginalAftertouch turns the ball's path a little each update,
     the same all through the touch (spin: SPIN 24 x boost / 4096 rad an update, in whole
@@ -4441,30 +4443,30 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     (y 92-126, x 438-498) shut the low routes; over the wall (aim 25, loft 20, power 380, stick
     left) it dips and curls to the far post, and the keeper gets there. Pictures of the paths
     (old red, new green) and clips in build/recordings.
-  - Free-kick aim colours need pace (andre: "I can only pass the ball to the keeper when it's a
+  - Free-kick aim colours need pace (owner: "I can only pass the ball to the keeper when it's a
     green line, no power"): on target but slow fades to white, green up to FK_FAST 50 updates to
     the line, white by FK_SLOW 110. Fast free kicks: loft about 5-10, power 450-550.
-  - Demos for recording (andre: "can you record it so I can see you test?"): --demo-curl and
+  - Demos for recording (owner: "can you record it so I can see you test?"): --demo-curl and
     --demo-fk (match_view.gd, with --smoke; --log-demo prints the ball), recorded with Godot's
     --write-movie and ffmpeg. Clips in build/recordings (not in git).
-- **1.2.24 (14 Dec, from andre's play):**
-  - No fans and no crowd sound in any practice (andre: "no practice session should have fans
+- **1.2.24 (14 Dec, from the owner's play):**
+  - No fans and no crowd sound in any practice (owner: "no practice session should have fans
     ... no crowd sounds even when scoring"). The penalty practices keep four rows of empty seats.
     SoundBank.mute_crowd drops the disks' crowd samples too (the goal roar, score1, came through
     the Paula voices, not the Crowd bus). Test runs (smoke) still hear the crowd, as before.
-  - Keeper sounds (andre: "when the keeper saves the ball or kicks it he has no sound fx"):
+  - Keeper sounds (owner: "when the keeper saves the ball or kicks it he has no sound fx"):
     MatchView._v2_sounds plays a kick thud from the keepers' events: clearance/rush_clear 25,
     contact/deflected/tipped 30, a throw ("pass") 32. Effects chosen by v2, not traced.
-  - No fans on the players' tunnel (andre, photo): the crowd finder skips a pixel whose 7x7
+  - No fans on the players' tunnel (owner, photo): the crowd finder skips a pixel whose 7x7
     around scores 10 or more (#88aacc 1, #444455 3): the tunnel's roof and walls. At 7 it cut
     holes along the stands' diagonal rails.
-- **1.2.23 (14 Dec, from andre's play):**
-  - Cameramen taken out (andre: "remove cameras"): v2_cameramen.gd and option match/cameramen gone.
+- **1.2.23 (14 Dec, from the owner's play):**
+  - Cameramen taken out (owner: "remove cameras"): v2_cameramen.gd and option match/cameramen gone.
   - Penalty practices (both): a small crowd. V2Ground seat_rows 4 and crowded (the seats
     speckled so MatchView's crowd test seats fans there; the terrace behind left plain: its stains
     and gangways read as crowd), _attendance 0.9, the crowd's sound on (CrowdAtmosphere.start_now:
     no kick-off to start it), so goals get their cheer. The other practices stay empty.
-  - Set-piece aim and the change of ends (andre: free kicks "go wrong sometimes"): the stick was
+  - Set-piece aim and the change of ends (owner: free kicks "go wrong sometimes"): the stick was
     turned with the picture (right for running) while aiming a corner, free kick or throw-in too,
     so in the second half and at the bottom goal in practice up lowered the power (or loft) and
     left/right turned the aim the wrong way. MatchView now leaves the stick as pressed while
@@ -4476,37 +4478,37 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     450-550. Controls (ModalAim/SetPieceAim.adjust): up/down power (8 a step, speeding up); fire
     held, up/down loft (1 a step, speeding up); a press of fire under 24 updates and let go
     shoots, so hold fire longer than half a second to change the loft without shooting.
-  - LED boards remade (andre: "themed boards look bad ... they have a fine grid ... make up lots
+  - LED boards remade (owner: "themed boards look bad ... they have a fine grid ... make up lots
     of adverts and animation"; photos): one LED a picture pixel with a dark grid one screen pixel
     wide between them; two made-up adverts alternating along the boards (12: holidays, pizzeria,
     sports maker, cola, film, band, game, bookshop, fashion, lager, mobile, energy drink), each a
     panel with an 8-frame animation drawn into small pictures when first shown, the next pair
     wiping across every 7 s; the club's welcome and the score between them; GOAL! over the whole
     board after a goal. Fonts 5x7 and 3x5. No real brands.
-  - Stand shadows by ground (andre, 14 Dec, photos): V2Weather.ground_look(hash of the home
+  - Stand shadows by ground (owner, 14 Dec, photos): V2Weather.ground_look(hash of the home
     club's name): reach x0.8-1.8, style plain, steps (3-5 roof sections of different reach, the
     steps slanting the sun's way) or bars (a see-through roof at 45% of the shade, its frame in
     slanting bars every 46 px). Tests: --shadow-style=, --shadow-reach=, --shadow-seed=.
-- **1.2.22 (14 Dec):** (andre: "leave the capped penalty aim as it is for now": the original's
+- **1.2.22 (14 Dec):** (owner: "leave the capped penalty aim as it is for now": the original's
   uncapped run-up aim stays; no option.)
-  - Corner aim colours (andre, 13 Dec; option match/corner_aim_colours, Rules, on): MatchFlow.corner_hint
+  - Corner aim colours (owner, 13 Dec; option match/corner_aim_colours, Rules, on): MatchFlow.corner_hint
     flies the aimed cross on and takes the point nearest a target (32 px in front of the penalty
     spot, towards goal) where it's at head height (28) or lower, until it first lands after
     flying over heads: within 16 px green; short or off line fades to white, past it to red,
     over a window of 14-40 px by the taker's passing. Probe (top-left, loft 30): green for aims
     100-104 at powers about 310-450; the original's starting aim 107 pale green.
-  - Injured player flickering as he went off (andre): still down (OriginalInterruption in
+  - Injured player flickering as he went off (owner): still down (OriginalInterruption in
     referee_wait), _tick_fallen kept him lying while the walk-off ran him, so he jumped from
     lying to running. Now he gets up first (the get-up animation), then hobbles off
     (MatchFlow._actor_of). Test switch --test-injury (every foul injures, the victim falls;
     OriginalFoulEvent.force_injury) with --test-restart=foul,...; it logs the victim's pose.
-  - Free-kick practice "goes wrong sometimes" (andre): not reproduced. --log-practice (state
+  - Free-kick practice "goes wrong sometimes" (owner): not reproduced. --log-practice (state
     changes, each kick's kind) and a scripted taker for --practice=free_kick: 35 kicks, all
     direct and the human's, each ending in a goal kick, a throw-in or the 200-update play-on.
     Need what he sees. Told him: a harder free kick is less loft (fire held + down) and more
     power (up); green only says it reaches the goal under the bar, a chip too.
   - run_tests: "17 resources still in use at exit" (3 times) is there on 1.2.21 too.
-  - LED boards (andre, 13 Dec; option match/led_boards, Looks): V2LedBoards finds the board
+  - LED boards (owner, 13 Dec; option match/led_boards, Looks): V2LedBoards finds the board
     faces on the finished pitch picture (bands 9-18 px thick, 40+ long, in #ccccee/#444477/
     #88aacc; 4 in each view; about 0.4 s at the start) at a big club's ground (level 0, STADIUM;
     --led-boards forces it) and covers them with LED panels: WELCOME TO <home> scrolling in the
@@ -4515,7 +4517,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - Cameramen (option match/cameramen): V2Cameramen, 46 px behind each goal line, four
     photographers either side of the goal and a TV camera on a tripod, the lens towards the
     pitch's middle; flashes for 4 s after a goal at that end. Not in practice.
-  - Crowd flags (andre, 13 Dec): crowd.gdshader flag() takes a seed per seat: small, middling or
+  - Crowd flags (owner, 13 Dec): crowd.gdshader flag() takes a seed per seat: small, middling or
     big (a taller pole; all inside the slot's reach, so no extra cost), and halves, three stripes,
     a badge, or a band with the name (strokes). A club whose two colours are alike gets white
     (or black) as the second.
@@ -4523,13 +4525,13 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     not at training): V2Weather.floodlight_polygons, four pylons 130 px behind the goal lines and
     a fifth of the width in from each side, shadows 540 x SUN long with the lamp head's grid; the
     near end's two cross the pitch in the sun.
-  - Weather changes (andre, 13 Dec; option match/weather_changes, with match/weather): by the
+  - Weather changes (owner, 13 Dec; option match/weather_changes, with match/weather): by the
     fixture's names (V2Weather.setup seed), about 30% of dry days get a shower part-way
     through (rain fades in over 4% of the match, the shadows fade out, 10-30% of the match long),
     about 36% of wet or snowy days stop. The rain's sound follows (RainSound.level). Presentation
     only: the pitch plays as it started (a wet pitch from a shower would be a gameplay option, if
-    andre wants it). Tests: --weather-seed=, --weather-at=<0-1>.
-- **1.2.21 (14 Dec), from andre's play:**
+    the owner wants it). Tests: --weather-seed=, --weather-at=<0-1>.
+- **1.2.21 (14 Dec), from the owner's play:**
   - Practice: no kick-off; the first set piece straight away (MatchView: KICK_OFF at the first
     update goes to _practice_restart; no team sheet, no walk-out). Without a kick-off the clock
     never starts: set-piece practice has no time limit. After a goal, the next one straight away
@@ -4553,11 +4555,11 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     sideways speed for every update the stick is held in the run-up, with no limit: held
     through the run-up the ball crosses the line at x 325 or 586 (posts about 408-504), always
     wide. A tap aims inside the post. With the keeper now diving (1.2.20) and straight kicks
-    caught when he stays in the middle, holding the stick means no goals. Asked andre: a capped
+    caught when he stays in the middle, holding the stick means no goals. Asked the owner: a capped
     aim as an option? (A gameplay change: needs his agreement.)
   - Run-through check in run_tests.ps1 FAILs (original 0 of 3, defenders stepping out 1 of 4,
     seed 2): the same on the unchanged code (checked in a worktree of 9d9e881), not from this.
-  - Recorded crowd, by ear (andre): RecordedCrowd.RECLASS plays cheer_3 as a chant, goal_2 and
+  - Recorded crowd, by ear (owner): RecordedCrowd.RECLASS plays cheer_3 as a chant, goal_2 and
     oooh_2 as applause, and leaves oooh_1 out (so the near miss is the generator's again);
     CLIP_DB gives each clip its own dB: beds 1, 2, 4 +3, bed 3 -8, build-ups -4, chants +3,
     chants 5 and 6 -8, chant 7 +6. The files keep their names (game/audio/crowd, not in git).
@@ -4566,10 +4568,10 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   left/middle/right at the strike, right PENALTY_READ_POOR 0.33 ... GOOD 0.45 by skill/245, the
   ball's way by sideways/forward pace (< 0.12 middle); wrong = a save started the wrong way.
   Test (8 runner matches, team 0 penalties): off 31/86 scored, on 44/64 (keeper wrong 48).
-- **1.2.19 (13 Dec), from andre's play after 1.2.18:**
+- **1.2.19 (13 Dec), from the owner's play after 1.2.18:**
   - Ovr typeable in the team editor (empty = worked out) and read from the CSV "overall" column
     when it differs from the worked-out figure; skill or position edits still clear it
-    (andre: "keep that"). Teams.diff/apply carry "overall".
+    (owner: "keep that"). Teams.diff/apply carry "overall".
   - TeamCsv.import_folder(): IMPORT reads every .csv in the Goals folder, oldest first.
   - Practice and Arcade go through the Single Match screen (heading "Practice: <kind>", back to
     the Practice menu). New practice "penalty_save" (the away side takes penalties).
@@ -4577,33 +4579,33 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     the boards' light columns grassed over); crowd_atmosphere.empty mutes the Crowd bus; no
     touchline people, no stand shadow; the referee in a training top (Kits.player_sheet in
     TRACKSUIT_TOP/BOTTOM: the coat sheet left green patches on his poses). Trees and birds tried
-    and taken out (andre: "look terrible").
+    and taken out (owner: "look terrible").
   - Roofs: weathered (rust, puddles) on two in three sheet/colour roofs of middling and small
     grounds, skylights on a third of metal roofs, shadow_px 4-12 by club (all from the name).
   - Half-time CONTINUE: the default highlight compared with "continue"; the break's id is
     "resume". Lit in both menu styles now.
-  - bed_2.ogg: 16.0-18.6 s cut (a child's scream, andre); old file kept in crowd sounds/clips.
+  - bed_2.ogg: 16.0-18.6 s cut (a child's scream, the owner); old file kept in crowd sounds/clips.
   - Free kicks (option free_kick_aftertouch): MatchFlow.free_kick_hint colours the aim dots
     white (short) / green (on, right power) / red (over), window FK_WINDOW_POOR 6 ...
     FK_WINDOW_GOOD 30 px by the taker's shooting; OriginalAftertouch.boost 2 for FK_TOUCH 35
     updates on a human's direct free kick (1 elsewhere: the original's), late changes count.
   - Practice set pieces: a stoppage that isn't the practice's own restart, or a kick-off, goes
-    straight to the next one (andre: penalties led to corners). Free-kick spots moved out of
+    straight to the next one (owner: penalties led to corners). Free-kick spots moved out of
     the box (OriginalReferee.penalty: y < 216, x 192-720).
   - Replays: a new press of fire skips one (MatchView._replay_fire_was), not for saved replays.
-  - Penalties: explained to andre (hold fire for power, stick left/right during the run-up);
+  - Penalties: explained to the owner (hold fire for power, stick left/right during the run-up);
     offered an aim-first option if he wants it.
-  - Still open: keeper practice throw-ins (andre: "has issues"; not reproduced in MatchRunner,
-    need what he sees); keeper shadow (andre to send a screenshot); free-kick aim line coloured
-    by power and accuracy, harder for poor takers (andre, 13 Dec, next); weather changing during
+  - Still open: keeper practice throw-ins (owner: "has issues"; not reproduced in MatchRunner,
+    need what he sees); keeper shadow (the owner to send a screenshot); free-kick aim line coloured
+    by power and accuracy, harder for poor takers (owner, 13 Dec, next); weather changing during
     a match, crowd clothing by weather; LED boards for top clubs; cameramen behind the goals;
     floodlight shadows on sunny days; crowd flags varied in size, some with the team's badge
-    and/or name (andre, 13 Dec); corners' aim dots coloured as free kicks' are (andre, 13 Dec).
-    Practice: no kick-off at the start, straight into the chosen practice (andre, 13 Dec).
+    and/or name (owner, 13 Dec); corners' aim dots coloured as free kicks' are (owner, 13 Dec).
+    Practice: no kick-off at the start, straight into the chosen practice (owner, 13 Dec).
     Practice for volleys, first-time shots and bicycle kicks: balls fed in (crosses, cut-backs,
-    chips) for the player to strike (andre, 13 Dec). Bicycle kicks aren't in the original or v2
+    chips) for the player to strike (owner, 13 Dec). Bicycle kicks aren't in the original or v2
     yet: a new move, an option.
-- **1.2.18 built and committed (13 Dec), from andre's play:**
+- **1.2.18 built and committed (13 Dec), from the owner's play:**
   - Keeper rush: a keeper who has come out gathers the ball in his box (no catch roll; "rush_catch").
   - Keeper kits: a pose is 32 px wide when 6+ rows meet at the cell edge (V2KeeperKits.JOIN_ROWS):
     the yellow keeper's flat dives were half green. Some crouching side-on poses still unsure.
@@ -4625,13 +4627,13 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     name) once 3+ down, slide in at the man on the ball (V2AiSlide._rough_slides). Forced 5 down:
     fouls 4 -> 8, slides 30 -> 38 over 4 matches.
   - Dugouts: a dashed technical area in front of each (V2Dugouts._technical_area).
-- **1.2.17 built and committed** (andre, 13 Dec: "yeah ok"): the entry below, with "Keepers come
-  out" off by default (andre will try it; the last probe: goals 50 on / 49 off, saves 184 / 173,
+- **1.2.17 built and committed** (owner, 13 Dec: "yeah ok"): the entry below, with "Keepers come
+  out" off by default (the owner will try it; the last probe: goals 50 on / 49 off, saves 184 / 173,
   out about 70 times a match, no dives or catches yet). Bar: keeper skill 95 (skill is the
-  keeping skill / 2; english.tms 88-96). Outside his box he kicks clear (andre: no handling
+  keeping skill / 2; english.tms 88-96). Outside his box he kicks clear (owner: no handling
   outside the area). Stands redrawn on alternate frames (Deck at corners; F4 readout still
   wanted). Release notes docs/release-notes-v1.2.17.md; commands in docs/GITHUB.md.
-- **After 1.2.16 (in 1.2.17):** andre, 13 Dec: "we need to fix the foul sounds and near goal
+- **After 1.2.16 (in 1.2.17):** the owner, 13 Dec: "we need to fix the foul sounds and near goal
   misses as I just missed the goal and the crowd did not instantly play a sound at all".
   - Fouls: the original's own tackles knock a player down through OriginalInterruption's fall
     animation (not the v2 slides' "fall:" event), so they had no cry. MatchFlow now watches
@@ -4642,23 +4644,23 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     "shot" (the stadium crowd rises to level 0.75), and a ball over the end line within 170 px
     and under 110 high within 120 updates of a shot sends "wide": a smaller "oooh" (0.4).
     The original crowd style ignores both.
-  - andre: "oooh_2 is an applause": game/audio/crowd/oooh_2.ogg renamed applause_2.ogg (the
+  - the owner: "oooh_2 is an applause": game/audio/crowd/oooh_2.ogg renamed applause_2.ogg (the
     applause at kick-offs and restarts; applause_1 stays the one after shots). Not in git.
-  - New recording F5 (freesound_community-soccer-stadium-10-6709.mp3, andre: "use for chants and
+  - New recording F5 (freesound_community-soccer-stadium-10-6709.mp3, the owner: "use for chants and
     in the background"): bed_2, bed_3, chant_4, chant_5, chant_6 in game/audio/crowd (not in git;
     CUTS.txt). Licence assumed Pixabay's (free in games, not to be shared on its own): unverified.
     Mistake: the cut first overwrote clips/bed_2, bed_3, chant_4 (older candidates); re-cut from
     F3/F4 by CUTS.txt's times; the new ones are in clips/new_6709/.
   - News panel: always ends with the window, the club's cups, its three stars and the budget
     (a new career's panel was empty).
-  - Lists with columns (andre: "these menus are horrible"): ModernList.columns and row "cells"
+  - Lists with columns (owner: "these menus are horrible"): ModernList.columns and row "cells"
     (position badges, rating chips, shirts, flags, strength bars); drop-downs (ModernList.drops:
     a button opens its options, chosen("id:n")); the view's own buttons (top_buttons) in a bar
     under the title. Done: country (flags), division, club (shirts, strength bars across the
     division), club preview, transfers, squad, club view, wish list, the career tables'
     division drop-down. The original style keeps its lines. ModernList takes InputEventAction
     too (screenshots' --press). Menu flow test: first row 0 with columns.
-  - Best eleven (andre: "why are the best players not in the starting 11 ... man city only plays
+  - Best eleven (owner: "why are the best players not in the starting 11 ... man city only plays
     with 1 forward"): match/best_lineup.gd (BestLineup), option match/best_eleven (on): each
     side's best keeper, then outfield places filled best fit first (6 less a line out, 14 two),
     for each of the four tactics (slots from the .tac files' ten roles by mean depth: 4-4-2 has
@@ -4667,20 +4669,20 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     Khusanov, Cherki for Allan, Doku up front with Haaland, 4-4-2. A career starts with your
     club's best eleven too. Tests: the original's checks with it off; cvc and human pass
     probes OriginalAssets.as_filed. Only four formations exist (no 4-5-1).
-  - Bans (andre: "a player got a 3 match ban ... but I could still play him"): he started on
+  - Bans (owner: "a player got a 3 match ban ... but I could still play him"): he started on
     the bench but PICK/VIEW TEAMS let him back. OriginalAssets.unavailable (a career match's
     suspended and injured, per side): shown in red on the modern pick view; a swap putting one
     in the eleven is refused with the reason.
-  - Free kick wall facing (andre's screenshot): placed players are pinned with their facing too
+  - Free kick wall facing (the owner's screenshot): placed players are pinned with their facing too
     (_hold_pins). Not yet checked on screen.
-  - Goal on the line, again (andre on 1.2.16: "my keeper saved the shot but it went in, ball was
+  - Goal on the line, again (the owner on 1.2.16: "my keeper saved the shot but it went in, ball was
     not there and the net didn't move"): a keeper's contact, catch or clearance in the goal's
     update now makes it a save too (the probe's "came back out" goals).
-  - Steam Deck: slower at corners (andre); not seen here (153 fps at a corner and zoomed out).
+  - Steam Deck: slower at corners (owner); not seen here (153 fps at a corner and zoomed out).
     The corner view zooms out, so more crowd and pitch are drawn; needs F4's readout on the Deck.
-  - The disks' sounds for andre to hear: written as WAVs to the save folder's export/v1_sounds
+  - The disks' sounds for the owner to hear: written as WAVs to the save folder's export/v1_sounds
     (not in the repo), each at the pitch of its first effect (8287 Hz where none, assumed).
-    andre on them: nearclap on saves and near misses with the recorded applause, fading out
+    the owner on them: nearclap on saves and near misses with the recorded applause, fading out
     (CrowdAtmosphere._nearclap, NEARCLAP_HOLD); no horn5 (the goal's horn gone); no chant10
     (out of CHANTS and the stadium "oooh"; the post's 41/42 play the clang 39/40 but for the
     original crowd style). "All the other sounds are good ... dynamic sounds due to events
@@ -4689,7 +4691,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     opponent on the ball running at goal within 170 px of the line (+ up to 50 for skill),
     within 130 of the middle, and no defender of his within 100 px either side between ball and
     goal; he chases it (Pursuit), grabs it within 12 px (catch_ball), dives across its path
-    within RUSH_DIVE (andre: "he should try and dive or grab the ball"). keeper_rush_probe.gd
+    within RUSH_DIVE (owner: "he should try and dive or grab the ball"). keeper_rush_probe.gd
     compares on/off. First tries: 200 px and no defender test, 140 times a match and more goals;
     70 px cover, 110 a match, goals level.
   - Highlights (option match/highlights, on): each goal's clip kept (MatchView._keep_highlight,
@@ -4702,21 +4704,21 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     clubs, deals, the player's skills as bars (no heading row: ModernList._headed needs a
     title); drop-downs for stats' view and division and scorers' competition. ModernList
     redraws during its entrance (buttons stopped 24 px low with no input).
-  - Crowd: EMPTY 6% (was 3; andre: "have the odd empty seat"). Fans leave a lost match
+  - Crowd: EMPTY 6% (was 3; the owner: "have the odd empty seat"). Fans leave a lost match
     (CrowdAtmosphere.leave): from 75% of the match a side 2+ goals behind loses 18% of its fans
     a goal past that (55% most), trickling; empty seats in the shader (leave uniform, each fan's
     random byte) and the crowd bus quieter by the home share gone. --leave=0.5 for screenshots.
   - Wall facing: still not seen on screen (the camera stays on the kicker).
-  - The six new_001 clips in (andre: "good sounds"), by their shape: fading_cheer cheer_3,
+  - The six new_001 clips in (owner: "good sounds"), by their shape: fading_cheer cheer_3,
     burst oooh_2, lumpy chant_7, rise_and_roar goal_2, rise_only buildup_2, murmur bed_4
     (game/audio/crowd, kept out of git; CUTS.txt).
-  - Star control in grades (andre: "85+, 87 better, 90 and 90+ even better"):
+  - Star control in grades (owner: "85+, 87 better, 90 and 90+ even better"):
     GoalSimulation.star_grade, STAR_TOUCH_SHIFT, STAR_PULL, STAR_RUN_ON; 90+ turns with the
     ball through 135 degrees. Grade 1 is the old star control.
-- **1.2.16 built and committed** (andre, 13 Dec: "commit and release"): the entry below,
-  docs/release-notes-v1.2.16.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
+- **1.2.16 built and committed** (owner, 13 Dec: "commit and release"): the entry below,
+  docs/release-notes-v1.2.16.md, the commands in docs/GITHUB.md. Not pushed (the owner pushes).
   1028 checks, menu flow 188, world 17.
-- **After 1.2.15 (in 1.2.16):** andre, 13 Dec: "I've just created a new career and the
+- **After 1.2.15 (in 1.2.16):** the owner, 13 Dec: "I've just created a new career and the
   menus are still the same, all basic". The career hub is now ui/modern/modern_career_hub.gd
   (ModernCareerHub, modern style; the original style keeps the list): header with the club's
   shirt, name, season line, budget and window; a banner in the club's colours (the brighter of
@@ -4726,7 +4728,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   top scorer), FIXTURES (opponents' shirts, day, competition); the pages' buttons and the
   day's choices. Same ids as the list hub. Checked in screenshots mid-season and at the end.
   Still lists: SQUAD, TRANSFERS, TABLES, RESULTS, STATS, HISTORY and the player page.
-  Same day, andre's match report (not committed either):
+  Same day, the owner's match report (not committed either):
   - Saves: the crowd's applause was late (the flow's saves count only went up when the keeper's
     save ended, then 0.9 s more). Now the "save" crowd event (at the keeper's touch) brings the
     oooh and applause at once (CrowdAtmosphere, SAVE_GAP 90 updates between two).
@@ -4736,25 +4738,25 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     foul reaction then (last_fall_frame stops a second one when the foul is given within 75
     updates). The crowd's foul reaction is in all three styles now (original: whistles 33/34).
     Not checked against the original: which sample it plays 12 frames into the foul ($1854e).
-  - Keeper kits at the line-up (andre's screenshots): the standing keeper's shoulder shadow
+  - Keeper kits at the line-up (the owner's screenshots): the standing keeper's shoulder shadow
     and a patch beside his head took the kit colour. V2KeeperKits: the shirt-above rule stops
     at the keeper's outline (black or skin just to the left) and the column rule only inside
     the row's outline. All poses of both sheets checked in pink.
   - Crowd: "you can't really hear the crowd from the wavs and there is a weird loop sound":
     the generator under the recordings down from 0.7 to 0.2 (REC_NOISE), the recordings up
     (bed 0.55-1.0 from 0.3-0.75, build-up 1.0, all +4 dB, RecordedCrowd.BOOST_DB). Not heard
-    (no sound device here): andre to say.
+    (no sound device here): the owner to say.
   - The ball vanishing at a goal: found with goal_probe.gd (which now also reports a ball that
     jumps in an update around a goal, or one never over the line): the ball crossed the line in
     the same update as the keeper caught it, so it was in his hands on the line and the goal
     counted (Blackburn v Manchester United, seed 107). With the Off the bar option
     (match/bar_rebound, on by default) MatchFlow.after_tick now makes it a save ("held_on_line").
     Rerun: 0 odd. 1028 checks.
-- **1.2.15 built and committed** (andre, 13 Dec: "commit and release"): the work below,
-  docs/release-notes-v1.2.15.md, the commands in docs/GITHUB.md. Not pushed (andre pushes).
+- **1.2.15 built and committed** (owner, 13 Dec: "commit and release"): the work below,
+  docs/release-notes-v1.2.15.md, the commands in docs/GITHUB.md. Not pushed (the owner pushes).
   1028 checks, menu flow 188, world 17.
 - **After 1.2.14:**
-  - Menu music: andre, 13 Dec: "remove that music it's so bad. I'll sort a wav". The generated
+  - Menu music: the owner, 13 Dec: "remove that music it's so bad. I'll sort a wav". The generated
     loop is gone; MenuMusic now plays music/menu.wav (.ogg, .mp3) from the save folder, else
     res://audio/music/menu.* (game/audio/music/ gitignored like the crowd clips until its
     licence is known), else nothing. Loading a WAV from the save folder checked.
@@ -4786,27 +4788,27 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     top). C26Europe.strength_for now averages the 4 career clubs with the nearest squad
     figures. Three seasons' finals: Barcelona 3-1 Paris SG, Paris SG beat Bayern, Dortmund beat
     Bayern; English clubs won the Europa and Conference Leagues.
-- **1.2.14 built and committed** (andre, 13 Dec: "please commit and release on github"):
+- **1.2.14 built and committed** (owner, 13 Dec: "please commit and release on github"):
   version 1.2.14, docs/release-notes-v1.2.14.md, the commands in docs/GITHUB.md. Not pushed
-  (andre pushes). 1025 checks, menu flow 188, world 17, v1 equivalence PASS.
-- **1.2.13 built and committed** (andre: "commit and release to github"): version 1.2.13,
-  docs/release-notes-v1.2.13.md, commands in docs/GITHUB.md. Not pushed (andre pushes).
+  (the owner pushes). 1025 checks, menu flow 188, world 17, v1 equivalence PASS.
+- **1.2.13 built and committed** (owner: "commit and release to github"): version 1.2.13,
+  docs/release-notes-v1.2.13.md, commands in docs/GITHUB.md. Not pushed (the owner pushes).
 
 ## Next (for 8 December)
 
-- andre to try: a career abroad (Career > New career > a country), the Import Data page.
+- the owner to try: a career abroad (Career > New career > a country), the Import Data page.
 - Career abroad, to judge: budgets and prize money (England's figures), the moves between divisions.
 
 LAN friendly: in since 1.2.1 (see 7 December, evening). Still to do: substitutions over LAN;
-a real network between two computers (andre).
+a real network between two computers (owner).
 
-andre's list, still to check:
-- andre to try: a World Cup and the Euros with his nation, a played knockout match to extra time
+the owner's list, still to check:
+- the owner to try: a World Cup and the Euros with his nation, a played knockout match to extra time
   and penalties.
-- andre to test 1.1.0 on the Steam Deck (docs/STEAM-DECK.md checklist).
-- andre to check: the players and clubs with his file (Options > Teams; Edit Teams shows ratings,
+- the owner to test 1.1.0 on the Steam Deck (docs/STEAM-DECK.md checklist).
+- the owner to check: the players and clubs with his file (Options > Teams; Edit Teams shows ratings,
   values and wages); correct anything in the CSV and import it again.
-- andre to try: a snow match (orange ball, grass showing through slides), the grounds of a few
+- the owner to try: a snow match (orange ball, grass showing through slides), the grounds of a few
   clubs, the corner run-up, the scorers and MOTM on the fixtures pages.
 - Restarts on v1's roster engine still wait for v1's match integration (v1 not changed from here).
 - If computer v computer looks right: results played out in the career, as an option.

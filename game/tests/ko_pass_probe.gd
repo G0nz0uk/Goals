@@ -1,5 +1,5 @@
 extends SceneTree
-## Kick-off pass probe (andre, 11 Dec: "you can pass but the player you pass to immediately kicks
+## Kick-off pass probe (owner, 11 Dec: "you can pass but the player you pass to immediately kicks
 ## the ball"). The human taps fire (TAP updates) with the stick left; prints the 60 updates after
 ## the kick: who is controlled, the ball, and every kick.
 ##   godot --headless --path game --script res://tests/ko_pass_probe.gd -- [tap] [dir]

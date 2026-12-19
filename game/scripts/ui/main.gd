@@ -39,7 +39,7 @@ var _current := ""
 ## The recorded crowd's credits (ZapSplat's licence; Freesound's CC BY: in full in README.md).
 const CROWD_CREDIT := "Crowd recordings: ZapSplat (zapsplat.com) and, from freesound.org,\npaulw2k, YannSauvin (CC BY 4.0), Quistard (CC BY 3.0),\naudiosmedia, felix.blume, huubjeroen. Full credits in the README."
 
-## andre, 18 Dec: "in the games credits mention it was created by Dino Dini".
+## the owner, 18 Dec: "in the games credits mention it was created by Dino Dini".
 const GOAL_CREDIT := "The original Goal! (1993) was created by Dino Dini\nand published by Virgin Games."
 
 
@@ -274,7 +274,7 @@ func _main_menu_choice(id: String) -> void:
 		"quit": _show("quit")
 
 
-## v2 (andre, 18 Dec: "when you hit quit you get a yes or no option"): the main menu's and Extras'
+## v2 (owner, 18 Dec: "when you hit quit you get a yes or no option"): the main menu's and Extras'
 ## Quit. NO is lit first, and Escape or B goes back.
 func _quit_question() -> Control:
 	var m := ModernMenu.new()
@@ -382,7 +382,7 @@ func _title() -> Control:
 	return page
 
 
-## v2 (andre, 13 Dec): "on the practice menu we should be able to practice penalties, free kicks,
+## v2 (owner, 13 Dec): "on the practice menu we should be able to practice penalties, free kicks,
 ## corners, throw-ins and choose a single team to play a match with just a single opposition
 ## keeper". Then the usual team choice: your team on the left, the other side (its keeper, and
 ## its defenders at the set pieces) on the right.
@@ -402,7 +402,7 @@ func _practice_menu() -> Control:
 	m.items = []
 	for it in PRACTICE_ITEMS:
 		m.items.append({"id": it[0], "text": it[1], "detail": it[2], "primary": it[0] == "keeper"})
-	# andre, 14 Dec: "on penalties practise be able to choose what goal to shoot at". The view
+	# the owner, 14 Dec: "on penalties practise be able to choose what goal to shoot at". The view
 	# is drawn half a turn round for the bottom goal (MatchView, as at a change of ends).
 	var bottom: bool = Settings.get_value("match", "practice_goal") == "bottom"
 	m.items.append({"id": "goal", "text": "Goal: %s of the screen" % ("bottom" if bottom else "top"),
@@ -420,7 +420,7 @@ func _practice_menu() -> Control:
 			_show("practice")
 			return
 		OriginalAssets.practice = id
-		_show("single"))   # 13 Dec (andre: the old Choose teams screen "is horrible to navigate")
+		_show("single"))   # 13 Dec (owner: the old Choose teams screen "is horrible to navigate")
 	return m
 
 
@@ -486,7 +486,7 @@ func _replays() -> Control:
 	return page
 
 
-## v2 (andre, 18 Dec: "a way to share saved goals with friends"): the saved replays' folder in the
+## v2 (owner, 18 Dec: "a way to share saved goals with friends"): the saved replays' folder in the
 ## computer's file manager. A .replay file holds positions and names, no original game data; the
 ## friend's game draws it from their own disks.
 func _open_replay_folder() -> void:
@@ -1160,7 +1160,7 @@ func _intl_table() -> Control:
 	var next := t.next_index()
 	var knockout_on := t.fixtures.any(func(f): return String(f.stage) != "group")
 	var view := _intl_view if _intl_view != "" else ("knockout" if knockout_on else "groups")
-	# "results" (andre, 12 Dec: "you can't see the scores in the menu easily or who scored"): every
+	# "results" (owner, 12 Dec: "you can't see the scores in the menu easily or who scored"): every
 	# match so far as result cards (score, scorers and minutes, cards, MOTM), for both styles.
 	if _modern() and view != "results":
 		var screen = ModernIntl.new()
@@ -1613,7 +1613,7 @@ func _play_career_match(c: Career, i: int) -> void:
 	OriginalAssets.league_fixture = i
 	OriginalAssets.league_swapped = swapped
 	OriginalAssets.career_match = true
-	# v2 career: both sides at the career level (Options > Rules; andre, 8 Dec: "on career mode
+	# v2 career: both sides at the career level (Options > Rules; the owner, 8 Dec: "on career mode
 	# you can't choose the level"; SEMI-PRO by default), so a league or single match played
 	# before doesn't carry its speeds over.
 	OriginalAssets.side_speed = _career_speeds()
@@ -1725,7 +1725,7 @@ func _replace(screen: Control) -> void:
 	_animate(_screen)
 
 
-# ---- Import and export: the one page for it (andre, 18 Dec: "too many areas to export and import
+# ---- Import and export: the one page for it (owner, 18 Dec: "too many areas to export and import
 # data, it's confusing"; before, Import data, Export and import teams, and buttons in Options, the
 # career menu, Edit Teams and the team editor) ----
 
@@ -1986,7 +1986,7 @@ func _c26_pick_file(title: String, done: Callable, filter := "*.zip ; Zip files"
 	d.title = title
 	d.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	d.access = FileDialog.ACCESS_FILESYSTEM
-	d.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (andre, 7 Dec)
+	d.use_native_dialog = not Settings.is_steam_deck()   # the Deck's own (portal) dialog misbehaved in Game Mode (owner, 7 Dec)
 	d.filters = PackedStringArray([filter])
 	if folder != "" and DirAccess.dir_exists_absolute(folder):
 		d.current_dir = folder
@@ -2167,7 +2167,7 @@ func _c26_club_list() -> Control:
 	return list
 
 
-## Its ground (v2, andre, 18 Dec).
+## Its ground (v2, the owner, 18 Dec).
 func _c26_club_ground() -> Control:
 	var list = _c26_list()
 	var pack := _c26_country_pack(_c26_country)
@@ -2196,7 +2196,7 @@ func _c26_club_preview() -> Control:
 			division = String(t.division).to_upper()
 	list.title = name
 	var value := C26Market.squad_value(sq) if not sq.is_empty() else 0
-	# The eleven that would play (C26Market.best_eleven, as computer clubs pick; andre, 13 Dec:
+	# The eleven that would play (C26Market.best_eleven, as computer clubs pick; the owner, 13 Dec:
 	# a 68 forward listed in Manchester City's eleven).
 	if not sq.is_empty():
 		sq = C26Market.best_eleven(sq, {})
@@ -2230,7 +2230,7 @@ func _c26_club_preview() -> Control:
 	return list
 
 
-## The manager's JOBS page (v2, andre, 19 Dec; C26Jobs): your reputation, who wants you, the sack and the wait for a club.
+## The manager's JOBS page (v2, the owner, 19 Dec; C26Jobs): your reputation, who wants you, the sack and the wait for a club.
 func _c26_jobs(c: C26Career) -> Control:
 	var list = _c26_list()
 	list.title = "JOBS"
@@ -2271,7 +2271,7 @@ func _c26_jobs(c: C26Career) -> Control:
 	return list
 
 
-## The summer's tournaments (v2, andre, 19 Dec; C26Summers), the newest first.
+## The summer's tournaments (v2, the owner, 19 Dec; C26Summers), the newest first.
 var _c26_summer := 0
 func _c26_intl(c: C26Career) -> Control:
 	var list = _c26_list()
@@ -2304,7 +2304,7 @@ func _c26_intl(c: C26Career) -> Control:
 ## the club go by), NEXT SEASON at the end; TABLES, CUPS, RESULTS, HISTORY, EXIT.
 func _c26_hub(c: C26Career) -> Control:
 	var hub = _c26_list()
-	if _modern():   # v2 (andre, 13 Dec): the hub drawn as the World Cup's is (ModernCareerHub)
+	if _modern():   # v2 (owner, 13 Dec): the hub drawn as the World Cup's is (ModernCareerHub)
 		hub = ModernCareerHub.new()
 		hub.career = c
 	hub.title = c.name_of(c.club)
@@ -2449,7 +2449,7 @@ func _c26_hub(c: C26Career) -> Control:
 	return hub
 
 
-## Another club's ground (v2, andre, 18 Dec), from its page.
+## Another club's ground (v2, the owner, 18 Dec), from its page.
 var _c26_ground_id := ""
 func _c26_ground(c: C26Career) -> Control:
 	var list = _c26_list()
@@ -2487,7 +2487,7 @@ func _c26_ground_rows(list: Control, team: TeamFile.Team) -> void:
 	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(seats * Stadiums.usual_share(seats) / 100.0) * 100)})
 
 
-## The 2026/27 career's STADIUM page (v2, andre, 18 Dec; C26Stadium): the ground now, the jobs on
+## The 2026/27 career's STADIUM page (v2, the owner, 18 Dec; C26Stadium): the ground now, the jobs on
 ## offer with their cost, and a second press to agree to one.
 var _c26_plan := ""
 func _c26_stadium(c: C26Career) -> Control:
@@ -2558,7 +2558,7 @@ func _c26_table(c: C26Career) -> Control:
 			mine = i
 	list.footer = ["GREEN UP, GOLD PLAY-OFFS, RED DOWN"]
 	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
-	if list is ModernList:   # a drop-down of the divisions (andre, 13 Dec)
+	if list is ModernList:   # a drop-down of the divisions (owner, 13 Dec)
 		list.drops["division"] = {"options": _c26_table_names(s), "current": _c26_division}
 	list.ready.connect(func(): list.show_row(mine))
 	list.chosen.connect(_c26_table_chosen)
@@ -2584,7 +2584,7 @@ func _c26_table_chosen(id: String) -> void:
 		_show("c26")
 
 
-## Another country's top league (andre, 13 Dec), played on quick results alongside the career.
+## Another country's top league (owner, 13 Dec), played on quick results alongside the career.
 func _c26_abroad_table(c: C26Career, i: int) -> Control:
 	var s := c.season.s
 	var lg: Dictionary = s.abroad[i]
@@ -2612,7 +2612,7 @@ func _c26_cups(c: C26Career) -> Control:
 	if not comps.is_empty():
 		_c26_comp = posmod(_c26_comp, comps.size())
 		var cid: String = comps[_c26_comp]
-		# v2 (andre, 13 Dec): the cups drawn as the World Cup's hub is (modern style).
+		# v2 (owner, 13 Dec): the cups drawn as the World Cup's hub is (modern style).
 		if _modern() and not _c26_cup_list and not cid.begins_with("po:"):
 			var view := ModernCup.new()
 			view.career = c
@@ -2750,7 +2750,7 @@ var _c26_div := 0         # transfers: division shown
 const _C26_POS := ["G", "D", "M", "F"]
 
 
-## v2 (andre, 13 Dec: "these menus are horrible"): the modern lists' columns (ModernList.columns);
+## v2 (owner, 13 Dec: "these menus are horrible"): the modern lists' columns (ModernList.columns);
 ## the original style keeps its one-line rows.
 func _c26_cols(list, cols: Array) -> bool:
 	if list is ModernList:
@@ -2940,7 +2940,7 @@ func _c26_transfers(c: C26Career) -> Control:
 		["division", "DIVISION: " + ("ALL" if _c26_div < 0 else str(_c26_div + 1))], ["search", _c26_search_label()],
 		["filters", "FILTERS (%d)" % active if active > 0 else "FILTERS"]]
 	list.buttons = [["clubs", "CLUBS"], ["wishlist", "WISH LIST (%d)" % c.wishlist.size()], ["squad", "YOUR SQUAD"], ["deals", "DEALS"], ["exit", "EXIT"]]
-	if list is ModernList:   # drop-downs (andre, 13 Dec)
+	if list is ModernList:   # drop-downs (owner, 13 Dec)
 		list.drops["position"] = {"options": ["ALL POSITIONS", "GOALKEEPERS", "DEFENDERS", "MIDFIELDERS", "FORWARDS"], "current": _c26_pos + 1}
 		list.drops["division"] = {"options": ["ALL DIVISIONS"] + divs.map(func(x): return String(x.name)), "current": _c26_div + 1}
 	_c26_searching(list, "c26_transfers")
@@ -3125,7 +3125,7 @@ func _c26_player(c: C26Career) -> Control:
 	var keys := ["pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping"]
 	var sk: Array = p.get("skills", [])
 	# Modern style: each skill as a bar across its range in the career's players (C26Squads.RANGE),
-	# with no column titles, so the page's other lines stay as they are (andre, 13 Dec).
+	# with no column titles, so the page's other lines stay as they are (owner, 13 Dec).
 	var bars := _c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 3.0}])
 	for k in mini(sk.size(), names.size()):
 		if bars:
@@ -3294,7 +3294,7 @@ func _c26_clubview(c: C26Career) -> Control:
 
 ## Top scorers in each league and cup this season (OTHER COMPETITION).
 ## This season's transfers, the latest first (C26Market: the player's and the computer clubs').
-## v2 (andre, 13 Dec): "a player wish list so you can track players you want": each watched
+## v2 (owner, 13 Dec): "a player wish list so you can track players you want": each watched
 ## player wherever he is now, with his club's terms and whether he wants to leave.
 func _c26_wishlist(c: C26Career) -> Control:
 	var list = _c26_list()
@@ -3358,7 +3358,7 @@ func _c26_deals(c: C26Career) -> Control:
 	return list
 
 
-## v2 (andre, 13 Dec): the career's stats (C26Stats): who's in form (best average match
+## v2 (owner, 13 Dec): the career's stats (C26Stats): who's in form (best average match
 ## rating), the monthly and season awards, records, and your record as manager.
 func _c26_stats(c: C26Career) -> Control:
 	var list = _c26_list()
@@ -3411,7 +3411,7 @@ func _c26_stats(c: C26Career) -> Control:
 			list.rows = C26Stats.records_rows(c)
 		"MANAGER":
 			list.rows = C26Stats.manager_rows(c)
-		"REFEREES":   # andre, 13 Dec: who gives more red or yellow cards
+		"REFEREES":   # the owner, 13 Dec: who gives more red or yellow cards
 			var refs := C26Referees.rows(c)
 			var rcols := _c26_cols(list, [{"title": "REFEREE", "w": 2.0}, {"title": "MATCHES", "px": 100, "align": 1},
 				{"title": "YELLOW", "px": 90, "align": 1}, {"title": "RED", "px": 70, "align": 1}, {"title": "A MATCH", "px": 110, "align": 1},
@@ -3432,7 +3432,7 @@ func _c26_stats(c: C26Career) -> Control:
 	list.footer = ["AVERAGE MATCH RATING (OUT OF 10) OVER HIS LAST %d MATCHES" % C26Stats.RECENT] if view == "IN FORM" else []
 	list.top_buttons = [["view", "OTHER VIEW"]] + ([["div", "OTHER DIVISION"]] if by_div else []) + [["scorers", "TOP SCORERS"], ["deals", "DEALS"]]
 	list.buttons = [["exit", "EXIT"]]
-	if list is ModernList:   # drop-downs (andre, 13 Dec)
+	if list is ModernList:   # drop-downs (owner, 13 Dec)
 		list.drops["view"] = {"options": _C26_STATS_VIEWS, "current": _c26_stats_view}
 		if by_div:
 			list.drops["div"] = {"options": s.divisions.map(func(x): return String(x.name)), "current": _c26_stats_div}
@@ -3508,7 +3508,7 @@ func _c26_scorers(c: C26Career) -> Control:
 
 
 ## A career player's fields with his club's division this season (1 the top; a club outside the
-## played divisions as tier 1), for the wage: lower divisions pay less (andre, 8 Dec).
+## played divisions as tier 1), for the wage: lower divisions pay less (owner, 8 Dec).
 func _c26_tiered(c: C26Career, club: String, p: Dictionary) -> Dictionary:
 	var d := p.duplicate()
 	d.tier = 1

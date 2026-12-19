@@ -1,6 +1,6 @@
 class_name StadiumPage
 extends RefCounted
-## v2 (andre, 18 Dec: "maybe look into some pixel style stadium backgrounds", "i want the stadium menu
+## v2 (owner, 18 Dec: "maybe look into some pixel style stadium backgrounds", "i want the stadium menu
 ## backgrounds look like this ... and day time versions", "make smaller grounds too and amazing skies",
 ## "make about 20 so there are differnt ones for the clock setting"): optional backgrounds for the modern menus
 ## (Options > Menu background; the plain pitch unless chosen). The pictures are v2's own drawings

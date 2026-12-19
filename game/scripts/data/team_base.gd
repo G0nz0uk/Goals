@@ -1,12 +1,12 @@
 class_name TeamBase
 extends RefCounted
-## The teams and players that come with the game (andre, 18 Dec, of his exported teams.csv: "this file
+## The teams and players that come with the game (owner, 18 Dec, of his exported teams.csv: "this file
 ## is what needs to be included in the game"). His spreadsheet, made into PATH by tools/export.ps1
 ## (tests/make_team_base.gd): for each 2026/27 team only what differs from the imported squads, as
 ## Teams' edits are kept. It lies under the player's own edits: every list, match, tournament and new
 ## career starts from it, and "Revert to original" in the team editor goes back to it.
 ##
-## A player ratings file (PlayerFile) imported before this came is already in andre's figures, so it
+## A player ratings file (PlayerFile) imported before this came is already in the owner's figures, so it
 ## is passed over; one imported since is the player's own choice and is used instead of this. The
 ## birth years a ratings file gave are kept either way (C26Teams._refresh).
 ## PATH is not in the repository (data/football/ is git-ignored): it goes out with the builds only.

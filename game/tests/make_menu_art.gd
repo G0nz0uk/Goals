@@ -1,10 +1,10 @@
 extends SceneTree
-## Draws the modern menus' stadium backgrounds (andre, 18 Dec: "i want the stadium menu backgrounds look like
+## Draws the modern menus' stadium backgrounds (owner, 18 Dec: "i want the stadium menu backgrounds look like
 ## this ... and day time versions", with two pixel pictures of a ground at dusk and at night for the style): v2's
 ## own pictures, made here from shapes and dots, nothing copied. Two views, each by day and by evening:
 ##   high: from high in the stand over a three-level bowl, heads in front (dusk, day);
 ##   low: from the grass, the bowl all round (night, noon).
-## Then (andre, 18 Dec: "make smaller grounds too and amazing skies and backgrounds") more big ones under other
+## Then (owner, 18 Dec: "make smaller grounds too and amazing skies and backgrounds") more big ones under other
 ## skies, and the small view: a little ground with one stand, and a village, mountains, the sea ... behind it.
 ## Run: godot --headless --path game --script res://tests/make_menu_art.gd   writes res://art/menu/*.png, 480 x 270.
 

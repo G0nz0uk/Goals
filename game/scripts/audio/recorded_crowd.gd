@@ -1,10 +1,10 @@
 extends Node
-## v2 recorded crowd for the Stadium crowd (andre, 12 Dec: real crowd recordings, "you can blend
+## v2 recorded crowd for the Stadium crowd (owner, 12 Dec: real crowd recordings, "you can blend
 ## sounds into others so they don't sound clipped"). Not in the original.
 ##
 ## The recordings are ZapSplat's (Standard licence: games allowed, "ZapSplat" credited; the
 ## sounds must never be shared on their own), cut by v2 into clips (fades, levelled loudness) and
-## kept in res://audio/crowd/, which is never committed: they are in andre's builds only. Without
+## kept in res://audio/crowd/, which is never committed: they are in the owner's builds only. Without
 ## them (anyone building from the repo) this does nothing and the generator (crowd_noise.gd) is
 ## the crowd, as before.
 ##
@@ -26,28 +26,28 @@ const SHOT_IN := 0.15
 const SHOT_OUT := 1.0
 const CUT_FADE := 0.4
 const DUCK := 0.7
-const BED_GAIN := [0.55, 1.0]      # the bed's loudness at level 0 and 1 (13 Dec, andre: "you can't really hear the crowd from the wavs": was 0.3-0.75)
+const BED_GAIN := [0.55, 1.0]      # the bed's loudness at level 0 and 1 (13 Dec, the owner: "you can't really hear the crowd from the wavs": was 0.3-0.75)
 const BUILD_GAIN := 1.0
 const BOOST_DB := 4.0              # every recording a little louder (13 Dec, same)
-## andre, 14 Dec, by ear: some clips are another kind than their file name says, one is left
+## the owner, 14 Dec, by ear: some clips are another kind than their file name says, one is left
 ## out (""), and each clip's own volume in dB on top of the rest. Files are kept as they are.
-## bed_3, chant_5, chant_6: -8, then -18 (andre, 14 Dec: still "far too loud").
-## bed_1, bed_4: +3, then +7 (andre, 14 Dec: "make louder").
-## buildup_1, buildup_2: -4, then -1 (andre, 14 Dec: "a bit louder").
-## The applause (applause_1, applause_2, goal_2, oooh_2): +4 (andre, 14 Dec: "should be louder").
+## bed_3, chant_5, chant_6: -8, then -18 (owner, 14 Dec: still "far too loud").
+## bed_1, bed_4: +3, then +7 (owner, 14 Dec: "make louder").
+## buildup_1, buildup_2: -4, then -1 (owner, 14 Dec: "a bit louder").
+## The applause (applause_1, applause_2, goal_2, oooh_2): +4 (owner, 14 Dec: "should be louder").
 const RECLASS := {"cheer_3": "chant", "goal_2": "applause", "oooh_2": "applause", "oooh_1": "",
-	"boo_1": ""}   # andre, 18 Dec: an odd sound at 3 s, "like someone sucking their teeth"; a foul keeps the disks' whistles
+	"boo_1": ""}   # the owner, 18 Dec: an odd sound at 3 s, "like someone sucking their teeth"; a foul keeps the disks' whistles
 const CLIP_DB := {"bed_1": 7.0, "bed_2": 3.0, "bed_4": 7.0, "bed_3": -18.0,
 	"buildup_1": -1.0, "buildup_2": -1.0,
 	"chant_1": 3.0, "chant_2": 3.0, "chant_3": 3.0, "chant_4": 3.0, "chant_5": -18.0, "chant_6": -18.0,
 	"chant_7": 6.0, "cheer_3": 3.0,
 	"applause_1": 4.0, "applause_2": 4.0, "goal_2": 4.0, "oooh_2": 4.0}
-## Seconds cut from a clip's start (andre, 14 Dec: "bed 1 start from 6 seconds so it removes an
+## Seconds cut from a clip's start (owner, 14 Dec: "bed 1 start from 6 seconds so it removes an
 ## annoying sound").
-## goal_1 from 2 s (andre, 18 Dec).
+## goal_1 from 2 s (owner, 18 Dec).
 const CLIP_SKIP := {"bed_1": 6.0, "goal_1": 2.0}
 
-## The new recordings (andre, 18 Dec: "included with the current ones, so we get various random stadium
+## The new recordings (owner, 18 Dec: "included with the current ones, so we get various random stadium
 ## sounds that react to the game"): option match/crowd_recordings "mixed" (the default), "current"
 ## being everything above, untouched. In their own folder, not committed; from Freesound
 ## (CC BY and CC0: the credits are in README.md and on the Extras screen). They join the clips of the kinds listed here, by the
@@ -57,33 +57,33 @@ const CLIP_SKIP := {"bed_1": 6.0, "goal_1": 2.0}
 const NEW_DIR := "res://audio/crowd_new/"
 const SMALL := 0.6
 ## The small ground's background is put together from the recording's plain murmur only: the first cuts had
-## people talking close by, clapping and a whistle (andre, 18 Dec: "i don't like"; this one: "better yes").
-## The big grounds' background is their own too (OWN_BIG): before the kick-off, with nothing over it, andre heard
+## people talking close by, clapping and a whistle (owner, 18 Dec: "i don't like"; this one: "better yes").
+## The big grounds' background is their own too (OWN_BIG): before the kick-off, with nothing over it, the owner heard
 ## "someone shouting and kids screaming" (18 Dec, England v Croatia): bed_2, and quieter bed_3, have close, high
 ## voices nearly all through. These two, 75 s each, are made from the clean parts of bed_1 and bed_4.
-## buildup_big_2 and cheer_big_1 are left out (andre, 18 Dec: "don't use").
-const OWN_BIG := ["bed", "goal"]   # the goal: goal_big_3 only (andre, 18 Dec: his crowd-goal.wav, "clip and try this")
-## andre, 18 Dec, at Crawley: "the oohs make them louder and add a build up": the "oohs" up 3 dB, SMALL_OOH more at a
+## buildup_big_2 and cheer_big_1 are left out (owner, 18 Dec: "don't use").
+const OWN_BIG := ["bed", "goal"]   # the goal: goal_big_3 only (owner, 18 Dec: his crowd-goal.wav, "clip and try this")
+## the owner, 18 Dec, at Crawley: "the oohs make them louder and add a build up": the "oohs" up 3 dB, SMALL_OOH more at a
 ## small ground, whose build-up is 7 dB up, starts earlier in an attack and, like the big grounds', rises in
 ## BUILD_RISE s (was 1.5), so it is there as the shot goes in. v2's figures.
 const SMALL_OOH := 1.0
-## The applause up (andre, 18 Dec: "no applause when the keeper saves my shot": at Crawley it had played six
+## The applause up (owner, 18 Dec: "no applause when the keeper saves my shot": at Crawley it had played six
 ## times, quieter than the background).
 const SMALL_CLAP := 4.5
 const BIG_CLAP := 3.0
 const SMALL_BUILD_FROM := 0.36
 const BUILD_RISE := 0.7
-const GOAL_DUCK := 0.45                # the background and build-up under a goal, so the goal is the loudest thing (andre, same)
-## A foul (andre, 18 Dec: "there are no crowd sounds on a foul"): 3.5 s of angry crowd, three of them, in place of
+const GOAL_DUCK := 0.45                # the background and build-up under a goal, so the goal is the loudest thing (owner, same)
+## A foul (owner, 18 Dec: "there are no crowd sounds on a foul"): 3.5 s of angry crowd, three of them, in place of
 ## boo_1 and the disks' whistles ("odd"). The small ground's goal has applause in it ("make it fuller").
 const NEW_BIG := {"boo": ["foul_1", "foul_2", "foul_3"], "bed": ["bed_big_long_1", "bed_big_long_2"], "buildup": ["buildup_big_1"], "goal": ["goal_big_3"],
 	"oooh": ["near_miss_1", "near_miss_2"], "jeer": ["jeers_1", "jeers_2"]}
-## After a match at Crawley (andre, 18 Dec: "too repetitive, i keep hearing a weird clapping and the goal
+## After a match at Crawley (owner, 18 Dec: "too repetitive, i keep hearing a weird clapping and the goal
 ## celebrations were way too loud for a small stadium"): two 75 s backgrounds in place of one of 10 s, and
 ## no applause, cheers (cheer_small_1 is mostly claps) or big stadium's build-up there (NOT_SMALL).
 const OWN_SMALL := ["bed", "goal"]
 const NOT_SMALL := ["cheer", "buildup"]
-## andre after a second match there (18 Dec: "much better"; the goal "a little more like there are more people", the
+## the owner after a second match there (18 Dec: "much better"; the goal "a little more like there are more people", the
 ## background "mix it up a bit"): the goal is goal_small_1 thickened with shifted copies of itself and a faint
 ## bigger crowd; a stir that rises with the attacks (buildup) and short swells of it now and then ("stir",
 ## CrowdAtmosphere.STIR_GAP), from the same lower league recording's later murmur.
@@ -97,7 +97,7 @@ var is_new := false                # the new recordings are in use
 var is_small := false              # and this is a small ground
 var _last := {}                    # kind -> the one-shot clip last played, so none comes twice running
 var level := 0.3
-## v2 (andre, 17 Dec: at the smaller grounds "the save applause and goal is cut off sharply"):
+## v2 (owner, 17 Dec: at the smaller grounds "the save applause and goal is cut off sharply"):
 ## seconds a one-shot fades out over at its end, SHOT_OUT at a big ground, longer at a small one
 ## (set by CrowdAtmosphere from its crowd_size), so a quiet crowd's applause dies away. v2's figure.
 var shot_out := SHOT_OUT
@@ -155,7 +155,7 @@ func add_new(crowd_size: float) -> void:
 		for kind in NOT_SMALL:
 			_clips.erase(kind)
 		_clips["chant"] = _clips.get("chant", []).filter(func(s): return float(_db[s]) > -10.0)   # not the two all but silent ones
-		# Applause there is for the keepers' saves only (andre, 18 Dec), without applause_2's sharp single claps.
+		# Applause there is for the keepers' saves only (owner, 18 Dec), without applause_2's sharp single claps.
 		_clips["applause"] = _clips.get("applause", []).filter(func(s): return not s.resource_path.ends_with("applause_2.ogg"))
 		if _clips.applause.is_empty():
 			_clips.erase("applause")

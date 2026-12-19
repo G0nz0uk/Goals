@@ -1,7 +1,7 @@
 # Git and GitHub guide
 
 The commands we use for Goals! (working name Goal! v2), what they do, and when to use them. Claude adds to this as we
-use new ones. Claude never pushes: it gives andre the commands, and andre runs them.
+use new ones. Claude never pushes: it gives the owner the commands, and the owner runs them.
 
 - Repository: https://github.com/G0nz0uk/Goals (remote name `origin`)
 - Local copy: `C:\ports\goal-v2-port`, main branch `master`
@@ -259,7 +259,7 @@ the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 ### Removing old releases
 
-andre, 18 Dec: "maybe we can remove all the releases and start with version 1.0 again?" It can be
+the owner, 18 Dec: "maybe we can remove all the releases and start with version 1.0 again?" It can be
 done, but **it can't be undone**: the files and notes are deleted from GitHub for good.
 
 ```
@@ -290,7 +290,7 @@ gh release edit v1.2.5 --draft
 
 - `--draft` turns it back into a draft only you can see; `--draft=false` shows it again.
 
-**Keeping only v1.3.4** (andre agreed, 19 Dec, before going public). In PowerShell, only once v1.3.4 is on the Releases page:
+**Keeping only v1.3.4** (the owner agreed, 19 Dec, before going public). In PowerShell, only once v1.3.4 is on the Releases page:
 
 ```
 gh release download v1.3.0 --pattern teams.csv --dir "$HOME\Documents\Goals-1.3.0"
@@ -364,7 +364,7 @@ gh release list
 
 ### Making the v1.3.0 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -377,7 +377,7 @@ gh release list
 
 ### Making the v1.2.29 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -390,7 +390,7 @@ gh release list
 
 ### Making the v1.2.28 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -403,7 +403,7 @@ gh release list
 
 ### Making the v1.2.27 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -416,7 +416,7 @@ gh release list
 
 ### Making the v1.2.26 release
 
-Claude has made the commit (andre: "yes" to committing and releasing) and built both files.
+Claude has made the commit (owner: "yes" to committing and releasing) and built both files.
 Send it, name it, send the name, make the release page:
 
 ```
@@ -429,7 +429,7 @@ gh release list
 
 ### Making the v1.2.25 release
 
-Claude has made the commit (andre: "yes" to committing and releasing) and built both files.
+Claude has made the commit (owner: "yes" to committing and releasing) and built both files.
 Send it, name it, send the name, make the release page:
 
 ```
@@ -442,7 +442,7 @@ gh release list
 
 ### Making the v1.2.24 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -455,7 +455,7 @@ gh release list
 
 ### Making the v1.2.23 release
 
-Claude has made the commit (andre: "yes" to committing and releasing) and built both files.
+Claude has made the commit (owner: "yes" to committing and releasing) and built both files.
 Send it, name it, send the name, make the release page:
 
 ```
@@ -468,7 +468,7 @@ gh release list
 
 ### Making the v1.2.22 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -481,7 +481,7 @@ gh release list
 
 ### Making the v1.2.21 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -494,7 +494,7 @@ gh release list
 
 ### Making the v1.2.20 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -507,7 +507,7 @@ gh release list
 
 ### Making the v1.2.19 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -520,7 +520,7 @@ gh release list
 
 ### Making the v1.2.18 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -533,7 +533,7 @@ gh release list
 
 ### Making the v1.2.17 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -546,7 +546,7 @@ gh release list
 
 ### Making the v1.2.16 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -559,7 +559,7 @@ gh release list
 
 ### Making the v1.2.15 release
 
-Claude has made the commit (andre: "commit and release") and built both files. Send it, name
+Claude has made the commit (owner: "commit and release") and built both files. Send it, name
 it, send the name, make the release page:
 
 ```
@@ -572,7 +572,7 @@ gh release list
 
 ### Making the v1.2.14 release
 
-Claude has made the commit (andre: "please commit and release on github") and built both
+Claude has made the commit (owner: "please commit and release on github") and built both
 files. Send it, name it, send the name, make the release page:
 
 ```
@@ -863,6 +863,14 @@ gh repo view G0nz0uk/Goals --json visibility
   folder (`%APPDATA%\Godot\app_userdata\Goal! v2\`), so the repository can go public later
   without cleaning its history.
 
+
+## The short description on the GitHub page
+
+```
+gh repo edit G0nz0uk/Goals --description "The new text"
+```
+
+- Sets the line under "About" on the repository's page, also shown in searches. GitHub allows 350 characters.
 
 ## Letting a developer help
 

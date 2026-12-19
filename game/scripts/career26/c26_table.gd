@@ -9,7 +9,7 @@ extends RefCounted
 
 
 ## Rows best first: {team, p, w, d, l, gf, ga, gd, pts, form}; form: the last FORM results, oldest
-## first ("W", "D", "L"; andre, 13 Dec, as the BBC's table). teams: ids in their fallback order;
+## first ("W", "D", "L"; the owner, 13 Dec, as the BBC's table). teams: ids in their fallback order;
 ## results: [{home, away, hg, ag}] (played matches only); points: [win, draw, loss].
 const FORM := 5
 

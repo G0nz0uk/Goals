@@ -112,7 +112,7 @@ func _side_card(r: Rect2, side: int) -> void:
 	if t == null:
 		ModernStyle.text(self, r, "Choose a team", 24 * u, ModernStyle.DIM, 1)
 		return
-	# v2 (andre, 18 Dec): the ground it will be played at, beside the home side's kits.
+	# v2 (owner, 18 Dec): the ground it will be played at, beside the home side's kits.
 	var kits := r.get_center().x
 	if side == 0:
 		kits = r.position.x + r.size.x * 0.29

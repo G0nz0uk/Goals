@@ -51,13 +51,13 @@ var v2_release_fire := false
 var v2_tap_buffer_on := false # v2: set by scripts/match/match_view.gd only (see v2_tap_kick)
 const V2_TAP_BUFFER := 12
 const V2_TAP_REACH := 45
-## v2 (andre, 13 Dec: "it would be great to do first time shots"): with the tap buffer on, a tap
+## v2 (owner, 13 Dec: "it would be great to do first time shots"): with the tap buffer on, a tap
 ## as a moving ball comes towards the player (within V2_FIRST_TIME_REACH px) is kept for
 ## V2_FIRST_TIME_WAIT updates, so he kicks it first time as it reaches him. v2's figures.
 const V2_FIRST_TIME_REACH := 64
 const V2_FIRST_TIME_WAIT := 24
 var v2_tap_wait := 0
-## v2 lob button (andre, 8 Dec: "I can't get it to lob high"; option match/lob "hold"): the match
+## v2 lob button (owner, 8 Dec: "I can't get it to lob high"; option match/lob "hold"): the match
 ## view sets v2_lob_input for one update when the button is let go (1 the original chip, 2 high,
 ## 3 highest, from how long it was held). The request waits up to V2_LOB_WAIT updates for the ball
 ## to be in reach (within 20 px, low, no touch cooldown), as the original's chip gesture asks,
@@ -142,7 +142,7 @@ var receive_timer := 0
 var opposing_keeper := KeeperActor.new(0)
 var last_touch_side := 1
 var last_kick_frame := -25
-## v2 option match/no_double_touch (andre, 18 Dec: "you can't throw the ball and the same player can run
+## v2 option match/no_double_touch (owner, 18 Dec: "you can't throw the ball and the same player can run
 ## with it, it has to be another player"): the taker of a throw-in or free kick, [side, slot 1-10], who
 ## may not play the ball until someone else has ([-1, -1]: no one). MatchFlow sets and clears it.
 var v2_barred := [-1, -1]
@@ -264,7 +264,7 @@ const KEEPER_REACH := 324
 var v2_reach_override := 0   # v2: >0 replaces the keepers' save reach (MatchFlow: shoot-out kicks)
 const PASS_ERROR := 30
 var v2_tuning := false
-## v2 option match/skill_effects (andre, 8 Dec: "should feel like you are playing with an 85+
+## v2 option match/skill_effects (owner, 8 Dec: "should feel like you are playing with an 85+
 ## player as opposed to 60 or 70"). The original uses pace (top speed), shooting (how far a shot
 ## strays, $14bc0), tackling (winning a loose ball) and stamina, but every pass is exact whoever
 ## makes it, and passing counts only in quick results. With this on:
@@ -312,7 +312,7 @@ static func misplace(ball: OriginalBallMotion, degrees: int, random: OriginalSho
 	ball.velocity_fixed = Vector2i(roundi(v.x), roundi(v.y))
 
 
-## v2 long shots (andre, 17 Dec: "why is it impossible to score a long shot, even with Haaland,
+## v2 long shots (owner, 17 Dec: "why is it impossible to score a long shot, even with Haaland,
 ## test"): with match tuning the keepers reach 18 px for a save (KEEPER_REACH), and a shot from
 ## 19 yards or more had time to reach him wherever it went: tests/long_shot_probe.gd scored 2 of
 ## 140 (none of 95 from 24 yards out). A shot the human kicks from LONG_SHOT_FROM px or more out
@@ -422,7 +422,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 	# v2: a tap released with the ball within 20 px, not trapped, kicks it ($1ad44 -> $1afd0;
 	# the original sets up a kick action there, v2 kicks at once).
 	var v2_tap_kick := v2_release_fire and not interrupted and not raised_wait and ball_available and not fire and was_fire and not trapped and v2_fire_hold < 10 and contact_cooldown == 0 and distance_squared <= 400 and (ball_motion.height_fixed >> 16) <= 10
-	# v2 tap buffer (andre, 8 Dec: the ball must connect for shots; option match/tap_buffer): a tap
+	# v2 tap buffer (owner, 8 Dec: the ball must connect for shots; option match/tap_buffer): a tap
 	# let go while the ball is a little out of reach (within V2_TAP_REACH px, as it is about a third
 	# of the time while dribbling) is kept for V2_TAP_BUFFER updates and kicks as soon as the ball
 	# is in reach. Unverified: the original sets up a kick action on the tap; how long it waits
@@ -833,10 +833,10 @@ func kick_ball(direction: int, chip: bool, lob := 1) -> void:
 	if pass_kind == "shot":
 		aftertouch.boost = v2_shot_bend
 
-## v2 option match/shot_bend (andre, 14 Dec: "how can I run diagonal and curve it into the
+## v2 option match/shot_bend (owner, 14 Dec: "how can I run diagonal and curve it into the
 ## corner?", a drawing of a shot from the left edge of the box kicked right and curling up into
 ## the far corner): a shot's aftertouch as a direct free kick's, spin (OriginalAftertouch: an
-## even arc, andre 14 Dec: "realistic, not crazy bending") at SHOT_BEND, about 21 degrees at most
+## even arc, the owner 14 Dec: "realistic, not crazy bending") at SHOT_BEND, about 21 degrees at most
 ## over the 25 updates. Off by default.
 const SHOT_BEND := 2.5
 var v2_shot_bend := 1.0
@@ -845,7 +845,7 @@ var v2_shot_bend := 1.0
 ## attacks is the aimed shot $14cfa (at the side the keeper leaves open, lift from the distance,
 ## no aftertouch); elsewhere the ordinary kick with 25 updates of aftertouch ($1afb0).
 ## Unverified: the target's fraction words (D1/D2 high words on entry), taken as 0.
-## v2 (andre, 11 Dec: "kick off: you can pass but the player you pass to immediately kicks the
+## v2 (owner, 11 Dec: "kick off: you can pass but the player you pass to immediately kicks the
 ## ball"): the human's press has been used by a set piece (MatchFlow: the kick-off, a corner, a
 ## throw-in, a free or goal kick). The simulation doesn't run while the set piece is taken, so
 ## the press looked fresh when play started and letting go of it was a tap, which the tap buffer
@@ -1081,7 +1081,7 @@ func auto_activate_nearest(input_direction: int = -1) -> bool:
 	previous_input_direction = -1
 	return true
 
-## v2 option match/keeper_roll (andre, 14 Dec: "when the keeper has the ball he should be able
+## v2 option match/keeper_roll (owner, 14 Dec: "when the keeper has the ball he should be able
 ## to roll it out to a defender"): while the human side's keeper holds the ball, a press of fire
 ## rolls it along the ground to the team-mate the stick points at (the original's recipient
 ## table, as an outfield pass), or with no stick the nearest one up the field. Left alone, he
@@ -1155,14 +1155,14 @@ func check_pass_reception() -> void:
 ## no stick traps the ball at the feet; while already on the ball with the stick unchanged, the
 ## player only runs until the ball is back within 8 px; the stick within one direction of the
 ## facing touches it ahead in the stick's direction; a sharper turn pulls it back to the feet.
-## v2 option match/star_control (andre, 13 Dec: "players with stars should feel like they control
+## v2 option match/star_control (owner, 13 Dec: "players with stars should feel like they control
 ## better especially with dribbling, so the ball is kept very close to the player so you can turn
 ## with it much easier"): a star (v2_stars[slot], rated 85 and over, set by the view for the human
 ## side) touches the ball on at 1.125 x his speed (the original's 1.25), drawn back towards the
 ## spot ahead of him twice as firmly and bouncing less; he runs on only until it is within 6 px
 ## (8), and turns with it through 90 degrees (the original: 45, sharper turns stop it at the feet).
 ## v2's figures, by feel.
-## Grades (andre, 13 Dec: "85+, 87 better, 90 and 90+ even better"): v2_stars[slot] is 0 (under
+## Grades (owner, 13 Dec: "85+, 87 better, 90 and 90+ even better"): v2_stars[slot] is 0 (under
 ## 85), 1 (85-86), 2 (87-89) or 3 (90 and over), star_grade(). The higher the grade, the closer
 ## the touch (STAR_TOUCH_SHIFT: speed + speed >> n; 3 the base), the firmer the pull back towards
 ## the spot ahead (STAR_PULL), the nearer the ball must be before he runs on (STAR_RUN_ON px
@@ -1216,7 +1216,7 @@ func integer_ball_distance_squared() -> int:
 ## A ball in a keeper's hands is carried, not in play at the lines: a keeper standing on his
 ## line holds it at y 0-1, which would otherwise give a corner, goal kick or goal after a
 ## catch (owner playtest 25 Nov). Assumed from the footage, where saves give no restart.
-## v2: one update of the ball alone (the shoot-out's pause after a kick, MatchFlow: andre, 12 Dec,
+## v2: one update of the ball alone (the shoot-out's pause after a kick, MatchFlow: the owner, 12 Dec,
 ## "it would only go in a few pixels and not hit the net"): it flies on into the net, or on out
 ## of play, as in a match; nobody else moves.
 func v2_ball_only_tick() -> void:
@@ -1226,7 +1226,7 @@ func v2_ball_only_tick() -> void:
 	if v2_goal_frame:
 		_v2_goal_frame(previous_position, previous_velocity)
 
-## v2 option match/bar_rebound (andre, 13 Dec: "odd goals where the ball does not go in the goal
+## v2 option match/bar_rebound (owner, 13 Dec: "odd goals where the ball does not go in the goal
 ## and hit the net"; found with tests/goal_probe.gd): the original's crossbar impact ($after_impact
 ## "bar") gives a goal whenever the ball comes down off the bar, even when the bounce sends it back
 ## onto the pitch, where it then plays on as the goal is celebrated. With this on, a goal off the bar

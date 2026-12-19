@@ -24,12 +24,12 @@ const SAMPLES := ["score1", "chant4", "chant7", "whistle4", "bounce1", "kick1", 
 ## Tests (--log-sounds): how often each sample was started, "effect:kick1", "crowd:chant4" ...
 static var played := {}
 
-## v2 (andre, 8 Dec: "the crowd chatting and gasps get cut off"): the crowd's samples play on
+## v2 (owner, 8 Dec: "the crowd chatting and gasps get cut off"): the crowd's samples play on
 ## voices of their own, one a channel (_crowd_voices), so a kick or whistle on the same Paula
 ## channel no longer stops the goal roar or the crowd's "oooh". (The original has four channels
 ## only, so there it did.)
 const CROWD_SAMPLES := [0, 1, 2, 7, 8, 9, 10, 12, 13, 14, 15]   # all but whistle4, bounce1, kick1, ouch, hitpost3
-## v2 (andre, 8 Dec: "the sound needs to be the same as the original"): Paula's stereo. Channels
+## v2 (owner, 8 Dec: "the sound needs to be the same as the original"): Paula's stereo. Channels
 ## 0 and 3 play on the left, 1 and 2 on the right (Amiga hardware); before, everything was in the
 ## middle. Option sound/stereo: how far apart, in % (100 an Amiga's own; 70 WinUAE's default).
 ## Paula holds each sample value until the next (no smoothing), which gives the Amiga its crisp
@@ -96,7 +96,7 @@ func stream_for(sample: int) -> AudioStreamWAV:
 
 
 ## ---- The original's effect driver (SR $a6a2 start, $a86c each update), 8 Dec ----
-## andre: "the sound is awful, can't it be like the original". Before, only an effect's first
+## the owner: "the sound is awful, can't it be like the original". Before, only an effect's first
 ## segment was played, once. The driver runs a chain of 18-byte segments from record +4:
 ##   +0 u8 flags, +1 u8 sample (0xff none), +2 u16 updates the sample plays (looping, as Paula
 ##   repeats a sample by itself), +4/+6/+8 period from, to, updates; +10/+12/+14 volume from,
@@ -205,11 +205,11 @@ func _seg(ptr: int, k: int) -> PackedInt32Array:
 
 ## v2: no crowd samples at all (practice: an empty ground; set by MatchView).
 var mute_crowd := false
-## v2 (andre, 17 Dec: a small ground's crowd "so loud"): decibels added to the disks' crowd
+## v2 (owner, 17 Dec: a small ground's crowd "so loud"): decibels added to the disks' crowd
 ## samples (the roar at a goal, the "oooh"), set by MatchView from the day's crowd: 0 for a big
 ## ground, less in a small one (CrowdAtmosphere.size_db x 0.6: the roar still heard). v2's figure.
 var crowd_db := 0.0
-## v2 (andre, 18 Dec: "the ref whistle is too loud"): the referee's whistle (whistle4) this much quieter than on the
+## v2 (owner, 18 Dec: "the ref whistle is too loud"): the referee's whistle (whistle4) this much quieter than on the
 ## disks. v2's figure.
 const REF_SAMPLE := 3
 const REF_DB := -8.0
@@ -323,7 +323,7 @@ func _apply(v: Voice) -> void:
 
 ## The pitch_scale that plays a stream (held HOLD times over, at mix_rate) at Paula's rate for
 ## `period`: PAL_CLOCK / period original sample values a second, so HOLD x that held values.
-## (1.2.6-1.2.8 left out the HOLD, so everything played 4x slow: andre, 10 Dec, "it sounds like
+## (1.2.6-1.2.8 left out the HOLD, so everything played 4x slow: the owner, 10 Dec, "it sounds like
 ## it's in slow motion".)
 static func pitch_for(period: int, mix_rate: int) -> float:
 	return clampf(PAL_CLOCK / maxi(period, 1) * HOLD / mix_rate, 0.01, 16.0)

@@ -49,7 +49,7 @@ static var cup_swapped := false
 ## v2 2026/27 career (scripts/career26): the player's match (C26Season.matches_on's entry) and
 ## whether the club is its away side (the club is always side 0). {} when not one.
 static var c26_match := {}
-## v2 (andre, 13 Dec): the Practice menu's choice for the next match ("" a normal match): "keeper",
+## v2 (owner, 13 Dec): the Practice menu's choice for the next match ("" a normal match): "keeper",
 ## "penalty", "free_kick", "corner" or "throw_in" (MatchView, MatchFlow.practice).
 static var practice := ""
 static var c26_country := ""   # the career's country (C26World), for its grounds' adverts and flags
@@ -109,7 +109,7 @@ static var home_computer := false
 ## v2 (owner, 7 Dec: two players on one computer): the away side played by player 2 (the Single
 ## Match screen's away C set to J). select_teams clears it.
 static var away_human := false
-## v2 (andre, 8 Dec: "on a single match I can't make player 1 the away team and computer the
+## v2 (owner, 8 Dec: "on a single match I can't make player 1 the away team and computer the
 ## home team"): the Single Match screen's home side on C and away on J. Player 1 plays side 0, as
 ## in every match, so the sides are swapped (side 0 is the away team); the home crowd, the team
 ## sheet and the stands treat side 1 as the home side (home_side()). select_teams clears it.
@@ -146,7 +146,7 @@ static var match_team: Array = [null, null]
 ## Tests: the team files' own line-ups whatever match/best_eleven says (probes of other things
 ## that play scripted input against a known eleven).
 static var as_filed := false
-## A career match's players who can't play (andre, 13 Dec: "a player got a 3 match ban ... but I
+## A career match's players who can't play (owner, 13 Dec: "a player got a 3 match ban ... but I
 ## could still play him"): per side, name -> "SUSPENDED 3" / "INJURED 2". PICK/VIEW TEAMS won't
 ## put them in the eleven. Cleared by select_teams().
 static var unavailable: Array = [{}, {}]
@@ -195,7 +195,7 @@ static func match_team_changed(side := -1) -> void:
 		save_lineup(side)
 
 
-## v2 (andre, 12 Dec: "remember the last game's selected team and tactics and not reset every
+## v2 (owner, 12 Dec: "remember the last game's selected team and tactics and not reset every
 ## time"): the tactic and line-up chosen for a team on PICK/VIEW TEAMS are kept (Settings
 ## match/lineups, by team spec: {tactic, players [[name, shirt, role], ...]}) and used the next
 ## time that team plays, in any match that picks it from a team list. Not the 2026/27 career's
@@ -262,7 +262,7 @@ static func side_team(side: int) -> TeamFile.Team:
 		if kept != null:
 			match_team[side] = kept
 			return kept
-		# v2 option match/best_eleven (andre, 13 Dec): this match's copy with the best eleven and
+		# v2 option match/best_eleven (owner, 13 Dec): this match's copy with the best eleven and
 		# formation (BestLineup); a line-up chosen on PICK/VIEW TEAMS is kept (above).
 		if Settings.get_value("match", "best_eleven") and not as_filed:
 			var copy := _copy_team(t)
@@ -384,7 +384,7 @@ static func sample_team(file_name: String, team_name: String, speed := DEFAULT_S
 	return sample_from(_find_team("%s:%s" % [file_name, team_name]), speed)
 
 
-## v2 option match/levels (andre, 8 Dec: "the game is just too fast at higher levels ... harder
+## v2 option match/levels (owner, 8 Dec: "the game is just too fast at higher levels ... harder
 ## teams pass the ball quicker and shoot better and make better decisions"). "original": the
 ## level is the match speed (MatchFlow.speeds(): 150 200 250 300 320 for NOVICE to ACE), as in
 ## the original. "v2": the speeds sit in a narrow, slower band (V2_LEVEL_SPEEDS) and the level

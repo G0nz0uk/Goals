@@ -12,7 +12,7 @@ const DEFAULTS := {
 	"display": {"fullscreen": false, "vsync": true, "max_fps": 0, "menu_size": "large", "menu_style": "modern",
 		# v2 (owner, 6 Dec): the modern menus' animation (ModernAnimator).
 		"menu_animation": true,
-		# v2 (andre, 18 Dec): the modern menus' background: "pitch", "mix" (all in turn), "stadium" (by the clock) or one picture's name (StadiumPage).
+		# v2 (owner, 18 Dec): the modern menus' background: "pitch", "mix" (all in turn), "stadium" (by the clock) or one picture's name (StadiumPage).
 		"menu_background": "pitch",
 		# v2 (owner, 7 Dec): money shown in pounds ("gbp"), euros ("eur") or dollars ("usd").
 		"currency": "gbp",
@@ -21,7 +21,7 @@ const DEFAULTS := {
 	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
-		# v2 practice (andre, 14 Dec: "on penalties practise be able to choose what goal to shoot
+		# v2 practice (owner, 14 Dec: "on penalties practise be able to choose what goal to shoot
 		# at"): "top" or "bottom", the end of the screen the practice's goal is drawn at.
 		"practice_goal": "top",
 		# The original's Scale: Auto (zoom out for goal kicks and penalties, from the footage).
@@ -47,35 +47,35 @@ const DEFAULTS := {
 		"hud": "floating",
 		# Player selection: "nearest" (v2, owner 26 Nov) or "original" ($1be92).
 		"control": "nearest", "keeper_gloves": true, "varied_looks": true, "show_fps": false, "player_marker": false, "rolling_ball": true, "animated_crowd": true, "team_sheet": true, "pitch_wear": false, "ball_stops_at_stand": true, "kit_details": false, "long_celebration": true, "skill_effects": true, "penalty_pause": true, "throw_retake": true, "bar_rebound": true, "best_eleven": true, "position_numbers": true, "keeper_rush": true, "highlights": true, "star_control": true, "free_kick_distance": true, "free_kick_aftertouch": true, "free_kick_aim": "target", "corner_aim_colours": true, "led_boards": true, "ground_adverts": true, "referee_cards": true, "small_ground_bumps": false, "evening": "off", "highlights_view": "same", "keeper_roll": true, "shot_bend": true, "weather_changes": true, "penalty_guess": true, "levels": "v2", "career_level": 2, "touchline_people": true, "derbies": true, "pitch_fans": true, "dugouts": true, "pitch_marks": true, "crowd_size": 1.4, "team_names": true, "substitutions": "on",
-		# v2 (andre, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
+		# v2 (owner, 12 Dec): each team's tactic and line-up last chosen on PICK/VIEW TEAMS, by
 		# team spec (OriginalAssets.save_lineup); the Single Match screen's J/C for each side.
 		"lineups": {}, "controllers": ["J", "C"],
 		# v2 (owner, 29 Nov: couldn't turn to pass at the kick-off): the kick-off aim stays where the
 		# stick last pointed; the original's snaps back to the long ball forward when it's let go.
 		"kickoff_aim_held": true,
 		"kickoff_pass": true,
-		"added_time": false,    # v2: the clock shown runs through stoppages, the time back as 45+n (display only); off from 18 Dec (andre: the clock stops when the ball is out, "like original")   # v2 (owner, 6 Dec): a short kick-off is a pass to the man beside the taker
+		"added_time": false,    # v2: the clock shown runs through stoppages, the time back as 45+n (display only); off from 18 Dec (owner: the clock stops when the ball is out, "like original")   # v2 (owner, 6 Dec): a short kick-off is a pass to the man beside the taker
 		# v2 keeper kits (owner, 29 Nov): "original" (one green) or "varied" (V2KeeperKits).
 		"keeper_kits": "varied",
 		# v2 (owner, 29 Nov, "as a test"): keepers now and then tip hard, wide shots round the
 		# post for a corner (OriginalKeeperActor.tip_chance). Off: the original's saves.
-		"keeper_tips": true,   # on by default from 8 Dec (andre)
-		"injury_subs": true,   # v2 (12 Dec, andre): injured players hobble off and are replaced
-		"close_down": true,    # v2 (12 Dec, andre): a goal-side defender steps out to the man on the ball
+		"keeper_tips": true,   # on by default from 8 Dec (owner)
+		"injury_subs": true,   # v2 (12 Dec, the owner): injured players hobble off and are replaced
+		"close_down": true,    # v2 (12 Dec, the owner): a goal-side defender steps out to the man on the ball
 		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,
 		"tiring": "stronger",
 		"tired_effects": true,
-		"rough_play": true,   # v2 (andre, 13 Dec): tired players, and some sides well behind, slide in more (V2AiSlide._rough_slides)   # v2 (andre, 13 Dec): very tired players stray, can pull up injured; the computer subs them (MatchFlow.tired_effects)
+		"rough_play": true,   # v2 (owner, 13 Dec): tired players, and some sides well behind, slide in more (V2AiSlide._rough_slides)   # v2 (owner, 13 Dec): very tired players stray, can pull up injured; the computer subs them (MatchFlow.tired_effects)
 		"career_pitches": true,   # v2 (7 Dec): career pitches by month and country (C26Career.pitch_for)   # v2 (7 Dec): "original" or "stronger" (MatchFlow.fatigue_rate)
 		"condition_marks": true,
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players
 		"tuning": "v2",   # v2 (owner, 7 Dec): "v2" (GoalSimulation.v2_tuning: better keepers, passes can go astray) or "original"
-		"no_double_touch": true,   # v2 (andre, 18 Dec): the taker of a throw-in, free kick, corner, goal kick or kick-off can't play it again until someone else has (MatchFlow.no_double_touch)
-		"tap_buffer": true,   # v2 (andre, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
-		"crowd_style": "stadium", "crowd_recordings": "mixed",   # v2 (andre, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
-		"lob": "hold",   # v2 (andre, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
+		"no_double_touch": true,   # v2 (owner, 18 Dec): the taker of a throw-in, free kick, corner, goal kick or kick-off can't play it again until someone else has (MatchFlow.no_double_touch)
+		"tap_buffer": true,   # v2 (owner, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
+		"crowd_style": "stadium", "crowd_recordings": "mixed",   # v2 (owner, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
+		"lob": "hold",   # v2 (owner, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
 		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
 		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches
 		"corner_walk": true,    # v2 (7 Dec): players walk to their corner places (MatchFlow.corner_walk)
@@ -103,17 +103,17 @@ const DEFAULTS := {
 	# career_results (owner, 6 Dec, an option to try first): the 2026/27 career's quick results by
 	# "v2" (strengths, Poisson goals) or "original" (OriginalQuickResult, the original's formula
 	# from every player's skills).
-	# player_file (owner, 6 Dec): players' skills from andre's own player file (PlayerFile), once
+	# player_file (owner, 6 Dec): players' skills from the owner's own player file (PlayerFile), once
 	# imported.
 	# quick_results (owner, 6 Dec: "do it for the v2"): the League's, the Cup's and International
 	# results for matches nobody plays: "original" (OriginalQuickResult, the default) or "v2"
 	# (League.v2_means: a home advantage, a wider gap between strong and weak, Poisson goals).
 	"teams": {"disk_teams": false, "club_strengths": true, "player_file": true, "career_results": "v2", "quick_results": "original",
-		# intl_results (andre, 18 Dec: "smaller teams were beating higher ranked teams by quite a lot
+		# intl_results (owner, 18 Dec: "smaller teams were beating higher ranked teams by quite a lot
 		# of goals"): International's quick results: "v2" (Tournament.means, from the two teams'
 		# overall ratings) or "original" (as quick_results).
 		"intl_results": "v2",
-		# russia (andre, 18 Dec): Russia in International tournaments (Tournament.eligible). Off by
+		# russia (owner, 18 Dec): Russia in International tournaments (Tournament.eligible). Off by
 		# default, as it is banned from real competitions at present; its clubs stay in the lists.
 		"russia": false,
 		# computer_transfers (owner's list, 5 Dec): computer clubs trade among themselves in the
@@ -121,12 +121,12 @@ const DEFAULTS := {
 		"computer_transfers": true,
 		# computer_bids (v2, 7 Dec): computer clubs bid for the player's own players (C26Market.make_offer).
 		"computer_bids": true,
-		# board (andre, 18 Dec): the career club's board agree to what you spend (C26Board).
+		# board (owner, 18 Dec): the career club's board agree to what you spend (C26Board).
 		"board": true,
-		# wages, ageing (andre, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
+		# wages, ageing (owner, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
 		# older, better or worse, and retire (C26Ages).
 		"wages": true, "ageing": true, "abroad": true,
-		# jobs, internationals (andre, 19 Dec): other clubs may want you, yours may sack you (C26Jobs); the World Cup and
+		# jobs, internationals (owner, 19 Dec): other clubs may want you, yours may sack you (C26Jobs); the World Cup and
 		# the Euros between seasons (C26Summers).
 		"jobs": true, "internationals": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited

@@ -1,5 +1,5 @@
 extends SceneTree
-## Are career scores realistic? (andre, 13 Dec.) Plays a whole 2026/27 season of quick results
+## Are career scores realistic? (owner, 13 Dec.) Plays a whole 2026/27 season of quick results
 ## (C26Career.simulate_season, the installed pack) and prints, per division: goals a match, home
 ## wins / draws / away wins, the most common scores, the biggest wins and how points follow squad
 ## strength. Real English football for comparison (2015-2024 averages, rounded): about 2.7-2.8

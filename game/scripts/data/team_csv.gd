@@ -9,7 +9,7 @@ class_name TeamCsv
 ## the team files themselves are never changed, and "Revert to original" in the editor undoes
 ## them. After `ponytail`, weekly_wage is for reading and is ignored on import; a value other
 ## than the worked-out one is kept as set by hand (7 Dec), an empty one is worked out. The overall
-## (13 Dec, andre): a number other than the one he had is kept as set by hand; left as it was,
+## (13 Dec, the owner): a number other than the one he had is kept as set by hand; left as it was,
 ## the skills decide (worked out again if they changed).
 ## Look columns: empty is "picked by the game"; skin 1-5, hair black/dark brown/brown/blond/ginger,
 ## eyes dark/brown/blue/green, ponytail yes/no.
@@ -19,7 +19,7 @@ class_name TeamCsv
 const PATH := "user://packs/export/teams.csv"   # before 7 Dec (still read if teams.csv isn't in folder())
 
 
-## Where the CSVs go (andre, 7 Dec: on the Deck the export couldn't be found, in a hidden
+## Where the CSVs go (owner, 7 Dec: on the Deck the export couldn't be found, in a hidden
 ## folder): a "Goals" folder in the player's Documents (Documents/Goals on Windows, ~/Documents/Goals
 ## on Linux and the Deck); the game's own folder if there is no Documents.
 static func folder() -> String:

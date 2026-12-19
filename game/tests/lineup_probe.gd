@@ -1,6 +1,6 @@
 extends SceneTree
 ## Line-ups as the game picks them (BestLineup): for a nation or any team, its tactic and eleven with
-## positions, to spot players out of their line (andre, 18 Dec: Konsa, a defender, up front).
+## positions, to spot players out of their line (owner, 18 Dec: Konsa, a defender, up front).
 ##   godot --headless --path game --script res://tests/lineup_probe.gd -- [England Scotland ...]
 func _init() -> void:
 	C26Bundled.import_if_needed()

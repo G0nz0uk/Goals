@@ -1,6 +1,6 @@
 class_name C26Abroad
 extends RefCounted
-## v2 (andre, 19 Dec: "you sell and buy from abroad teams and leagues?"): the transfer market with clubs
+## v2 (owner, 19 Dec: "you sell and buy from abroad teams and leagues?"): the transfer market with clubs
 ## abroad. The LEAGUES strongest top divisions of the world file (C26Europe) are open to you and to the
 ## computer clubs, both ways, loans in too. Options "Transfers abroad" (Settings teams/abroad). Every rule
 ## and figure here is v2's own.

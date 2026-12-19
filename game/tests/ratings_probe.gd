@@ -1,5 +1,5 @@
 extends SceneTree
-## Player figures and ratings (andre, 11 Dec): one computer v computer match, each player's
+## Player figures and ratings (owner, 11 Dec): one computer v computer match, each player's
 ## rating with his time on the ball, passes, shots and the ball won and lost.
 ##   godot --headless --path game --script res://tests/ratings_probe.gd -- [home spec] [away spec]
 func _init() -> void:

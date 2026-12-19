@@ -1,6 +1,6 @@
 class_name NationFlags
 extends RefCounted
-## v2 national flags for the International screens (andre, 11 Dec: "it's awful presentation, no
+## v2 national flags for the International screens (owner, 11 Dec: "it's awful presentation, no
 ## team ratings, kits, flags"). Not in the original. Each nation's flag is drawn by v2 from a short
 ## recipe of simple shapes (DESIGNS), simplified where the real flag has a coat of arms or fine
 ## detail; a nation without a recipe gets its kit's colours in two bands (TeamFile kit).

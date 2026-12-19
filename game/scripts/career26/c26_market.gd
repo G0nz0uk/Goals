@@ -66,7 +66,7 @@ const SEASON_YEAR := 2026
 ## 19 Dec: still less from 36 (Modric, 85 at 41, had been £32M).
 const AGE_FACTORS := {29: 0.85, 30: 0.72, 31: 0.6, 32: 0.5, 36: 0.25, 37: 0.15, 38: 0.1, 39: 0.07}
 const AGE_OLDEST := 0.04   # 40 and over
-## v2 (andre, 8 Dec): the young players' boost made smaller (was 1.35 and 1.15), so a good young
+## v2 (owner, 8 Dec): the young players' boost made smaller (was 1.35 and 1.15), so a good young
 ## player (Sesko, 82 at 23; Mainoo, 81 at 21) is about £65-70M, not over £100M.
 const YOUNG_FACTORS := [1.15, 1.05]
 
@@ -115,7 +115,7 @@ static func _rounded(v: float) -> int:
 	return int(round(v / step) * step)
 
 
-## v2's value for an overall rating (unverified, chosen to look like today's fees). 8 Dec (andre:
+## v2's value for an overall rating (unverified, chosen to look like today's fees). 8 Dec (owner:
 ## only the world's best should pass £100M; Sesko and Mainoo about £60-75M, real fees Sesko
 ## about £74M, Mbeumo £71M, Cunha £62.5M): £55M at 80, 17% a point below it (75 £23M, 70 £10M,
 ## 65 £4.3M, 60 £1.8M), 8.5% a point from 80 to 87 (82 £65M, 85 £84M, 87 £100M), then 10% a point
@@ -123,7 +123,7 @@ static func _rounded(v: float) -> int:
 ## £100K over £1M, else £10K. (7 Dec: £66M at 80, 85 £114M; 6 Dec: £30M at 80.)
 const RATING_VALUE_AT_80 := 55000000.0
 const RATING_STEP := 0.17
-## 19 Dec (andre: £8.4M to start with is "alot of money for such a poor small club", Crawley): under RATING_LOW the
+## 19 Dec (owner: £8.4M to start with is "alot of money for such a poor small club", Crawley): under RATING_LOW the
 ## value falls faster, 32% a point (70 £4.7M, 65 £960K, 60 £190K), so a League Two player is worth hundreds of
 ## thousands and a club's money, a fifth of its squad's value, follows. As real fees go, unverified.
 const RATING_LOW := 75
@@ -151,13 +151,13 @@ static func value_of_rating(overall: int, position: int) -> int:
 
 
 ## v2's weekly wage for a player (unverified figures; no wage is in the original or the squads).
-## 8 Dec (andre: Bruno Fernandes, 88 at 32, was paid less than lower-rated team-mates, because
+## 8 Dec (owner: Bruno Fernandes, 88 at 32, was paid less than lower-rated team-mates, because
 ## the wage came from the value and the value falls with age): the wage comes from the overall
 ## rating, through these points and in proportion between them (log scale): 60 £3.5K, 65 £8K,
 ## 70 £18K, 75 £40K, 80 £90K, 85 £180K, 90 £450K, 91 £530K, at most WAGE_TOP (so 82 £120K,
 ## 84 £155K, 88 £310K, 89 £375K). Age: the same up to 33, then 34 x0.8, 35 x0.65, 36 and over
-## x0.5 (andre: "younger should not mean higher wages; 34 or older lower"). A player valued
-## over £100M earns at least WAGE_STAR (andre). Rounded to £100 under £10K, £1K above; at least
+## x0.5 (owner: "younger should not mean higher wages; 34 or older lower"). A player valued
+## over £100M earns at least WAGE_STAR (owner). Rounded to £100 under £10K, £1K above; at least
 ## WAGE_MIN. (6 Dec: £5K a week for a £1M player, rising as value ^ 0.89.)
 const WAGE_POINTS := [[60, 3500.0], [65, 8000.0], [70, 18000.0], [75, 40000.0], [80, 90000.0],
 	[85, 180000.0], [90, 450000.0], [91, 530000.0]]
@@ -167,7 +167,7 @@ const WAGE_OLDEST := 0.5
 const WAGE_STAR := 250000.0
 const WAGE_STAR_VALUE := 100000000
 const WAGE_MIN := 500
-## 8 Dec (andre agreed): keepers earn WAGE_KEEPER of an outfield player of the same rating, and
+## 8 Dec (the owner agreed): keepers earn WAGE_KEEPER of an outfield player of the same rating, and
 ## clubs below the top division pay less for the same rating: WAGE_TIER[tier - 1] (tier 1 the top
 ## division; 4 and below the last). v2's figures, unverified.
 const WAGE_KEEPER := 0.7
@@ -348,7 +348,7 @@ static func match_squad(c: C26Career, id: String) -> Dictionary:
 	return sq
 
 
-## A computer club's team for a match (andre, 13 Dec: "the higher rated players play the matches
+## A computer club's team for a match (owner, 13 Dec: "the higher rated players play the matches
 ## unless injured and need to play in their correct position"): each starting slot keeps its
 ## position (keeper, defender, midfielder, forward: the slot's player in the squad as given), and
 ## each position's slots go to the best available players of that position by PlayerRating
@@ -462,7 +462,7 @@ static func best_eleven(sq: Dictionary, out: Dictionary) -> Dictionary:
 
 ## The eleven put into the places of the tactic that suit them (BestLineup.reseat; changes sq's
 ## shirts). The squads were made with shirts 2-5 for defenders, but the tactic files have a
-## midfielder at 4, so some played in another line (18 Dec, as andre found with Konsa).
+## midfielder at 4, so some played in another line (18 Dec, as the owner found with Konsa).
 static func seat(sq: Dictionary) -> Dictionary:
 	if sq.is_empty() or not Settings.get_value("match", "best_eleven"):
 		return sq
@@ -522,7 +522,7 @@ static func stars(sq: Dictionary) -> Array:
 	return xi.slice(0, 3)
 
 
-## v2 (andre, 19 Dec: "not sure they would sell Musiala, Kimmich if playing well, some of their best players"; a computer
+## v2 (owner, 19 Dec: "not sure they would sell Musiala, Kimmich if playing well, some of their best players"; a computer
 ## Bayern had sold nine regulars in four seasons, three of them to German clubs): a club keeps a first-team player who
 ## isn't keen to go (C26Moves.keen) if he's one of its KEY best and rated C26Moves.STAR or more, whoever asks (but
 ## C26Moves.SUPERCLUB for a SUPERSTAR), and any other starter from a club clearly weaker than itself.
@@ -574,7 +574,7 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	return out
 
 
-## v2 (andre, 19 Dec; Bruno Fernandes had three new clubs in one January): a player is bought once a
+## v2 (owner, 19 Dec; Bruno Fernandes had three new clubs in one January): a player is bought once a
 ## season at most. Whether he has been in this one ("moved", the season he was last bought in).
 static func settled(c: C26Career, p: Dictionary) -> bool:
 	return String(p.get("moved", "")) == String(c.season.s.label)
@@ -589,7 +589,7 @@ static func minimum(c: C26Career, club: String, index: int, ask: int) -> int:
 
 ## A bid for a player. {ok, error, fee, name, wanted}: ok when the club took it (the player is
 ## bought), else error says why and wanted is the price they'd take (0: not for sale).
-## v2 (andre, 13 Dec): "you can't keep bidding, as the team, agent or player will get annoyed":
+## v2 (owner, 13 Dec): "you can't keep bidding, as the team, agent or player will get annoyed":
 ## after PATIENCE turned-down bids for a player in a window the club won't talk about him again
 ## until the next window; and "the 2 clubs might agree on the sale, but the player might not agree
 ## on wages or something else": once the fee is agreed the player decides (player_says).
@@ -662,7 +662,7 @@ const BUY_CHANCE := 0.15
 const BUY_GAIN := 3
 ## 19 Dec: a club with a starter HOLE under its eleven's average looks harder for a better one (Bayern, with £183M, played a 74
 ## in Kane's place).
-## v2 (andre, 19 Dec: "big clubs normally buy the best rated players, real madrid normally buys the best in the world"; a
+## v2 (owner, 19 Dec: "big clubs normally buy the best rated players, real madrid normally buys the best in the world"; a
 ## computer Real Madrid had £577M unspent and bought £90K youngsters): a club whose eleven averages GREAT buys the best
 ## rated it can afford who'd come, in any position he'd improve by GREAT_GAIN, up to GREAT_DEALS a season of C26Moves.STAR
 ## or more; to GREAT_AGE years old. Other clubs look for value in their weakest place.

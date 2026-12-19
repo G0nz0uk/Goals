@@ -45,7 +45,7 @@ const REPLAY_AFTER := 60
 ## 866-896 and 1872-1898, measured; unverified), whether or not the ball has been kicked.
 const KICK_OFF_MESSAGE := 185
 const OUT_PAUSE := 60            # v2: 1.2 s before a restart
-## v2 (andre, 8 Dec): "when the keeper tips the ball out for a corner ... let there be more of a
+## v2 (owner, 8 Dec): "when the keeper tips the ball out for a corner ... let there be more of a
 ## pause so you can appreciate the keeper save": a corner off a keeper's touch in the last
 ## SAVE_RECENT updates waits SAVE_PAUSE more. "After scoring it should wait with the players
 ## celebrating longer": option match/long_celebration adds celebrate_extra updates of
@@ -111,12 +111,12 @@ const PenaltyKeeper = preload("res://scripts/original_penalty_keeper.gd")
 ## then he waits (PENALTY_WAIT, a mode his step leaves alone). v2 joins it here; the computer's
 ## own keeper keeps his normal routine (its "normal"/"projection" routes aren't joined).
 const PENALTY_WAIT := "v2_penalty_wait"
-## v2 option match/penalty_pause (andre, 8 Dec: "penalties are taken far too quick ... he needs
+## v2 option match/penalty_pause (owner, 8 Dec: "penalties are taken far too quick ... he needs
 ## to stand there for a while then the referee whistles to shoot"): the taker stands at the spot
 ## PENALTY_STAND updates (the original: 25) and the referee whistles before he can take it.
 const PENALTY_STAND := 150
 var penalty_pause := false
-## v2 option match/throw_retake (andre, 8 Dec: "he threw it and it just spun on the spot and no
+## v2 option match/throw_retake (owner, 8 Dec: "he threw it and it just spun on the spot and no
 ## player could get the ball"): a weak throw-in aimed along the line can drop just outside the
 ## pitch (x -2 to -9 on the left touchline). The boundary stays "out" from the throw (status 1,
 ## $9fbe only flags a touchline when the status is 0), so no new throw-in comes, and the human's
@@ -125,7 +125,7 @@ var penalty_pause := false
 ## Off: the original's behaviour. v2 rule; the original's own handling of this case is untraced.
 const THROW_RETAKE := 50
 var throw_retake := false
-## v2 option match/free_kick_distance (andre, 11 Dec: "Fouls: no 10 yards or delay to take
+## v2 option match/free_kick_distance (owner, 11 Dec: "Fouls: no 10 yards or delay to take
 ## kick"). v2's free kicks away from goal (the original's $1ce3a body for a human isn't traced)
 ## gave the human the ball at his feet at once with nobody moved back, and left the human's
 ## players wherever they stood for the computer's. With this on: at every free kick the side
@@ -135,13 +135,13 @@ var throw_retake := false
 ## the ball is played (it moves 3 px) or FK_GUARD updates pass. Off: as before. v2's rule and
 ## figures; TEN_YARDS is the scale of the ten-yard wall option (144 px about 14 yards).
 var free_kick_distance := false
-## v2 (andre, 13 Dec): a human's direct free kick gets FK_TOUCH updates of aftertouch at
+## v2 (owner, 13 Dec): a human's direct free kick gets FK_TOUCH updates of aftertouch at
 ## FK_BOOST strength (OriginalAftertouch.boost): easier to bend and dip. v2's figures.
 var free_kick_aftertouch := false
 var corner_aim_colours := false   # v2 option: corner aim dots coloured (corner_hint)
 const FK_BOOST := 2.0
 const FK_TOUCH := 35
-## v2 (andre, 14 Dec: "free kicks are impossible to score from"): v2's keepers save within 18 px
+## v2 (owner, 14 Dec: "free kicks are impossible to score from"): v2's keepers save within 18 px
 ## (KEEPER_REACH 324, squared; owner 7 Dec: too many goals), which also caught every free kick
 ## that cleared the wall. For a human's direct free kick (with free_kick_aftertouch) the keeper
 ## reaches only 6 px (FK_REACH 36; the original 12 still caught corner shots), until anyone touches the ball or FK_SCREENED
@@ -149,21 +149,21 @@ const FK_TOUCH := 35
 const FK_REACH := 36
 const FK_SCREENED := 75
 var _fk_screened := 0
-## v2 option match/free_kick_aim "target" (andre, 18 Dec): free kicks at goal with a mark in the goal
+## v2 option match/free_kick_aim "target" (owner, 18 Dec): free kicks at goal with a mark in the goal
 ## and a power bar (v2_free_kick.gd). The lob button changes to the original's aim, for a cross or a
 ## pass, and back; from far out or a tight angle that comes first. The side's best shooter takes it.
-## The computer shoots too, by the same rules (andre, 18 Dec); off, it passes as the original's does.
+## The computer shoots too, by the same rules (owner, 18 Dec); off, it passes as the original's does.
 var free_kick_target := false
 const FreeKick = preload("res://scripts/match/v2_free_kick.gd")
 var input_lob := [false, false]      # this update's lob button, by side
-## v2 (andre, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
+## v2 (owner, 11 Dec: "WC and Euro presentation needs ramping up"): what the match is, as the
 ## walk-out shows it first ("WORLD CUP FINAL", Tournament.occasion); "" for none.
 var occasion := ""
 const OCCASION_TICKS := 75        # updates the occasion shows before the names (while they walk out)
 const TEN_YARDS := 105
 const FK_PAUSE := 55
 const FK_GUARD := 250
-## v2 option match/no_double_touch (andre, 18 Dec: "you can't throw the ball and the same player can run
+## v2 option match/no_double_touch (owner, 18 Dec: "you can't throw the ball and the same player can run
 ## with it, it has to be another player. same for the opposition. same for a free kick"): the taker of
 ## a throw-in or free kick, on either side, may not play the ball again until someone else has (the laws
 ## of the game; unverified whether the original had it: its taker only waits ten updates). A free kick
@@ -193,7 +193,7 @@ var extra := 0
 ## v2 only (2026/27 career): goals each side carries in from a tie's earlier leg, so extra time
 ## and penalties come when the aggregate is level. [0, 0] everywhere else (the original).
 var carried := [0, 0]
-## v2 (andre, 17 Dec: "second legs' scores should show up in the match score screens"): this is a
+## v2 (owner, 17 Dec: "second legs' scores should show up in the match score screens"): this is a
 ## tie's second leg (or later), so the screens show the aggregate (aggregate()).
 var second_leg := false
 ## v2 only (the Cup's two legs with away goals): the side playing away in this match (-1: away
@@ -222,7 +222,7 @@ const TIRED_FLOOR := 0.6
 ## does; whether the original keeps a player's tiredness over a kick-off isn't traced).
 var _tired := {}
 var _fatigue_cursor := 0
-## v2 option match/tired_effects (andre, 13 Dec: "The more players get tired the more they slow
+## v2 option match/tired_effects (owner, 13 Dec: "The more players get tired the more they slow
 ## down, if very low they have a small chance of getting injured so they should be subbed before
 ## then. Also if very tired they make mistakes"), with stronger tiring only. A player's energy is
 ## his top speed now against his top speed at the start (as the tired bar over him). v2's figures,
@@ -234,7 +234,7 @@ var _fatigue_cursor := 0
 ##  - the computer takes off a player pulled up injured, or one below TIRED_SUB once
 ##    TIRED_SUB_FROM of the match is gone, one at each stoppage (the human makes his own).
 var tired_effects := false
-## v2 practice (andre, 13 Dec: the Practice menu): "keeper" = your team against the other side's
+## v2 practice (owner, 13 Dec: the Practice menu): "keeper" = your team against the other side's
 ## keeper alone (its outfield players are kept off the pitch as if sent off; you always kick off;
 ## restarts that would go to the keeper's side go to yours, except his goal kicks). The set-piece
 ## practices are driven by MatchView (practice_restart).
@@ -372,7 +372,7 @@ var player_names: Array = [[], []]
 const SUBS_ALLOWED := 3
 const BENCH := 5
 const SUB_WAIT := 100      # updates "X IS INJURED" shows before the substitute comes on
-## v2 option match/injury_subs (andre, 12 Dec: "when a player gets injured the team doesn't sub him
+## v2 option match/injury_subs (owner, 12 Dec: "when a player gets injured the team doesn't sub him
 ## off, normally you see the walk or hobble off the pitch and a new player from the squad comes
 ## on"): a hurt player (the original's minor injury, who plays on slower) is replaced too, and
 ## either kind first hobbles off to the nearest touchline (at his injured speed, WALK_OFF_MAX
@@ -655,7 +655,7 @@ func before_tick(model: GoalSimulation) -> bool:
 ## football's: the clock shown runs on through stoppages, and the time it would have lost comes
 ## back at the end of the half as added time (45+1, 45+2 ...), with "ADDED TIME +n" on the board.
 ## The half still ends when the original's clock runs out: only the clock shown changes.
-## Off by default from 18 Dec (andre: the clock stops at a stoppage, "like original").
+## Off by default from 18 Dec (owner: the clock stops at a stoppage, "like original").
 var added_time := false
 var _stopped := 0               # updates the clock stood still this half (while it was running)
 var _added_shown := false
@@ -674,7 +674,7 @@ func _count_message() -> void:
 			_sticky_message = false
 
 
-## A restart clears the message, unless it says who came on (andre, 13 Dec: an injured computer
+## A restart clears the message, unless it says who came on (owner, 13 Dec: an injured computer
 ## player went off and "came back on": the "X ON FOR Y" message was wiped at once by the free
 ## kick, so the substitute looked like the same man). It then stays for its own message_timer.
 func _clear_message() -> void:
@@ -835,7 +835,7 @@ func _foul_tick(model: GoalSimulation) -> void:
 		var victim := int(_foul_state.victim)
 		var vm: OriginalLocomotion = _foul_state.get("victim_mover")
 		if injury_subs and vm != null and int(_foul_state.sub_wait) < SUB_WAIT + WALK_OFF_MAX:
-			# v2 (andre, 14 Dec: "when a player was injured he flashed/glitched as he went off"):
+			# v2 (owner, 14 Dec: "when a player was injured he flashed/glitched as he went off"):
 			# he gets up first. Still down, _tick_fallen kept setting his lying pose (and its
 			# anchor) every update while the walk set a running one: the two took turns.
 			var va = _actor_of(model, vm)
@@ -858,7 +858,7 @@ func _foul_tick(model: GoalSimulation) -> void:
 			vm.speed_fixed = 0
 		var choice = null
 		if human_picks_injury_sub and team == 0 and human_side(0) and subs_left(0) > 0 and not bench(0).is_empty():
-			# v2 (andre, 17 Dec: "a player came on automatically, I should be able to choose who
+			# v2 (owner, 17 Dec: "a player came on automatically, I should be able to choose who
 			# comes on"): the match waits here while MatchView's panel asks who comes on.
 			if not _foul_state.has("chosen"):
 				injury_sub_choice = {"side": team, "slot": victim}
@@ -1151,7 +1151,7 @@ func bench(side: int) -> Array:
 func choose_injury_sub(incoming) -> void:
 	if not injury_sub_choice.is_empty() and not _foul_state.is_empty():
 		_foul_state["chosen"] = incoming
-		# Answered: cleared now, not at the flow's next update (1.2.27 bug, andre on the Deck: the
+		# Answered: cleared now, not at the flow's next update (1.2.27 bug, the owner on the Deck: the
 		# view saw the question still there before that update and opened the panel again, so
 		# fire seemed to do nothing and the match never went on).
 		injury_sub_choice = {}
@@ -1303,11 +1303,11 @@ func after_tick(model: GoalSimulation) -> void:
 	model.v2_sounds.clear()
 	var events: Array = model.v2_events.duplicate()
 	model.v2_events.clear()
-	# v2, with the option match/bar_rebound (andre, 13 Dec: "the ball disappeared once it crossed
+	# v2, with the option match/bar_rebound (owner, 13 Dec: "the ball disappeared once it crossed
 	# the goal line, no net moved"; goal_probe.gd found it): the ball crosses the line in the same
 	# update as the keeper catches it, so it's in his hands on the line and the goal still counts.
 	# With the option on, a ball the keeper holds as it crosses is a save: no goal, play on.
-	# After 1.2.16 (andre: "my keeper saved the shot but it went in, ball was not there and the
+	# After 1.2.16 (owner: "my keeper saved the shot but it went in, ball was not there and the
 	# net didn't move"): the same for a keeper who touches it in that update (a parry back out:
 	# goal_probe.gd's "came back out" goals had the keeper's contact in the goal's update).
 	var keeper_touch := false
@@ -1317,7 +1317,7 @@ func after_tick(model: GoalSimulation) -> void:
 		events.erase("goal")
 		events.append("held_on_line")
 		model.v2_boundary.status = 0
-	# v2 (andre, 13 Dec: no cry or boos as a player was fouled, or late): a player knocked down by
+	# v2 (owner, 13 Dec: no cry or boos as a player was fouled, or late): a player knocked down by
 	# a tackle cries out (ouch, effects 17-18) and the crowd reacts at once, whether or not the
 	# referee gives the foul (presentation only).
 	for e in events:
@@ -1326,7 +1326,7 @@ func after_tick(model: GoalSimulation) -> void:
 			crowd_events.append(["foul", int(String(e).substr(5))])
 			last_fall_frame = model.frame
 	# The original's own tackles knock a player down through his fall animation (OriginalInterruption),
-	# not the v2 slides: the same cry and crowd reaction the moment one starts to fall (andre, 13 Dec,
+	# not the v2 slides: the same cry and crowd reaction the moment one starts to fall (owner, 13 Dec,
 	# after 1.2.16: "we need to fix the foul sounds"). One a second at most (a slide's fall is both).
 	if state == State.PLAY:
 		var fell := -1
@@ -1377,7 +1377,7 @@ func after_tick(model: GoalSimulation) -> void:
 		elif int(_thrown.ticks) >= THROW_RETAKE:
 			_retake_throw(model)
 			return
-	# 17 Dec (andre: "possession % is wrong"): owner 0 is no one, and was counted as the away
+	# 17 Dec (owner: "possession % is wrong"): owner 0 is no one, and was counted as the away
 	# side's ball (>= 0), so the away side had every loose ball, every pass in flight and every
 	# stoppage. Now the side on the ball (as the players' figures see it), and a ball in flight or
 	# loose stays with the side that touched it last.
@@ -1432,7 +1432,7 @@ func after_tick(model: GoalSimulation) -> void:
 			crowd_events.append(["near_miss", kick_at.distance_squared_to(Vector2(456.0, line_y)) < 20736.0])
 		elif "end_line" in events and absf(model.ball.x - 456.0) < 170.0 and (model.ball_motion.height_fixed >> 16) < 110 \
 				and model.frame - int(_last_shot.get("frame", -1000)) < 120:
-			# v2 (andre, 13 Dec: "I just missed the goal and the crowd did not play a sound at all"):
+			# v2 (owner, 13 Dec: "I just missed the goal and the crowd did not play a sound at all"):
 			# a shot over the bar or a little wide, outside the original's near-miss window, gets
 			# a smaller "oooh" from the stadium and v2 crowds (the original style ignores it).
 			crowd_events.append(["wide"])
@@ -1707,7 +1707,7 @@ func _walk_off_tick(model: GoalSimulation) -> void:
 ## coming out for the walk-out. Out of sight from the front of the stand (owner, 29 Nov:
 ## "players are running over the stadium and crowd ... and not coming out of the tunnel": they
 ## were drawn from 300 px out, over the stand).
-## v2 (andre, 8 Dec: "players don't go down the stadium tunnel, they just disappear"): a player
+## v2 (owner, 8 Dec: "players don't go down the stadium tunnel, they just disappear"): a player
 ## is drawn TUNNEL_DEPTH px into the tunnel, darker the further in (tunnel_shade), and out of
 ## sight beyond; coming out for the walk-out, the same the other way.
 const TUNNEL_DEPTH := 40
@@ -1823,7 +1823,7 @@ func _track_toucher(model: GoalSimulation) -> void:
 		touch_counts[key] = int(touch_counts.get(key, 0)) + 1
 
 
-# ---- v2: each player's figures (andre, 11 Dec: "ratings to include time on ball and successful
+# ---- v2: each player's figures (owner, 11 Dec: "ratings to include time on ball and successful
 # passes"; "at the end of the match ... if you click on one it shows even more stats") ----
 # Not in the original. Counted from what the match flow sees, in open play only:
 #   on_ball: updates he had the ball (the side's owner within 16 px of it, or a keeper holding it);
@@ -2016,7 +2016,7 @@ func player_ratings() -> Array:
 		var diff: int = goals90[side] - goals90[1 - side]
 		var names: Array = player_names[side]
 		var is_keeper := not names.is_empty() and String(names[0]) == name
-		# 17 Dec (andre: a keeper on 7.8 "has done nothing", one save): the keeper's share of the
+		# 17 Dec (owner: a keeper on 7.8 "has done nothing", one save): the keeper's share of the
 		# result is half, and a clean sheet is worth what he had to do for it: +0.2, and +0.15 a
 		# save on top of the save's own +0.2 (at most +1.0 in all for the clean sheet).
 		var result := 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
@@ -2032,7 +2032,7 @@ func player_ratings() -> Array:
 			"on_ball_seconds": int(st.on_ball) * PERIOD_SECONDS[0] / maxi(duration, 1), "passes": int(st.passes),
 			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
 			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
-	# 17 Dec (andre: "you should see who was subbed on or off ... add the players' positions"):
+	# 17 Dec (owner: "you should see who was subbed on or off ... add the players' positions"):
 	# each player's position (TeamFile G/D/M/F, -1 unknown) and the minute he came on or off.
 	for e in out:
 		e["position"] = -1
@@ -2068,7 +2068,7 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 		if (mode == "save" or _save_open[k]) and ("contact" in touched[k] or "caught" in touched[k]):
 			crowd_events.append(["save"])
 		elif ("contact" in touched[k] or "caught" in touched[k]) and int(_last_shot.get("side", -1)) == 1 - k and model.frame - int(_last_shot.frame) < SHOT_HELD:
-			# v2 (andre, 18 Dec: "no applause when the keeper saves my shot"): a shot he gathers without
+			# v2 (owner, 18 Dec: "no applause when the keeper saves my shot"): a shot he gathers without
 			# a dive. For the crowd with the new recordings only; not counted as a save in the stats.
 			crowd_events.append(["shot_held"])
 		if "contact" in touched[k]:
@@ -2081,7 +2081,7 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 
 
 ## The man of the match, {side, name, rating}, or {} before anyone has played.
-## v2 (andre, 12 Dec: "MOTM awards usually always go to a player on the winning team"): the best
+## v2 (owner, 12 Dec: "MOTM awards usually always go to a player on the winning team"): the best
 ## rated player on the winning side (a shoot-out's winners too), unless someone on the losing
 ## side was rated MOTM_LOSER_MARGIN or more above him; a draw: the best rated. v2's own rule.
 const MOTM_LOSER_MARGIN := 1.0
@@ -2105,7 +2105,7 @@ func _motm_index(r: Array) -> int:
 	return 0
 
 
-## The penalty just struck, {side, slot, frame}, or {}: a goal from it is marked "penalty" (andre, 19 Dec: "it
+## The penalty just struck, {side, slot, frame}, or {}: a goal from it is marked "penalty" (owner, 19 Dec: "it
 ## needs to show here that they were 2 penalties").
 var _penalty_kick := {}
 
@@ -2300,7 +2300,7 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 
 
 ## kickoff_pass: the human's short kick-off as a pass to the team-mate it was meant for.
-## 8 Dec (andre: "passing to the player near you at kick off is difficult"): the team-mate is
+## 8 Dec (owner: "passing to the player near you at kick off is difficult"): the team-mate is
 ## looked for in the direction the stick was pushed (before: the tap's own direction, which the
 ## original's table makes nearly square, so often no one was within 45 degrees of it); with the
 ## stick centred, the nearest team-mate. Within KICKOFF_PASS_REACH px.
@@ -2606,7 +2606,7 @@ func aim_preview(model: GoalSimulation) -> Array:
 	return []
 
 
-## v2 (andre, 13 Dec: "make the dotted line red if too powerful, white if too short and green if
+## v2 (owner, 13 Dec: "make the dotted line red if too powerful, white if too short and green if
 ## it's roughly on target and the correct power ... the colours should smoothly blend. If the
 ## player is bad at free kicks it's much harder to find the right colour, very good much
 ## easier"): the aim dots' colour at a human's direct free kick, or a clear colour. The aimed
@@ -2664,7 +2664,7 @@ func free_kick_hint(model: GoalSimulation) -> Color:
 	if not crossed and error == 0.0:
 		error = -window * 3.0
 	var v := clampf(error / window, -1.0, 1.0)
-	# v2 (andre, 14 Dec: "I can only pass the ball to the keeper when it's a green line, no
+	# v2 (owner, 14 Dec: "I can only pass the ball to the keeper when it's a green line, no
 	# power"): green needs pace too. On target but slow to get there fades to white: green up
 	# to FK_FAST updates to the line, white by FK_SLOW (measured: a hard low shot from 25 yards
 	# takes 31-50, a chip 67-217).
@@ -2674,7 +2674,7 @@ func free_kick_hint(model: GoalSimulation) -> Color:
 	return c.lerp(Color.WHITE, clampf(wide / window, 0.0, 1.0)) if v <= 0.5 else c
 
 
-## v2 (andre, 13 Dec: "corners' aim dots coloured as free kicks' are"): the aim dots' colour at
+## v2 (owner, 13 Dec: "corners' aim dots coloured as free kicks' are"): the aim dots' colour at
 ## a human's corner, or a clear colour. The aimed cross is flown on (no aftertouch) and measured
 ## where an attacker could meet it nearest a target spot (CORNER_TARGET px in front of the
 ## penalty spot, towards the goal): green within CORNER_ROOM px of it, fading to white when it's
@@ -2759,7 +2759,7 @@ func _dead_ball(model: GoalSimulation, at: Vector2) -> void:
 	_pins.clear()
 
 
-## v2 (andre, 13 Dec, a free kick: "the player wall ... they should be facing the kicker"): a
+## v2 (owner, 13 Dec, a free kick: "the player wall ... they should be facing the kicker"): a
 ## placed player keeps the facing he was given (the wall: towards the ball) while he waits.
 func _hold_pins() -> void:
 	for pin in _pins:
@@ -2770,7 +2770,7 @@ func _hold_pins() -> void:
 
 
 ## no_double_touch: the taker has played it; no one's turn but another's. slot 0: the keeper, from a goal
-## kick. Corners, goal kicks and kick-offs too since andre's "yes" (18 Dec), a throw-in and free kick at first.
+## kick. Corners, goal kicks and kick-offs too since the owner's "yes" (18 Dec), a throw-in and free kick at first.
 func _bar_taker(model: GoalSimulation, side: int, slot: int) -> void:
 	if not no_double_touch:
 		return
@@ -3189,7 +3189,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	taker.fixed_position = Vector2i((Vector2(foul) + behind) * 65536.0)
 	taker.direction = 0 if side == 1 else 4
 	taker.speed_fixed = 0
-	# Drawn facing the ball and the goal behind it (andre, 18 Dec: "player not facing the ball").
+	# Drawn facing the ball and the goal behind it (owner, 18 Dec: "player not facing the ball").
 	taker.pose = posmod(roundi(atan2(-behind.x, behind.y) / (PI / 4.0)), 8)
 	for pin in _pins:
 		if pin[0] == taker:
@@ -3220,7 +3220,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	sounds.append([3, 6])
 
 
-## v2 (andre, 18 Dec: "why is the keeper not in the goal?"): at a free kick at goal the keeper is on
+## v2 (owner, 18 Dec: "why is the keeper not in the goal?"): at a free kick at goal the keeper is on
 ## his line, as at a penalty, not where the foul caught him.
 func _keeper_home(model: GoalSimulation, side: int) -> void:
 	var k: OriginalKeeperActor = model.v2_keeper if side == 0 else model.opposing_keeper
@@ -3393,7 +3393,7 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 		if not sp.aim.complete:
 			return
 		var selection: Vector3i = sp.aim.selection()
-		# v2, with free_kick_aftertouch (andre, 14 Dec: "hit fire and straight after hit up, it
+		# v2, with free_kick_aftertouch (owner, 14 Dec: "hit fire and straight after hit up, it
 		# does not dip, it goes even higher"): the stick pushed up for the dip while fire is still
 		# down on the shooting tap raised the loft (fire held + up is loft, the original's aim). A
 		# tap that shoots keeps the loft it started with.
@@ -3401,7 +3401,7 @@ func _free_kick_tick(model: GoalSimulation) -> void:
 			selection.y = int(sp.loft_at_press)
 		var impulse := SetPieceAim.impulse(selection.x, selection.y, selection.z)
 		DirectShot.finish(model.ball_motion, model.aftertouch, impulse.velocity, int(impulse.vertical_velocity))
-		# Not a lob (andre, 14 Dec: "every shot is going high, what ever I do"): the flag was left
+		# Not a lob (owner, 14 Dec: "every shot is going high, what ever I do"): the flag was left
 		# from the human's last kick, so after a lobbed pass the stick forward couldn't dip it.
 		model.v2_lob_flight = false
 		if free_kick_aftertouch:
@@ -3478,7 +3478,7 @@ func _pass_anyway(shot, mates: Array, m: OriginalLocomotion, me: int) -> void:
 ## area; the human's keeper makes the save picked with the stick after the kick ($19202,
 ## PenaltyKeeper), the computer's faces it with his normal routine; the taker is the nearest
 ## player.
-## v2 (andre, 12 Dec: "they should use one goal for the penalty shootout and not both"): every
+## v2 (owner, 12 Dec: "they should use one goal for the penalty shootout and not both"): every
 ## kick at the goal the home side attacked (PENALTY_SPOTS[0], opposing_keeper's). For the away
 ## side's kicks that keeper plays the home keeper (shootout_swap): his skill and speed, his kit
 ## (MatchView), the human's choice of save; a goal counts for the side kicking.
@@ -3570,7 +3570,7 @@ func _start_penalty(model: GoalSimulation, chosen := -1) -> void:
 	var sector := OriginalTactics.ball_sector(model.ball_motion.position_fixed)
 	var idx := _taker(model, team, spot) if chosen < 0 else chosen
 	if practice in ["penalty", "penalty_save"]:
-		# andre, 14 Dec: "practise penalties ... not need for other team to be on the pitch, just
+		# the owner, 14 Dec: "practise penalties ... not need for other team to be on the pitch, just
 		# the keeper and player": everyone else kept off as if sent off (_hold_sent_off).
 		_init_discipline(model)
 		discipline.sent_off[1 - team] = range(1, 11)
@@ -3670,7 +3670,7 @@ func _penalty_tick(model: GoalSimulation) -> void:
 		_do_restart(model)
 
 
-## v2 (andre, 13 Dec: "why do the keepers always guess the correct way. In real life keepers
+## v2 (owner, 13 Dec: "why do the keepers always guess the correct way. In real life keepers
 ## normally have to guess diving left or right or staying in the middle"): the original's
 ## computer keeper waits for the kick and follows the ball. With penalty_guess he picks left,
 ## middle or right as it is struck: the right way PENALTY_READ_POOR ... PENALTY_READ_GOOD of the
@@ -3879,7 +3879,7 @@ var _celebration_rng := 0
 ## Not in the original; the numbers are v2's choices.
 var celebrate_to_fans := false
 var fan_spot: Callable          # (side, scorer's position: Vector2i) -> Vector2i, simulation pixels
-const FAN_MATES := 6            # 3 before 19 Dec (andre: "goal celebrations might be a bit more crazy")
+const FAN_MATES := 6            # 3 before 19 Dec (owner: "goal celebrations might be a bit more crazy")
 const FAN_ARRIVED := 20.0       # px from his spot: he has arrived
 const FAN_MATE_OFFSETS := [Vector2i(-22, 10), Vector2i(22, 10), Vector2i(0, 24), Vector2i(-38, 24), Vector2i(38, 24), Vector2i(16, 36)]
 

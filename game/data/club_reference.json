@@ -602,7 +602,7 @@
  },
  "fifa_ranking": {
   "_about": [
-   "FIFA men's world ranking, 25 November 2026 (all 211), points as andre pasted them (12 Dec 2026), names as the national team lists write them (Turkey, Rep. of Ireland, Taiwan ...). Used by ClubStrength.targets for the national teams: rating 90 for the 1st's points, a point less per 30 points (ClubStrength.FIFA_TOP, FIFA_PER_POINT)."
+   "FIFA men's world ranking, 25 November 2026 (all 211), points as the owner pasted them (12 Dec 2026), names as the national team lists write them (Turkey, Rep. of Ireland, Taiwan ...). Used by ClubStrength.targets for the national teams: rating 90 for the 1st's points, a point less per 30 points (ClubStrength.FIFA_TOP, FIFA_PER_POINT)."
   ],
   "points": {
    "Spain": 2004,

@@ -25,7 +25,7 @@ func span(side: int) -> Vector2:
 ## Draws both dugouts (before the players). to_drawn: first-half simulation pixels to drawn
 ## pixels (MatchView._world_fixed). kits: [[main, second] per side] (empty: grey).
 ## draw_sub(side, seat, feet, cheering) draws a substitute.
-## The technical area in front of each dugout (andre, 13 Dec: "the managers and coaching staff in
+## The technical area in front of each dugout (owner, 13 Dec: "the managers and coaching staff in
 ## their dugouts/technical areas"): a dashed white line on the grass from the dugout's front to
 ## AREA_IN px from the touchline, AREA_WIDER px past the dugout at each end. v2's sizes.
 const AREA_IN := -1.5
@@ -46,7 +46,7 @@ func _technical_area(ci: CanvasItem, to_drawn: Callable, s: Vector2) -> void:
 			ci.draw_line(to_drawn.call(a.lerp(b, t0)), to_drawn.call(a.lerp(b, t1)), AREA_LINE, 1.0)
 
 
-## v2 (andre, 18 Dec: "the dugouts need to be better too, plus have some coaches standing with the managers
+## v2 (owner, 18 Dec: "the dugouts need to be better too, plus have some coaches standing with the managers
 ## pointing at players as if shouting", and "big stadiums should have amazing dugouts, small clubs not so").
 ## grade, by the ground's size (v2_ground.gd's level; MatchView sets it): 0 a big ground: long, a glossy canopy in
 ## the club's colour with a lit edge and the club's badge, padded seats for nine, a carpet in front; 1 a middling one:
@@ -59,7 +59,7 @@ const STAFF_IN := [3, 3, 2]
 const RUST := [Color8(0x8a, 0x4a, 0x22), Color8(0x6e, 0x3a, 0x1c), Color8(0xa0, 0x60, 0x2e)]
 
 
-## v2 (andre, 18 Dec: "normally there wouldn't be advertising behind the dugouts so you can make them slightly
+## v2 (owner, 18 Dec: "normally there wouldn't be advertising behind the dugouts so you can make them slightly
 ## wider"): the boards are left out behind each dugout, GAP px past its ends, with the pitch's own grass (the strip
 ## just inside the touchline) in their place, and the dugout reaches back PAD px further (its roof).
 const PAD := 5
@@ -171,7 +171,7 @@ func draw(ci: CanvasItem, to_drawn: Callable, kits: Array, draw_sub := Callable(
 			px.call(PAD + 8, long + 13.0, 4, 5, Color8(0xd0, 0x20, 0x28))
 
 
-## The substitutes (andre, 18 Dec: "the subs can just look like the on field players side view"): the players' own
+## The substitutes (owner, 18 Dec: "the subs can just look like the on field players side view"): the players' own
 ## sprites in the club's kit, facing the pitch (MatchView._draw_sub); up and jumping at their side's goal (cheer).
 var cheer := -1            # the side that has just scored (MatchView), or -1
 

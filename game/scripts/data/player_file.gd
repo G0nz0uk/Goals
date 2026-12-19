@@ -1,6 +1,6 @@
 class_name PlayerFile
 extends RefCounted
-## andre's own player file (owner, 6 Dec: "use all these and the csv files and work it all out";
+## the owner's own player file (owner, 6 Dec: "use all these and the csv files and work it all out";
 ## "each player should only use what goal uses in the game"). A CSV of players with attributes
 ## on a 0-99 scale (one row a player: names, club, position, overall rating and attributes).
 ## import() keeps only what Goal!'s eight skills need, for each player:
@@ -46,7 +46,7 @@ const NEEDED := ["first_name", "last_name", "common_name", "club", "position", "
 	"attacking_short_passing", "skill_long_passing", "attacking_finishing",
 	"defending_standing_tackle", "defending_sliding_tackle",
 	"goalkeeping_diving", "goalkeeping_handling", "goalkeeping_positioning", "goalkeeping_reflexes"]
-## Other names a file may give the same columns (andre, 7 Dec: a list with plain column names):
+## Other names a file may give the same columns (owner, 7 Dec: a list with plain column names):
 ## each NEEDED column -> the names also accepted for it.
 const COLUMN_NAMES := {"overall_rating": ["ability_rating", "overall"],
 	"movement_sprint_speed": ["sprint_speed"], "power_stamina": ["stamina"], "power_strength": ["strength"],

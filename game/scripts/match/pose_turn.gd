@@ -91,7 +91,7 @@ static func size() -> int:
 static func half_turned(raw: int, kind := "") -> Array:
 	if _half.is_empty():
 		_build_half()
-	# v2 (andre, 10 Dec): low and high dives share their poses but not their anchors or ball
+	# v2 (owner, 10 Dec): low and high dives share their poses but not their anchors or ball
 	# places, so the turned frame is looked up in the dive's own table when it's known.
 	if kind != "":
 		var f := save_frame(kind, raw)
@@ -136,7 +136,7 @@ static func _half_index(kind: String, i: int) -> int:
 
 
 ## Where a caught ball shows, from the keeper's feet on the screen, for the save frame drawn
-## (andre, 10 Dec: "when the keeper dives and saves the ball shows at the keeper's feet instead
+## (owner, 10 Dec: "when the keeper dives and saves the ball shows at the keeper's feet instead
 ## of his hands"): the original's own ball place for that frame ($11e90/$120fa/$1220a), so
 ## the ball stays in his hands with the ends changed. null if the pose isn't a save frame.
 static func save_ball(kind: String, raw: int, ends_swapped: bool) -> Variant:

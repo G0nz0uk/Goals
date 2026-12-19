@@ -182,7 +182,7 @@ func _selected_name(side: int) -> String:
 const TeamEditor := preload("res://scripts/ui/team_editor.gd")
 
 
-# ---- search (andre, 18 Dec: "quickly find and edit a team or player"; TeamSearch) ----
+# ---- search (owner, 18 Dec: "quickly find and edit a team or player"; TeamSearch) ----
 var _cols_box: Control
 var _search: LineEdit
 var _results: ItemList

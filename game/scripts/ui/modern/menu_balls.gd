@@ -1,6 +1,6 @@
 class_name MenuBalls
 extends RefCounted
-## v2 (andre, 18 Dec: "make the menu bouncing ball come from all directions and different styles
+## v2 (owner, 18 Dec: "make the menu bouncing ball come from all directions and different styles
 ## footballs"): every PERIOD seconds a ball crosses the main menu, each time another way (along the
 ## bottom from either side, dropping in from a corner, thrown across from a side, up from below) and
 ## another ball. The first style is the one on the player's disk (adiball.iff); the rest are drawn

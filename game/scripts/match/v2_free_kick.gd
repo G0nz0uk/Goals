@@ -1,10 +1,10 @@
 extends RefCounted
-## v2 free kicks at goal (andre, 18 Dec: "free kicks need to be better, we should be able to aim and
+## v2 free kicks at goal (owner, 18 Dec: "free kicks need to be better, we should be able to aim and
 ## play with the colour bar and power and the shot is fast, plus you can curve it. Better players can
 ## shoot faster and have a better chance of scoring"). Option match/free_kick_aim "target" (the
 ## default); "dots" is the original's aim, angle, loft and power (OriginalModalAim).
 ##
-## The stick puts a mark in the goal while a line runs along the bar and back; fire stops it (andre,
+## The stick puts a mark in the goal while a line runs along the bar and back; fire stops it (owner,
 ## later on 18 Dec: "too easy to score. maybe the line moves automatically ... and you have to time when
 ## to press fire? if their shooting isn't that good then it moves faster or a bit randomly"). In the
 ## green the ball goes where it was aimed, fast, truest in its middle; short of it (grey) it is a
@@ -72,7 +72,7 @@ func step(direction: int, fire: bool) -> void:
 
 
 ## His shooting on the scale footballers are rated on, 0 (45 or less) to 1 (90 and up): the bar is
-## plainly different from one player to the next (andre, 18 Dec: "the bar should be different for
+## plainly different from one player to the next (owner, 18 Dec: "the bar should be different for
 ## every player", a League Two striker's 75 having looked the same as a top one's 87).
 func quality() -> float:
 	return clampf((skill - 45) / 45.0, 0.0, 1.0)
@@ -225,7 +225,7 @@ func preview(ball: OriginalBallMotion, goal_y: int, wall: Array) -> Array:
 	return points
 
 
-## The computer's free kicks at goal (andre, 18 Dec, "yes" to the computer shooting too): the same kick
+## The computer's free kicks at goal (owner, 18 Dec, "yes" to the computer shooting too): the same kick
 ## by the same rules, so only its aim and its eye for the bar are its own. v2's figures.
 const COMPUTER_SLIP := Vector2(190.0, 110.0)   # thousandths the bar is misjudged by at most, shooting 0 and 100
 

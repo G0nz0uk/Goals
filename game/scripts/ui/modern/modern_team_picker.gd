@@ -159,7 +159,7 @@ func _layout() -> void:
 	if want > 0:
 		var mid := size.x / 2.0
 		var gap := 12 * _u
-		# v2 (andre, 8 Dec: the Cup's "ADD THIS LEAGUE" was odd, and teams from any league or
+		# v2 (owner, 8 Dec: the Cup's "ADD THIS LEAGUE" was odd, and teams from any league or
 		# country, random from all of them): in the League it adds the division shown; in the
 		# Cup it fills the places left with the division's strongest teams. RANDOM picks from
 		# the division shown (then its country), RANDOM, ANY from every country's teams.
@@ -412,7 +412,7 @@ func _button(id: String) -> void:
 
 ## RANDOM (owner, 5 Dec: "the computer to randomly pick the teams ... in your chosen country /
 ## league"): fills the places left with teams picked at random from the division shown (or the
-## search's teams), then, if it hasn't enough, from the rest of its country. any (andre, 8 Dec):
+## search's teams), then, if it hasn't enough, from the rest of its country. any (owner, 8 Dec):
 ## from every team of every country.
 func add_random(any := false) -> void:
 	var rng := RandomNumberGenerator.new()

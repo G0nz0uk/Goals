@@ -24,7 +24,7 @@ extends RefCounted
 ## Option match/ground: "by_club" (default), "no_track", "original".
 
 enum Kind { ORIGINAL, STADIUM, SMALL, TRAINING }
-## v2 (andre, 13 Dec: "have no stadium on training games"): TRAINING, for the Practice menu: an
+## v2 (owner, 13 Dec: "have no stadium on training games"): TRAINING, for the Practice menu: an
 ## empty ground with two rows of seats and no roof (_training; 14 Dec). v2's look.
 const BAND := 260               # columns measured and changed on each side
 const CORNER := 16              # columns past the track where its rounded corners are grassed
@@ -46,7 +46,7 @@ const STEP := Color8(0x00, 0x11, 0x11)
 ## levels and amount of fans"): each club's ground has its own roof and number of levels,
 ## fixed by its name (choose()). Roofs: "sheet" (grey corrugated, as before), "colour" (sheeting
 ## in the club's colour), "white" (a membrane over ribs). No glass, skylights or missing sheets, and
-## every roof runs the whole length of its stand (andre, 18 Dec: "keep it constent all the way round
+## every roof runs the whole length of its stand (owner, 18 Dec: "keep it constent all the way round
 ## and remove the windows"). Levels: a big club's stand has 2 or 3, a middling club's 1 or 2, each upper level's
 ## front a balcony wall; more levels come with a shallower roof, so more of the stand (and more
 ## fans) shows. Choices and colours are v2's.
@@ -55,7 +55,7 @@ const ROOF_BY_TIERS := [52, 52, 38, 26]   # roof depth for 1, 2 or 3 levels (ind
 const BALCONY := 6                         # px of each upper level's front wall
 var roof_style := "sheet"
 var tiers := 1
-## v2 (andre, 13 Dec: "on some of the older smaller grounds, make the metal roofs have rusty areas
+## v2 (owner, 13 Dec: "on some of the older smaller grounds, make the metal roofs have rusty areas
 ## and small patches of water ... Make some of the shadows of the
 ## stadiums varied"): set by choose() from the club's name. weathered: rust patches and puddles
 ## (sheet and colour roofs of middling and small grounds, about two in three); shadow_px: the roof's shadow on the stand.
@@ -65,7 +65,7 @@ var shadow_px := SHADOW
 const RUST := [0x8a4a22, 0x6e3a1c, 0xa0602e]
 const PUDDLE := 0x56697a
 const PUDDLE_LIGHT := 0x9fb2c2
-## v2 (andre, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
+## v2 (owner, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
 ## 50s but not all"): a really small ground: the rustiest roof. v2's look.
 var tiny := false
 var club_colour := Color8(0x8a, 0x90, 0x9a)
@@ -95,7 +95,7 @@ func choose(club: String, level: int, colour: Color) -> void:
 	weathered = level >= 1 and roof_style in ["sheet", "colour"] and (h >> 6) % 3 != 0
 	rust_from = 72.0
 	if level >= 2:
-		# v2 (andre, 17 Dec: "on the small grounds put some rust on the stadium roofs to show
+		# v2 (owner, 17 Dec: "on the small grounds put some rust on the stadium roofs to show
 		# they are poor or run down"): a small ground's roof is always old metal, and rustier.
 		roof_style = "sheet" if h % 3 != 0 else "colour"
 		weathered = true
@@ -509,13 +509,13 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d)
 
 
-## TRAINING (andre, 14 Dec: "the grass is bad where the stadium was, it looks like a grass roof.
+## TRAINING (owner, 14 Dec: "the grass is bad where the stadium was, it looks like a grass roof.
 ## just put the stadium back but empty and only have 1 or 2 rows of seats and no roof"): the
 ## stand's front wall stays; behind it SEAT_ROWS rows of empty seats (a riser, then the seats,
 ## a gap every 3 px and a concrete gangway every GANGWAY rows), a low back wall, and behind that
 ## the stand's terrace, empty bare concrete steps, open to the sky (no roof). The advertising boards are
 ## taken off. v2's look.
-## v2 (andre, 14 Dec: "against keeper and penalty practise - goal and crowd cheers. Stadium to
+## v2 (owner, 14 Dec: "against keeper and penalty practise - goal and crowd cheers. Stadium to
 ## have no roof just 3-4 rows of seats"): the penalty practices get seat_rows 4 and crowded:
 ## the seats speckled (as the original's stands are) so MatchView's animated crowd seats fans
 ## there; the gangways stay clear.
@@ -597,7 +597,7 @@ func _training(d: PackedByteArray, w: int, h: int, front: int, grass: Array) -> 
 						_put(d, w, xx, yy, int(grass[0]) if _hash(xx, yy) % 1000 < int(float(grass[2]) * 1000.0) else int(grass[1]))
 			start = -1
 	# (13 Dec: rough grass where the stand was, and a post-and-wire fence, trees and birds: taken
-	# out, andre: "birds and trees look terrible", then the grass "looks like a grass roof".)
+	# out, the owner: "birds and trees look terrible", then the grass "looks like a grass roof".)
 
 
 ## An old metal roof (weathered): rust in soft patches (a smooth noise from _hash on a 12 px

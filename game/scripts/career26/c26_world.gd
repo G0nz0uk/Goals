@@ -18,9 +18,9 @@ extends RefCounted
 ##    winners); the first division's best in Europe (C26Europe.PLACES); the league
 ##    spread over 46 match days, as England's; cup rounds on CUP_CALENDAR; a league cup (id "LC") in
 ##    Scotland and Portugal (LEAGUE_CUPS).
-## Squads (squads()): the world file's, with the skills as the team lists have them (andre's
+## Squads (squads()): the world file's, with the skills as the team lists have them (the owner's
 ## player file, ClubStrength's reference strengths). All v2 choices, marked "assumed" unless
-## noted; andre can change the career's copy of the rules.
+## noted; the owner can change the career's copy of the rules.
 
 const PREFIX := "w_"
 const MAX_DIVISIONS := {"Italy": 2}
@@ -32,7 +32,7 @@ const DEFAULT_EXCHANGE := 2
 const CUP_NAMES := {"Spain": "COPA DEL REY", "France": "COUPE DE FRANCE", "Germany": "DFB-POKAL",
 	"Italy": "COPPA ITALIA", "Netherlands": "KNVB BEKER", "Portugal": "TACA DE PORTUGAL",
 	"Scotland": "SCOTTISH CUP", "Turkey": "TURKISH CUP", "Belgium": "BELGIAN CUP"}
-## The second domestic cup where a country has one (18 Dec; andre: "other countries career mode should
+## The second domestic cup where a country has one (18 Dec; the owner: "other countries career mode should
 ## include their cups"): its name and the divisions in it. Every round a single match here; the
 ## real ones have groups (Scotland) or only the top clubs (Portugal).
 const LEAGUE_CUPS := {"Scotland": ["SCOTTISH LEAGUE CUP", 4], "Portugal": ["TACA DA LIGA", 1]}

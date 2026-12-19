@@ -25,7 +25,7 @@ func _process(_delta: float) -> void:
 	queue_redraw()   # the stars of players rated 90 and over turn and glint
 
 
-## v2 (andre, 8 Dec): a player's head (PlayerFaces) at the left of `r`, then his name, then his
+## v2 (owner, 8 Dec): a player's head (PlayerFaces) at the left of `r`, then his name, then his
 ## rating star when he is rated 85 or over. Returns nothing; the name is shrunk to fit as before.
 func _named(r: Rect2, p: TeamFile.Player, px: float, colour: Color) -> void:
 	var u := _u
@@ -147,7 +147,7 @@ func _draw() -> void:
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(m, 74 * u, size.x - 2 * m, 24 * u), sub, 18 * u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(m, 102 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
-	if team and view != View.STATS:   # v2 (andre, 8 Dec): the team's overall in a badge
+	if team and view != View.STATS:   # v2 (owner, 8 Dec): the team's overall in a badge
 		PlayerFaces.team_badge(self, Vector2(size.x - m - 40 * u, 64 * u), 80 * u, PlayerRating.team_overall(team))
 	match view:
 		View.SQUAD: _draw_squad_modern()
@@ -264,7 +264,7 @@ func _draw_pick_modern() -> void:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
 		var px := r.size.y * 0.6
 		_named(Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p, px, ModernStyle.TEXT)
-		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (andre, 7 Dec)
+		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (owner, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(BestLineup.number(p, team)) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
 		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}

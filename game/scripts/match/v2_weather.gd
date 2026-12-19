@@ -30,7 +30,7 @@ const FIELD := Vector2(912, 1392)
 
 var sky := Weather.CLEAR
 var shadow := false
-## v2 (andre, 13 Dec: "weather changing during a match"): by the fixture (setup()'s seed), the
+## v2 (owner, 13 Dec: "weather changing during a match"): by the fixture (setup()'s seed), the
 ## weather may change part-way through: a dry day may have a shower (the sun goes in, the
 ## shadows fade), a wet day's rain may stop, falling snow may ease off. Presentation only: the
 ## pitch plays as it started. progress(): 0 at kick-off to 1 at full time. Chances and timings
@@ -104,12 +104,12 @@ func shadow_polygons(across := false) -> Array:
 	return out
 
 
-## v2 (andre, 14 Dec, photos of real grounds: the roof's shadow over the pitch with sun coming
+## v2 (owner, 14 Dec, photos of real grounds: the roof's shadow over the pitch with sun coming
 ## through its frame in slanting bars, or a big shadow with a stepped edge): each ground's own
 ## shadow, from its club's name (ground_look()): how far it reaches (shadow_reach x REACH), and
 ## its style: "plain" (a straight edge, as before), "steps" (roof sections of different heights:
 ## a stepped edge, the steps slanting the sun's way). v2's figures. The third style, sun in slanting
-## bars through a see-through roof, is gone (andre, 18 Dec: "shadows look terrble, why strippy?").
+## bars through a see-through roof, is gone (owner, 18 Dec: "shadows look terrble, why strippy?").
 var shadow_style := "plain"
 var shadow_reach := 1.0
 var _steps: Array = []          # "steps": [[from, to (0-1 along the stand), reach x]]
@@ -127,7 +127,7 @@ func ground_look(seed: int) -> void:
 			at = to
 
 
-## v2 (andre, 18 Dec: "look at the stadium shadows in respect to the size and type of stadium"): the
+## v2 (owner, 18 Dec: "look at the stadium shadows in respect to the size and type of stadium"): the
 ## reach goes with the stand's height: a big ground's by its levels, a middling one's shorter, a
 ## small ground's low roof only a strip, a run-down one's the least. The style goes with the roof:
 ## all are solid; a small ground's is always plain. The

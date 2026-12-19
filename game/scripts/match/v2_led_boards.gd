@@ -1,5 +1,5 @@
 extends RefCounted
-## v2 LED advertising boards at the big clubs' grounds (andre, 13-14 Dec: "LED boards for top
+## v2 LED advertising boards at the big clubs' grounds (owner, 13-14 Dec: "LED boards for top
 ## clubs"; "they have a fine grid ... make up lots of adverts and animation: holidays,
 ## restaurants, sports makers, drink companies, films, music, games, books, fashion, beers";
 ## photos of real pitch-side LED boards). Not in the original, whose boards are printed (the pitch
@@ -44,7 +44,7 @@ const ADS := [
 	{"name": "OLD ANVIL", "line": "LAGER", "bg": [0x1e6a3c, 0x165030], "ink": 0xf2c230, "ink2": 0xffffff, "anim": "pint"},
 	{"name": "BYTEWAVE", "line": "MOBILE", "bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xffffff, "anim": "signal", "slots": 2},
 	{"name": "TURBO", "line": "ENERGY", "bg": [0xff7a1a, 0xe05808], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "bolt", "slots": 2},
-	# andre, 18 Dec: "create lots more advertisers too".
+	# the owner, 18 Dec: "create lots more advertisers too".
 	{"name": "SKYWADDLE", "line": "LOW FARES", "bg": [0x18a0c8, 0x0e7098], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "plane", "slots": 2},
 	{"name": "ZIPPADEE", "line": "TAXIS", "bg": [0xf4c21a, 0xe0a010], "ink": 0x1c1c5c, "ink2": 0xb01020, "anim": "car", "slots": 2},
 	{"name": "GRUMBLEBEAN", "line": "COFFEE", "bg": [0x6a3a1a, 0x4e2810], "ink": 0xffe0a0, "ink2": 0xffffff, "anim": "coffee", "slots": 2},
@@ -144,7 +144,7 @@ func find(img: Image) -> void:
 	# A band's rows can group twice (one run per section, and the whole length): keep the
 	# largest, not the parts inside it.
 	for b in found:
-		# A goal is no board (andre, 18 Dec: "nets on a snowy pitch it shows advertising in the net"): the
+		# A goal is no board (owner, 18 Dec: "nets on a snowy pitch it shows advertising in the net"): the
 		# snow in the net is a board's colour. Boards run the length of a side; a goal is about 97 px wide.
 		var inside: bool = b.along_x and b.rect.size.x < 150 and absi((b.rect as Rect2i).get_center().x - w / 2) < 60
 		for o in found:
@@ -213,7 +213,7 @@ func _bands(face: PackedByteArray, w: int, h: int, along_x: bool) -> Array:
 
 ## v2 printed boards (18 Dec), for a ground without LEDs: each board a row of painted panels, still,
 ## with no grid. wear: 0 a middling ground; 1 a small one; 2 a really small one. The small ones' are in
-## bold colours (Adverts.bold()), unfaded, with no blank panels, some of them with runs of damp (andre, 18 Dec:
+## bold colours (Adverts.bold()), unfaded, with no blank panels, some of them with runs of damp (owner, 18 Dec:
 ## "too light and pastally, they need to be bold colours"; they were faded by up to 45%, flaking and part blank).
 ## seed: the ground's, so it always has the same boards. Made once, drawn as a picture each.
 var _printed: Array = []      # a texture a board; empty: LEDs
@@ -292,7 +292,7 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 		var thick := r.size.y if along_x else r.size.x
 		# Board-local: x along the board, y across it, 0-thick. A side board's lettering has its
 		# top to the stand behind it: on the left it reads upwards, on the right downwards
-		# (17 Dec, andre: "the LED board on the right is upside down": both read upwards, so the
+		# (17 Dec, the owner: "the LED board on the right is upside down": both read upwards, so the
 		# right one had its top to the pitch).
 		var local := Transform2D(0.0, r.position)
 		if not along_x:

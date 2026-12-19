@@ -286,7 +286,7 @@ func tick_action(ball: OriginalBallMotion, random: OriginalShooting, touch: Orig
 		"long_kick", "central_kick":
 			automatic_direction = random.long_goal_kick(ball,movement,touch,int(context.goal_y),int(context.skill),pending.route == "central_kick")
 			if int(context.get("pass_error",0)) > 0:
-				# v2: long balls and clearances go astray too, but (andre, 8 Dec: "their defenders
+				# v2: long balls and clearances go astray too, but (owner, 8 Dec: "their defenders
 				# will just kick the ball off for a corner or own goal") by LONG_ERROR at most, and
 				# never so far that the ball turns back towards his own goal line.
 				var aimed := ball.velocity_fixed

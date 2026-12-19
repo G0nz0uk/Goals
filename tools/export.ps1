@@ -15,7 +15,7 @@ if ($Teams) {
     $made = & $Godot --headless --path $game --quit-after 90000 --script res://tests/make_team_base.gd -- (Resolve-Path $Teams).Path $base 2>&1 | Out-String
     if ($made -notmatch 'TEAM BASE: ok') { Write-Output "FAIL the teams weren't made:`n$made"; exit 1 }
 }
-if (-not (Test-Path $base)) { Write-Output 'Note: no data\football\teams_2627.json, so this build has the squads without andre''s ratings' }
+if (-not (Test-Path $base)) { Write-Output 'Note: no data\football\teams_2627.json, so this build has the squads without the owner''s ratings' }
 & $Godot --headless --path $game --export-release 'Windows Desktop' (Join-Path $root 'build\Goal-v2.exe') | Out-Null
 & $Godot --headless --path $game --export-release 'Linux' (Join-Path $root 'build\Goal-v2.x86_64') | Out-Null
 $exe = Join-Path $root 'build\Goal-v2.exe'

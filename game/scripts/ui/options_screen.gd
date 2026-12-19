@@ -142,7 +142,7 @@ func _ready() -> void:
 	_check(grounds_box, "Police and stewards by the crowd", "match", "touchline_people")
 	_check(grounds_box, "Fans run to the boards after a goal: the stewards try to take them back, and paper is thrown from the stand", "match", "pitch_fans")
 	_check(grounds_box, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
-	# LED advertising boards: off, at the big clubs' grounds, or at every ground (andre, 14 Dec).
+	# LED advertising boards: off, at the big clubs' grounds, or at every ground (owner, 14 Dec).
 	var led_now = Settings.get_value("match", "led_boards")
 	_choice(grounds_box, "LED advertising boards (animated adverts, the score, GOAL!)",
 		PackedStringArray(["Off (printed boards)", "Big clubs' grounds", "Every ground"]),
@@ -263,7 +263,7 @@ func _ready() -> void:
 	_choice(sound, "Crowd style (Stadium: the original's with singing and cheering that rises as a team attacks. Original: a murmur that builds near the goals. v2: the earlier one)", PackedStringArray(["Stadium", "Original", "v2"]),
 		maxi(0, crowd_styles.find(str(Settings.get_value("match", "crowd_style")))),
 		func(i): Settings.set_value("match", "crowd_style", crowd_styles[i]))
-	if preload("res://scripts/audio/recorded_crowd.gd").new_there():   # only where the clips are (andre's copy)
+	if preload("res://scripts/audio/recorded_crowd.gd").new_there():   # only where the clips are (the owner's copy)
 		var recordings := ["mixed", "current"]
 		_choice(sound, "Crowd recordings (with the Stadium crowd. All: the new ones mixed with the ones before. Takes effect at the next match)", PackedStringArray(["All", "Before only"]),
 			maxi(0, recordings.find(str(Settings.get_value("match", "crowd_recordings")))),
@@ -314,7 +314,7 @@ func _on_joy_changed(_device: int, _connected: bool) -> void:
 	_refresh()
 
 
-## The page (andre, 18 Dec: "the more option section is hard to read and find anything"; it was one scroll of
+## The page (owner, 18 Dec: "the more option section is hard to read and find anything"; it was one scroll of
 ## some 110 options with their explanations): the groups down the left, one shown at a time; a search box
 ## over every group; a line of words for each option, and the explanation of the one in hand below.
 var _tabs: VBoxContainer

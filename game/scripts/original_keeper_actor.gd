@@ -119,7 +119,7 @@ func _drift() -> void:
 ## the option is on, so with it off every save is the original's. All the values are v2's
 ## choices. Static: keepers are made afresh at restarts.
 static var tip_chance := 0
-## v2 option match/keeper_rush (andre, 13 Dec: "make some keepers come off their line a bit to
+## v2 option match/keeper_rush (owner, 13 Dec: "make some keepers come off their line a bit to
 ## meet the ball, better keepers might do this ... if it's a 1 on 1 ... the keeper might try and
 ## get to the ball and run towards it"). The original's keeper stays on his line (home) until
 ## the ball is in his box (close_play). With this on, in a one-on-one (an opponent has the ball
@@ -130,7 +130,7 @@ static var tip_chance := 0
 ## own play takes over as the ball comes in. No random numbers are drawn, so it changes nothing
 ## else. All figures are v2's. First try (200 px, no defender test) brought keepers out 140 times
 ## a match and let in more goals (keeper_rush_probe.gd).
-## 18 Dec (andre agreed: every keeper, "weaker ones coming out later and not as far"; on by default): below
+## 18 Dec (the owner agreed: every keeper, "weaker ones coming out later and not as far"; on by default): below
 ## RUSH_FROM the reach and the setting-off line shrink with the skill to RUSH_WEAK and RUSH_WEAK_START at
 ## RUSH_LOW and under (League Two's keepers are 80-86). v2's figures.
 static var rush := false
@@ -179,7 +179,7 @@ const TIP_SPEED := 4.0
 const TIP_WIDE := 20
 const TIP_PAST := [396, 516]     # outside the posts' frame (x 404-508, OriginalBallBoundaries)
 const TIP_CENTRE := 456
-## 8 Dec (andre agreed; on by default): a tip can also go over the bar, or onto the post or the
+## 8 Dec (the owner agreed; on by default): a tip can also go over the bar, or onto the post or the
 ## bar, where the original's frame (OriginalBallBoundaries: posts at x 404-412 and 500-508 up to
 ## 28 high, the bar 28-36 high) bounces it. A high shot (TIP_HIGH or more up) may be tipped even
 ## when central; it goes over the bar (TIP_OVER_BAR in 100) or onto it; a low wide shot goes round
@@ -457,11 +457,11 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 			"rush":   # v2: off his line to meet the man running at goal (rush, _rush_at)
 				if not events.has("rush"):
 					events.append("rush")
-				# andre, 13 Dec: "if the keeper does come off his line he should try and dive or
+				# the owner, 13 Dec: "if the keeper does come off his line he should try and dive or
 				# grab the ball". At the ball (the original's catch reach, 12 px): he grabs it
 				# (Kernel.catch_ball, as in his box); close to it, low: he dives at the man's
 				# feet across its path (the original's save, _start_save).
-				# andre, 13 Dec: "a keeper can't catch the ball out of his area as will be handball
+				# the owner, 13 Dec: "a keeper can't catch the ball out of his area as will be handball
 				# ... he should kick it out instead or up the field": outside his box he kicks it
 				# clear (the original's clearance, _clear) and never dives.
 				var low := (ball.height_fixed >> 16) <= 20 and cooldown == 0
@@ -473,7 +473,7 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 					mode = "backpass_wait"
 					timer = 11
 				elif low and distance <= 144:
-					# 13 Dec (andre: "keeper came out and didn't pick the ball up so the other team
+					# 13 Dec (owner: "keeper came out and didn't pick the ball up so the other team
 					# scored"): the original's catch roll (Kernel.catch_ball) fails when the ball is
 					# off to his side, and a failed roll pushed the ball on past him. Having come
 					# out to it, in his box, he gathers it.

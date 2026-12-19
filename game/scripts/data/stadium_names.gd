@@ -1,6 +1,6 @@
 class_name StadiumNames
 extends RefCounted
-## v2 (andre, 18 Dec: "add the stadium names if you can"): what each club's ground is called, by the 2026/27
+## v2 (owner, 18 Dec: "add the stadium names if you can"): what each club's ground is called, by the 2026/27
 ## files' club names. Written from memory by v2, unverified; the long-standing name rather than a
 ## sponsor's where there is one. Only clubs v2 is fairly sure of: anyone else has no name here, and the
 ## pages say "<club> Stadium". Two clubs of one name in different countries are left out (Red Star, Dinamo).

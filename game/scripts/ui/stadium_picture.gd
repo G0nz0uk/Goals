@@ -1,6 +1,6 @@
 class_name StadiumPicture
 extends RefCounted
-## v2 (andre, 18 Dec: "when looking at teams stadiums and in career mode they should look like this sort of
+## v2 (owner, 18 Dec: "when looking at teams stadiums and in career mode they should look like this sort of
 ## art and match the layout of the on the pitch and show upgraded areas"): a club's ground drawn from above and
 ## to one side, in pixels: v2's own drawing, made here, no picture from the disks or anywhere else.
 ##

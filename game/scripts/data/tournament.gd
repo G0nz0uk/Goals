@@ -7,9 +7,9 @@ extends RefCounted
 ##                             teams go into a round of 32; a third-place match; the final.
 ##   European Championship     24 teams, 6 groups of 4; the top two and the 4 best third-placed
 ##                             teams go into a round of 16; no third-place match.
-##   Africa Cup of Nations     24 teams, as the Euros but with a third-place match (andre, 18 Dec:
+##   Africa Cup of Nations     24 teams, as the Euros but with a third-place match (owner, 18 Dec:
 ##                             "add the African nations as an international tournament").
-## Injuries and bans carry over to the next matches (andre, 18 Dec: "player got injured in the
+## Injuries and bans carry over to the next matches (owner, 18 Dec: "player got injured in the
 ## game ... but he was available for the next game"): see _after_match.
 ## Group matches: 3 points a win; ties split by points, goal difference, goals scored, then name
 ## (the real tie-breakers' head-to-head and fair play aren't used: v2 simplification). Knockout
@@ -344,7 +344,7 @@ func absent_lines(ti: int) -> Array:
 	return lines
 
 
-## v2's means for an International quick result (andre, 18 Dec): the two teams' overall ratings
+## v2's means for an International quick result (owner, 18 Dec): the two teams' overall ratings
 ## (PlayerRating.team_overall, the number on the team's card), each point between them worth
 ## MEANS_STEP. Level teams 1.2 goals each; 5 points apart about 1.7 v 0.8; 10 apart 2.4 v 0.6; 20
 ## apart 4.5 v 0.3. Figures v2's own (unverified, set to look like real finals).

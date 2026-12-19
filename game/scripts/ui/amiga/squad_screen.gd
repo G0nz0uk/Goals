@@ -11,7 +11,7 @@ extends AmigaScreen
 ## Strings come from text.eng (SquadOptions, EditPlayer, MatchState).
 ##
 ## Changes apply to this match's copy (OriginalAssets.match_team): the team files and the
-## player's edits are untouched. v2 (andre, 12 Dec): the choice is remembered for the team's next
+## player's edits are untouched. v2 (owner, 12 Dec): the choice is remembered for the team's next
 ## match (OriginalAssets.remember_lineups).
 ## Unverified (not clear at 4 frames a second): how the original swaps players (v2: click one
 ## player, then another, to swap shirts and roles), how PLAYER STATISTICS opens (v2: click a
@@ -86,7 +86,7 @@ var _kit: Texture2D
 var _hover := ""
 var _formation: Array = []       # 10 outfield points (pitch units), one per role 2-11
 var _roles: Array = []           # the tactic's ten roles, all 152 points each (TacticFile)
-## v2 (andre, 8 Dec: "make them slightly move ... showing the area the players will be moving
+## v2 (owner, 8 Dec: "make them slightly move ... showing the area the players will be moving
 ## in"): with menu animation on, a ball goes round the pitch and the players move to the
 ## tactic's spots for it, as they do in a match: the tactic has a spot for each of 12 ball zones
 ## (3 columns of 4 rows, OriginalTactics.ball_sector) when the ball is loose; shown mirrored, as
@@ -165,7 +165,7 @@ func _draw_squad() -> void:
 	fill_rect(Rect2(9, 33, 302, 188), GREYA)
 	fill_rect(Rect2(10, 34, 301, 187), GREY6)
 	_raised(Rect2(12, 36, 157, 17), GREY6, GREYA, DARK)
-	if team:   # v2 (andre, 8 Dec): the team's overall in a badge
+	if team:   # v2 (owner, 8 Dec): the team's overall in a badge
 		label(Rect2(16, 40, 120, 10), "TEAM OVERALL", GoalFont.Style.SMALL_SILVER, Color.WHITE, true)
 		PlayerFaces.team_badge(self, Vector2(152, 44.5), 24, PlayerRating.team_overall(team))
 	_blue(Rect2(SQ_NO, 58, 19, 7), "")
@@ -207,7 +207,7 @@ func _draw_squad() -> void:
 	_big_button(OK_B, _t("SquadOptions", 11, "OK"), "ok")
 
 
-## v2 (andre, 8 Dec): rating stars by the names of players rated 85 and over (PlayerFaces); those
+## v2 (owner, 8 Dec): rating stars by the names of players rated 85 and over (PlayerFaces); those
 ## of 90 and over turn and glint, so the screen is redrawn each frame.
 func _process(delta: float) -> void:
 	super(delta)
@@ -524,7 +524,7 @@ func _move(action: String) -> void:
 	elif view == View.SQUAD and _hover.begins_with("tactic") and action in ["ui_left", "ui_right"]:
 		_press("tactic_l" if action == "ui_left" else "tactic_r")
 		return
-	# andre (7 Dec): right from the squad list jumps to PICK PLAYERS (it took a scroll past every
+	# the owner (7 Dec): right from the squad list jumps to PICK PLAYERS (it took a scroll past every
 	# row); left from PICK PLAYERS goes back to the row you were on, from OK to PICK PLAYERS.
 	elif view == View.SQUAD and (_hover == "" or _hover.begins_with("sq")) and action == "ui_right" and "pick" in ids:
 		if _hover.begins_with("sq"):

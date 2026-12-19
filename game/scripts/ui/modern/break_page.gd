@@ -1,6 +1,6 @@
 class_name BreakPage
 extends Control
-## v2 (andre, 19 Dec: "you should be able to change tactics and players at half time and show a heatmap of where both
+## v2 (owner, 19 Dec: "you should be able to change tactics and players at half time and show a heatmap of where both
 ## teams have been playing"): two pages from the half-time screen. CHANGES: the side's eleven with their energy and
 ## rating so far, the bench beside them and the tactic below; choose who goes off, then who comes on. HEATMAP (full
 ## time too): both teams' maps side by side. Both work with the mouse, the keys and a pad.

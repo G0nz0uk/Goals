@@ -1,5 +1,5 @@
 extends SceneTree
-## Throw-in probe (andre, 8 Dec: "he threw it and it just spun on the spot and no player could
+## Throw-in probe (owner, 8 Dec: "he threw it and it just spun on the spot and no player could
 ## get the ball"). Plays computer v computer matches and, for every throw-in, reports how long
 ## the throw took, where the ball went and how long until somebody had it. Flags throws that
 ## time out (SET_PIECE_LIMIT) and loose balls nobody gets for 10 s.

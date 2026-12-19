@@ -1,5 +1,5 @@
 extends SceneTree
-## Derbies, penalties in the scorers, and the fans at the boards (andre, 18-19 Dec):
+## Derbies, penalties in the scorers, and the fans at the boards (owner, 18-19 Dec):
 ##   godot --headless --path game --script res://tests/derby_probe.gd [-- fouls]
 ## "fouls" plays computer matches as each sort of derby and counts the fouls (about a minute).
 var ok := 0
@@ -30,7 +30,7 @@ func _lists() -> void:
 		check(Derbies.heat(d[0], d[1]) >= 0.6 and Derbies.heat(d[0], d[1]) <= 1.0, "%s v %s is a derby (%.2f)" % [d[0], d[1], Derbies.heat(d[0], d[1])])
 	for d in [["Arsenal", "Crawley Town"], ["Arsenal", "Arsenal"], ["Barcelona", "Rangers"], ["England", "Japan"], ["", ""]]:
 		check(Derbies.heat(d[0], d[1]) == 0.0, "%s v %s is not" % d)
-	check(Derbies.heat("Real Madrid", "Barcelona") > Derbies.heat("Valencia", "Villarreal"), "the top of andre's lists is fiercer than the bottom")
+	check(Derbies.heat("Real Madrid", "Barcelona") > Derbies.heat("Valencia", "Villarreal"), "the top of the owner's lists is fiercer than the bottom")
 	var count := [0, 0, 0]
 	for k in 2000:
 		count[Derbies.mood(1.0, k)] += 1

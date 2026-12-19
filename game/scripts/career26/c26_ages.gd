@@ -1,6 +1,6 @@
 class_name C26Ages
 extends RefCounted
-## v2 (andre, 19 Dec: "fix all those!", of what two test seasons found): players get older, better or
+## v2 (owner, 19 Dec: "fix all those!", of what two test seasons found): players get older, better or
 ## worse each summer, retire, and young ones come through; and clubs with no squad (the National
 ## League's, which no imported file has) get one. Options "Players age and retire" (Settings
 ## teams/ageing). Every rule and figure here is v2's own.
@@ -10,7 +10,7 @@ extends RefCounted
 ##    his name, 0.4 to 1.7), half that from 85 up, and all do a little better (PLAYED) if they played
 ##    half the matches. It also goes by the club he's at (LEVEL): quicker among better players, slow once he is
 ##    well above his own club's eleven, so a great one has to move up to go on improving. His skills, overall and value move with it.
-##  - Not playing (andre, 19 Dec: "players don't play their over rating can go down and value too"): one who
+##  - Not playing (owner, 19 Dec: "players don't play their over rating can go down and value too"): one who
 ##    started under RUST_SHARE of his side's matches may lose a point as January's window opens
 ##    (january()) and RUST points in the summer; keepers half as often and as much. Boys up to RUST_AGE
 ##    only improve at half the pace. Nobody falls this way to more than RUST_FLOOR under his club's eleven.
@@ -152,7 +152,7 @@ static func change(p: Dictionary, years: int, played_half: bool, eleven: float, 
 		d *= 0.5
 	elif idle:
 		d -= r.randf_range(RUST[0], RUST[1]) * (0.5 if int(p.position) == 0 else 1.0)
-	# Already near the top, he climbs slowly (andre, 19 Dec: O'Reilly had gone from 83 to 89 in a summer).
+	# Already near the top, he climbs slowly (owner, 19 Dec: O'Reilly had gone from 83 to 89 in a summer).
 	return mini(roundi(d), mini(maxi(MOST - rating, 0), maxi(TOP - rating, 0) + TOP_STEP))
 
 

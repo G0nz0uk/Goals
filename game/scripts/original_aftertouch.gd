@@ -13,18 +13,18 @@ var cutoff := 0
 var shot_direction := 0
 var last_lift := 0
 var last_bend := 0
-## v2 (andre, 13 Dec: "bending and dipping the ball needs to be easier too on a free kick"): the
+## v2 (owner, 13 Dec: "bending and dipping the ball needs to be easier too on a free kick"): the
 ## stick's lift and bend times boost, and with boost above 1 a change of direction late on still
 ## counts (the original stops the effect instead). 1 is the original; MatchFlow sets it for a
 ## direct free kick (option free_kick_aftertouch) and it goes back to 1 when the touch ends.
 var boost := 1.0
-## v2 (andre, 18 Dec), free kicks aimed at a mark in the goal (scripts/match/v2_free_kick.gd): the
+## v2 (owner, 18 Dec), free kicks aimed at a mark in the goal (scripts/match/v2_free_kick.gd): the
 ## stick only curls the ball (no lift), and the kick's own topspin pulls it down by `dip` an update
 ## for dip_ticks updates. 0 and false are the original.
 var curl_only := false
 var dip := 0
 var dip_ticks := 0
-## v2 (andre, 14 Dec, after watching the recordings: "bending the ball needs to be realistic, not
+## v2 (owner, 14 Dec, after watching the recordings: "bending the ball needs to be realistic, not
 ## crazy bending/curving"): with boost above 1 the bend is spin, not the original's push. The
 ## original pushes the ball sideways hardest straight after the kick, fading to nothing (times the
 ## updates left), which doubled throws it sideways. Spin turns the ball's path a little each

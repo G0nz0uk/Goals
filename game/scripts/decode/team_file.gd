@@ -62,7 +62,7 @@ class Player:
 	var look := {}
 	## v2 only: the OpenSWOS price index (0-49) for the 2026/27 squads; -1 when not known.
 	var price := -1
-	## v2 only: the overall rating andre's player file gives him (PlayerFile.apply), shown in
+	## v2 only: the overall rating the owner's player file gives him (PlayerFile.apply), shown in
 	## place of the one worked out from the skills (PlayerRating); 0 when the file hasn't got him,
 	## and dropped when his skills or position are edited.
 	var overall := 0

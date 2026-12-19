@@ -1,5 +1,5 @@
 extends SceneTree
-## Practice penalties taken by a human (andre, 14 Dec: "penalties are now broken on steam deck,
+## Practice penalties taken by a human (owner, 14 Dec: "penalties are now broken on steam deck,
 ## keeper was just laying down in a diving pose and the ball would not go in the goal"): the home
 ## side takes penalties at the computer keeper (penalty_guess on) with every aim and press length;
 ## the away side takes them at the human's keeper with every dive. Counts how each one ends and

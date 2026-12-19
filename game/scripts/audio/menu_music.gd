@@ -1,6 +1,6 @@
 class_name MenuMusic
 extends Node
-## Music for the menus: a recording of andre's choosing (andre, 13 Dec: the generated loop that
+## Music for the menus: a recording of the owner's choosing (owner, 13 Dec: the generated loop that
 ## was here is gone, "I'll sort a wav"). Plays the first file found, looped:
 ##   user://music/menu.wav, .ogg or .mp3 (the player's own: the save folder's "music"), then
 ##   res://audio/music/menu.wav, .ogg or .mp3 (in the game, built in; game/audio/music/ is kept

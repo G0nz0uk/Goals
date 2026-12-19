@@ -18,7 +18,7 @@ extends RefCounted
 ## of its seat, so it is the same every match at the same ground.
 
 enum View { FRONT, BACK, RIGHT, LEFT }
-## Picture pixels per pitch pixel. 3 until 17 Dec (andre: "the crowds need to be a little more
+## Picture pixels per pitch pixel. 3 until 17 Dec (owner: "the crowds need to be a little more
 ## pixelated like the players"); --crowd-px=N for screenshots.
 static var SCALE := 2
 ## Seat spacing (across, down) in pitch pixels. Front and back: 7 across, rows 5 apart, each
@@ -37,7 +37,7 @@ const AWAY_COLOURS := 90     # % of the away section in the away team's
 const FLAG := 3              # % of team-coloured fans with a flag
 const FLAG_TOURNAMENT := 18  # (12 before 18 Dec) at the World Cup and the Euros (v2, 11 Dec)
 static var flags := FLAG
-## v2 (andre, 18 Dec: "the crowds should have more flags and different sizes depending on the team and
+## v2 (owner, 18 Dec: "the crowds should have more flags and different sizes depending on the team and
 ## country. The international crowds' flags should be the national flags"): flag_share() for a
 ## club's ground by its country and size; flag_big: above 1 more big ones, below 1 more small;
 ## nations: the two countries at an international, whose flags most of the flags are. v2's figures.
@@ -46,7 +46,7 @@ static var nations := ["", ""]
 ## Each end's faces, home and away (v2_crowd_faces.gd, by the side's country).
 const Faces := preload("res://scripts/match/v2_crowd_faces.gd")
 static var faces := ["west", "west"]
-## A snowy pitch (andre, 18 Dec: "crowds in snowy games some should have hats and scarfs and all wearing
+## A snowy pitch (owner, 18 Dec: "crowds in snowy games some should have hats and scarfs and all wearing
 ## coats"): everyone in a coat, CLUB_COAT % of those in colours in a club one, WINTER_HAT % in bobble hats;
 ## crowd.gdshader (winter) lengthens the coats and puts scarves round necks.
 static var winter := false
@@ -70,7 +70,7 @@ const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the cr
 ## Who they are (owner, 28 Nov: "show there are males, females, kids, families"): per seat a
 ## man, woman or child; FAMILY % of each four seats together are a family (man, woman, two
 ## children); otherwise WOMEN % women and CHILDREN % children.
-const EMPTY := 6.0           # % of seats empty at a full ground (andre, 13 Dec: "have the odd empty seat"; was 3)
+const EMPTY := 6.0           # % of seats empty at a full ground (owner, 13 Dec: "have the odd empty seat"; was 3)
 const FAMILY := 10
 const WOMEN := 32
 const CHILDREN := 5
@@ -157,7 +157,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 			var depth := clampf((lo + span - p) / span if view == View.BACK else (p - lo) / span, 0.0, 1.0)
 			# The odd empty seat even when full (owner, 28 Nov): EMPTY %.
 			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - EMPTY / 100.0)
-			# v2 (andre, 17 Dec: lower divisions "show empty seats"): a small crowd (under 60% of
+			# v2 (owner, 17 Dec: lower divisions "show empty seats"): a small crowd (under 60% of
 			# the seats) is spread through the stand in groups, with only a lean to the front rows,
 			# not packed in at the front: fully so at 20% and under. v2's look.
 			var thin := clampf((0.6 - attendance) / 0.4, 0.0, 1.0)

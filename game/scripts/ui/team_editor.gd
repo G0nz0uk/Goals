@@ -1,6 +1,6 @@
 extends Control
 ## Edits one team: names, kits, default tactic and the squad. Saves only the changes to
-## user://packs/edits.json (see Teams). Spreadsheets are on Extras > Import and export only (andre,
+## user://packs/edits.json (see Teams). Spreadsheets are on Extras > Import and export only (owner,
 ## 18 Dec: "too many areas to export and import data"; this page had its own EXPORT CSV).
 
 signal closed
@@ -236,7 +236,7 @@ const FIGURES := LOOK_FIRST + 4
 const SHORT_TITLES := {"Stamina": "Stam", "Resilience": "Resil", "Aggression": "Aggr", "Passing": "Pass",
 	"Shooting": "Shoot", "Tackling": "Tackle", "Keeping": "Keep", "Overall": "Ovr"}
 var _full_titles: Array = []
-const COUNTRY := FIGURES + 3   # v2 (andre, 7 Dec: flags in the team editor): the flag, read-only (the country's name as its tooltip)
+const COUNTRY := FIGURES + 3   # v2 (owner, 7 Dec: flags in the team editor): the flag, read-only (the country's name as its tooltip)
 
 
 ## Shows the SKILLS or LOOKS columns.
@@ -256,7 +256,7 @@ func _set_view(view: String) -> void:
 	_full_titles = titles
 	for c in _cols.size():
 		var logical: int = _cols[c]
-		# Short headings so the table fits the window with the flags (andre, 7 Dec: couldn't see the
+		# Short headings so the table fits the window with the flags (owner, 7 Dec: couldn't see the
 		# columns on the right); the full name shows while changing a value (_adjust_text).
 		_grid.set_column_title(c, SHORT_TITLES.get(titles[logical], titles[logical]))
 		_grid.set_column_expand(c, c == 0)
@@ -321,7 +321,7 @@ func _figures(it: TreeItem, p: TeamFile.Player) -> void:
 		var c := _tc(FIGURES + k)
 		if c >= 0:
 			it.set_text(c, texts[k])
-			it.set_editable(c, k <= 1)   # 13 Dec (andre): the overall can be typed too
+			it.set_editable(c, k <= 1)   # 13 Dec (owner): the overall can be typed too
 	var cc := _tc(COUNTRY)
 	var nation := Nations.name_of(p)
 	if cc >= 0 and nation != "":
@@ -373,7 +373,7 @@ func _apply_cell(it: TreeItem, tc: int) -> void:
 		2: p.shirt = int(it.get_range(tc))
 		3: p.role = int(it.get_range(tc))
 		_ when col == FIGURES:
-			# v2 (andre, 13 Dec: "how do you change the overall stat"): typed 1-99 it stands (ball
+			# v2 (owner, 13 Dec: "how do you change the overall stat"): typed 1-99 it stands (ball
 			# control, ratings, value); empty works it out from the skills again.
 			var t := it.get_text(tc).strip_edges()
 			if t == "":

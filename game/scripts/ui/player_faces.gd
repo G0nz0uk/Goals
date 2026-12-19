@@ -1,10 +1,10 @@
 class_name PlayerFaces
 extends RefCounted
-## v2 (andre, 8 Dec: "on the team player view and pick/view teams can the players heads be shown
+## v2 (owner, 8 Dec: "on the team player view and pick/view teams can the players heads be shown
 ## too"): a player's head and shoulders, cut from the disk's player sheet (s1a.iff, the standing
 ## frame facing the camera) in his skin, hair and eye colours (Looks, as in matches: the look
 ## set for him, else the one his name picks) and his team's shirt. Made once and kept.
-## Rating stars (andre, 8 Dec): 85 and over get a star by the name, bronze at 85-86, silver at
+## Rating stars (owner, 8 Dec): 85 and over get a star by the name, bronze at 85-86, silver at
 ## 87-88, gold at 89 and over; at 90 and over it turns and glints (star()).
 
 const CELL := Rect2i(4 * 16, 0, 16, 24)   # cell 4: standing, facing the camera
@@ -92,7 +92,7 @@ static func star_colour(overall: int) -> Color:
 	return Color(0, 0, 0, 0)
 
 
-## v2 (andre, 8 Dec: "show the team's overall rating in a badge and larger so you can see
+## v2 (owner, 8 Dec: "show the team's overall rating in a badge and larger so you can see
 ## it"): a shield centred at `at`, `h` high, with the team's overall (PlayerRating.team_overall)
 ## large in it and, 40 high or more, "OVR" small above. Its colour is the level: bronze, silver and gold at 85,
 ## 87 and 89 as the stars; under that green from 80, blue from 70, grey below.

@@ -40,15 +40,15 @@ uniform float time = 0.0;
 uniform float level = 0.3;
 uniform vec2 joy = vec2(0.0);
 uniform float chant = 0.0;
-// v2 (andre, 18 Dec: more crowd movement): a goal runs through the stands from where the ball went in
+// v2 (owner, 18 Dec: more crowd movement): a goal runs through the stands from where the ball went in
 // (ripple_from, this band's px), joy_age seconds ago; then a surge of higher jumps goes round after it.
 uniform vec2 ripple_from = vec2(0.0);
 uniform vec2 joy_age = vec2(100.0);
 const float RIPPLE = 650.0;       // px a second
 const float SURGE = 420.0;
 const float SURGE_EVERY = 1500.0; // px between one surge and the next
-uniform vec2 applaud = vec2(0.0);   // v2 (andre, 18 Dec): the share of the home / away fans on their feet clapping the players off
-uniform int arm_style = 2;   // the raised arms: 0 straight (before 18 Dec), 1 with elbows, 2 the same a game pixel wide, as the players' (andre, 18 Dec: "arms looks too basic ... more pixelated like the players")
+uniform vec2 applaud = vec2(0.0);   // v2 (owner, 18 Dec): the share of the home / away fans on their feet clapping the players off
+uniform int arm_style = 2;   // the raised arms: 0 straight (before 18 Dec), 1 with elbows, 2 the same a game pixel wide, as the players' (owner, 18 Dec: "arms looks too basic ... more pixelated like the players")
 uniform bool winter = false;      // a snowy pitch: coats, scarves round necks, gloves (v2_crowd.gd winter)
 uniform float flag_big = 1.0;   // above 1: more of the big flags, below 1: more small (v2_crowd.gd flag_share)
 uniform bool home_national = false;
@@ -128,7 +128,7 @@ void seat(inout vec3 col, vec2 q) {
 	}
 }
 
-// v2 (andre, 13 Dec: "crowd flags varied in size, some with the team's badge and/or name"):
+// v2 (owner, 13 Dec: "crowd flags varied in size, some with the team's badge and/or name"):
 // seed (0-1, fixed per seat) picks the flag's size (small, middling, big on a taller pole; all
 // inside the slot's reach, so no more drawing) and its design: two halves, three stripes, a
 // badge (a ring and its middle in the second colour) or a band with the name across it (dark
@@ -240,7 +240,7 @@ void neck_scarf(inout vec3 col, vec2 f, vec2 at, float wide, vec3 a, vec3 b, boo
 	if (tail) paint(col, sd_box(f, at + vec2(0.9, 1.6), vec2(0.5, 1.4), 0.1), fract(f.y * 0.5) < 0.5 ? b : a);
 }
 
-// A cold day (andre, 19 Dec: "show a little mouth vapour come out of their mouths at times, not everywhere"): about
+// A cold day (owner, 19 Dec: "show a little mouth vapour come out of their mouths at times, not everywhere"): about
 // three fans in ten, each every 5 to 8 seconds, breathe out a small cloud that drifts up and away. dir: the way he faces.
 void breath(inout vec3 col, vec2 f, vec2 mouth, float dir, float ph, float kind) {
 	float own = fract(kind * 41.7 + ph * 0.9);
@@ -547,7 +547,7 @@ vec2 stair(float along, float across) {
 
 // A seller on gangway k (some gangways only): walking up and down the steps with a tray of
 // drinks, pausing at each end. q from the gangway's middle (across) and the stand's back.
-// carry: instead, on a cold day, a fan in a coat and hat bringing two hot drinks down to his seat (andre, 19 Dec:
+// carry: instead, on a cold day, a fan in a coat and hat bringing two hot drinks down to his seat (owner, 19 Dec:
 // "show some drinking hot drinks too and walking down with them"), and going up again without them.
 void seller(inout vec3 col, vec2 q, float k, float along, bool carry) {
 	if (carry ? hash1(k + 11.0) > 0.7 : hash1(k) > 0.55) return;

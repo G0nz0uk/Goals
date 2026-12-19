@@ -1,9 +1,9 @@
 extends RefCounted
-## v2 adverts for the boards (andre, 18 Dec: "some advertising can go all the way round and scroll;
+## v2 adverts for the boards (owner, 18 Dec: "some advertising can go all the way round and scroll;
 ## some advertisers pay more for more time or slots; use less black; on the smaller grounds which
 ## don't have LED make up random advertising too; for the really small grounds some is worn out or
 ## blank as nobody has bought any; some should be in the language of the home team"). Every name is
-## made up, no real company or brand, but for the two andre asked for (TOWN). Same fields as v2_led_boards.gd ADS, plus slots: how many
+## made up, no real company or brand, but for the two the owner asked for (TOWN). Same fields as v2_led_boards.gd ADS, plus slots: how many
 ## turns it has bought (3 also goes all the way round, scrolling). Lettering has no accents: the
 ## boards' fonts (FONT5, FONT3) are plain capitals.
 
@@ -93,9 +93,9 @@ const COUNTRY := {"spain": "es", "spanish": "es", "argentin": "es", "mexic": "es
 	"poland": "pl", "denmark": "da", "danish": "da"}
 
 ## Shops and firms round a smaller ground (printed boards), English; elsewhere LOCAL's. Bold colours all
-## (andre, 18 Dec: "too light and pastally, they need to be bold colours"; then "why is the advertising always
+## (owner, 18 Dec: "too light and pastally, they need to be bold colours"; then "why is the advertising always
 ## white text": one in white, the rest in colours).
-## The first two are andre's (18 Dec: "have some advertising for Mr EKe's Barbers on the smaller grounds and
+## The first two are the owner's (18 Dec: "have some advertising for Mr EKe's Barbers on the smaller grounds and
 ## Arthery's Bakery ... include with the random other advertisements"): on the big grounds' boards too
 ## (v2_led_boards.gd ADS), and twice in the draw at a small ground.
 const TOWN := [
@@ -148,7 +148,7 @@ static func bold(ad: Dictionary) -> Dictionary:
 		out.ink = 0xffdc28
 		out.ink2 = 0xffffff
 	elif int(ad.ink) == 0xffffff and int(ad.ink2) != 0xffffff and not ad in TOWN:
-		out.ink = ad.ink2   # not white lettering on every board (andre, 18 Dec): the advert's other colour
+		out.ink = ad.ink2   # not white lettering on every board (owner, 18 Dec): the advert's other colour
 		out.ink2 = ad.ink
 	out.bg = [bg, bg]
 	return out

@@ -1,5 +1,5 @@
 extends SceneTree
-## Keepers coming out (option match/keeper_rush; andre, 13 Dec): whole computer v computer
+## Keepers coming out (option match/keeper_rush; the owner, 13 Dec): whole computer v computer
 ## matches with it on and off, counting the updates a keeper spends coming out, the goals and
 ## the shots saved.
 ##   godot --headless --path game --script res://tests/keeper_rush_probe.gd -- [matches]

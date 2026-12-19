@@ -1,6 +1,6 @@
 class_name C26Stadium
 extends RefCounted
-## v2 (andre, 18 Dec: "if you are with a small club with a small stadium capacity and generate lots of
+## v2 (owner, 18 Dec: "if you are with a small club with a small stadium capacity and generate lots of
 ## money ... you can upgrade your stadium and capacity, which brings in more money and louder crowd
 ## sounds"): the player's club can build new seats from its budget. Paid at once, open from the next
 ## season; one job at a time. The new seats count in the crowd (Stadiums.crowd, by Stadiums.bonus), so a
@@ -12,13 +12,13 @@ extends RefCounted
 ## from them this season, jobs: the ids of the jobs done in order, job: the one under way (18 Dec, for the
 ## ground's picture, StadiumPicture)}.
 
-## Pounds a seat by the ground's size now, straight lines between (andre, 19 Dec: "charge bigger clubs a lot more
+## Pounds a seat by the ground's size now, straight lines between (owner, 19 Dec: "charge bigger clubs a lot more
 ## per seat"): small stands are a frame and a roof, big ones have tiers, boxes and lifts. Unverified: real ones
 ## have cost about 11,000 to 16,000 (Anfield, Everton, Tottenham).
 const SEAT_COST := [[10000, 1200], [20000, 3000], [30000, 5000], [45000, 8000], [60000, 11000]]
 const TICKET := 30                 # pounds a seat taken, a match
 const MOST := 90000                # no ground grows past this
-## Rare (andre, 19 Dec: "ground capacity improvement should be rare"): the board agree to a first job after SETTLE
+## Rare (owner, 19 Dec: "ground capacity improvement should be rare"): the board agree to a first job after SETTLE
 ## seasons, then one every GAP. Not with the board switched off. v2's figures.
 const SETTLE := 2
 const GAP := 5

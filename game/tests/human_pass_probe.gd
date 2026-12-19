@@ -1,5 +1,5 @@
 extends SceneTree
-## The human side's passes and kicks in the player figures (andre, 12 Dec: "passing player stats
+## The human side's passes and kicks in the player figures (owner, 12 Dec: "passing player stats
 ## not working"): a short match with a simple scripted human (runs at the ball, taps fire towards
 ## the goal or a team-mate with it), the set pieces by the computer (MatchFlow.scripted). Checks
 ## the human side's passes are counted and some are completed. Prints "HUMAN PASS: n checks, m failures".

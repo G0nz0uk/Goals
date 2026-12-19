@@ -1,6 +1,6 @@
 class_name Lan
 extends RefCounted
-## v2 LAN friendly (andre's list, 7 Dec): two computers on the same network play one match.
+## v2 LAN friendly (the owner's list, 7 Dec): two computers on the same network play one match.
 ## Lockstep: both computers run the same match (the simulation is deterministic) and send each
 ## other their stick and fire for every update, DELAY updates ahead; an update runs only when
 ## both are there. The host plays the home side (player 1), the other computer the away side

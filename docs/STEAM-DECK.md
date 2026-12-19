@@ -58,7 +58,7 @@ A different fire button: Options > Set pad fire button.
 Not yet tested on real Deck hardware. The fullscreen switch, pad layout and folder search were
 checked on Windows with the Deck's 1280x800 resolution and a simulated Deck flag.
 
-## Testing a new version on the Deck (andre's checklist)
+## Testing a new version on the Deck (the owner's checklist)
 
 1. Download `Goal-v2.x86_64` from the GitHub release (Desktop Mode, the browser), replace the
    old one in `~/goals`, and make it executable again (`chmod +x Goal-v2.x86_64`, step 3).

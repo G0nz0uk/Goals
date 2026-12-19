@@ -1,5 +1,5 @@
 extends RefCounted
-## The supporters' faces by their side's country (andre, 18 Dec: "more whiter in europe. In africa all will be
+## The supporters' faces by their side's country (owner, 18 Dec: "more whiter in europe. In africa all will be
 ## black people like the african players. in south america it will be a mixture of white and black. in the
 ## uk, france, spain and some other western countries there will be some black and asian"). Each end has its own side's
 ## mix. Shares in a hundred of crowd.gdshader's SKINS: fair, light, olive, brown, dark, darkest. Rough mixes

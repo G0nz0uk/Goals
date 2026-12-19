@@ -82,7 +82,7 @@ func draw_screen() -> void:
 		var name_box := Rect2(r.position.x + 36, r.position.y + 4, r.size.x - 64, 12)
 		label(name_box, t.name.to_upper() if t else "", GoalFont.Style.BIG_SILVER, Color.WHITE, false, true)
 		label(Rect2(r.position.x + 36, r.position.y + 16, r.size.x - 64, 10), _tactics[side] + ("  " + t.manager.to_upper() if t and t.manager.strip_edges() != "" else ""), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
-		if t:   # v2 (andre, 8 Dec): the team's overall in a badge
+		if t:   # v2 (owner, 8 Dec): the team's overall in a badge
 			PlayerFaces.team_badge(self, Vector2(r.end.x - 14, r.position.y + 15), 24, PlayerRating.team_overall(t))
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 29, r.size.x - 8, 1), DARK)
 		fill_rect(Rect2(r.position.x + 4, r.position.y + 30, r.size.x - 8, 1), LIGHT)
@@ -94,13 +94,13 @@ func draw_screen() -> void:
 			if i % 2 == 1:
 				fill_rect(Rect2(r.position.x + 3, y - 1, r.size.x - 6, 15), Color(0, 0, 0, 0.12))
 			label(Rect2(r.position.x + 4, y, 18, 13), str(BestLineup.number(xi[i], t)), GoalFont.Style.BIG_ORANGE, Color.WHITE, true)
-			# v2 (andre, 8 Dec): his head and, at 85 and over, his rating star (PlayerFaces).
+			# v2 (owner, 8 Dec): his head and, at 85 and over, his rating star (PlayerFaces).
 			var head := PlayerFaces.head(xi[i], PlayerFaces.keeper_shirt(side) if xi[i].shirt == 1 else _shirts[side], t.name, side)
 			if head:
 				draw_texture_rect(head, Rect2(r.position.x + 24, y, 16, 13), false)
 			var overall := PlayerRating.of(xi[i])
 			var starred := PlayerFaces.star_colour(overall).a > 0.0
-			# v2 (andre, 8 Dec): his flag after his head when his country is known.
+			# v2 (owner, 8 Dec): his flag after his head when his country is known.
 			var nx := r.position.x + 42
 			var nation := Nations.name_of(xi[i])
 			if nation != "":

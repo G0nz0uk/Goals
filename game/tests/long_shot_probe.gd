@@ -1,5 +1,5 @@
 extends SceneTree
-## Long shots (andre, 17 Dec: "why is it impossible to score a long shot, even with Haaland, test"):
+## Long shots (owner, 17 Dec: "why is it impossible to score a long shot, even with Haaland, test"):
 ## the human side's best shooter is put on the ball at 20-35 yards from the top goal, at five
 ## places across, and shoots (the ordinary kick, as a tap from there is) at the goal with each
 ## kind of aftertouch: none, the stick forward (the dip), forward-left and forward-right (the
@@ -64,7 +64,7 @@ var hold := 25   # updates the aftertouch is held
 var curl := 0.0
 
 
-## andre, 17 Dec: "shooting from the edge of the box in the centre and curve it left or right the
+## the owner, 17 Dec: "shooting from the edge of the box in the centre and curve it left or right the
 ## keeper will always save it": from x 456, the stick held for each length of time.
 func _bend_table(dists: Array, holds: Array, reach_override: int) -> void:
 	var goals := 0

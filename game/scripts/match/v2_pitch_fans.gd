@@ -1,5 +1,5 @@
 extends RefCounted
-## v2 fans at the boards (andre, 18 Dec: "goal celebrations might be a bit more crazy too and fans might come down
+## v2 fans at the boards (owner, 18 Dec: "goal celebrations might be a bit more crazy too and fans might come down
 ## to the advertisements and celebrate too and the stewards will try to stop them, fun"). After a goal some of the
 ## scorers' fans run down out of the stand where he celebrates and jump about behind the advertising boards; now and
 ## then one hops over them. The nearest stewards and police (v2_touchline.gd) run to them and walk them back, though

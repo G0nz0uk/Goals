@@ -1,6 +1,6 @@
 class_name C26Referees
 extends RefCounted
-## v2 (andre, 13 Dec: "referees should have stats we can see, so we can see who gives more red or
+## v2 (owner, 13 Dec: "referees should have stats we can see, so we can see who gives more red or
 ## yellow cards"): every career match gets one of the 16 referees on the player's disks
 ## (Referees, master.dex), the same one for the quick result and for a match played. In quick
 ## results his own card multipliers from the disk (byte 2 yellow, byte 1 red, against the 16

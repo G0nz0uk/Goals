@@ -54,7 +54,7 @@ static func pick(clubs: Array, kit_colours: Array) -> Array:
 
 ## Both keepers' colours for the match being set up or played: pick() with the kits each side wears
 ## (OriginalAssets.side_kit), or the original's green with the option off. The pitch, the line-ups
-## and the menus all use this (andre, 18 Dec: "when the teams are displayed before a game and at
+## and the menus all use this (owner, 18 Dec: "when the teams are displayed before a game and at
 ## half time the keeper kit colours are wrong": the menus drew the keeper in the team's shirt).
 static func for_match() -> Array:
 	if str(Settings.get_value("match", "keeper_kits")) != "varied":
@@ -93,7 +93,7 @@ static func _clashes(c: Color, others: Array) -> bool:
 ## rows up to two above and below, for rows of shirt alone) or below it in its column (shorts,
 ## legs, boots); the rest is shadow and keeps the original green.
 ## v2's rule, checked by eye on every pose of keeper.iff (7 Dec).
-## 12 Dec (andre: "when a keeper has a coloured top other than the default green there is some
+## 12 Dec (owner: "when a keeper has a coloured top other than the default green there is some
 ## shadow bleed"): a pose 32 px wide (the dives) is one pose, not two 16 px cells (cells the
 ## keeper's body runs across are taken together), and the column rule stops at a gap, so shadow
 ## lying apart from the body isn't coloured because a hand or boot is lower down.
@@ -119,7 +119,7 @@ static func recolour(img: Image, colour: Color) -> Image:
 ## The keeper himself (black or skin) runs across the cell edge at x (the last column of one cell
 ## and the first of the next, on the same row): one pose 32 px wide. (Kit or shadow touching
 ## isn't enough: a pose's shadow can touch the next pose.)
-## 13 Dec (andre, a yellow keeper diving: "showed yellow and original green colours"): or the
+## 13 Dec (owner, a yellow keeper diving: "showed yellow and original green colours"): or the
 ## pose runs across the edge on JOIN_ROWS rows or more (any colour): in some flat dives only kit
 ## and black-against-kit meet at the edge, and the dive's left half was taken as a pose alone.
 const JOIN_ROWS := 6
@@ -155,7 +155,7 @@ static func _recolour_pose(src: Image, out: Image, x0: int, y0: int, w: int, col
 	_shadow_under(src, out, x0, y0, w)
 
 
-## 14 Dec (andre, screenshots: a yellow keeper with kit colour between his legs, a red keeper's
+## 14 Dec (owner, screenshots: a yellow keeper with kit colour between his legs, a red keeper's
 ## flat dive with a red shadow): the rules above took green left of the body's right edge for kit,
 ## also the gap between the legs and the strip under a flat dive, which are shadow. Kit always
 ## has the keeper (black or skin) below it in its column; shadow lies on grass. So kit-coloured
@@ -203,7 +203,7 @@ static func _shadow_under(src: Image, out: Image, x0: int, y0: int, w: int) -> v
 		out.set_pixel(q.x, q.y, src.get_pixel(q.x, q.y))
 
 
-## 14 Dec (andre, screenshots: "in certain frames between his legs, but not all frames"): green
+## 14 Dec (owner, screenshots: "in certain frames between his legs, but not all frames"): green
 ## with none of the keeper below it, with a leg on both sides along its row (green that has the
 ## keeper, a boot, below it, within LEG_REACH px, through the legs' black outline too) is the gap
 ## between the legs: shadow. The
@@ -250,7 +250,7 @@ static func _outlined(src: Image, x: int, y: int, x0: int, w: int) -> bool:
 
 
 ## No gap (a clear pixel) on the row between x and the body's edge, or the body itself is met
-## first. 13 Dec (andre: the colour bleeds again on some dives): in a flat dive a boot or hand far
+## first. 13 Dec (owner: the colour bleeds again on some dives): in a flat dive a boot or hand far
 ## to the right put the edge past a strip of shadow lying apart from the body below the arm.
 static func _unbroken_to(src: Image, x: int, y: int, edge: int) -> bool:
 	for xx in range(x + 1, edge):
@@ -266,7 +266,7 @@ static func _unbroken_to(src: Image, x: int, y: int, edge: int) -> bool:
 ## here: a sock beside the gap between the legs): a sleeve or shirt part cut
 ## off from the body's edge by a gap on its row (a raised arm) is still kit. Shadow falls down
 ## and to the right, so it lies under the body (black or skin), not under kit.
-## 13 Dec (andre, the line-up: the standing keeper's shadow coloured beside him): not a pixel
+## 13 Dec (owner, the line-up: the standing keeper's shadow coloured beside him): not a pixel
 ## with the keeper himself (black or skin) just to its left: that's the shadow beside his body,
 ## which lies under his shoulder's kit (and the rule ran down the whole strip).
 static func _kit_above(src: Image, out: Image, x: int, y: int, x0: int, w: int, y0: int) -> bool:
@@ -284,7 +284,7 @@ static func _kit_above(src: Image, out: Image, x: int, y: int, x0: int, w: int, 
 	return false
 
 
-## 13 Dec (andre: the line-up, the standing keeper's head shadow coloured above his shoulder):
+## 13 Dec (owner: the line-up, the standing keeper's head shadow coloured above his shoulder):
 ## the column rule only for green joined to the keeper on its row, leftwards, without a gap (the
 ## head's shadow lies apart from the head, with a clear gap on its left), and inside the row's
 ## outline (left of its last black or skin: a strip just outside the shoulder is shadow).

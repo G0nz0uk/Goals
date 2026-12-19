@@ -235,7 +235,7 @@ static func import(path: String, pack: Dictionary, palette: Array) -> Dictionary
 	return {"ok": true, "errors": [], "matched": squads.size(), "unmatched": m.unmatched}
 
 
-## The pack's squads, their skills as the 2026/27 team lists have them (andre's player file and
+## The pack's squads, their skills as the 2026/27 team lists have them (the owner's player file and
 ## the clubs' strengths: ClubStrength.adjust).
 static func load_squads(pack_id: String) -> Dictionary:
 	if pack_id.begins_with(C26World.PREFIX):

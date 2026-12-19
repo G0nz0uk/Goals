@@ -1,5 +1,5 @@
 extends RefCounted
-## v2 heatmap (andre, 19 Dec: "show a heatmap of where both teams have been playing"): where each side's outfield
+## v2 heatmap (owner, 19 Dec: "show a heatmap of where both teams have been playing"): where each side's outfield
 ## players have been in open play, the man on the ball counting BALL times over. Squares of CELL px, sampled every
 ## EVERY updates; MatchFlow keeps it. picture() smooths it into a small coloured picture, the side attacking up.
 ## Counting only: nothing here touches the simulation. v2's own measure.

@@ -1,6 +1,6 @@
 class_name C26Europe
 extends RefCounted
-## v2 (andre, 13 Dec: "add the Champions League and other European competitions to the career
+## v2 (owner, 13 Dec: "add the Champions League and other European competitions to the career
 ## mode. Top 4 teams for example in the league go into the Champions League the following
 ## season; if you start a career this needs to all be pre-populated though, so pick the top
 ## teams"). Three competitions each season, as cups of the season (C26Season.s.cups, so the
@@ -23,7 +23,7 @@ extends RefCounted
 const COMPS := [["UCL", "CHAMPIONS LEAGUE", 4], ["UEL", "EUROPA LEAGUE", 2], ["UECL", "CONFERENCE LEAGUE", 1]]
 const SIZE := 32
 const ENGLAND := "England"
-## Places by country: Champions League, Europa League, Conference League (19 Dec; andre: Aarhus and Le Havre winning cups
+## Places by country: Champions League, Europa League, Conference League (19 Dec; the owner: Aarhus and Le Havre winning cups
 ## "look so wrong"). Near the real ones, whose qualifying rounds aren't played; unverified. Every other country's best
 ## clubs share the places left, one a country before any gets a second.
 const PLACES := {"England": [4, 2, 1], "Spain": [4, 2, 1], "Italy": [4, 2, 1], "Germany": [4, 2, 1], "France": [3, 2, 1],
@@ -279,7 +279,7 @@ static func power_of(c: C26Career, pairs: Array, id: String) -> float:
 	return c.strength_now(start, float(_began[id][1]), rating)
 
 
-## v2 (andre, 13 Dec: "possible to add the other leagues in europe"): every other country's top
+## v2 (owner, 13 Dec: "possible to add the other leagues in europe"): every other country's top
 ## division played alongside the career's, on quick results with the clubs' strengths
 ## (strength_for), so their tables can be followed. Nothing carries over between seasons: each
 ## season is the world file's clubs again. Stored in the season (s.abroad): {name, country,

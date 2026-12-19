@@ -50,7 +50,7 @@ func setup(p_condition: int, seed_text: String) -> void:
 		bumps[c] = 120 + _next() % 136
 
 
-## v2 (andre, 18 Dec: really small grounds' "pitch has the odd bump in it too you can't really see so if
+## v2 (owner, 18 Dec: really small grounds' "pitch has the odd bump in it too you can't really see so if
 ## you pass it bobbles up"): no mud, nothing to see; scattered bumps that make a rolling ball hop and
 ## turn a little (GENTLE_TURN at most). Option match/small_ground_bumps, off unless chosen (it
 ## changes how the original plays). The same bumps at the same ground every time.

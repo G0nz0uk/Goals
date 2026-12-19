@@ -11,11 +11,11 @@ extends Node
 ##  - now and then in play a chant (chant4, chant7, chant10), sometimes with the drums (bongo);
 ##  - reactions: a goal for the home side brings the horn and a chant after the original's roar;
 ##    a near miss (the ball goes out by a goal after a chance) applause; a cheer and applause at
-##    each kick-off, a cheer and applause for a keeper's save (andre, 7 Dec: kick-offs and saves
+##    each kick-off, a cheer and applause for a keeper's save (owner, 7 Dec: kick-offs and saves
 ##    were silent; the original has no gasp sample, so the cheering swells instead); applause at
 ##    half and full time.
-##  - chants now and then (rarer since 7 Dec: andre found odd cheers in play).
-## 8 Dec (andre: "check the crowd sounds with the original"): the original's crowd is now traced
+##  - chants now and then (rarer since 7 Dec: the owner found odd cheers in play).
+## 8 Dec (owner: "check the crowd sounds with the original"): the original's crowd is now traced
 ## (SR $13fcc-$141b0, $175e6, $18366, $1a040; below, ORIGINAL), and is the default (option
 ## match/crowd_style "original"); the v2 crowd above stays as "v2".
 ## Presentation only: the simulation never sees it. Option: the original Options screen's
@@ -24,9 +24,9 @@ extends Node
 
 const RATE := 8287.0
 const BED := [["cheersv2", 7000.0, 0], ["nearclap", 6400.0, 5000], ["cheersv2", 7700.0, 9000]]
-const CHANTS := ["chant4", "chant7"]   # not chant10 (andre, 13 Dec: "don't use 13_chant10")
+const CHANTS := ["chant4", "chant7"]   # not chant10 (owner, 13 Dec: "don't use 13_chant10")
 ## ---- Stadium (match/crowd_style "stadium", the default from 1.2.9) ----
-## andre, 10 Dec: "the crowd atmosphere and ambient need to be singing/cheering and get louder as
+## the owner, 10 Dec: "the crowd atmosphere and ambient need to be singing/cheering and get louder as
 ## the team attacks the opposition's goal, hit a post, keeper saves, goal scored". v2's own
 ## mix, not the original's: the original's crowd runs underneath as it is (the murmurs that rise
 ## near a goal, the gasps and whistles at saves and near misses, the random sounds), and over it
@@ -36,7 +36,7 @@ const CHANTS := ["chant4", "chant7"]   # not chant10 (andre, 13 Dec: "don't use 
 ## the post or bar, applause after a save or near miss, the horn after a home goal. The bed runs
 ## at the rate the original gives cheersv2 (period 428, 8287 Hz), a little either side so the
 ## loops drift apart; nearclap's rate is in no record, so 8287 Hz is assumed.
-## 11 Dec (andre: "a high pitch echo noise that is constantly going on and crowd is on a loop ...
+## 11 Dec (owner: "a high pitch echo noise that is constantly going on and crowd is on a loop ...
 ## keeper save sounds are wrong and stop abruptly ... the crowd need to get noisier when you get
 ## near the goal"): the Stadium crowd's bed is now made as it goes (crowd_noise.gd: a roar and
 ## grains of cheering and applause, nothing looped); the original's murmur (bongo3 looped every
@@ -93,15 +93,15 @@ var _fades := {}                          # stadium: AudioStreamPlayer -> its fa
 var _noise = null                         # stadium: crowd_noise.gd
 var _clap_after := -1                     # stadium: updates until the applause after an "oooh"
 var _clap_amount := 0.0
-## Stadium: real crowd recordings blended over the generator (recorded_crowd.gd; andre, 12 Dec),
+## Stadium: real crowd recordings blended over the generator (recorded_crowd.gd; the owner, 12 Dec),
 ## when the build has them; null otherwise. With them the generator plays at REC_NOISE, and the
-## disks' sounds stay in the mix (andre: "keep the v1 ones blended in"): the songs alternate with
+## disks' sounds stay in the mix (owner: "keep the v1 ones blended in"): the songs alternate with
 ## the recorded ones (REC_SONGS of them recorded), the disks' "oooh" (chant10) under the recorded
 ## one, and a foul brings the original's whistles (effects 33 and 34) with any recorded booing.
 var _rec = null
-const REC_NOISE := 0.2   # 13 Dec (andre: "a weird loop sound you have created" over the recordings): was 0.7
+const REC_NOISE := 0.2   # 13 Dec (owner: "a weird loop sound you have created" over the recordings): was 0.7
 const REC_SONGS := 0.5
-## With the new recordings (RecordedCrowd.is_new; andre, 18 Dec): a near miss, a shot wide or the post is
+## With the new recordings (RecordedCrowd.is_new; the owner, 18 Dec): a near miss, a shot wide or the post is
 ## OOH_ALONE of the time the recorded "ooh" alone, at once, its quiet end kept (no applause over it),
 ## else the "ooh" with the cheering and applause as before; and the home side
 ## JEER_BY or more behind is jeered: as that goal goes in, then every JEER_GAP seconds or so of play,
@@ -111,15 +111,15 @@ var _alone := false                       # the last near miss had the "ooh" alo
 const JEER_BY := 3
 const JEER_GAP := [50.0, 90.0]
 var _jeer_in := -1                        # updates until the next jeers (-1 none)
-## A small ground with the new recordings (small_ground(); andre, 18 Dec: "too repetitive, i keep hearing a
+## A small ground with the new recordings (small_ground(); the owner, 18 Dec: "too repetitive, i keep hearing a
 ## weird clapping and the goal celebrations were way too loud for a small stadium"): its murmur, the "ooh" for a
 ## near miss, the post and the saves (never over another), and its own goal alone, the away
 ## side's few at SMALL_AWAY. No applause, made-up crowd (crowd_noise.gd claps all the time), disks' roar
 ## (MatchView mutes it) or songs after a goal. v2's figures.
 const SMALL_GOAL := 0.8
 const SMALL_AWAY := 0.3
-const SMALL_SAVE_CLAP := 1.0              # every save: real applause (andre, 18 Dec: "keeper saves need an applause")
-## The odd song there (andre, 18 Dec: "add the odd chant"): the recordings only, every SMALL_CHANT_GAP seconds of
+const SMALL_SAVE_CLAP := 1.0              # every save: real applause (owner, 18 Dec: "keeper saves need an applause")
+## The odd song there (owner, 18 Dec: "add the odd chant"): the recordings only, every SMALL_CHANT_GAP seconds of
 ## play (sooner while the home side presses), and one SMALL_GOAL_CHANT s after a home goal.
 const SMALL_CHANT_GAP := [45.0, 80.0]
 const SMALL_GOAL_CHANT := 9.0
@@ -161,7 +161,7 @@ var _half_on := false                     # the murmurs are going (this half)
 var _orig_state := -1                     # the state the original's crowd last saw
 
 
-## v2 (andre, 13 Dec: "small stadiums and teams ... the crowd sounds smaller and not as noisy as
+## v2 (owner, 13 Dec: "small stadiums and teams ... the crowd sounds smaller and not as noisy as
 ## there are less people in the crowd. Currently a World Cup final is as loud and noisy as a
 ## League 2 game"): the crowd's size, 1 a full big ground (the ground picture's attendance: big
 ## clubs 1, middle 0.7, small 0.5; internationals CROWD_INTERNATIONAL), set by MatchView. Every
@@ -170,16 +170,16 @@ var _orig_state := -1                     # the state the original's crowd last 
 ## The disks' own effects (SoundBank voices: the roar and horn at a goal) are left as they are.
 ## v2's figures, by ear.
 var crowd_size := 1.0
-## v2 (andre, 18 Dec: derbies "are usually slightly more louder"): Derbies.heat, 0 for any other match: up to
+## v2 (owner, 18 Dec: derbies "are usually slightly more louder"): Derbies.heat, 0 for any other match: up to
 ## DERBY_DB louder, and songs come DERBY_SONGS times as often again at full heat.
 var derby := 0.0
 const DERBY_DB := 2.5
 const DERBY_SONGS := 0.7
-## v2 (andre, 13 Dec: "when practising the ground should be empty and just a training ground
+## v2 (owner, 13 Dec: "when practising the ground should be empty and just a training ground
 ## too, no fans"): no crowd at all, the Crowd bus muted and tick() idle. Set by MatchView before
 ## the node enters the tree.
 var empty := false
-## v2 (andre, 13 Dec: "if a team is doing bad in a game and it's 75% into the match show more
+## v2 (owner, 13 Dec: "if a team is doing bad in a game and it's 75% into the match show more
 ## empty seats or the crowd leaving and it getting more quiet"): from LEAVE_FROM of the match, a
 ## side losing by LEAVE_BY or more loses fans: LEAVE_PER of them for each goal behind past that,
 ## trickling away; they don't come back if it gets closer. [home, away] shares gone, drawn as
@@ -200,11 +200,11 @@ static func size_db(size: float) -> float:
 	return clampf(26.0 * log(maxf(size, 0.05)) / log(10.0), -24.0, 2.0)
 
 
-## v2 (andre, 17 Dec: Annan v Forfar "sound like a 50000 seater stadium ... make the crowd less
+## v2 (owner, 17 Dec: Annan v Forfar "sound like a 50000 seater stadium ... make the crowd less
 ## noisy in small stadiums"): the size for a crowd of this many people: 1 at about 45,000, by
 ## the 0.3rd power (about 0.78 at 20,000, 0.52 at 5,000, 0.26 at 500: -3, -7 and -15 dB; 1.2.28
 ## had the 0.45th, -23 dB at 500, so a small crowd's background all but went and each cheer
-## stopped dead, andre: "cut off sharply"). v2's figures, by ear still to come.
+## stopped dead, the owner: "cut off sharply"). v2's figures, by ear still to come.
 static func people_size(people: int) -> float:
 	if people <= 0:
 		return 1.0
@@ -270,7 +270,7 @@ func _ready() -> void:
 		p.volume_db = -60.0
 		add_child(p)
 		p.play(float(b[2]) / float(b[1]))
-		p.stream_paused = true   # silent until the kick-off (andre, 8 Dec: an odd crowd sound before it)
+		p.stream_paused = true   # silent until the kick-off (owner, 8 Dec: an odd crowd sound before it)
 		_bed.append(p)
 		SoundBank.played["crowd bed:" + String(b[0])] = SoundBank.played.get("crowd bed:" + String(b[0]), 0) + 1
 	_shout = _player()
@@ -326,7 +326,7 @@ func _one_shot(p: AudioStreamPlayer, sample: String, rate: float, volume: float)
 	p.play()
 	_fades.erase(p)
 	if stadium:
-		# Stadium (andre, 10 Dec: "a small cheer, but it cuts off abruptly, crowd sounds should
+		# Stadium (owner, 10 Dec: "a small cheer, but it cuts off abruptly, crowd sounds should
 		# fade away"): a cheer or applause loops, holds, then dies away; a song or the horn
 		# fades over its last part instead of stopping dead.
 		var hold := SWELL_HOLD
@@ -355,7 +355,7 @@ func _fade_tick() -> void:
 
 ## Once per match update. ball: world pixels; state: MatchFlow.State; score: [side 0, side 1];
 ## home_attacks_top: whether the home side's supporters want the ball at the top goal.
-## The disks' applause (nearclap) once, faded out (andre, 13 Dec, after hearing the disks' sounds:
+## The disks' applause (nearclap) once, faded out (owner, 13 Dec, after hearing the disks' sounds:
 ## "08_nearclap should be used for keeper saves and near misses and fade away better, but still
 ## use the applause with this at the same time"): with the recorded applause, at full volume for
 ## NEARCLAP_HOLD s, then down to nothing over the rest of the sample.
@@ -411,7 +411,7 @@ func _leaving(score: Array) -> void:
 			AudioServer.set_bus_volume_db(i, _bus_db())
 
 
-## Half-time (andre, 18 Dec: "at half time make the crowd much quieter"; the applause had also gone on every
+## Half-time (owner, 18 Dec: "at half time make the crowd much quieter"; the applause had also gone on every
 ## CLAP_AGAIN s behind the page): CLAP_FOR updates of clapping the players off, then the whole crowd fades over
 ## HUSH_IN s to HUSH_DB down, by the time the page is up, and comes back over HUSH_OUT s as the second
 ## half's teams walk out. The clapping stops so at full time too, without the hush. v2's figures.
@@ -443,7 +443,7 @@ func start_now() -> void:
 	_murmur_in = [0, 25]
 
 
-## The fans clapping the players off at half and full time (andre, 18 Dec: "show the fans clapping when the players
+## The fans clapping the players off at half and full time (owner, 18 Dec: "show the fans clapping when the players
 ## come off"): the share of the home and the away fans doing it (crowd.gdshader), and the applause heard, again
 ## every CLAP_AGAIN s until the break's page. Few of the home fans with their side well behind (they jeer).
 const OVATION := 0.9
@@ -524,7 +524,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		_last_score = score.duplicate()
 		joy[0 if home_scored else 1] = 1.0
 		if _noise and not small_ground():
-			var part := 0.5 if _new() and home_scored else 1.0   # under the roar (andre, 18 Dec)
+			var part := 0.5 if _new() and home_scored else 1.0   # under the roar (owner, 18 Dec)
 			_noise.cheer(part if home_scored else 0.35, 5.0 if home_scored else 1.5, 6.0)
 			_noise.clap(0.8 * part if home_scored else 0.3, 4.0, 5.0)
 		if small_ground():
@@ -534,7 +534,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 		elif _rec and (own_goals() or (home_scored and not _new())):
 			_rec.shot("goal", 1.0 if home_scored else AWAY_GOAL)
 		if home_scored and not small_ground():
-			# No horn (andre, 13 Dec, after hearing the disks' sounds: "don't use 10_horn5").
+			# No horn (owner, 13 Dec, after hearing the disks' sounds: "don't use 10_horn5").
 			_after_goal = int(3.0 * TICKS)
 			_sing_more = 2 if stadium else 0
 		_peak = 0.0
@@ -566,7 +566,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 					_oooh(0.4)
 					_nearclap(0.45)
 				"shot":
-					_level = maxf(_level, 0.75)   # the crowd rises as the shot goes in (andre, 13 Dec)
+					_level = maxf(_level, 0.75)   # the crowd rises as the shot goes in (owner, 13 Dec)
 		if _after_post > 0:
 			_after_post -= 1
 			if _after_post == 0:
@@ -578,7 +578,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				_applause(_clap_amount, SHOT_APPLAUSE)
 	# Fouls (the tackle that knocked him down, or the foul given): the home crowd boos a foul on
 	# its side; the away fans' whistles are fainter.
-	# A save (andre, 13 Dec: "applause is delayed on keeper saves, it should be instant"): at the
+	# A save (owner, 13 Dec: "applause is delayed on keeper saves, it should be instant"): at the
 	# keeper's touch (MatchFlow's "save" event; the saves count only rises once he's done with
 	# the ball), the "oooh" and the applause together; one per SAVE_GAP.
 	for e in events:
@@ -586,7 +586,7 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 			"foul":
 				var on_home := int(e[1]) != home_side
 				_level = maxf(_level, 0.75 if on_home else 0.5)   # a roar of anger under the boos
-				if not _new():   # andre, 18 Dec: the disks' whistles at a foul sound "odd": the crowd just rises
+				if not _new():   # the owner, 18 Dec: the disks' whistles at a foul sound "odd": the crowd just rises
 					_react(33, 34) if on_home else _react(33, -1)
 				if _rec and not (_new() and _rec.playing("boo")):
 					_rec.shot("boo", (1.0 if on_home else 0.45) if _new() else (0.8 if on_home else 0.3))
@@ -675,7 +675,7 @@ func _new() -> bool:
 
 
 ## Whether this ground has its own goal instead of the disks' roar (MatchView then mutes it): a small one, and a bigger
-## one with BIG_GOAL. Without it the roar is the goal there, at full volume (andre, 18 Dec: "i think the v1 is best
+## one with BIG_GOAL. Without it the roar is the goal there, at full volume (owner, 18 Dec: "i think the v1 is best
 ## until i find a better big goal sound"; then his crowd-goal.wav, goal_big_3).
 const BIG_GOAL := true
 const AWAY_GOAL := 0.4                    # an away goal at a bigger ground: their end only
@@ -720,9 +720,9 @@ func _jeers(score: Array, in_play: bool) -> void:
 
 
 ## Applause: the stadium crowd's generator, else the sample once. number: which recorded clip
-## (applause_1 after a save, a near miss or the post: andre, 12 Dec, "great for shots on target or
+## (applause_1 after a save, a near miss or the post: the owner, 12 Dec, "great for shots on target or
 ## close shots or keeper saves"). The rest: any applause clip (applause_2 was "more of a booing",
-## andre: now boo_1, the fouls').
+## the owner: now boo_1, the fouls').
 const SHOT_APPLAUSE := 1
 const OTHER_APPLAUSE := 0
 
@@ -741,7 +741,7 @@ func _applause(volume: float, number := OTHER_APPLAUSE) -> void:
 ## Stadium: a save or a near miss: the crowd's "oooh" (chant10, the original's own), the cheering
 ## up with it, then applause as it dies away.
 func _oooh(volume: float) -> void:
-	# Not the disks' chant10 (andre, 13 Dec: "don't use 13_chant10"): the recorded "oooh" and a
+	# Not the disks' chant10 (owner, 13 Dec: "don't use 13_chant10"): the recorded "oooh" and a
 	# swell of cheering.
 	if _rec and _rec.has("oooh"):
 		_rec.shot("oooh", volume * 1.2)

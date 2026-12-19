@@ -18,14 +18,14 @@ var pass_error := 0   # v2 (GoalSimulation.v2_tuning): degrees a pass can go ast
 var pass_errors: Array = []   # v2 (GoalSimulation.v2_skill_effects): the same for each player, from his passing
 var skill_effects := false    # v2: GoalSimulation.v2_skill_effects (shooting counts more)
 var tired_errors: Array = []  # v2 (MatchFlow.tired_effects): extra stray degrees for a tired player, by slot
-## v2 option match/rough_play (andre, 13 Dec: "tired players can foul more ... or if a team is
+## v2 option match/rough_play (owner, 13 Dec: "tired players can foul more ... or if a team is
 ## losing by lots they can create more fouls, but not all teams do this"): set by MatchFlow.
 var rough := false           # this side goes in harder when well behind (about half the teams)
 var behind := 0              # goals this side is behind by
 var rough_on := false        # the option itself
 var derby := 0               # v2 (MatchFlow.derby_mood): 1 more fouls, 2 lots, in a derby
 var difficulty := 25 # Captured chip-wet A5-$2db6.
-## v2 option match/close_down (andre, 12 Dec: "from kickoff I can run in a straight line to the
+## v2 option match/close_down (owner, 12 Dec: "from kickoff I can run in a straight line to the
 ## keeper and shoot, no midfielder or defender tries to block me"). In the original only the
 ## player nearest the ball chases it ($1a7ae); when that is the man the runner has just passed,
 ## he chases from behind at the same top speed and never catches up, while the rest keep the

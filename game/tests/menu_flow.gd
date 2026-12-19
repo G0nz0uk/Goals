@@ -130,7 +130,7 @@ func _edit_teams_pad() -> void:
 	_check(closed[0] and main._current == "edit_teams" and not _find_text(page, "Kick off"), "B closes the editor, back on EDIT TEAMS (no kick-off)")
 
 
-## EDIT TEAMS' search (andre, 18 Dec) and the one import: a player found by name opens the editor on
+## EDIT TEAMS' search (owner, 18 Dec) and the one import: a player found by name opens the editor on
 ## his row; the import tells a teams.csv from a ratings file.
 func _search_and_import() -> void:
 	if C26Teams.files().is_empty():
@@ -212,7 +212,7 @@ func _run() -> void:
 	Settings.set_value("display", "menu_style", "modern")
 
 
-## International in the modern style (andre, 11 Dec): the menu's cards, choosing a nation by
+## International in the modern style (owner, 11 Dec): the menu's cards, choosing a nation by
 ## typing its name, the tournament's hub (groups, knockout, quick results).
 func _international() -> void:
 	var menu := await _show("intl")
@@ -439,7 +439,7 @@ func _cup() -> void:
 	picker._button("random")
 	_check(picker._marks.size() == 16, "RANDOM picks 16 teams (%d)" % picker._marks.size())
 	picker._button("clear")
-	# Teams from any league or country (andre, 8 Dec): RANDOM, ANY draws from every country, and
+	# Teams from any league or country (owner, 8 Dec): RANDOM, ANY draws from every country, and
 	# a team chosen in one country stays chosen after changing to another.
 	picker._button("random_any")
 	var countries := {}
@@ -667,7 +667,7 @@ func _options() -> void:
 	o._press("button:more")
 	await _frames(2)
 	_check(main._current == "options", "MORE OPTIONS opens v2's Options page")
-	# Its groups, search and explanations (andre, 18 Dec: "hard to read and find anything").
+	# Its groups, search and explanations (owner, 18 Dec: "hard to read and find anything").
 	var more = main._screen
 	var showing := func() -> Array: return more._sections.filter(func(x): return x.panel.visible).map(func(x): return x.name)
 	var total := 0

@@ -2,7 +2,7 @@
 
 A fan-made Godot 4.7 port of Goal! (Amiga, 1993), for Windows, Linux and the Steam Deck. It
 was written by Claude, Anthropic's AI, using Claude Code. It is unofficial: not made, endorsed
-or supported by the original game's authors or publishers. It was made for andre's own use,
+or supported by the original game's authors or publishers. It was made for my own use,
 but anyone with their own copy of Goal! is welcome to use it. It builds on the faithful v1
 recreation in `C:\goal!-port` (the project's folders and builds still carry the working name
 "Goal v2").
@@ -303,7 +303,7 @@ you can share it. Extras > Import and export makes a spreadsheet of every team.
 
 ### Bringing in v1 updates
 
-v1 (`C:\goal!-port`, a separate project on andre's computer; you don't need it) remains the place for
+v1 (`C:\goal!-port`, a separate project on the owner's computer; you don't need it) remains the place for
 reverse engineering. To take its latest simulation code:
 
 ```powershell

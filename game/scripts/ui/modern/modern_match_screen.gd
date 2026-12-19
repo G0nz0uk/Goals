@@ -122,7 +122,7 @@ func _lay_out() -> void:
 
 
 func _on(id: String) -> bool:
-	# 13 Dec (andre: "the continue button at half times needs to be highlighted better"): with
+	# 13 Dec (owner: "the continue button at half times needs to be highlighted better"): with
 	# nothing chosen yet, CONTINUE (what fire does) shows as the chosen button.
 	# (The break's CONTINUE is "resume" in BREAK_IDS: comparing with "continue" never lit it.)
 	return _hover == id or (_hover == "" and state == State.BREAK and id == "resume")
@@ -186,7 +186,7 @@ func _draw_card(side: int) -> void:
 	var text_x := kit_at.x + kit_size + 16 * u if side == 0 else r.position.x + 24 * u
 	var text_w := r.size.x - kit_size - 64 * u
 	ModernStyle.text(self, Rect2(text_x, r.position.y + 60 * u, text_w, 34 * u), _team_name(side), 28 * u, ModernStyle.TEXT, 0 if side == 0 else 2)
-	# The manager (andre, 18 Dec: "no manager listed"), giving way to the hint on the lit card.
+	# The manager (owner, 18 Dec: "no manager listed"), giving way to the hint on the lit card.
 	var t := OriginalAssets.side_team(side)
 	if t and t.manager.strip_edges() != "" and not lit:
 		ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u), "Manager: " + t.manager.capitalize(), 15 * u, ModernStyle.DIM, 0 if side == 0 else 2)
@@ -297,7 +297,7 @@ func _draw_referee_list() -> void:
 	ModernStyle.button(self, _rects.ref_random, _t("PickRef", 1, "Random").to_upper(), u, _on("ref_random"), true)
 
 
-## v2 (andre, 18 Dec: "where can you look at the referee stats and attributes?"): the disk's own
+## v2 (owner, 18 Dec: "where can you look at the referee stats and attributes?"): the disk's own
 ## figures for a referee (Referees): the share of fouls he gives, and his yellow and red cards
 ## against the sixteen referees' average (C26Referees.strictness), as a bar of one to five.
 func _referee_stats(r: Rect2, i: int) -> void:

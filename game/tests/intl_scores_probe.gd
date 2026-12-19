@@ -1,5 +1,5 @@
 extends SceneTree
-## Are International quick results believable? (andre, 18 Dec: "some smaller teams were beating
+## Are International quick results believable? (owner, 18 Dec: "some smaller teams were beating
 ## higher ranked teams by quite a lot of goals".) Plays tournaments on quick results and prints,
 ## for each kind of result: goals a match, how often the stronger side wins, and how often a
 ## clearly weaker side wins by three or more. Stronger: the overall rating (PlayerRating).

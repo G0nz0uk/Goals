@@ -1,6 +1,6 @@
 class_name C26Money
 extends RefCounted
-## v2 (andre, 19 Dec, of "wages are shown but never paid"): every club in the career's divisions pays its
+## v2 (owner, 19 Dec, of "wages are shown but never paid"): every club in the career's divisions pays its
 ## squad's wages (C26Market.wage), a week's at a time by the dates, 52 in a season, loaned players
 ## by the club they're at. Options "Wages" (Settings teams/wages). Every figure is v2's own.
 ##

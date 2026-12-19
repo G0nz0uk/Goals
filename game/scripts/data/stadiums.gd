@@ -1,14 +1,14 @@
 class_name Stadiums
 extends RefCounted
-## v2 (andre, 7 Dec): the crowd at a match, for the match report. Facts about today's grounds,
-## not original game data; all figures v2's, from lists andre found:
+## v2 (owner, 7 Dec): the crowd at a match, for the match report. Facts about today's grounds,
+## not original game data; all figures v2's, from lists the owner found:
 ##  - CLUBS: English clubs' ground capacities (a football attendance site's 2026/27 snapshot,
 ##    checked 2026-09-27), by club name.
 ##  - NAMES: Spanish, German, French and Italian grounds, listed by town; here by a word a
 ##    club's name contains (the town, or the club for the towns whose club isn't named after it:
 ##    Espanyol, Osasuna, Bayern, Schalke, Lille, Sochaux, Juventus ...); Portuguese and Dutch
 ##    grounds by club (Benfica, Sporting, Ajax, PSV ...), and Swedish, Mexican, Brazilian and
-##    Argentine ones by club (andre's lists by town and ground, matched to clubs by v2: unverified
+##    Argentine ones by club (the owner's lists by town and ground, matched to clubs by v2: unverified
 ##    where a town has several). A few the lists left
 ##    out are v2 additions from memory, unverified: Atlético, Napoli, Fiorentina, Bologna, Lecce,
 ##    Metz, Strasbourg, Monaco, Kiel, Betis.
@@ -482,9 +482,9 @@ static func estimate(team: TeamFile.Team) -> int:
 
 
 ## The look of a home ground of `cap` seats: 0 big, 1 middling, 2 small, 3 tiny and run down.
-## v2 (andre, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
+## v2 (owner, 18 Dec: "make some of the stadiums even smaller and run down if they are in the 40s or
 ## 50s but not all"): of the small grounds, about three in four of the clubs rated under 50 and half
-## of those under 60, by the name (always the same ones). And (andre, 18 Dec, "yes") any club whose
+## of those under 60, by the name (always the same ones). And (owner, 18 Dec, "yes") any club whose
 ## ground is in the lists with under TINY_SEATS, whatever its rating: the English
 ## league clubs are rated 58 and up, so none had one. A career club that builds past it moves up. v2's figures.
 const TINY_SEATS := 6000
@@ -504,7 +504,7 @@ static func usual_share(cap: int) -> float:
 	return (r.x + r.y) / 2.0
 
 
-## v2 (andre, 17 Dec: "lower division games and the crowds are too full, show empty seats ... I
+## v2 (owner, 17 Dec: "lower division games and the crowds are too full, show empty seats ... I
 ## played Annan vs Forfar and the crowd were full and so loud too"): how full a ground is goes
 ## with its size, as at real grounds: a big one 80-100%, a small one a quarter to a half. Between
 ## the points of FULL, in a line; the same two teams give the same crowd. v2's figures, from the

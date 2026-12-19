@@ -1,5 +1,5 @@
 extends Control
-## The modern style's CONTROLS page (v2, andre, 18 Dec: "controls options need to be a button down here next to
+## The modern style's CONTROLS page (v2, the owner, 18 Dec: "controls options need to be a button down here next to
 ## the other buttons"): the pad with what each button does (PadPicture), the keys to move and fire with the
 ## player's own added to them, and the pad's fire button. The same settings as More Options > Controls
 ## (Settings "keys", set_pad_fire()).

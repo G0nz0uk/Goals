@@ -1,6 +1,6 @@
 class_name C26Jobs
 extends RefCounted
-## v2 (andre, 19 Dec: "other clubs might try and get you to manage them if you are doing well and create a good reputation
+## v2 (owner, 19 Dec: "other clubs might try and get you to manage them if you are doing well and create a good reputation
 ## ... if you have a really bad run of games for a long time or get relegated you might get sacked and wait for a new job
 ## to come up"). Options "Job offers and the sack" (Settings teams/jobs). Every figure here is v2's own.
 ##

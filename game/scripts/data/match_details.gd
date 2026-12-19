@@ -16,7 +16,7 @@ const YELLOW_MEAN := 1.8     # v2 figure (unverified): yellow cards a side in a 
 const RED_CHANCE := 0.05     # v2 figure (unverified): a side's chance of a red card
 
 
-## v2 (andre, 18 Dec: "if a team has a red card in a game the opposition has a much better chance of
+## v2 (owner, 18 Dec: "if a team has a red card in a game the opposition has a much better chance of
 ## scoring after"): a side down to ten concedes RED_AGAINST times as often for the rest of the match
 ## and scores RED_FOR times as often (v2 figures, unverified). A quick result's score is drawn
 ## first, so the red card is drawn to fit it (Bayes' rule): more likely for a side that let in goals,

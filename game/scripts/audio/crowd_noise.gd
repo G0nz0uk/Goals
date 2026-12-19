@@ -1,6 +1,6 @@
 extends Node
 ## v2 crowd generator for the Stadium crowd (match/crowd_style "stadium"). Not in the original.
-## andre, 11 Dec: "there is a high pitch echo noise that is constantly going on and crowd is on a
+## the owner, 11 Dec: "there is a high pitch echo noise that is constantly going on and crowd is on a
 ## loop ... the crowd need to get noisier when you get near the goal ... keeper save sounds are
 ## wrong and stop abruptly". A recording of a match (tests: match.tscn -- --record-audio=<wav>)
 ## showed why: the original's murmur (effects 21 and 22) loops bongo3, a 0.4 s drum sample, all

@@ -32,7 +32,7 @@ func _card(r: Rect2, side: int, u: float) -> void:
 	if _kits[side]:
 		draw_texture_rect(_kits[side], Rect2(r.position.x + 20 * u, r.position.y + 16 * u, kit_size, kit_size), false)
 	var tx := r.position.x + 20 * u + kit_size + 14 * u
-	var badge := 70 * u if t else 0.0   # v2 (andre, 8 Dec): the team's overall in a badge
+	var badge := 70 * u if t else 0.0   # v2 (owner, 8 Dec): the team's overall in a badge
 	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 30 * u - badge, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 30 * u - badge, 22 * u),
 		("HOME" if side == OriginalAssets.home_side() else "AWAY") + "  ·  " + _tactics[side] + ("  ·  Manager: " + t.manager.capitalize() if t and t.manager.strip_edges() != "" else ""), 15 * u, ModernStyle.DIM, 0)
@@ -49,14 +49,14 @@ func _card(r: Rect2, side: int, u: float) -> void:
 		if i % 2 == 0:
 			ModernStyle.box(self, row, ModernStyle.ROW, 6 * u)
 		ModernStyle.text(self, Rect2(row.position.x + 8 * u, y, 36 * u, row.size.y), str(BestLineup.number(xi[i], t)), 19 * u, ModernStyle.ACCENT, 2)
-		# v2 (andre, 8 Dec): his head, then the name and, at 85 and over, his rating star.
+		# v2 (owner, 8 Dec): his head, then the name and, at 85 and over, his rating star.
 		var hh := minf(row.size.y * 0.9, 34 * u)
 		var hw := hh * 16.0 / 13.0
 		var head := PlayerFaces.head(xi[i], PlayerFaces.keeper_shirt(side) if xi[i].shirt == 1 else _shirts[side], t.name, side)
 		if head:
 			draw_texture_rect(head, Rect2(row.position.x + 52 * u, row.get_center().y - hh / 2.0, hw, hh), false)
 		var nx := row.position.x + 60 * u + hw
-		# v2 (andre, 8 Dec): his flag after his head when his country is known.
+		# v2 (owner, 8 Dec): his flag after his head when his country is known.
 		var nation := Nations.name_of(xi[i])
 		if nation != "":
 			var fh := minf(row.size.y * 0.5, 18 * u)
@@ -70,5 +70,5 @@ func _card(r: Rect2, side: int, u: float) -> void:
 			size -= 1
 		var w := minf(ModernStyle.font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, room)
 		PlayerFaces.star(self, Vector2(nx + w + 14 * u, row.get_center().y), 9 * u, PlayerRating.of(xi[i]), Time.get_ticks_msec() / 1000.0)
-		ModernStyle.text(self, Rect2(row.end.x - 92 * u, y, 40 * u, row.size.y), str(PlayerRating.of(xi[i])), 17 * u, ModernStyle.ACCENT, 1)   # overall (andre, 7 Dec)
+		ModernStyle.text(self, Rect2(row.end.x - 92 * u, y, 40 * u, row.size.y), str(PlayerRating.of(xi[i])), 17 * u, ModernStyle.ACCENT, 1)   # overall (owner, 7 Dec)
 		ModernStyle.text(self, Rect2(row.end.x - 44 * u, y, 36 * u, row.size.y), POSITIONS[clampi(xi[i].position, 0, 3)], 16 * u, ModernStyle.DIM, 1)

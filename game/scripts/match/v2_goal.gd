@@ -443,7 +443,7 @@ static func cols4(colour: Color) -> PackedColorArray:
 	return PackedColorArray([colour, colour, colour, colour])
 
 
-## A panel's points, row by row (cols x rows), each worked out once a frame. (8 Dec, andre: "the
+## A panel's points, row by row (cols x rows), each worked out once a frame. (8 Dec, the owner: "the
 ## match must run very smoothly": the nets were 7.9 ms of each frame's 9 ms of drawing, each
 ## point worked out up to six times through lambdas, and each cell of fill its own draw call.)
 func _back_grid(g: Dictionary) -> PackedVector2Array:

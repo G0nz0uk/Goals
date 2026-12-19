@@ -28,7 +28,7 @@ signal start_match
 signal quit
 signal report          # BREAK: MATCH REPORT
 signal resume          # BREAK: CONTINUE
-signal heatmap         # BREAK, v2 (andre, 19 Dec): where both teams have played
+signal heatmap         # BREAK, v2 (owner, 19 Dec): where both teams have played
 signal changes         # BREAK, v2: substitutions and the tactic at half time
 
 const GREY := Color8(0x55, 0x55, 0x55)       # $555 panel and fields

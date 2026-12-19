@@ -24,7 +24,7 @@ var step := 0
 var hidden := false
 
 
-## v2 (andre, 18 Dec: "the referee should hold up a red or yellow card"): the cards to show, one
+## v2 (owner, 18 Dec: "the referee should hold up a red or yellow card"): the cards to show, one
 ## after another (a second yellow, then the red), each CARD_TICKS updates; he stands still, facing
 ## the player, with his arm up. 1 yellow, 2 red.
 const CARD_TICKS := 90

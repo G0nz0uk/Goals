@@ -1,10 +1,10 @@
 # Goals! (working name Goal! v2): working rules
 
-- Owner: andre. Plain British English in docs and progress reports.
+- "The owner" is whoever runs this repository; never write their name in the project. Plain British English in docs and progress reports.
 - The port is called Goals!. "Goal!" means the original Amiga game (1993) only: "your Goal!
   disks", "a port of Goal!". Public wording (README, release notes, menus) says it is a
-  fan-made, unofficial port written by Claude; andre takes no credit for it as its author.
-  It was made for andre's own use, but others are welcome to use it.
+  fan-made, unofficial port written by Claude; the owner takes no credit for it as its author.
+  It was made for the owner's own use, but others are welcome to use it.
 - It is for Windows, Linux and the Steam Deck only: no exports for the Amiga game (such as
   .tms files).
 - Keep the internal project name "Goal! v2" (game/project.godot config/name): the save folder
@@ -18,7 +18,7 @@
 - Separate verified original behaviour from assumptions (mark unverified values, such as
   the 8287 Hz sample preview rate).
 - Run `powershell -File tools/run_tests.ps1` after changes to importers or decoders.
-- Don't commit or push unless asked. Never push; give andre the commands.
-- Git and GitHub commands live in docs/GITHUB.md: when andre is given a command that isn't
+- Don't commit or push unless asked. Never push; give the owner the commands.
+- Git and GitHub commands live in docs/GITHUB.md: when the owner is given a command that isn't
   there yet (branches, tags, releases ...), add it with a plain explanation.
 - Record progress and next steps in NOTES.md.

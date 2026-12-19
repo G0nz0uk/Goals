@@ -1,6 +1,6 @@
 class_name C26Calendar
 extends RefCounted
-## v2 (andre, 18 Dec: "why do the fixtures say day? normally it's a game a week or more if there is
+## v2 (owner, 18 Dec: "why do the fixtures say day? normally it's a game a week or more if there is
 ## a cup"): the career's days as dates. A season is 46 match days (C26Season), not days of the
 ## year: the first is the second Saturday in August, each next one the Saturday after, but for the
 ## MIDWEEK ones, the Tuesday after the one before, so the 46th is in mid-May. A cup round shares its

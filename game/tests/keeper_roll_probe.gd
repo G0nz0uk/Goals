@@ -1,5 +1,5 @@
 extends SceneTree
-## Keeper roll-out (option match/keeper_roll, andre 14 Dec: "when the keeper has the ball he should
+## Keeper roll-out (option match/keeper_roll, the owner 14 Dec: "when the keeper has the ball he should
 ## be able to roll it out to a defender"): the human side's keeper is given the ball, then fire is
 ## pressed with each stick direction (and none); prints who it went to, whether it stayed on the
 ## ground, and whether that player then had it.

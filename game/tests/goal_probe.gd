@@ -1,5 +1,5 @@
 extends SceneTree
-## Odd goals and realistic scores (andre, 13 Dec: "odd goals where the ball does not go in the goal
+## Odd goals and realistic scores (owner, 13 Dec: "odd goals where the ball does not go in the goal
 ## and hit the net ... play a few long games and have one team as ace and the other novice";
 ## "play games between various teams and make sure the scores are realistic").
 ## Whole computer v computer matches (MatchRunner, like_match) between strong and weak teams of a
@@ -126,7 +126,7 @@ func _odd(g: Dictionary) -> String:
 		elif in_goal and (int(row[1]) > 12 and int(row[1]) < 1379):
 			out.append("came back out to y %d" % int(row[1]))
 			break
-	# 13 Dec (andre: "the ball disappeared once it crossed the goal line, no net moved, ball was
+	# 13 Dec (owner: "the ball disappeared once it crossed the goal line, no net moved, ball was
 	# not there"): the ball jumping in one update after the goal, or a keeper holding it in the net.
 	var all: Array = g.before + g.after
 	for k in range(1, all.size()):

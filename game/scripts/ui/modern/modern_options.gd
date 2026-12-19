@@ -10,7 +10,7 @@ extends Control
 
 signal back
 signal more
-signal controls   # the CONTROLS page (ModernControls, andre, 18 Dec)
+signal controls   # the CONTROLS page (ModernControls, the owner, 18 Dec)
 signal restyle   # the menu style was changed: main.gd shows the screen again in the new style
 
 const AmigaOptions := preload("res://scripts/ui/amiga/options_menu.gd")

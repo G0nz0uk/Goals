@@ -1,6 +1,6 @@
 class_name BestLineup
 extends RefCounted
-## v2 (andre, 13 Dec: "why are the best players not in the starting 11 for most teams?" and
+## v2 (owner, 13 Dec: "why are the best players not in the starting 11 for most teams?" and
 ## "man city only plays with 1 forward which is haaland, so change those tactics"): a team's
 ## eleven and tactic chosen from its squad, in place of the team file's order (the original plays
 ## shirts 1-11 as the file has them, in the file's tactic). Option match/best_eleven.
@@ -13,7 +13,7 @@ extends RefCounted
 ## away (D up front). The tactic with the best total is used (the team's own on a tie). Starters
 ## already in a slot of their line keep their shirt; the bench is ordered by rating. v2's rule.
 
-## 18 Dec (andre: "Konsa who is a defender is a number 10 and playing as a forward"): out of line
+## 18 Dec (owner: "Konsa who is a defender is a number 10 and playing as a forward"): out of line
 ## counts for more (was 6 and 14), so a natural defender plays unless he is far weaker.
 const OUT_ONE := 10
 const OUT_TWO := 30
@@ -65,7 +65,7 @@ static func fit(p: TeamFile.Player, line: int) -> int:
 	return r - (0 if gap == 0 else (OUT_ONE if gap == 1 else OUT_TWO))
 
 
-## v2 (andre, 18 Dec: "G, D, M, F in order and low numbers are defenders like 2,3,4,5, middle number
+## v2 (owner, 18 Dec: "G, D, M, F in order and low numbers are defenders like 2,3,4,5, middle number
 ## are midfield ... 9,10,11 are forwards"): the number shown for a starter. The original's shirts
 ## are the .tac files' slots, where 4 is a midfielder in 4-4-2; the slots can't move (the match
 ## plays by them), so the number shown is the slot's place in the tactic: defenders from 2 up, then

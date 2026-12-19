@@ -9,7 +9,7 @@ signal activated(id: String)
 ## [id, words (text.eng MainMenu), group]
 const ITEMS := [
 	["single", "Single Match", 0], ["league", "League", 0], ["cup", "Cup", 0], ["intl", "International", 0], ["career", "Career", 0],
-	["quit", "Quit", 0],   # andre, 18 Dec: under Career, with a yes or no (main.gd _quit_question)
+	["quit", "Quit", 0],   # the owner, 18 Dec: under Career, with a yes or no (main.gd _quit_question)
 	["replays", "Action Replays", 1], ["edit", "Edit Teams", 1], ["options", "Options", 1],
 	["extras", "Extras", 1], ["practice", "Practice", 1], ["arcade", "Arcade Challenge", 1],
 ]

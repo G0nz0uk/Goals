@@ -4,7 +4,7 @@ class_name PlayerRating
 ##
 ## From the eight skills alone (owner, 6 Dec: the players' stats and ratings must match), weighted
 ## by position. The weights were fitted (least squares, 6 Dec) so that the 2026/27 squads' players
-## found in andre's player file (PlayerFile) get, from their Goal! skills, about the file's own
+## found in the owner's player file (PlayerFile) get, from their Goal! skills, about the file's own
 ## overall rating (typical difference 2-3):
 ##   keeper:     keeping;
 ##   defender:   tackling, passing, then stamina, aggression, shooting, resilience, pace;
@@ -13,7 +13,7 @@ class_name PlayerRating
 ## A keeper tops out at about 86 (keeping 200). v2's own rating: not in the original.
 ## (5 Dec's version mixed in the OpenSWOS price index or a reference value; dropped.)
 ##
-## A player andre's player file has (owner, 7 Dec: Jeremy Doku is 84 in the file, 78 here) gets
+## A player the owner's player file has (owner, 7 Dec: Jeremy Doku is 84 in the file, 78 here) gets
 ## the file's own overall instead (TeamFile.Player.overall, a squad's "overall"): the eight skills
 ## miss what Goal! has no skill for (dribbling, agility, ball control), so dribblers came out low.
 ## Its value (C26Market.value) follows. The skills, and so the match, are unchanged.
@@ -46,7 +46,7 @@ static func overall(skills, position: int, _price := -1, _name := "") -> int:
 	return clampi(roundi(exact(skills, position)), 1, 99)
 
 
-## v2 (andre, 7 Dec): a team's overall, the average of its starting eleven's (shirts 1-11).
+## v2 (owner, 7 Dec): a team's overall, the average of its starting eleven's (shirts 1-11).
 static func team_overall(t: TeamFile.Team) -> int:
 	if t == null:
 		return 0

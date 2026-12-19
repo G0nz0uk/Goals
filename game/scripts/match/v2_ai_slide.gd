@@ -21,7 +21,7 @@ var team_side := 1
 var slides := {}
 var started := 0          # slides begun (tests, MatchRunner)          # opponent actor index (0-based) -> OriginalAerialAction
 var _saved := {}
-## 13 Dec (andre, playing as Spain: every foul on his players named his keeper): the man each
+## 13 Dec (owner, playing as Spain: every foul on his players named his keeper): the man each
 ## slide reached (0-based), kept for the referee, who may only blow updates later, when the
 ## victim has lost the ball and the slide no longer has one (it then gave slot 0, the keeper).
 var _victims := {}
@@ -94,7 +94,7 @@ const ROUGH_REACH := 28
 const ROUGH_TIRED := 40
 const ROUGH_LOSING := 45
 const ROUGH_BEHIND := 3
-const ROUGH_DERBY := [0, 45, 110]   # v2 (andre, 18 Dec), by OutfieldTeam.derby: both sides, however the match stands
+const ROUGH_DERBY := [0, 45, 110]   # v2 (owner, 18 Dec), by OutfieldTeam.derby: both sides, however the match stands
 func _rough_slides(sim) -> void:
 	var team = _team(sim)
 	if team == null or not (team.rough_on or int(team.derby) > 0):
@@ -185,7 +185,7 @@ func _step(sim, i: int) -> void:
 			victim_actor.cooldown = int(enemy.cooldown)
 		if "fall" in aerial.events:
 			victim_actor.interrupt("fall")
-			sim.v2_events.append("fall:%d" % team_side)   # v2 (andre, 13 Dec): the cry and the crowd as he goes down
+			sim.v2_events.append("fall:%d" % team_side)   # v2 (owner, 13 Dec): the cry and the crowd as he goes down
 		if not enemy.owner:
 			if team_side == 0:
 				victim_actor.owner = -1

@@ -1,5 +1,5 @@
 extends SceneTree
-## andre's player file (PlayerFile, owner 6 Dec), on a small made-up CSV in a test folder (the
+## the owner's player file (PlayerFile, owner 6 Dec), on a small made-up CSV in a test folder (the
 ## player's own imported file is untouched): only the Goal! attributes are kept, women's rows
 ## left out; names found with accents, initials and other clubs' names; two players of one
 ## name told apart by club; a club named differently found by its squad; a missing player

@@ -1,5 +1,5 @@
 extends SceneTree
-## The career's board (C26Board) and who'd join whom (C26Moves.move_refusal), andre, 18 Dec.
+## The career's board (C26Board) and who'd join whom (C26Moves.move_refusal), the owner, 18 Dec.
 ## Prints PASS/FAIL lines and "BOARD: n checks, m failures".
 
 var checks := 0

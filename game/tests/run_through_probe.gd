@@ -1,5 +1,5 @@
 extends SceneTree
-## andre, 12 Dec: "from kickoff I can run in a straight line to the keeper and shoot, no
+## the owner, 12 Dec: "from kickoff I can run in a straight line to the keeper and shoot, no
 ## midfielder or defender tries to block me". A scripted human who, with the ball, only runs
 ## straight at the goal and never shoots; prints where each run ends and why.
 ##   godot --headless --path game --script res://tests/run_through_probe.gd

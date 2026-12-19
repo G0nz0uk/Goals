@@ -1,6 +1,6 @@
 class_name C26Board
 extends RefCounted
-## v2 (andre, 18 Dec: "in career mode the board have to agree on whether to allow money spent on the
+## v2 (owner, 18 Dec: "in career mode the board have to agree on whether to allow money spent on the
 ## ground or new players. If the money is low they may ask you to sell players first"): the player's
 ## club's board. Every rule and figure here is v2's own. Options "The board" (Settings teams/board);
 ## off: you spend the budget as you like, as before.

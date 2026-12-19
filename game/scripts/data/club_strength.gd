@@ -216,7 +216,7 @@ static func apply_world(c: C26Career, divisions: Array, squads: Dictionary) -> v
 	var table := points(String(divisions[0].name)) if not top.is_empty() else {}
 	if not table.is_empty():
 		var target: Array = top.map(func(id): return _target(table, String(c.clubs[id].name)))
-		# Andre, 19 Dec: "Real madrid and Barcelona are the best in spain": level, where the table has 90 and 96.
+		# The owner, 19 Dec: "Real madrid and Barcelona are the best in spain": level, where the table has 90 and 96.
 		var pair := top.filter(func(id): return String(c.clubs[id].name) in LEVEL)
 		if pair.size() == 2:
 			var a := top.find(pair[0])
@@ -264,10 +264,10 @@ static func _spread_for(today: Array, dm: float, m: float) -> float:
 ##  - europe_elo's clubs: rating ELO_RATING[0] for ELO[0] up to ELO_RATING[1] for ELO[1];
 ##  - every other club in a 2026/27 club list: rating OTHERS_MAX at most;
 ##  - otherwise their own skills.
-## National teams (andre, 12 Dec: "Portugal have a score of 90, this is not realistic", the World
+## National teams (owner, 12 Dec: "Portugal have a score of 90, this is not realistic", the World
 ## Cup's favourites all European): every nation in fifa_ranking (all 211, 25 Nov 2026) gets
 ## FIFA_RATING for FIFA_TOP points (Spain's) and a point less per FIFA_PER_POINT points; a nation
-## not in it keeps its own. With the player file too (NATIONS_BLEND, all the way: andre wants the
+## not in it keeps its own. With the player file too (NATIONS_BLEND, all the way: the owner wants the
 ## ranking's order; the file still sets who is best in each squad).
 ## Every player's skills are scaled by one factor per club (clamped 0-200). fastest's players
 ## then get their pace (TOP_PACE for the fastest, a point less per 0.1 km/h) and the rest of
@@ -370,7 +370,7 @@ static func targets(title: String, teams: Array, file_used := false) -> Dictiona
 	return out
 
 
-## Sets the list's players' skills: from andre's player file (PlayerFile) where it has them; then,
+## Sets the list's players' skills: from the owner's player file (PlayerFile) where it has them; then,
 ## with the reference on, the clubs' targets, the named players' ratings (player_ratings) and the
 ## fastest players' pace.
 static func adjust(title: String, teams: Array) -> void:
@@ -406,7 +406,7 @@ static func _stars(teams: Array) -> Dictionary:
 	return rated
 
 
-## v2 (andre, 7 Dec, for 1.2.3: Derby County had two players over 80 worth over GBP 100m; "80+ are
+## v2 (owner, 7 Dec, for 1.2.3: Derby County had two players over 80 worth over GBP 100m; "80+ are
 ## top players, not lower league ... top leagues 70s/80s, the best in the world 90+"): no player
 ## stands more than a margin above his club's eleven, the margin growing with the club's level:
 ## CAP_BASE + CAP_SLOPE x (eleven's overall - 60), from CAP_MIN to CAP_MAX. A club of 70 (the
@@ -414,7 +414,7 @@ static func _stars(teams: Array) -> Dictionary:
 ## side) 12, 90; 83 (the best) 14.5, 97. Players over it have their weighted skills scaled down
 ## to it (rate). The player file's own ratings, and the players named in player_ratings, stand.
 ## Then each club's eleven is put back on its target. v2 figures, unverified: chosen so the
-## lists without a player file look like the lists with andre's (7 Dec: a lower-league club's
+## lists without a player file look like the lists with the owner's (7 Dec: a lower-league club's
 ## best about 8-10 above its eleven).
 const CAP_BASE := 3.0
 const CAP_SLOPE := 0.5
