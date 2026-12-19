@@ -110,9 +110,34 @@ func _initialize() -> void:
 			c.tick(Vector2(456, 700), MatchFlow.State.WALK_OUT, [1, 0], true)
 		check(is_equal_approx(AudioServer.get_bus_volume_db(bus), before), "and back for the second half")
 		c.free()
+	_village()
 	_grounds()
 	print("CROWD NEW: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+
+## A non-league ground (owner, 19 Dec): the park, chatter and applause; nothing from a big crowd whatever happens.
+func _village() -> void:
+	if not ResourceLoader.exists("res://audio/crowd_new/bed_park_1.ogg"):
+		return
+	Settings.set_value("match", "crowd_recordings", "mixed")
+	var c = load("res://scripts/audio/crowd_atmosphere.gd").new()
+	c.crowd_size = 0.3
+	c.village = true
+	root.add_child(c)
+	SoundBank.played.clear()
+	c.tick(Vector2(456, 700), MatchFlow.State.KICK_OFF, [0, 0], true)
+	for e in [["near_miss", false], ["post"], ["wide"], ["save"], ["foul", 1], ["foul", 0]]:
+		c._last_save_at = -9999
+		c.tick(Vector2(456, 20), MatchFlow.State.PLAY, [0, 0], true, [0, 0], [e])
+	c.tick(Vector2(456, 20), MatchFlow.State.GOAL, [1, 0], true)
+	for t in 5000:
+		c.tick(Vector2(456, 700), MatchFlow.State.PLAY, [1, 4] if t > 2500 else [1, 0], true)
+	var clips := SoundBank.played.keys().filter(func(k): return k.begins_with("clip "))
+	check(clips.all(func(k): return "park" in k or "small" in k or "applause" in k or k == "clip oooh_2"), "non-league: the park, chatter, applause and its own goal alone %s" % [clips])
+	check(SoundBank.played.get("crowd rec:stir", 0) >= 3 and SoundBank.played.get("crowd rec:applause", 0) >= 1 and SoundBank.played.get("crowd rec:goal", 0) >= 1, "and each of them heard")
+	check(not SoundBank.played.keys().any(func(k): return k.begins_with("crowd:")) and c._noise.volume == 0.0, "nothing from the disks or made up")
+	c.free()
 
 
 ## Real fixtures: which sounds each ground gets, and a home goal there.

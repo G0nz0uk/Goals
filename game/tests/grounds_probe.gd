@@ -111,6 +111,15 @@ func _init() -> void:
 					check(polys.all(func(q): return Array(q[0]).all(func(v): return v.x >= -60.1 and v.y >= -80.1 and v.x <= grass.x + 0.1 and v.y <= grass.y + 0.1)), "kept to the grass")
 			reach.append(w.shadow_reach)
 		check(reach[0] > reach[1] and reach[1] > reach[2] and reach[2] > reach[3], "smaller grounds cast shorter shadows (%s)" % [reach])
+	# League clubs have proper pitches, however small the ground (owner, 19 Dec: "no league two should have bumpy pitches ... they
+	# are not non league ... cheltenham town did").
+	for club in ["Cheltenham Town", "Accrington Stanley", "Barnet", "Crawley Town", "Salford City", "Harrogate Town"]:
+		OriginalAssets.select_teams("c26_league_two.tms:" + club, "c26_premier_league.tms:Arsenal")
+		var t := OriginalAssets.side_team(0)
+		if t != null and String(t.name).to_upper().begins_with(club.get_slice(" ", 0).to_upper()):
+			check(not Stadiums.is_village(t), "%s isn't a non-league ground" % club)
+			print("  league two: ", t.name)
+	check(not ("small_ground_bumps" in FileAccess.get_file_as_string("res://scripts/data/settings.gd")), "no option for bumps at league grounds")
 	# Bumps: the same ball over the same ground twice goes the same way, hops, and turns only a little.
 	var ends := []
 	for run in 2:

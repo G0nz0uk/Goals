@@ -37,7 +37,7 @@ var _screen: Control
 var _current := ""
 
 ## The recorded crowd's credits (ZapSplat's licence; Freesound's CC BY: in full in README.md).
-const CROWD_CREDIT := "Crowd recordings: ZapSplat (zapsplat.com) and, from freesound.org,\npaulw2k, YannSauvin (CC BY 4.0), Quistard (CC BY 3.0),\naudiosmedia, felix.blume, huubjeroen. Full credits in the README."
+const CROWD_CREDIT := "Crowd recordings: ZapSplat (zapsplat.com) and, from freesound.org,\npaulw2k, YannSauvin, klankbeeld (CC BY 4.0), Quistard (CC BY 3.0),\naudiosmedia, felix.blume, huubjeroen, KaleidacousticsAudio. Full credits in the README."
 
 ## the owner, 18 Dec: "in the games credits mention it was created by Dino Dini".
 const GOAL_CREDIT := "The original Goal! (1993) was created by Dino Dini\nand published by Virgin Games."

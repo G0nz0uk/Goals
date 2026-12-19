@@ -701,6 +701,7 @@ func _ready() -> void:
 	crowd_sound.crowd_size = crowd_sound.CROWD_INTERNATIONAL if OriginalAssets.intl_match >= 0 \
 		else crowd_sound.people_size(int(Stadiums.crowd(OriginalAssets.side_team(crowd_sound.home_side), OriginalAssets.side_team(1 - crowd_sound.home_side)).attendance))
 	crowd_sound.derby = _derby_heat()
+	crowd_sound.village = not _village.is_empty()
 	# Practice: an empty training ground, no crowd at all (owner, 14 Dec: "no practice session
 	# should have fans ... no crowd sounds even when scoring"); the disks' crowd samples too.
 	crowd_sound.empty = OriginalAssets.practice != "" and smoke_frames == 0
@@ -2118,14 +2119,8 @@ func _setup_pitch_wear() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch-condition="): forced = a.get_slice("=", 1)
 	if forced == "":
-		# v2 (owner, 18 Dec): a small ground's unseen bumps (option match/small_ground_bumps). Not over
-		# LAN, where the two computers' options may differ, nor in scripted runs unless asked.
-		var bumpy: bool = Settings.get_value("match", "small_ground_bumps") and smoke_frames == 0 and not original_look or "--ground-bumps" in OS.get_cmdline_user_args()
-		if bumpy and _ground != null and _ground_level >= 2 and not Lan.active() and OriginalAssets.intl_match < 0 and OriginalAssets.practice == "":
-			var club := OriginalAssets.side_team(OriginalAssets.home_side())
-			_worn = preload("res://scripts/match/v2_pitch.gd").new()
-			_worn.setup_worn("", club.name if club else "pitch", false, [45, 2])
-			model.v2_pitch = _worn
+		# Bumps are for non-league pitches alone (owner, 19 Dec: "no league two should have bumpy pitches"; until then option
+		# match/small_ground_bumps gave them to small league grounds too).
 		if not _village.is_empty():
 			# A non-league ground's own pitch: the grass of the disks' pitches wears; snow, plastic, a burnt or an all-mud pitch is as it is.
 			var surface := OriginalAssets.surface()

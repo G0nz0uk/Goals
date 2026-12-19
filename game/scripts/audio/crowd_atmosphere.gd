@@ -170,6 +170,11 @@ var _orig_state := -1                     # the state the original's crowd last 
 ## The disks' own effects (SoundBank voices: the roar and horn at a goal) are left as they are.
 ## v2's figures, by ear.
 var crowd_size := 1.0
+## A non-league ground (set by MatchView; owner, 19 Dec): RecordedCrowd.NEW_VILLAGE. Quiet, with birds; a stir of chatter every
+## VILLAGE_STIR seconds, a ripple of applause for a near miss, a save or the post, a grumble at a foul. v2's figures.
+var village := false
+const VILLAGE_STIR := [18.0, 45.0]
+const VILLAGE_CLAP := 0.6
 ## v2 (owner, 18 Dec: derbies "are usually slightly more louder"): Derbies.heat, 0 for any other match: up to
 ## DERBY_DB louder, and songs come DERBY_SONGS times as often again at full heat.
 var derby := 0.0
@@ -255,7 +260,7 @@ func _ready() -> void:
 		if rec.load_clips():
 			_rec = rec
 			if str(Settings.get_value("match", "crowd_recordings")) == "mixed":
-				rec.add_new(crowd_size)
+				rec.add_new(crowd_size, village, size_db(crowd_size))
 			_rec.shot_out = lerpf(3.0, rec.SHOT_OUT, clampf(crowd_size, 0.0, 1.0))   # 17 Dec: longer fade in a small crowd
 			add_child(_rec)
 			_noise.volume = 0.0 if _rec.is_small else REC_NOISE
@@ -608,7 +613,9 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 				_level = maxf(_level, 0.75 if on_home else 0.5)   # a roar of anger under the boos
 				if not _new():   # the owner, 18 Dec: the disks' whistles at a foul sound "odd": the crowd just rises
 					_react(33, 34) if on_home else _react(33, -1)
-				if _rec and not (_new() and _rec.playing("boo")):
+				if _quiet():
+					_rec.shot("stir", 1.0 if on_home else 0.5)
+				elif _rec and not (_new() and _rec.playing("boo")):
 					_rec.shot("boo", (1.0 if on_home else 0.45) if _new() else (0.8 if on_home else 0.3))
 			"save", "shot_held" when String(e[0]) == "save" or _new():
 				var now := Engine.get_physics_frames()
@@ -669,8 +676,9 @@ func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves
 	if small_ground() and in_play:
 		_stir_in -= 1
 		if _stir_in <= 0:
-			_stir_in = int(_rng.randf_range(STIR_GAP[0], STIR_GAP[1]) * TICKS)
-			_rec.shot("stir", _rng.randf_range(0.5, 1.0))
+			var gap: Array = VILLAGE_STIR if _quiet() else STIR_GAP
+			_stir_in = int(_rng.randf_range(gap[0], gap[1]) * TICKS)
+			_rec.shot("stir", _rng.randf_range(0.5, 1.0) * (0.6 if _quiet() else 1.0))
 	# Now and then in play, a chant.
 	if in_play:
 		# Stadium: the home crowd sings sooner while its side presses (up to 3x as often).
@@ -711,12 +719,21 @@ func test_goal() -> void:
 	_level = 1.0
 
 
+## A non-league ground with its own sounds.
+func _quiet() -> bool:
+	return _rec != null and _rec.is_village
+
+
 func small_ground() -> bool:
 	return _rec != null and _rec.is_small
 
 
 ## The recorded "ooh" with nothing over it; at a small ground not while the last one is still going.
 func _ooh_alone(gain: float) -> void:
+	if _quiet():
+		if not _rec.playing("applause"):
+			_hear_applause(_rec.shot("applause", VILLAGE_CLAP * gain), VILLAGE_CLAP * gain)
+		return
 	if not (small_ground() and _rec.playing("oooh")):
 		_rec.shot("oooh", gain)
 

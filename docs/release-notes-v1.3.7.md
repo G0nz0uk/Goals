@@ -33,10 +33,12 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
 **Pitches**
 - About half the non-league pitches are green. The others are worn, muddy, or muddy only in the goalmouths and the centre circle. All
   have a few small bumps.
+- Only non-league pitches have bumps. The option for bumpy pitches at small league grounds is gone.
 - The ball feels it: it skids when wet, bare patches are hard and quick when dry, and wet mud is slow. You can turn this off in Options. It is always off in LAN
   matches.
 
 **Crowd and sound**
+- Non-league grounds are quiet, with birds in the background, a little chatter and some applause. There are no big-crowd sounds.
 - When you hear applause, you see most of the crowd clapping.
 - A louder goal cheer at small grounds, and the odd "boo" in the middle of a game is gone.
 - You can add your own music for the menus: Options > More options > Sound.
@@ -104,9 +106,13 @@ a new career.
     YannSauvin: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - [Football Crowd - Near miss Ooh 3 - Southampton Vs Hull at Saint Mary's Stadium](https://freesound.org/s/237682/)
     by Quistard: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  - [City Park ambience Casinotuin Ht 190610_0025](https://freesound.org/s/608893/) by
+    [klankbeeld](https://freesound.org/people/klankbeeld/):
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - [Efx gol](https://freesound.org/s/182799/) by audiosmedia,
     [Crowd screaming GOAL during the soccer game Mexico-Holland](https://freesound.org/s/241630/) by
-    felix.blume and [noise#01](https://freesound.org/s/39733/) by huubjeroen: public domain (CC0).
+    felix.blume, [noise#01](https://freesound.org/s/39733/) by huubjeroen and
+    [Ambiance_Countryside (Brids, Farming, Wind)_Binaural](https://freesound.org/s/627061/) by KaleidacousticsAudio: public domain (CC0).
 - Other crowd recordings: sound effects obtained from ZapSplat (https://www.zapsplat.com).
 - The 2026/27 squads: World 2026-27 by Davide Lorigliola ([SWOS 96/97 Mod](https://github.com/aminta/swos-9697-mod)), converted by
   Ben Baker for [OpenSWOS](https://github.com/benbaker76/OpenSWOS); [their notes and sources](https://worldofswos.com/static/openswos/README.txt).

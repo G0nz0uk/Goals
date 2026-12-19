@@ -278,9 +278,13 @@ address; on the other computer type that address and press Join. Both need the s
     YannSauvin: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - [Football Crowd - Near miss Ooh 3 - Southampton Vs Hull at Saint Mary's Stadium](https://freesound.org/s/237682/)
     by Quistard: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+  - [City Park ambience Casinotuin Ht 190610_0025](https://freesound.org/s/608893/) by
+    [klankbeeld](https://freesound.org/people/klankbeeld/):
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - [Efx gol](https://freesound.org/s/182799/) by audiosmedia,
     [Crowd screaming GOAL during the soccer game Mexico-Holland](https://freesound.org/s/241630/) by
-    felix.blume and [noise#01](https://freesound.org/s/39733/) by huubjeroen: public domain (CC0).
+    felix.blume, [noise#01](https://freesound.org/s/39733/) by huubjeroen and
+    [Ambiance_Countryside (Brids, Farming, Wind)_Binaural](https://freesound.org/s/627061/) by KaleidacousticsAudio: public domain (CC0).
 - Crowd recordings in the builds: sound effects obtained from ZapSplat (https://www.zapsplat.com).
   Their licence doesn't allow sharing the sound files themselves, so they are only inside the
   builds, not in this repository; built from source, the game uses its own generated crowd.

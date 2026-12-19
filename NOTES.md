@@ -1,5 +1,14 @@
 # Notes
 
+
+## Next: 1.3.8 (agreed by the owner, 19 Dec 2026, to start 20 Dec)
+Non-league clubs playable in a career, climbing the leagues over the years. New careers only; saved ones stay as they are.
+1. The National League as a proper fifth division: table, promotion to League Two, play-offs, relegation; a career can start there.
+   (Now a pool below League Two, its promoted clubs drawn at random: rules feeder, c26_career.gd.)
+2. National League North and South below it: two divisions feeding one.
+3. The other countries too ("also the other countries too"): first check which lower divisions and clubs the data has for each.
+Also: smaller budgets, wages and gate money; a run over many seasons to see that small clubs can climb, but not too easily.
+
 ## 24 November 2026: project started
 
 - Source analysis (`C:\goal!-port\source`): the WHDLoad v0.96 and v1.01 installs (folders, .zip,
@@ -4066,6 +4075,11 @@ Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2
       The main stand's shadow (the owner, 19 Dec: "something wrong with the shadows"): one band, no stepped edge, clipped to the grass inside the stands (v2_stands.gd grass_shape()).
       Non-league pitches: half green, 15% busy, 15% dry, 10% bare, 10% muddy (Stadiums.VILLAGE_PITCHES).
       Car parks (the owner, 19 Dec): five kinds of car, vans (7 in 100) and minibuses (4), 14 colours, three in ten backed in (v2_stands.gd car(), vehicle()).
+      Non-league grounds' own sound (the owner, 19 Dec: "very quite at times, don't use the large crowd sounds"): a park recording from
+      Freesound, CC BY 4.0 (608893 klankbeeld, its 27 to 34 s cut), as game/audio/crowd_new/bed_park_1.ogg (not committed,
+      as the rest), with the small ground's chatter, applause and goal_small_1 (RecordedCrowd.NEW_VILLAGE). bed_park_2.ogg: 627061 KaleidacousticsAudio (CC0), its 0 to 31 s and 1:45 to 2:15. 444904 (mars_98) tried and taken out: "an annoying bird in it, I'll find another". The background turned down twice (PARK_DB -11, -17, now -21).
+      No bumps at league grounds (the owner, 19 Dec: "no league two should have bumpy pitches", Cheltenham had them): option match/small_ground_bumps removed;
+      non-league pitches keep theirs (under match/pitch_effects).
     - The ball (v2_pitch.gd setup_worn; option match/pitch_effects, on; not LAN): rain [38, 3]; bare patches hard [54, 3] when dry, the muddy pitch's [25, 1] when wet; a bumpy spot keeps 0.42
       of the pace with a hop of 17000/65536. A firm pass: 127 px, rain 192, all hard 192, all mud 73; over a bumpy spot 111 against 91. small_ground_bumps uses the same spots (9 a pitch).
     - Tests: stands_probe.gd (in run_tests.ps1), pitch_play_probe.gd (whole matches on each pitch, by hand). Screenshots: --village=best,muddy --corners=0 --new-parts=2 --ground-bumps.

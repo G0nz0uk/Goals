@@ -95,6 +95,18 @@ const NEW_SMALL := {"bed": ["bed_small_long_1", "bed_small_long_2"], "goal": ["g
 const NEW_DB := {"bed_small_long_1": 6.0, "bed_small_long_2": 6.0, "bed_big_long_1": -1.0, "bed_big_long_2": -1.0, "goal_big_3": 9.0, "goal_small_clap_1": 14.0, "goal_small_clap_2": 14.0, "foul_1": 5.0, "foul_2": 5.0, "foul_3": 5.0,
 	"buildup_small_1": 8.0, "buildup_small_2": 8.0, "near_miss_1": 3.0, "near_miss_2": 3.0, "stir_small_1": 5.0, "stir_small_2": 5.0, "stir_small_3": 5.0, "stir_small_4": 5.0}
 
+## A non-league ground (Stadiums.is_village; owner, 19 Dec: "the none league teams crowd should be very quite at times, don't use the
+## large crowd sounds ... an ambience sound and you mix in the current applause"): a park and a countryside recording of the owner's choosing as
+## the background (the park's without its 27 to 34 s, people talking; the other's 0 to 31 s and 1:45 to 2:15), always at PARK_DB whatever the crowd; the lower
+## league chatter comes and goes over it. No "oohs", songs, jeers, angry crowds or anything else from a big stadium: kinds not
+## here aren't played, and CrowdAtmosphere has applause or a stir in their place. Levels are v2's.
+const NEW_VILLAGE := {"bed": ["bed_park_1", "bed_park_2"], "goal": ["goal_small_1"], "buildup": ["buildup_small_1", "buildup_small_2"],
+	"stir": ["stir_small_1", "stir_small_2", "stir_small_3", "stir_small_4"]}
+const VILLAGE_DB := {"goal_small_1": 16.0, "buildup_small_1": 3.0, "buildup_small_2": 3.0}
+const PARK_DB := -21.0            # was -11, then -17 (owner, 19 Dec: "tone down the volume on the new non league background sounds", "still too loud")
+const PARK_GAIN := 0.75
+
+var is_village := false            # and it is a non-league ground's
 var is_new := false                # the new recordings are in use
 var is_small := false              # and this is a small ground
 var _last := {}                    # kind -> the one-shot clip last played, so none comes twice running
@@ -145,12 +157,14 @@ static func new_there() -> bool:
 
 
 ## After load_clips: the new recordings added to the current ones, for a ground of this crowd_size.
-func add_new(crowd_size: float) -> void:
+## village: a non-league ground; size_db: what the crowd's bus takes off for so few people (the birds don't mind).
+func add_new(crowd_size: float, village := false, size_db := 0.0) -> void:
 	if not new_there():
 		return
 	is_new = true
-	is_small = crowd_size < SMALL
-	var kinds: Dictionary = NEW_SMALL if is_small else NEW_BIG
+	is_village = village and ResourceLoader.exists(NEW_DIR + "bed_park_1.ogg")
+	is_small = crowd_size < SMALL or is_village
+	var kinds: Dictionary = NEW_VILLAGE if is_village else (NEW_SMALL if is_small else NEW_BIG)
 	for s in _clips.get("goal", []):
 		_db[s] += 8.0   # goal_1 is a quiet recording: as loud as the new ones (only with them)
 	if is_small:
@@ -163,6 +177,10 @@ func add_new(crowd_size: float) -> void:
 			_clips.erase("applause")
 		if _clips.chant.is_empty():
 			_clips.erase("chant")
+	if is_village:
+		for kind in _clips.keys():
+			if kind != "applause":
+				_clips.erase(kind)
 	for s in _clips.get("applause", []):
 		_db[s] += SMALL_CLAP if is_small else BIG_CLAP
 	for kind in kinds:
@@ -172,6 +190,8 @@ func add_new(crowd_size: float) -> void:
 			if s is AudioStreamOggVorbis:
 				s.loop = false
 				_db[s] = float(NEW_DB.get(name, 0.0)) + (SMALL_OOH if is_small and kind == "oooh" else 0.0)
+				if is_village:
+					_db[s] = PARK_DB - size_db if kind == "bed" else float(VILLAGE_DB.get(name, _db[s]))
 				list.append(s)
 		if list.is_empty():
 			continue
@@ -285,7 +305,7 @@ func _process(delta: float) -> void:
 		var l: Dictionary = _layers[name]
 		var target: float
 		if name == "bed":
-			target = lerpf(BED_GAIN[0], BED_GAIN[1], clampf(level, 0.0, 1.0)) * _duck
+			target = PARK_GAIN if is_village else lerpf(BED_GAIN[0], BED_GAIN[1], clampf(level, 0.0, 1.0)) * _duck
 		else:
 			var from := SMALL_BUILD_FROM if is_small else BUILD_FROM
 			target = clampf((level - from) / (1.0 - from), 0.0, 1.0) * BUILD_GAIN * (minf(_duck / DUCK, 1.0) if is_new else 1.0)

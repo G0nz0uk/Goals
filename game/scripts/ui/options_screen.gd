@@ -223,7 +223,6 @@ func _ready() -> void:
 		maxi(0, hl_views.find(str(Settings.get_value("match", "highlights_view")))),
 		func(i): Settings.set_value("match", "highlights_view", hl_views[i]))
 	_check(grounds_box, "The ball feels the weather and the mud: it skids on a wet pitch, and bare patches at non-league grounds are hard and quick on a dry day, slow mud on a wet one. Off: rain changes nothing, as in the original. Not in LAN matches", "match", "pitch_effects")
-	_check(grounds_box, "Bumpy pitches at small grounds: a few small bumpy spots, where a pass along the ground may bobble and turn a little. Not in LAN matches", "match", "small_ground_bumps")
 	_check(set_pieces, "Bad throw-ins taken again: a throw that doesn't come onto the pitch is retaken. Off: the ball stays out of play, as in the original", "match", "throw_retake")
 	_check(set_pieces, "No second touch for the taker: after a throw-in, free kick, corner, goal kick or kick-off another player has to touch the ball first, for both sides. Off: the taker can run on to it himself", "match", "no_double_touch")
 	_check(keepers, "Keepers guess at penalties: the computer's keeper picks left, right or the middle as the kick is struck, better keepers right a little more often. Off: he waits and follows the ball, as in the original", "match", "penalty_guess")
