@@ -87,6 +87,17 @@ More on the Deck, and a checklist for testing new versions: [docs/STEAM-DECK.md]
 `goals`), then make it executable again (`chmod +x Goal-v2.x86_64`). Your saves and settings are kept. The game doesn't update
 itself yet.
 
+**Nothing is installed:** there is no setup program, and you can keep the game file anywhere, even on a USB stick. Your saved
+careers, settings, replays, team edits and the data read from your disks are kept in a folder of their own:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Godot\app_userdata\Goal! v2` (paste it into File Explorer's address bar) |
+| Linux and the Steam Deck | `~/.local/share/godot/app_userdata/Goal! v2` |
+
+- **To move to another computer,** copy the game file and that folder.
+- **To remove the game,** delete the game file. Delete that folder too if you want everything gone: your saved careers go with it.
+
 ## First run
 
 The game asks for your Goal! files. Press **Find my Goal! files** (it looks in Downloads,
