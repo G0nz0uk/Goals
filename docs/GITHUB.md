@@ -257,7 +257,7 @@ The same four steps as v1.0.0 above, with the new number: send the commits, name
 the Steam Deck). Then test on the Deck with the checklist in docs/STEAM-DECK.md.
 
 
-### Removing old releases (a decision for andre: not done)
+### Removing old releases
 
 andre, 18 Dec: "maybe we can remove all the releases and start with version 1.0 again?" It can be
 done, but **it can't be undone**: the files and notes are deleted from GitHub for good.
@@ -289,6 +289,22 @@ gh release edit v1.2.5 --draft
 ```
 
 - `--draft` turns it back into a draft only you can see; `--draft=false` shows it again.
+
+**Keeping only v1.3.4** (andre agreed, 19 Dec, before going public). In PowerShell, only once v1.3.4 is on the Releases page:
+
+```
+gh release download v1.3.0 --pattern teams.csv --dir "$HOME\Documents\Goals-1.3.0"
+gh release view v1.3.4
+$old = gh release list --limit 100 --json tagName --jq ".[].tagName" | Where-Object { $_ -ne "v1.3.4" }
+$old
+$old | ForEach-Object { gh release delete $_ --yes }
+gh release list
+```
+
+- The first line saves a copy of the old `teams.csv`. The second must show v1.3.4: if it says "release not found", stop.
+- `$old = ...` makes a list of every release but v1.3.4, and `$old` shows it, so you can check it before anything goes.
+- The `ForEach-Object` line deletes each one; `--yes` means it doesn't ask. The last line should show only v1.3.4.
+- Without `--cleanup-tag` the version names (tags) stay, so you can still find the code of any old version.
 
 ### Adding the player file to a release
 

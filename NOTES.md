@@ -4022,7 +4022,8 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   with the quit question. GITHUB.md: gh release upload for the player file.
 - **1.3.4 built and committed (19 Dec; andre: "commit and build, then I need to make public so others can test"; not pushed, andre pushes
   and makes the repository public):** the entries below marked "in 1.3.4". Checked first: no original game data, keys or private
-  addresses in the code or its history. Still open: a licence for the code.
+  addresses in the code or its history. Licence: MIT for the code (andre:
+  "create one"), held by "The Goals! contributors", as andre takes no credit as author. andre is to delete the releases before 1.3.4.
 - **19 Dec, in 1.3.4: the first run, and a fresh copy for developers.**
   - Bug (found in 1.3.3's code; earlier ones not tried): in the session where the disks are first imported, no match works until
     the game is restarted. OriginalBinary's tables are read by static initialisers when main.gd loads the match
@@ -4031,7 +4032,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   - A fresh clone opens, imports the disks, plays a match and exports for Windows. Without data/football the menu,
     international and data tests fail (no 2026/27 teams; the data test hangs until its limit). README "For developers" says so.
   - GITHUB.md: "Letting a developer help". andre wants the repository public soon; his decision: the squads and
-    ratings stay in the releases. No licence chosen yet.
+    ratings stay in the releases.
 - **19 Dec: the career findings below fixed (andre: "fix all those!  and run again"; in 1.3.4).**
   All figures v2's own.
   - Elevens: every club starts with, and keeps after each deal, its best eleven in shirts 1-11 (C26Market._restrength), so the

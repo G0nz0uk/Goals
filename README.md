@@ -253,6 +253,15 @@ address; on the other computer type that address and press Join. Both need the s
   Their licence doesn't allow sharing the sound files themselves, so they are only inside the
   builds, not in this repository; built from source, the game uses its own generated crowd.
 
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the notice.
+
+It doesn't cover, and gives no rights to:
+
+- The original Goal!: its name, graphics, sounds, data and code belong to their owners. None of its files are here.
+- The squads, ratings, crowd recordings and music in the released builds. They have terms of their own: see Credits.
+
 ## For developers
 
 You need [Git](https://git-scm.com), [Godot](https://godotengine.org) 4.7 (the standard version, not
