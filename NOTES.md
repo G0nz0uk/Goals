@@ -4020,6 +4020,9 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
   from the Releases page (Extras > Import data > Player file; assumed to be the player ratings
   CSV), How to play (aftertouch, Curl shots, set pieces, wall, penalties, subs), the controls
   with the quit question. GITHUB.md: gh release upload for the player file.
+- **1.3.4 built and committed (19 Dec; andre: "commit and build, then I need to make public so others can test"; not pushed, andre pushes
+  and makes the repository public):** the entries below marked "in 1.3.4". Checked first: no original game data, keys or private
+  addresses in the code or its history. Still open: a licence for the code.
 - **19 Dec, in 1.3.4: the first run, and a fresh copy for developers.**
   - Bug (found in 1.3.3's code; earlier ones not tried): in the session where the disks are first imported, no match works until
     the game is restarted. OriginalBinary's tables are read by static initialisers when main.gd loads the match
@@ -4029,7 +4032,7 @@ Then andre's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2.5, 
     international and data tests fail (no 2026/27 teams; the data test hangs until its limit). README "For developers" says so.
   - GITHUB.md: "Letting a developer help". andre wants the repository public soon; his decision: the squads and
     ratings stay in the releases. No licence chosen yet.
-- **19 Dec: the career findings below fixed (andre: "fix all those!  and run again"; not committed, not in a build).**
+- **19 Dec: the career findings below fixed (andre: "fix all those!  and run again"; in 1.3.4).**
   All figures v2's own.
   - Elevens: every club starts with, and keeps after each deal, its best eleven in shirts 1-11 (C26Market._restrength), so the
     market knows who starts. Strengths unchanged: C26Market.rebase.
