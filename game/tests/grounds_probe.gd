@@ -100,7 +100,15 @@ func _init() -> void:
 			var w = Weather.new()
 			w.ground_look(seed)
 			w.ground_size(level, 2 if level == 0 else 1, seed)
-			check(w.shadow_style in ["plain", "steps"], "a solid shadow, no stripes")
+			w.shadow = true
+			for across in [false, true]:
+				for gap in [false, true]:
+					w.gap_end = gap
+					var grass := Vector2(1440, 980) if across else Vector2(980, 1440)
+					w.clip = PackedVector2Array([Vector2(-60, -80), Vector2(grass.x, -80), grass, Vector2(-60, grass.y)])
+					var polys: Array = w.shadow_polygons(across)
+					check(polys.size() == w.SOFT + 1, "one solid shadow with a soft edge, no steps")
+					check(polys.all(func(q): return Array(q[0]).all(func(v): return v.x >= -60.1 and v.y >= -80.1 and v.x <= grass.x + 0.1 and v.y <= grass.y + 0.1)), "kept to the grass")
 			reach.append(w.shadow_reach)
 		check(reach[0] > reach[1] and reach[1] > reach[2] and reach[2] > reach[3], "smaller grounds cast shorter shadows (%s)" % [reach])
 	# Bumps: the same ball over the same ground twice goes the same way, hops, and turns only a little.
@@ -210,12 +218,24 @@ func _career() -> void:
 	var pic := StadiumPicture.new()
 	pic.setup("Testham", 9000, 2, Color.RED, ["corner", "stand"], "stand")
 	check(pic.fresh.has(StadiumPicture.NW) and pic.fresh.has(StadiumPicture.N) and pic.work.has(StadiumPicture.S) and not pic.fresh.has(StadiumPicture.W), "new seats and building work in their places")
+	# Levels of seats by size, and no small club or reserve side in a giant's ground (19 Dec).
+	for q in [[80000, 0, 3], [60000, 0, 3], [59999, 0, 2], [35000, 0, 2], [34999, 1, 1], [12000, 1, 1], [9000, 2, 1], [4000, 3, 1]]:
+		var sized = preload("res://scripts/match/v2_ground.gd").new()
+		for club in ["Testham", "Otherton", "Third Town"]:
+			sized.choose(club, q[1], Color.RED, q[0])
+			check(sized.tiers == q[2], "%d seats: %d levels" % [q[0], q[2]])
+	for name in ["Inter Turku", "Inter D'escaldes", "Atletico Ascoli", "Fortuna Koln", "Bromsgrove Sporting"]:
+		check(Stadiums.capacity(name) == 0, "%s isn't given a bigger club's ground" % name)
+	for name in ["Milan Futuro", "Inter U23", "Benfica B", "Stuttgart II", "Ajax U21", "Juventus NG"]:
+		check(Stadiums.capacity(name) == Stadiums.RESERVE_SEATS, "%s: a reserve side's small ground" % name)
+	for name in ["Inter", "Milan", "Atletico Madrid", "Athletic Bilbao", "Real Madrid", "Ajax Amsterdam", "Manchester United", "Arsenal"]:
+		check(Stadiums.capacity(name) > 50000, "%s keeps its big one" % name)
 	for look in 4:
 		for done in [[], ["rebuild"]]:
 			var one := StadiumPicture.new()
 			one.setup("Testham", [60000, 20000, 8000, 4000][look], look, Color.RED, done, "")
 			var match_ground = preload("res://scripts/match/v2_ground.gd").new()
-			match_ground.choose("Testham", look, Color.RED)
+			match_ground.choose("Testham", look, Color.RED, [60000, 20000, 8000, 4000][look])
 			check(one.tiers == match_ground.tiers and one.ground.roof_style == match_ground.roof_style, "look %d: the match's levels and roof" % look)
 			check(one.ground.weathered == (match_ground.weathered and done.is_empty()), "look %d: rust unless rebuilt" % look)
 			var img := one.draw()

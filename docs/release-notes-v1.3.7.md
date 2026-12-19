@@ -18,8 +18,12 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
 **Stadiums**
 - Stands behind both goals at every ground, and corners where the fans follow the bend. Most big clubs have a curve, some grounds go
   straight across, and some smaller ones are open there. In a career you can fill in a corner, and you see it in your matches.
-- Small non-league grounds: a few rows of seats, the odd broken one, and car parks, changing rooms and trees round them.
+- Small non-league grounds: a few rows of seats, the odd broken one, and round them car parks (cars, the odd van or
+  minibus), changing rooms and trees.
+- The stands go by the size of the ground: three full tiers from 60,000 seats, two from 35,000, one below that. Some small clubs and
+  reserve sides no longer have a giant's stadium by mistake.
 - Less rust on many of the old roofs.
+- The main stand's shadow is one clean shape that stays on the grass.
 
 **Non-league clubs**
 - The FA Cup's first round has clubs from the sixth and seventh tiers, and the cups of seven other countries have their small clubs too.
@@ -27,7 +31,8 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
 - The National League and the two tiers below it can be picked for single matches and for your own leagues and cups.
 
 **Pitches**
-- Non-league pitches can be worn, muddy, or muddy only in the goalmouths and the centre circle, with a few small bumps.
+- About half the non-league pitches are green. The others are worn, muddy, or muddy only in the goalmouths and the centre circle. All
+  have a few small bumps.
 - The ball feels it: it skids when wet, bare patches are hard and quick when dry, and wet mud is slow. You can turn this off in Options. It is always off in LAN
   matches.
 

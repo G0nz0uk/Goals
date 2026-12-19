@@ -447,6 +447,15 @@ static var _clubs := {}
 static var _names := {}
 
 
+## Clubs with a word of a bigger club's name, which aren't it (19 Dec: Inter Turku had Inter's 80,000 seats): not in
+## the lists, so estimated. Reserve sides play at a small ground of their own (v2's figure).
+const NOT_THEM := ["Bromsgrove Sporting", "Racing Club Warwick", "Inter D'escaldes", "Inter Turku", "Dynamo Brest", "Sparta Praha",
+	"Fortuna Koln", "Viktoria Koln", "Virtus Verona", "Atletico Ascoli", "Athletic Palermo"]
+const RESERVES := [" ii", " b", " u21", " u23", " ng", " futuro"]
+const RESERVE_SEATS := 4000
+static var _not_them := {}
+
+
 ## A club's ground capacity, or 0 if neither list has it.
 static func capacity(team_name: String) -> int:
 	if _clubs.is_empty():
@@ -456,9 +465,15 @@ static func capacity(team_name: String) -> int:
 			_clubs[_plain(k)] = CLUBS[SHORT[k]]
 		for k in NAMES:
 			_names[_plain(k)] = NAMES[k]
+		for k in NOT_THEM:
+			_not_them[_plain(k)] = true
 	var n := _plain(team_name)
 	if _clubs.has(n):
 		return int(_clubs[n])
+	if RESERVES.any(func(r): return n.ends_with(r)):
+		return RESERVE_SEATS
+	if _not_them.has(n):
+		return 0
 	# The longest listed word in the name ("Atletico Madrid": atletico, not madrid).
 	var best := ""
 	var padded := " " + n.replace("-", " ") + " "
@@ -540,10 +555,15 @@ static func is_village(team: TeamFile.Team) -> bool:
 	return team != null and (team.small_club != "" or non_league.has(team.name.to_upper())) and (listed_seats(team) <= 0 or PlayerRating.team_overall(team) < 50)
 
 
+## Half of them green (the owner, 19 Dec: "not every non league club pitch should be muddy, many should have green pitches").
+const VILLAGE_PITCHES := ["grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass",
+	"busy", "busy", "busy", "dry", "dry", "dry", "bare", "bare", "muddy", "muddy"]
+
+
 ## Its size (v2's: 600 to 2,400, by its name), and which of the two grounds and five pitches it has.
 static func village(club: String) -> Dictionary:
 	var h := absi(hash(club.to_upper() + " village"))
-	return {"seats": 600 + h % 19 * 100, "ground": ["best", "little"][(h >> 5) % 2], "pitch": ["grass", "dry", "bare", "muddy", "busy"][(h >> 8) % 5]}
+	return {"seats": 600 + h % 19 * 100, "ground": ["best", "little"][(h >> 5) % 2], "pitch": VILLAGE_PITCHES[(h >> 8) % VILLAGE_PITCHES.size()]}
 
 
 ## The list's seats, by the whole name (a match team's is cut at 19 letters).

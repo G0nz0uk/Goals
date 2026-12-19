@@ -87,116 +87,62 @@ func changes() -> bool:
 
 
 ## The shadow as polygons in world pixels as drawn (the screen's way up, whichever end each
-## team attacks), darkest first: [[points, alpha], ...].
+## team attacks), darkest first: [[points, alpha], ...]: one straight band along the stand on the sunny side.
+## v2 (owner, 19 Dec: "something wrong with the shadows"): it lies on the grass only (clip, v2_stands.gd
+## grass_shape()), not on the fans behind the goals or at the corners; the stepped edge some grounds had, with its
+## jagged notches, is gone (as the stripes, 18 Dec: "shadows look terrble").
+var clip := PackedVector2Array()   # the grass inside the stands; empty: the original's ground, to the corner of the field
+var gap_end := true                # the stand ends in the open at the sunny end: the light slants in there
 func shadow_polygons(across := false) -> Array:
 	if not shadow or sun <= 0.01:
 		return []
 	var out := []
-	var segs := _segments(across)
-	var base := SHADE
-	for si in segs.size():
-		var seg: Vector3 = segs[si]
-		for band in SOFT + 1:
-			var e := seg.z - SOFT * SOFT_WIDTH + band * SOFT_WIDTH
-			var pts := _segment(across, seg.x, seg.y, e, si == 0, si == segs.size() - 1)
-			var alpha := base if band == 0 else base / float(SOFT + 1)
+	var reach := (REACH_ACROSS if across else REACH) * shadow_reach
+	for band in SOFT + 1:
+		var pts := _band(across, reach - SOFT * SOFT_WIDTH + band * SOFT_WIDTH)
+		var alpha := SHADE if band == 0 else SHADE / float(SOFT + 1)
+		if clip.is_empty():
 			out.append([pts, alpha * sun])
+		else:
+			for part in Geometry2D.intersect_polygons(pts, clip):
+				if part.size() >= 3 and not Geometry2D.triangulate_polygon(part).is_empty():
+					out.append([part, alpha * sun])
 	return out
 
 
-## v2 (owner, 14 Dec, photos of real grounds: the roof's shadow over the pitch with sun coming
-## through its frame in slanting bars, or a big shadow with a stepped edge): each ground's own
-## shadow, from its club's name (ground_look()): how far it reaches (shadow_reach x REACH), and
-## its style: "plain" (a straight edge, as before), "steps" (roof sections of different heights:
-## a stepped edge, the steps slanting the sun's way). v2's figures. The third style, sun in slanting
-## bars through a see-through roof, is gone (owner, 18 Dec: "shadows look terrble, why strippy?").
-var shadow_style := "plain"
+## How far each ground's shadow reaches (x REACH).
 var shadow_reach := 1.0
-var _steps: Array = []          # "steps": [[from, to (0-1 along the stand), reach x]]
-
 func ground_look(seed: int) -> void:
-	shadow_style = ["plain", "steps", "plain"][posmod(seed, 3)]
 	shadow_reach = 0.8 + 1.0 * _hash(seed, 21)
-	_steps.clear()
-	if shadow_style == "steps":
-		var n := 3 + posmod(seed >> 4, 3)
-		var at := 0.0
-		for i in n:
-			var to := 1.0 if i == n - 1 else at + (1.0 - at) / float(n - i) * (0.7 + 0.6 * _hash(seed, 30 + i))
-			_steps.append([at, to, 0.7 + 0.6 * _hash(seed, 40 + i)])
-			at = to
 
 
 ## v2 (owner, 18 Dec: "look at the stadium shadows in respect to the size and type of stadium"): the
 ## reach goes with the stand's height: a big ground's by its levels, a middling one's shorter, a
-## small ground's low roof only a strip, a run-down one's the least. The style goes with the roof:
-## all are solid; a small ground's is always plain. The
+## small ground's low roof only a strip, a run-down one's the least. The
 ## name still varies it a little (within a tenth). v2's figures. level: 0 big, 1 middling, 2 small, 3 tiny.
 func ground_size(level: int, tiers: int, seed: int) -> void:
 	var tall: float = [0.95 + 0.25 * (tiers - 1), 0.65 + 0.15 * (tiers - 1), 0.38, 0.24][clampi(level, 0, 3)]
-	var reach := tall * (0.9 + 0.2 * _hash(seed, 21))
-	if level >= 2:
-		shadow_style = "plain"
-	if shadow_style != "steps":
-		_steps.clear()
-	elif _steps.is_empty():
-		_steps = [[0.0, 0.3, 0.85], [0.3, 0.7, 1.1], [0.7, 1.0, 0.9]]
-	shadow_reach = reach
+	shadow_reach = tall * (0.9 + 0.2 * _hash(seed, 21))
 
 
-## The stand's sections: Vector3(from, to along the stand, reach across), drawn pixels.
-func _segments(across: bool) -> Array:
-	var length := FIELD.x if across else FIELD.y
-	var reach := (REACH_ACROSS if across else REACH) * shadow_reach
-	if _steps.is_empty():
-		return [Vector3(-300.0, length + 300.0, reach)]
-	var out := []
-	for st in _steps:
-		var from := -300.0 + (length + 600.0) * float(st[0])
-		var to := -300.0 + (length + 600.0) * float(st[1])
-		out.append(Vector3(from, to, reach * float(st[2])))
-	if across:
-		# The view across: the stand runs along x (0 ... the field's length).
-		var flip := []
-		for v: Vector3 in out:
-			flip.append(Vector3(v.x * FIELD.y / FIELD.x, v.y * FIELD.y / FIELD.x, v.z))
-		return flip
-	return out
-
-
-## One section's shadow out to e. Its ends slant the sun's way; the stand's own end (the field's
-## far end in the upright view, its left end across) stops at the corner.
-func _segment(across: bool, from: float, to: float, e: float, first: bool, last: bool) -> PackedVector2Array:
+## The shadow out to e from the touchline. The stand is left of the field (below it in the view across) and the sun
+## beyond its bottom (left) end: an end in the open lets the light in on a slant, the sun's way.
+func _band(across: bool, e: float) -> PackedVector2Array:
 	var far := -400.0  # well into the stand
 	var k := -SUN.y / SUN.x   # 2: down the screen per px across, along the sun
+	var front := 0.0          # the stand's front, px out from the touchline
+	for v in clip:
+		front = maxf(front, v.y - FIELD.x if across else -v.x)
 	if not across:
-		# The stand at x < 0, from top to bottom; its height reaches e across.
-		var pts := PackedVector2Array()
-		if first:
-			pts.append_array([Vector2(far, from), Vector2(e, from)])
-		else:
-			pts.append_array([Vector2(far, from - k * far), Vector2(e, from - k * e)])
-		if last:
-			pts.append_array([Vector2(e, FIELD.y - k * e), Vector2(0, FIELD.y), Vector2(far, FIELD.y)])
-		else:
-			pts.append_array([Vector2(e, to - k * e), Vector2(far, to - k * far)])
-		return pts
-	# The view across: the stand below the field (y > its width), from left to right; reaching u up.
+		var foot := FIELD.y + (0.0 if clip.is_empty() else 48.0)   # v2_stands.gd: where a stand stops at an open corner
+		if not gap_end:
+			return PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, FIELD.y + 300), Vector2(far, FIELD.y + 300)])
+		return PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, foot - k * (e + front)), Vector2(-front, foot), Vector2(far, foot)])
 	var w := FIELD.x
-	var u := e
-	var pts := PackedVector2Array()
-	if first:
-		var right := u / k
-		pts.append_array([Vector2(0, w), Vector2(right, w - u)])
-	else:
-		pts.append_array([Vector2(from - far / k, w - far), Vector2(from + u / k, w - u)])
-	if last:
-		pts.append_array([Vector2(FIELD.y + 300, w - u), Vector2(FIELD.y + 300, w - far)])
-	else:
-		pts.append_array([Vector2(to + u / k, w - u), Vector2(to - far / k, w - far)])
-	if first:
-		pts.append(Vector2(0, w - far))
-	return pts
+	var end := 0.0 if clip.is_empty() else -48.0
+	if not gap_end:
+		return PackedVector2Array([Vector2(-300, w - far), Vector2(-300, w - e), Vector2(FIELD.y + 300, w - e), Vector2(FIELD.y + 300, w - far)])
+	return PackedVector2Array([Vector2(end, w - far), Vector2(end, w + front), Vector2(end + (e + front) / k, w - e), Vector2(FIELD.y + 300, w - e), Vector2(FIELD.y + 300, w - far)])
 
 
 ## Draws the rain or snow over the screen (screen pixels; frame: a running count, fractional

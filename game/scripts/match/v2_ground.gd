@@ -51,7 +51,8 @@ const STEP := Color8(0x00, 0x11, 0x11)
 ## front a balcony wall; more levels come with a shallower roof, so more of the stand (and more
 ## fans) shows. Choices and colours are v2's.
 const ROOFS := ["sheet", "colour", "sheet", "white"]   # twice sheet: the third was glass, so the others keep theirs
-const ROOF_BY_TIERS := [52, 52, 38, 26]   # roof depth for 1, 2 or 3 levels (index = levels)
+const TIER_WALLS := [[], [], [0.5], [0.42, 0.72]]   # where the walls between the levels are, from the back row (0) to the front (1): a deep top tier of three
+const ROOF_BY_TIERS := [52, 52, 38, 8]   # roof depth for 1, 2 or 3 levels (index = levels)
 const BALCONY := 6                         # px of each upper level's front wall
 var roof_style := "sheet"
 var tiers := 1
@@ -86,14 +87,14 @@ func by_club(level: int) -> void:
 	attendance = [1.0, 0.7, 0.5][clampi(level, 0, 2)]
 
 
-## This club's roof and levels (fixed by its name; level 0 big ... 2 small; colour: its kit's).
-func choose(club: String, level: int, colour: Color) -> void:
+## This club's roof and levels (fixed by its name; level 0 big ... 2 small; colour: its kit's). Levels of seats by the
+## ground's seats (owner, 19 Dec: 60,000 and up "should have 3 tiers", with less roof and full of fans): three from
+## THREE_TIERS, two at the other big grounds, one at the rest. Before, the name chose.
+const THREE_TIERS := 60000
+func choose(club: String, level: int, colour: Color, seats := 0) -> void:
 	var h := absi(hash(club))
 	roof_style = ROOFS[h % ROOFS.size()]
-	match clampi(level, 0, 2):
-		0: tiers = 2 + (h >> 4) % 2
-		1: tiers = 1 + (h >> 4) % 2
-		_: tiers = 1
+	tiers = (3 if seats >= THREE_TIERS else 2) if level <= 0 else 1
 	club_colour = colour
 	weathered = level >= 1 and roof_style in ["sheet", "colour"] and (h >> 6) % 3 != 0
 	rust_from = RUSTY[clampi(level, 1, 3)][(h >> 13) % 3]
@@ -470,7 +471,7 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 		var band_colour := club_colour.to_rgba32() >> 8
 		var front: int = shift + mini(info.stand, a)
 		for k in range(1, tiers):
-			var x0 := _roof + (front - _roof) * k / tiers
+			var x0 := _roof + int((front - _roof) * float(TIER_WALLS[tiers][k - 1]))
 			if x0 - BALCONY <= _roof + 2 or x0 >= w:
 				continue
 			for y in h:

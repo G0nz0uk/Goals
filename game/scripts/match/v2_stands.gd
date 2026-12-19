@@ -383,19 +383,71 @@ func _edge_piece(side: int, v0: int, back: String) -> PackedInt32Array:
 	return out
 
 
+## A parked car from above, its bonnet towards the pitch or, three in ten, backed in (owner, 19 Dec: "make some of the cars look
+## different and add the odd van or mini bus"): saloons, hatchbacks, estates, sports cars with a stripe, pick-ups, vans and
+## minibuses, by luck r.
+const PAINT := [0xb02c28, 0x2c4c94, 0xc8c8cc, 0x3a3c42, 0x2e6e4c, 0x8e9098, 0xd2b23c, 0x6a88a8, 0x7a2438, 0xe0e0dc, 0xc86a28, 0x1e2e50, 0xa89878, 0x4a8a96]
+const VAN_PAINT := [0xe4e4e0, 0xe4e4e0, 0xe4e4e0, 0x3a5c94, 0xb8bcc0, 0xa83430]
+const GLASS := 0x22303e
+static func vehicle(r: int) -> String:
+	var n := (r >> 5) % 100
+	for q in [["van", 7], ["minibus", 11], ["pickup", 17], ["sports", 26], ["estate", 43], ["hatch", 66]]:
+		if n < int(q[1]): return q[0]
+	return "saloon"
+
+
 func car(side: int, u0: int, v0: int, r: int) -> void:
-	var c: int = [0xb02c28, 0x2c4c94, 0xc8c8cc, 0x3a3c42, 0x2e6e4c, 0x8e9098, 0xd2b23c, 0x6a88a8][r % 8]
-	for u in 40:
-		for v in 19:
-			if (u in [0, 39] and v in [0, 1, 17, 18]) or (u in [1, 38] and v in [0, 18]): continue
+	var kind := vehicle(r)
+	var big := kind in ["van", "minibus"]
+	var long: int = {"van": 45, "minibus": 52, "hatch": 34, "sports": 37, "estate": 42, "pickup": 43}.get(kind, 40)
+	var wide := 21 if big else 19
+	var paint: Array = VAN_PAINT if big else PAINT
+	var c: int = paint[(r >> 12) % paint.size()]
+	var backed := (r >> 17) % 10 < 3 and kind != "minibus"
+	var end := long - 1
+	var edge := wide - 1
+	if big: v0 -= 1
+	for u in long:
+		for v in wide:
+			if (u in [0, end] and (v < 2 or v > edge - 2)) or (u in [1, end - 1] and v in [0, edge]): continue
 			var k := c
-			if u in [0, 39] or v in [0, 18]: k = mix(c, 0, 0.55)
-			elif v > 1 and v < 17 and (u in [11, 12, 13, 14] or u in [28, 29, 30]): k = 0x22303e if v != 5 else 0x6a8298
-			elif v in [1, 2, 16, 17] and u > 14 and u < 28: k = 0x2a3a48
-			elif v == 3: k = mix(c, 0xffffff, 0.35)
-			elif u == 1 and v in [2, 3, 15, 16]: k = 0xf4ecc0
-			sput(side, u0 + u, v0 + v, k)
-	for u in range(2, 40): for v in [19, 20]: 
+			var mid := v > 1 and v < edge - 1            # between the sides
+			var flank := v in [1, 2, edge - 2, edge - 1]
+			if u in [0, end] or v in [0, edge]: k = mix(c, 0, 0.55)
+			elif u == 1 and v in [2, 3, edge - 3, edge - 2]: k = 0xf4ecc0
+			elif u == end - 1 and v in [2, 3, edge - 3, edge - 2]: k = 0xa02820
+			else:
+				var shine := GLASS if v != 5 else 0x6a8298
+				match kind:
+					"van":                                    # a short bonnet, a windscreen, then plain roof with ribs
+						if mid and u in [6, 7, 8, 9]: k = shine
+						elif flank and u in [11, 12, 13, 14]: k = 0x2a3a48
+						elif u == 16: k = mix(c, 0, 0.3)
+						elif u > 16 and (u - 17) % 7 == 6 and mid: k = mix(c, 0, 0.12)
+						elif v == 4: k = mix(c, 0xffffff, 0.35)
+					"minibus":                                # windows down both sides, two roof hatches, a stripe
+						if mid and u in [3, 4, 5, 6]: k = shine
+						elif mid and u in [end - 4, end - 3]: k = GLASS
+						elif flank and u > 8 and u < end - 5: k = 0x2a3a48 if (u - 9) % 8 < 6 else c
+						elif v in [8, 9, 11, 12] and u > 8 and u < end - 6: k = seat_colour if c != seat_colour else 0xe4e4e0
+						if u in range(16, 22) and v in range(7, 14) or u in range(32, 38) and v in range(7, 14):
+							k = 0xb0b4b8 if u in [16, 21, 32, 37] or v in [7, 13] else 0x888c92
+					"pickup":                                 # a cab, then an open bed
+						if mid and u in [11, 12, 13]: k = shine
+						elif flank and u in [15, 16, 17, 18]: k = 0x2a3a48
+						elif mid and u in [20, 21]: k = GLASS
+						elif u > 23 and u < end - 1 and v > 2 and v < edge - 2: k = 0x2c2c30 if u % 4 else 0x3c3c42
+						elif v == 3: k = mix(c, 0xffffff, 0.35)
+					_:
+						var front: int = {"hatch": 9, "sports": 14}.get(kind, 11)
+						var back: int = {"hatch": 29, "estate": 37, "sports": 27}.get(kind, 28)
+						if mid and (u >= front and u < front + (3 if kind == "sports" else 4) or u >= back and u < back + (2 if kind != "saloon" else 3)): k = shine
+						elif flank and u > front + 3 and u < back: k = 0x2a3a48 if kind != "estate" or (u - front) % 9 != 8 else c
+						elif kind == "sports" and v in [8, 10]: k = 0xf0f0ec if c != 0xe0e0dc and c != 0xc8c8cc else 0x2c4c94
+						elif kind == "estate" and v in [4, edge - 4] and u > front + 4 and u < back - 1: k = mix(c, 0, 0.45)   # roof rails
+						elif v == 3: k = mix(c, 0xffffff, 0.35)
+			sput(side, u0 + (end - u if backed else u), v0 + v, k)
+	for u in range(2, long): for v in [wide, wide + 1]:
 		var p := spot(side, u0 + u, v0 + v); put(p.x, p.y, mix(at(clampi(p.x, 0, w - 1), clampi(p.y, 0, h - 1)), 0, 0.35))
 
 func rail(side: int) -> void:
@@ -538,6 +590,33 @@ func curve(which: int, back: bool, deep: int) -> Vector3:
 	return Vector3(low, high, deep - 1 - mid if back else mid)
 
 
+## The grass inside the stands, as the match draws it (world px, the field's corner at 0, 0), for the stand's shadow.
+func grass_shape() -> PackedVector2Array:
+	var wide := Vector2(1392, 912) if hz else Vector2(912, 1392)
+	var side := [224.0 - fronts[0] - 3.0, 224.0 - fronts[1] - 3.0]      # out from the left (top) and right (bottom) touchlines
+	var end := FE - 3.0
+	var box := Rect2(-end, -side[0], wide.x + end * 2.0, wide.y + side[0] + side[1]) if hz else Rect2(-side[0], -end, wide.x + side[0] + side[1], wide.y + end * 2.0)
+	# The corners in turn from the top left, clockwise on the screen.
+	var P := Stadiums.Part
+	var turns: Array = [P.SW, P.NW, P.NE, P.SE] if hz else [P.NW, P.NE, P.SE, P.SW]
+	var out := PackedVector2Array()
+	for i in 4:
+		var joined: bool = corner_parts.has(turns[i])
+		var r := corner_r if joined else NO_CORNER
+		var at: Vector2 = [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)][i]
+		var mid: Vector2 = at + [Vector2(r, r), Vector2(-r, r), Vector2(-r, -r), Vector2(r, -r)][i]
+		var cut := angled and joined
+		for n in (2 if cut else 9):
+			var a := PI + PI / 2.0 * i + ((PI / 8.0 + PI / 4.0 * n) if cut else PI / 2.0 * n / 8.0)
+			out.append(mid + Vector2.from_angle(a) * (r / cos(PI / 8.0) if cut else r))
+	return out
+
+
+## Whether the stand at the sunny side ends in the open at its sunny end: the bottom left corner of the picture.
+func sunny_gap() -> bool:
+	return not corner_parts.has(Stadiums.Part.SE if hz else Stadiums.Part.SW)
+
+
 ## g: the ground (v2_ground.gd, after apply()); parts: what stands where (Stadiums.parts).
 func league(img: Image, horizontal: bool, g, parts: Dictionary, p_style := "round") -> void:
 	ground = g
@@ -659,7 +738,7 @@ func _league_row(y: int, parts: Dictionary) -> PackedInt32Array:
 						c = 0x74767e if ki % 5 == 0 else (0x303038 if aisle > 2.6 else 0x50525a)
 						who = 3
 					for q in range(1, tiers):
-						var wall: int = ki - seats * q / tiers
+						var wall: int = ki - int(seats * (1.0 - float(ground.TIER_WALLS[tiers][q - 1])))
 						if wall >= 0 and wall < 6:
 							c = 0xd0d4dc if wall == 0 else (0x303038 if wall == 5 else tint)
 							who = 3

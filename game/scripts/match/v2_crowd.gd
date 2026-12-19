@@ -70,6 +70,8 @@ const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the cr
 ## Who they are (owner, 28 Nov: "show there are males, females, kids, families"): per seat a
 ## man, woman or child; FAMILY % of each four seats together are a family (man, woman, two
 ## children); otherwise WOMEN % women and CHILDREN % children.
+static var packed := false    # a stadium of 60,000 or more, nearly sold out (owner, 19 Dec: "so it looks really full of fans")
+const EMPTY_PACKED := 1.0
 const EMPTY := 6.0           # % of seats empty at a full ground (owner, 13 Dec: "have the odd empty seat"; was 3)
 const FAMILY := 10
 const WOMEN := 32
@@ -182,7 +184,7 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 			var p := row if side else row + 5.0
 			var depth := clampf((lo + span - p) / span if view == View.BACK else (p - lo) / span, 0.0, 1.0)
 			# The odd empty seat even when full (owner, 28 Nov): EMPTY %.
-			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - EMPTY / 100.0)
+			var fill := clampf(1.0 - (1.0 - attendance) * 2.0 * (1.0 - depth), 0.0, 1.0 - (EMPTY_PACKED if packed else EMPTY) / 100.0)
 			# v2 (owner, 17 Dec: lower divisions "show empty seats"): a small crowd (under 60% of
 			# the seats) is spread through the stand in groups, with only a lean to the front rows,
 			# not packed in at the front: fully so at 20% and under. v2's look.

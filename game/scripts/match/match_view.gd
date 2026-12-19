@@ -635,13 +635,9 @@ func _ready() -> void:
 	_weather.ground_look(ground_seed)
 	if _ground != null and _ground.kind != _ground.Kind.TRAINING:
 		_weather.ground_size(_ground_level, _ground.tiers, ground_seed)
-	for a in args_w:   # tests: --shadow-style=plain/steps, --shadow-reach=0.8-1.8, --shadow-seed=n
+	for a in args_w:   # tests: --shadow-reach=0.8-1.8, --shadow-seed=n
 		if a.begins_with("--shadow-seed="):
 			_weather.ground_look(int(a.get_slice("=", 1)))
-		if a.begins_with("--shadow-style="):
-			_weather.shadow_style = a.get_slice("=", 1)
-			if _weather.shadow_style != "steps":
-				_weather._steps.clear()
 		if a.begins_with("--shadow-reach="):
 			_weather.shadow_reach = float(a.get_slice("=", 1))
 	for a in args_w:   # tests: --weather-at=<0-1>, the weather as it is at that point of the match
@@ -2084,7 +2080,8 @@ func _crowd_band_of(region: Image, crowd: PackedInt32Array, r: Rect2i, which: in
 			V2Crowd.View.BACK: shadow = Rect2i(0, r.size.y - roof - sh, r.size.x, sh)
 			V2Crowd.View.RIGHT: shadow = Rect2i(roof, 0, sh, r.size.y)
 			_: shadow = Rect2i(r.size.x - roof - sh, 0, sh, r.size.y)
-	var band: Dictionary = V2Crowd.band(region, crowd, facing, teams[0], teams[1], seats, _attendance, r.position.x * 31 + r.position.y, away_end, shadow, bare,
+	V2Crowd.packed = _ground != null and _ground.kind == _ground.Kind.STADIUM and _ground.tiers == 3 and _attendance > 0.8
+	var band: Dictionary = V2Crowd.band(region, crowd, facing, teams[0], teams[1], seats, 1.0 if V2Crowd.packed else _attendance, r.position.x * 31 + r.position.y, away_end, shadow, bare,
 		_stands.curve(which, facing == V2Crowd.View.BACK, r.size.y) if _stands != null and not _stands.is_village else V2Crowd.STRAIGHT, _stands != null and _stands.angled)
 	if band.is_empty():
 		return {}
@@ -2193,7 +2190,8 @@ func _setup_ground() -> void:
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if not kit.is_empty() and pal.size() == Kits.COLOURS:
 		colour = pal[kit.main & 15].colour
-	_ground.choose(home_team.name if home_team else "ground", level, colour)
+	var ground_seats := 80000 if OriginalAssets.intl_match >= 0 else (int(Stadiums.crowd(home_team, OriginalAssets.side_team(1 - OriginalAssets.home_side())).capacity) if home_team else 0)
+	_ground.choose(home_team.name if home_team else "ground", level, colour, ground_seats)
 	# A career club that has rebuilt its two sides: no rust on them (18 Dec, as StadiumPicture shows).
 	if level > 0 and home_team and not OriginalAssets.c26_match.is_empty():
 		var built: Array = Stadiums.bonus.get(home_team.name, [])
@@ -2434,6 +2432,8 @@ func _load_pitch() -> void:
 ## picture (v2_stands.gd). About a second's work the first time, so kept for the session, like v2_ground.gd's.
 func _make_stands() -> void:
 	_stands = null
+	_weather.clip = PackedVector2Array()
+	_weather.gap_end = true
 	if _ground == null or _ground.kind in [_ground.Kind.ORIGINAL, _ground.Kind.TRAINING] or original_look or tex.get("pitch") == null:
 		return
 	var t0 := Time.get_ticks_msec()
@@ -2472,6 +2472,9 @@ func _make_stands() -> void:
 		_stands_kept[key] = [made, made.done()]
 		made.ground = null
 	_stands = _stands_kept[key][0]
+	if not _stands.is_village:   # the stand's shadow keeps to the grass
+		_weather.clip = _stands.grass_shape()
+		_weather.gap_end = _stands.sunny_gap()
 	if "--log-crowd" in OS.get_cmdline_user_args():
 		print("stands: %d ms" % (Time.get_ticks_msec() - t0))
 	tex["pitch"] = ImageTexture.create_from_image(_stands_kept[key][1])

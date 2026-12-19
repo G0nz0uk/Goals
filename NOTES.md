@@ -4061,6 +4061,11 @@ Then the owner's notes after 1.2.5 was released (all in 1.2.6; 1.2.5 is tag v1.2
       flights of stairs, or straight across; 15% of big grounds and 45% of smaller ones straight, v2's figures); the stray straight stairs are gone. --corner=round/open/angled for screenshots.
       Clapping (the owner, 19 Dec): while applause is heard most home fans and about half the away fans clap along (CrowdAtmosphere.clapping); --clapping for screenshots.
       Stewards (the owner, 19 Dec): no more running after the fans; from a goal until play goes on they and the police stand facing the crowd (v2_pitch_fans.gd).
+      Levels of seats by capacity (the owner, 19 Dec): three from 60,000 (8 px of roof, a deep top level, 1% empty when over 80% full), two from 35,000, one below (V2Ground.choose).
+      Stadiums.NOT_THEM and RESERVES: clubs that matched a word of a bigger club's name, and reserve sides (4,000 seats, v2's figure).
+      The main stand's shadow (the owner, 19 Dec: "something wrong with the shadows"): one band, no stepped edge, clipped to the grass inside the stands (v2_stands.gd grass_shape()).
+      Non-league pitches: half green, 15% busy, 15% dry, 10% bare, 10% muddy (Stadiums.VILLAGE_PITCHES).
+      Car parks (the owner, 19 Dec): five kinds of car, vans (7 in 100) and minibuses (4), 14 colours, three in ten backed in (v2_stands.gd car(), vehicle()).
     - The ball (v2_pitch.gd setup_worn; option match/pitch_effects, on; not LAN): rain [38, 3]; bare patches hard [54, 3] when dry, the muddy pitch's [25, 1] when wet; a bumpy spot keeps 0.42
       of the pace with a hop of 17000/65536. A firm pass: 127 px, rain 192, all hard 192, all mud 73; over a bumpy spot 111 against 91. small_ground_bumps uses the same spots (9 a pitch).
     - Tests: stands_probe.gd (in run_tests.ps1), pitch_play_probe.gd (whole matches on each pitch, by hand). Screenshots: --village=best,muddy --corners=0 --new-parts=2 --ground-bumps.

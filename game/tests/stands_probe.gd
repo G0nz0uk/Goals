@@ -121,6 +121,11 @@ func _init() -> void:
 		kinds[v.ground + " " + v.pitch] = true
 	check(kinds.size() == 10, "both grounds with all five pitches")
 	Stadiums.non_league = {}
+	var parked := {}
+	for i in 2000:
+		var k: String = preload("res://scripts/match/v2_stands.gd").vehicle(preload("res://scripts/match/v2_pitch.gd").hsh(i, 3))
+		parked[k] = int(parked.get(k, 0)) + 1
+	check(parked.size() == 7 and parked.van + parked.minibus < 300, "cars of five kinds, the odd van and minibus %s" % [parked])
 	# Seats all round both grounds, and some broken or gone only at the little one.
 	for across in [false, true]:
 		for look in ["best", "little"]:

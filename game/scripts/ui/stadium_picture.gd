@@ -65,7 +65,7 @@ func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: St
 	colour = kit
 	share = Stadiums.usual_share(seats)
 	ground = Ground.new()
-	ground.choose(club, look, kit)
+	ground.choose(club, look, kit, seats)
 	if "rebuild" in jobs:
 		ground.renew()
 	tiers = ground.tiers
