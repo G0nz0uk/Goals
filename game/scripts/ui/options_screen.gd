@@ -140,7 +140,7 @@ func _ready() -> void:
 		maxi(0, crowd_sizes.find(snappedf(float(Settings.get_value("match", "crowd_size")), 0.01))),
 		func(i): Settings.set_value("match", "crowd_size", crowd_sizes[i]))
 	_check(grounds_box, "Police and stewards by the crowd", "match", "touchline_people")
-	_check(grounds_box, "Fans run to the boards after a goal: the stewards try to take them back, and paper is thrown from the stand", "match", "pitch_fans")
+	_check(grounds_box, "Fans run to the boards after a goal, and paper is thrown from the stand", "match", "pitch_fans")
 	_check(grounds_box, "Dugouts (the managers, coaches and substitutes by the touchline)", "match", "dugouts")
 	# LED advertising boards: off, at the big clubs' grounds, or at every ground (owner, 14 Dec).
 	var led_now = Settings.get_value("match", "led_boards")

@@ -49,7 +49,7 @@ func tick(_away := false) -> void:
 	for p in people:
 		p.hidden = false
 		if p.has("busy"):
-			continue   # after the fans at the boards (v2_pitch_fans.gd)
+			continue   # standing after a goal, facing the crowd (v2_pitch_fans.gd)
 		if float(p.walk) > 0.0:
 			p.at.y += float(p.heading) * SPEED
 			p.walk = float(p.walk) - SPEED

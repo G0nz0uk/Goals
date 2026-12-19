@@ -2782,8 +2782,6 @@ func _snapshot() -> void:
 			var police: bool = person.kind == "police"
 			list["tl%d" % i] = {"raw": _touchline.cell(person), "side": "police" if police else "steward",
 				"anchor": Vector2(8, 21), "at": person.at, "touchline": true, "helmet": police}
-			if person.get("arms", false) and person.has("busy"):
-				list["tl%d" % i]["arms"] = [_dugouts.Arms.WIDE, Vector2.DOWN, false, POLICE_COAT if police else STEWARD_TOP]
 			if varied_looks:
 				var tl_look := Looks.look_for("touchline:%d:%s" % [i, flow.names_fallback(0) if flow else ""])
 				list["tl%d" % i]["look"] = Vector4i(tl_look.x, tl_look.y, tl_look.z, 0)

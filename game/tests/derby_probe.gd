@@ -61,40 +61,37 @@ func _fans() -> void:
 	var fans = load("res://scripts/match/v2_pitch_fans.gd").new()
 	touch.setup(true, 5)
 	var down := 0
-	var caught := 0
-	var dodged := 0
 	var hopped := 0
 	var left := 0
-	var out := 0.0   # the furthest from the pitch a steward went
+	var moved := 0      # stewards' steps while a goal is celebrated (the owner, 19 Dec: they stand and face the crowd)
+	var turned := 0
+	var close := 0
 	for s in 30:
+		for k in 300:
+			touch.tick()
 		fans.start(Vector2(24 if s % 2 else 888, 300 + s * 25), 1.5, 1.0, 3, [], touch.people, s)
+		var posts: Array = touch.people.map(func(p): return p.at)
 		for k in 400:
 			touch.tick()
 			fans.tick(true)
-			for p in touch.people:
-				out = maxf(out, maxf(-p.at.x, p.at.x - 912.0))
+			for i in touch.people.size():
+				moved += int(touch.people[i].at != posts[i])
+				turned += int(touch.cell(touch.people[i]) != (6 if float(touch.people[i].lane) < 0.0 else 2))
 			for f in fans.fans:
 				down += int(f.phase == "party" and not f.has("seen"))
 				if f.phase == "party":
 					f.seen = true
-				caught += int(f.has("by") and not f.has("had"))
-				if f.has("by"):
-					f.had = true
+					close += int(touch.people.any(func(p): return (p.at as Vector2).distance_to(f.at) < 8.0))
 				hopped += int(f.phase == "hop" and not f.has("hopped"))
 				if f.phase == "hop":
 					f.hopped = true
-				dodged += int(f.phase == "dodge" and not f.has("dodged"))
-				if f.phase == "dodge":
-					f.dodged = true
 		for k in 900:
 			touch.tick()
 			fans.tick(false)
-			for p in touch.people:
-				out = maxf(out, maxf(-p.at.x, p.at.x - 912.0))
 		left += fans.fans.size() + touch.people.filter(func(p): return p.has("busy")).size()
-	check(down > 100, "fans come down to the boards (%d in 30 goals)" % down)
-	check(caught > 30 and dodged > 10 and hopped > 3, "stewards take %d back; %d dodged first; %d hopped the boards" % [caught, dodged, hopped])
-	check(out <= 75.01, "the stewards stay out of the crowd (%.0f px from the pitch at most; the stand begins further out)" % out)
+	check(down > 100 and hopped > 3, "fans come down to the boards (%d in 30 goals); %d hopped over" % [down, hopped])
+	check(moved == 0 and turned == 0, "the stewards and police stand where they are, facing the crowd (%d steps, %d turned)" % [moved, turned])
+	check(close == 0, "no fan stands on top of one (%d)" % close)
 	check(left == 0, "everyone is back in his place afterwards")
 
 

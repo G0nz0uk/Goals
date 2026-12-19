@@ -35,7 +35,7 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
 - When you hear applause, you see most of the crowd clapping.
 - A louder goal cheer at small grounds, and the odd "boo" in the middle of a game is gone.
 - You can add your own music for the menus: Options > More options > Sound.
-- Stewards no longer run into the crowd after someone who has run on to the pitch.
+- After a goal the stewards and police stand and face the crowd instead of running after the fans at the boards.
 
 A career you've already started gets the small clubs in its cups from its next season. The Welsh cup's need a new career.
 
