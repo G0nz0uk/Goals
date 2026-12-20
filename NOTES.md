@@ -95,6 +95,11 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
 - Left as it is: overspending can still put your club in debt. 13 squads abroad have two men with the same name and initial in the data;
   a ban or an injury to one may count for both (not checked).
 
+**1.3.10, 20 December** (released as a pre-release for the owner to test):
+- Haaland's page said "he wants to leave" and "wouldn't leave": C26Moves.wants_to_leave is false for a SUPERSTAR, unless you manage
+  SUPERCLUB. ModernList._nice no longer puts a capital after the apostrophe in "won't", "he'd" and the like.
+- Not tested yet: a career begun in 1.3.8 or earlier, carried on in this version.
+
 **Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);
 the Netherlands tier 3 (16), tier 4 (18, 18); Scotland tier 5 (18, 16, 16); Wales tier 2 (16, 16), tier 3 (15, 16, 16, 16).

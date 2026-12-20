@@ -380,9 +380,11 @@ static func _nice(s: String, caps: bool) -> String:
 			# Each part after a full stop, hyphen or apostrophe too: "M.FERNANDES" -> "M.Fernandes".
 			var out_core := ""
 			var start := true
-			for ch in core:
+			for i in core.length():
+				var ch: String = core[i]
 				out_core += ch.to_upper() if start else ch.to_lower()
-				start = ch in ".-'"
+				# Not the end of a short form: "Won't", "He'd", but "O'Brien".
+				start = ch in ".-'" and not (ch == "'" and core.substr(i + 1).to_upper() in ["T", "S", "D", "M", "LL", "RE", "VE"])
 			core = out_core
 		out.append(lead + core + tail)
 	return " ".join(out)

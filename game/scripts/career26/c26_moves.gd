@@ -382,6 +382,8 @@ static func mood(c: C26Career, club: String, p: Dictionary) -> int:
 static func wants_to_leave(c: C26Career, club: String, p: Dictionary) -> bool:
 	if club == c.club or on_loan(p):
 		return false
+	if PlayerRating.of_dict(p) >= SUPERSTAR and c.name_of(c.club) != SUPERCLUB:
+		return false   # he wouldn't leave (move_refusal): Haaland's page said both (20 Dec)
 	var sq := C26Market.squad(c, club)
 	var xi: Array = sq.get("players", []).filter(func(q): return int(q.shirt) >= 1 and int(q.shirt) <= 11)
 	if xi.is_empty():
