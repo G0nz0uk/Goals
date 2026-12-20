@@ -323,6 +323,19 @@ gh release view v1.3.0 --web
   file is there.
 - Use the newest release's number in place of `v1.3.0`.
 
+### Making the v1.3.13 release
+
+Once Claude has made the commit and built both files. Send it, name it, send the name, make the
+release page:
+
+```
+git push
+git tag -a v1.3.13 -m "Goals! 1.3.13"
+git push origin v1.3.13
+gh release create v1.3.13 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.13" --notes-file docs/release-notes-v1.3.13.md --prerelease
+gh release list
+```
+
 ### Making the v1.3.12 release
 
 Once Claude has made the commit and built both files. Send it, name it, send the name, make the

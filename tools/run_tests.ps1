@@ -206,7 +206,7 @@ if ($rivals -match 'SCRIPT ERROR' -or $rivals -notmatch 'RIVALS: (\d+ checks, 0 
 
 # Transfer talks (tests/deals_probe.gd).
 $deals = & $Godot --headless --path $game --quit-after 900000 --script res://tests/deals_probe.gd 2>&1 | Out-String
-if ($deals -match 'SCRIPT ERROR' -or $deals -notmatch 'DEALS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL deals:`n$deals"; $code = 1 } else { Write-Output 'transfer talks: listed players draw bids, come back, too dear draws nobody, loans, your bids answered with a price, deadline day OK' }
+if ($deals -match 'SCRIPT ERROR' -or $deals -notmatch 'DEALS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL deals:`n$deals"; $code = 1 } else { Write-Output 'transfer talks: listed players draw bids, come back, too dear draws nobody, loans, your bids answered with a price, deadline day, who's watching, asking for more, loan wages shared OK' }
 
 # Other countries' cups with small clubs in (tests/small_clubs_probe.gd).
 $small = & $Godot --headless --path $game --quit-after 900000 --script res://tests/small_clubs_probe.gd 2>&1 | Out-String

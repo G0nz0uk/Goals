@@ -24,6 +24,12 @@ const DOWN_HIGH := 1.0
 const BACK_CHANCE := 0.65
 const ROUNDS := 3
 const LOAN_INTEREST := 0.4
+## v2 (owner, 20 Dec, after trying 1.3.12: "you should recommend a value and I should be able to set it ... if someone bids for a
+## player not up for sale you can have a bidding war with them ... loans ... they should pay the wages or some of them or none at
+## all so that should be bid on"): what a borrowing club pays of his wages (p.loan.share; C26Money._sum), and how likely it is
+## to come back paying more when you ask (ASK_MORE_LOAN).
+const SHARES := [0.0, 0.5, 1.0]
+const ASK_MORE_LOAN := 0.55
 
 
 static func on() -> bool:
@@ -65,12 +71,14 @@ static func worth_text(c: C26Career, p: Dictionary) -> String:
 	return "WORTH %s" % C26Market.money(w) + ("" if w >= C26Market.value(p) else " WITH HIS CONTRACT NEAR ITS END (%s WITH A LONGER ONE)" % C26Market.money(C26Market.value(p)))
 
 
+## The price recommended: what he's worth.
 static func first_price(p: Dictionary, c: C26Career) -> int:
-	return _round(C26Market.value(p) * LIST_FIRST * C26Contracts.factor(c, c.club, p))
+	return worth(c, p)
 
 
 ## Puts him on the list (loan: the loan list), or takes him off if he's on it. {ok, text}.
-static func toggle_list(c: C26Career, index: int, loan: bool) -> Dictionary:
+## price: your asking price (-1: what he's worth); until for a loan: "jan", "end" or "" for either.
+static func toggle_list(c: C26Career, index: int, loan: bool, price := -1, until := "") -> Dictionary:
 	var players: Array = C26Market.squad(c, c.club).get("players", [])
 	if index < 0 or index >= players.size():
 		return {"ok": false, "text": "CHOOSE A PLAYER FIRST"}
@@ -87,10 +95,12 @@ static func toggle_list(c: C26Career, index: int, loan: bool) -> Dictionary:
 		return {"ok": false, "text": "HE ONLY JOINED %s: SELL HIM NEXT %s, OR LEND HIM OUT" % ["THIS SEASON" if String(p.get("moved", "")) == String(c.season.s.label) else "LAST JANUARY", "JANUARY" if bool(p.get("moved_jan", false)) else "SUMMER"]}
 	if loan and int(p.shirt) >= 1 and int(p.shirt) <= 11:
 		return {"ok": false, "text": "TAKE HIM OUT OF THE FIRST ELEVEN FIRST"}
-	c.listed[name] = {"loan": loan, "price": 0 if loan else first_price(p, c), "rounds": {}}
+	c.listed[name] = {"loan": loan, "price": 0 if loan else (price if price > 0 else first_price(p, c)), "rounds": {}}
+	if loan and until != "":
+		c.listed[name].until = until
 	var when := "" if C26Market.window_open(int(c.season.s.day)) else ": CLUBS CAN BID WHEN THE WINDOW OPENS"
 	if loan:
-		return {"ok": true, "text": "%s IS ON THE LOAN LIST%s" % [name, when]}
+		return {"ok": true, "text": "%s IS ON THE LOAN LIST%s%s" % [name, " " + until_text(until) if until != "" else "", when]}
 	return {"ok": true, "text": "%s IS ON THE TRANSFER LIST AT %s%s" % [name, C26Market.money(int(c.listed[name].price)), when]}
 
 
@@ -100,9 +110,71 @@ static func change_price(c: C26Career, name: String, up: bool) -> void:
 	var i := _mine(c, name)
 	if l.is_empty() or bool(l.get("loan", false)) or i < 0:
 		return
-	var v := worth(c, C26Market.squad(c, c.club).players[i])
-	var step := maxi(_round(v * 0.05), 1000)
-	l.price = maxi(int(l.price) + (step if up else -step), step)
+	l.price = stepped(c, C26Market.squad(c, c.club).players[i], int(l.price), up)
+
+
+## The loan lengths you can ask for, in turn: either, to January (summer window only), to the season's end.
+static func next_term(c: C26Career, until: String) -> String:
+	var order := ["", "jan", "end"] if C26Market.window_of(int(c.season.s.day)) != 1 else ["", "end"]
+	var i := order.find(until)
+	return order[(i + 1) % order.size()]
+
+
+static func until_text(until: String) -> String:
+	return {"": "FOR HALF A SEASON OR A SEASON", "jan": "TO JANUARY", "end": "TO THE END OF THE SEASON"}.get(until, "")
+
+
+## A price a step (5% of what he's worth) up or down.
+static func stepped(c: C26Career, p: Dictionary, price: int, up: bool) -> int:
+	var step := maxi(_round(worth(c, p) * 0.05), 1000)
+	return maxi(price + (step if up else -step), step)
+
+
+## Bids in talks (ASK FOR MORE on a bid for a player not listed) end with the window.
+static func _close_talks(c: C26Career) -> void:
+	for name in c.listed.keys():
+		if bool(c.listed[name].get("talks", false)):
+			c.listed.erase(name)
+		else:
+			c.listed[name].erase("asked")   # a new window, a fresh start
+
+
+## You ask the club whose bid stands first for more: price for a sale. The bid is turned down; the club may come back with more,
+## and others watching him may bid too (day()). {ok, text}.
+static func ask_more(c: C26Career, price: int) -> Dictionary:
+	if c.offers.is_empty():
+		return {"ok": false, "text": "NO OFFER TO ANSWER"}
+	var o: Dictionary = c.offers[0]
+	var name := String(o.player)
+	if o.has("loan"):
+		return ask_more_loan(c)
+	if price <= int(o.fee):
+		return {"ok": false, "text": "ASK FOR MORE THAN THEY BID (%s)" % C26Market.money(int(o.fee))}
+	c.offers.pop_front()
+	var l := listing(c, name)
+	if l.is_empty():
+		l = {"loan": false, "price": price, "rounds": {}, "talks": true}
+		c.listed[name] = l
+	l.price = price
+	o.price = price
+	o.listed = true
+	answer(c, o, false)
+	return {"ok": true, "text": "YOU TOLD %s YOU WANT %s FOR %s" % [c.name_of(o.club), C26Market.money(price), name]}
+
+
+## You ask the borrowing club to pay more of his wages. It may come back with that tomorrow, or go.
+static func ask_more_loan(c: C26Career) -> Dictionary:
+	var o: Dictionary = c.offers.pop_front()
+	var name := String(o.player)
+	var share := float(o.get("share", 1.0))
+	var l := listing(c, name)
+	if share >= 1.0 or l.is_empty():
+		return {"ok": false, "text": "THEY ALREADY PAY ALL HIS WAGES"}
+	l.asked = l.get("asked", []) + [String(o.club)]   # it won't come back with the same again
+	var r := _r(c, "loanmore:%s:%s" % [o.club, name])
+	if r.randf() < ASK_MORE_LOAN:
+		l.back_loan = {"club": o.club, "until": o.loan, "share": minf(share + 0.5, 1.0), "day": int(c.season.s.day) + 1}
+	return {"ok": true, "text": "YOU ASKED %s TO PAY MORE OF %s'S WAGES" % [c.name_of(o.club), name]}
 
 
 ## How likely a bid is today, 0 to 1, for the page: by price over value.
@@ -151,6 +223,7 @@ static func day(c: C26Career) -> void:
 	var d := int(c.season.s.day)
 	_answers(c)
 	if not C26Market.window_open(d):
+		_close_talks(c)
 		return
 	var asked := c.offers.map(func(o): return String(o.player))
 	var r := _r(c, "listed")
@@ -166,6 +239,11 @@ static func day(c: C26Career) -> void:
 			if i >= 0 and _takers(c, C26Market.squad(c, c.club).players[i], int(back.fee), false).has(String(back.club)):
 				c.offers.append({"season": c.season.s.label, "day": d, "club": back.club, "player": name, "fee": int(back.fee), "replace": -1, "listed": true, "price": int(l.price)})
 				asked.append(name)
+		var more: Dictionary = l.get("back_loan", {})
+		if not more.is_empty() and int(more.day) <= d:
+			l.erase("back_loan")
+			c.offers.append({"season": c.season.s.label, "day": d, "club": more.club, "player": name, "fee": 0, "replace": -1, "listed": true, "loan": more.until, "share": float(more.share)})
+			asked.append(name)
 	for name in names:
 		if name in asked:
 			continue   # one offer for him at a time
@@ -178,12 +256,17 @@ static func day(c: C26Career) -> void:
 		if bool(l.get("loan", false)):
 			if r.randf() >= LOAN_INTEREST:
 				continue
-			var takers := _takers(c, p, 0, true)
+			var takers := _takers(c, p, 0, true).filter(func(t): return not t in l.get("asked", []))
 			if takers.is_empty():
 				continue
 			var until := "jan" if C26Market.window_of(d) == 0 and r.randf() < 0.4 else "end"
+			if String(l.get("until", "")) == "end" or String(l.get("until", "")) == "jan" and C26Market.window_of(d) == 0:
+				until = String(l.until)   # the length you asked for
 			var id: String = takers[r.randi() % takers.size()]
-			c.offers.append({"season": c.season.s.label, "day": d, "club": id, "player": name, "fee": _round(C26Moves.loan_fee(p, until) * r.randf_range(0.5, 1.0)), "replace": -1, "listed": true, "loan": until})
+			# What they'd pay of his wages: more for one who'd play a lot for them.
+			var above := PlayerRating.of_dict(p) - C26Moves.eleven_average(C26Market.squad(c, id))
+			var k := clampi(int(r.randi_range(0, 1) + (1 if above > 2.0 else 0) - (1 if above < -2.0 else 0)), 0, SHARES.size() - 1)
+			c.offers.append({"season": c.season.s.label, "day": d, "club": id, "player": name, "fee": 0, "replace": -1, "listed": true, "loan": until, "share": float(SHARES[k])})
 			continue
 		if r.randf() >= INTEREST * minf(appeal(c, p, int(l.price)), 1.0):
 			continue
@@ -192,7 +275,8 @@ static func day(c: C26Career) -> void:
 		var takers := _takers(c, p, fee, false).filter(func(id): return not String(id) in (l.rounds as Dictionary) or int(l.rounds[id]) < ROUNDS)
 		if takers.is_empty():
 			continue
-		var id: String = takers[r.randi() % takers.size()]
+		var keen := takers.filter(func(t): return watch_list(c).get(t, "") == name)
+		var id: String = keen[r.randi() % keen.size()] if not keen.is_empty() and r.randf() < 0.7 else takers[r.randi() % takers.size()]   # the clubs watching him first
 		var last: Dictionary = l.get("last", {})
 		if last.has(id):
 			fee = mini(maxi(fee, _round(int(last[id]) * 1.08)), int(l.price))   # a club turned down before bids more, not less
@@ -209,7 +293,7 @@ static func answer(c: C26Career, o: Dictionary, accept: bool) -> Dictionary:
 			return {}
 		var deal := {}
 		if o.has("loan"):
-			deal = _lend(c, i, String(o.club), String(o.loan), int(o.fee))
+			deal = _lend(c, i, String(o.club), String(o.loan), int(o.fee), float(o.get("share", 1.0)))
 		else:
 			deal = C26Market._computer_move(c, c.club, name, String(o.club), int(o.fee))
 		if not deal.is_empty():
@@ -229,12 +313,15 @@ static func answer(c: C26Career, o: Dictionary, accept: bool) -> Dictionary:
 	var r := _r(c, "back:%s:%s:%d" % [o.club, name, n])
 	if n < ROUNDS and r.randf() < BACK_CHANCE * clampf(close * 1.2 - 0.2, 0.2, 1.0):
 		var more := int(o.fee) + (price - int(o.fee)) * r.randf_range(0.35, 1.0)
-		l.back = {"club": o.club, "fee": mini(_round(more), price) if more < price * 0.97 else price, "day": int(c.season.s.day) + 1 + int(r.randf() < 0.4)}
+		var when := int(c.season.s.day) + 1 + int(r.randf() < 0.4)
+		if not C26Market.window_open(when):
+			when = int(c.season.s.day) + 1   # before the window shuts
+		l.back = {"club": o.club, "fee": mini(_round(more), price) if more < price * 0.97 else price, "day": when}
 	return {}
 
 
 ## Lends him to that club (the loan list's answer).
-static func _lend(c: C26Career, index: int, to: String, until: String, fee: int) -> Dictionary:
+static func _lend(c: C26Career, index: int, to: String, until: String, fee: int, share := 1.0) -> Dictionary:
 	var mine := C26Market._own(c, c.club)
 	if index < 0 or index >= mine.players.size() or mine.players.size() <= C26Market.MIN_SQUAD:
 		return {}
@@ -244,7 +331,7 @@ static func _lend(c: C26Career, index: int, to: String, until: String, fee: int)
 	mine.players.remove_at(index)
 	var theirs := C26Market._own(c, to)
 	p = p.duplicate(true)
-	p.loan = {"from": c.club, "until": until}
+	p.loan = {"from": c.club, "until": until, "share": share}
 	p.shirt = C26Market._free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0
 	theirs.players.append(p)
@@ -252,6 +339,122 @@ static func _lend(c: C26Career, index: int, to: String, until: String, fee: int)
 	C26Market.add_budget(c, to, -fee)
 	C26Moves._moved(c, c.club, to, p, fee, until)
 	return c.transfers[-1]
+
+
+# ---- who's watching your players ----
+## v2 (owner, 20 Dec: "if one of your players is creating interest from other teams as they might one day want to put in a bid,
+## where can I see that?"): each club watches the one of your players it would bid for (C26Market.make_offer bids for him and
+## nobody else): in the place of its weakest starter, at least BUY_GAIN better, the best gain for the money, a fee it could find,
+## and he'd go. Clubs abroad count once their leagues are in (C26Europe). Worked out once a day.
+static var _watch := {}
+static var _watch_key := ""
+
+
+## club id -> the name of the player of yours it watches.
+static func watch_list(c: C26Career) -> Dictionary:
+	if c.club == "" or c.season == null:
+		return {}
+	var mine: Array = C26Market.squad(c, c.club).get("players", [])
+	var key := "%s|%s|%d|%d|%d|%d|%s" % [str(c.rng.seed), c.season.s.label, int(c.season.s.day), c.transfers.size(), mine.size(), c.budget, C26Europe._loaded]
+	if key == _watch_key:
+		return _watch
+	_watch_key = key
+	_watch = {}
+	if mine.size() <= C26Market.MIN_SQUAD:
+		return _watch
+	var clubs := []
+	for d in c.season.s.divisions:
+		clubs.append_array(d.teams)
+	if C26Europe._loaded:
+		clubs.append_array(C26Abroad.clubs(c))
+	for id in clubs:
+		if id == c.club or C26Pyramid.amateur(c, id):
+			continue
+		var name := watched_by(c, id, mine)
+		if name != "":
+			_watch[id] = name
+	return _watch
+
+
+## The player of yours a club would bid for, "" for none.
+static func watched_by(c: C26Career, id: String, mine: Array) -> String:
+	var sq := C26Market.squad(c, id)
+	var players: Array = sq.get("players", [])
+	if players.is_empty() or players.size() >= C26Market.MAX_SQUAD:
+		return ""
+	var weak := -1
+	var weak_r := 1 << 30
+	for i in players.size():
+		var q: Dictionary = players[i]
+		if int(q.shirt) >= 1 and int(q.shirt) <= 11 and PlayerRating.of_dict(q) < weak_r:
+			weak_r = PlayerRating.of_dict(q)
+			weak = i
+	if weak < 0:
+		return ""
+	var pos := int(players[weak].position)
+	var cash := (C26Market.budget_of(c, id) - C26Money.to_come(c, id)) * C26Market.BUY_SHARE
+	var best := ""
+	var best_score := 0.0
+	for p in mine:
+		if int(p.position) != pos or C26Moves.on_loan(p) or C26Market.settled(c, p):
+			continue
+		var pr := PlayerRating.of_dict(p)
+		if pr < weak_r + C26Market.BUY_GAIN:
+			continue
+		var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
+		var fee := C26Market.value(p) * (C26Market.OFFER_FIRST if first else 1.0) * C26Contracts.factor(c, c.club, p)
+		if fee > cash or fee <= 0.0:
+			continue
+		var score := float(pr - weak_r) / sqrt(fee)
+		if score > best_score and C26Moves.move_refusal(c, c.club, id, p) == "" and C26Moves.rival_sale(c, c.club, id, p) == "":
+			best_score = score
+			best = String(p.name)
+	return best
+
+
+## The clubs watching him: your country's first, the strongest first.
+static func watchers(c: C26Career, name: String) -> Array:
+	var w := watch_list(c)
+	var out := w.keys().filter(func(id): return String(w[id]) == name)
+	_order(c, out)
+	return out
+
+
+static func _order(c: C26Career, ids: Array) -> void:
+	var home := {}
+	for id in ids:
+		home[id] = not C26Abroad.has(c, id)
+	ids.sort_custom(func(a, b): return home[a] and not home[b] or (home[a] == home[b] and C26Abroad.strength(c, a) > C26Abroad.strength(c, b)))
+
+
+static func watch_text(c: C26Career, name: String) -> String:
+	var w := watchers(c, name)
+	if w.is_empty():
+		return "NO CLUB IS WATCHING HIM"
+	var names: Array = w.slice(0, 3).map(func(id): return c.name_of(id))
+	var more := w.size() - names.size()
+	var said := ", ".join(names.slice(0, names.size() - 1)) + (" AND " if names.size() > 1 else "") + String(names[-1]) if more == 0 else ", ".join(names) + " AND %d MORE" % more
+	return "WATCHED BY " + said
+
+
+## For the career page in and just before a window: who's watching whom, the best watched first (two at most).
+static func watch_news(c: C26Career) -> Array:
+	var d := int(c.season.s.day)
+	var near := C26Market.window_open(d) or C26Market.window_open(d + 1) or C26Market.window_open(d + 2) or C26Market.window_open(d + 3)
+	if not near or c.club == "":
+		return []
+	var w := watch_list(c)
+	var by := {}
+	for id in w:
+		by[w[id]] = by.get(w[id], []) + [id]
+	var names := by.keys()
+	names.sort_custom(func(a, b): return by[a].size() > by[b].size() or (by[a].size() == by[b].size() and String(a) < String(b)))
+	var out := []
+	for name in names.slice(0, 2):
+		var ids: Array = by[name]
+		_order(c, ids)
+		out.append("%s %s WATCHING %s" % [c.name_of(ids[0]), "ARE" if ids.size() == 1 else "AND %d MORE ARE" % (ids.size() - 1), String(name)])
+	return out
 
 
 # ---- your bids ----
@@ -293,6 +496,8 @@ static func send(c: C26Career, club: String, index: int, fee: int, years := -1) 
 		return {"ok": false, "text": board}
 	if years > 0 and C26Contracts.has(c) and C26Contracts.term_refusal(c, p, c.club, years) != "":
 		return {"ok": false, "text": C26Contracts.term_refusal(c, p, c.club, years)}
+	if C26Contracts.wage_refusal(c, p, fee, years) != "":
+		return {"ok": false, "text": C26Contracts.wage_refusal(c, p, fee, years)}
 	c.replies = c.replies.filter(func(b): return String(b.player) != name)
 	var bid := {"club": club, "player": name, "fee": fee, "years": years, "day": d, "season": c.season.s.label}
 	# They answer in the day's business (C26Career._market_day; the next day's if today's is done). Too late for a day after it
@@ -369,7 +574,10 @@ static func pay_their_price(c: C26Career, name: String) -> Dictionary:
 ## An offer for one of your players, for the hub.
 static func offer_text(c: C26Career, o: Dictionary) -> String:
 	if o.has("loan"):
-		return "%s WANT %s ON LOAN %s, PAYING %s" % [c.name_of(o.club), String(o.player), "TO JANUARY" if String(o.loan) == "jan" else "TO THE END OF THE SEASON", C26Market.money(int(o.fee))]
+		var share := float(o.get("share", 1.0))
+		var paid := "ALL HIS WAGES" if share >= 1.0 else ("HALF HIS WAGES" if share > 0.0 else "NONE OF HIS WAGES")
+		return "%s WANT %s ON LOAN %s, PAYING %s%s" % [c.name_of(o.club), String(o.player), "TO JANUARY" if String(o.loan) == "jan" else "TO THE END OF THE SEASON", paid,
+			", AND %s" % C26Market.money(int(o.fee)) if int(o.fee) > 0 else ""]
 	if o.has("price"):
 		return "%s BID %s FOR %s (YOU ASKED %s)" % [c.name_of(o.club), C26Market.money(int(o.fee)), String(o.player), C26Market.money(int(o.price))]
 	return "%s BID %s FOR %s" % [c.name_of(o.club), C26Market.money(int(o.fee)), String(o.player)]

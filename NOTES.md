@@ -116,6 +116,30 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   and a copy of the owner's, two seasons each: no faults in the game. Careers from before 1.3.9 still have some men at both a club
   and its second team (AZ).
 
+**1.3.13, 20 December** (released as a pre-release, the owner asking to once the long tests were clear):
+- **Who's watching your players** (the owner: "if one of your players is creating interest ... where can I see that?";
+  C26Deals.watch_list, watched_by, watchers, watch_news): each club, here and abroad once those leagues are in, watches the one of
+  your players it would bid for (the place of its weakest starter, BUY_GAIN better, a fee it could find, he'd go, no rivals).
+  C26Market.make_offer now bids only for that player, so a bid always comes from a club shown watching him. Listed players: the
+  clubs watching him bid first (70%). Shown: INTEREST in the squad's STATUS, "WATCHED BY ..." on his page (your country's clubs
+  first), two lines on the career page in and three days before a window. Bids for your players across four careers' first season:
+  11, against 13 in 1.3.12. The watch list takes about 50 ms, once a day. Not done (asked about, left out): a player made unhappy by
+  a bigger club watching.
+- **Selling as the owner asked after trying 1.3.12** ("you should recommend a value and I should be able to set it ... a bidding
+  war ... loans ... they should pay the wages or some of them or none at all"):
+  - SELL and LOAN OUT open the player's page; it recommends his worth and you set the price (LOWER / RAISE PRICE) before TRANSFER
+    LIST. The first asking price is his worth now, not 10% over.
+  - A bid for a player you hadn't listed: ACCEPT, ASK FOR £X (LESS / MORE change it; it starts at his listed price, or the larger
+    of his worth and a fifth over the bid), or TURN IT DOWN. Asking puts him in talks (listed with "talks", at your price) for the
+    rest of the window: the club may come back nearer your price (as for listed players) and other clubs watching may bid. Talks end
+    with the window. A comeback that would fall after the window comes the next day instead.
+  - Loans: LOAN (EITHER / TO JANUARY / TO MAY) picks the length; clubs say what they'd pay of his wages (none, half, all: more for one
+    who'd be among their best), no fee. ASK FOR MORE: 55% they come back next day paying half more. p.loan.share; C26Money._sum
+    charges the borrower the share and you the rest.
+  - The player page: "HIS AGENT ASKS FOR A N-YEAR CONTRACT ... AT £X A WEEK".
+  - You can't take on a player whose wages the money left couldn't pay to the season's end (C26Contracts.wage_refusal: a club at
+    the bottom in Spain had bought three and gone into debt).
+
 **1.3.12, 20 December** (released as a pre-release for the owner to test, the owner agreeing; the owner's requests that evening):
 - **Rivals** (C26Moves.rival_sale, old_rival; option teams/rivals; tests/rivals_probe.gd): the derby lists (Derbies) are the rivals.
   A club sells or lends to its rival one player in 30 a season; a player who left a club (p.left: club -> year) won't join its rivals

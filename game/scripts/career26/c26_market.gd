@@ -653,6 +653,9 @@ static func bid(c: C26Career, club: String, index: int, fee: int, years := -1) -
 	var no := player_says(c, club, p)
 	if no != "":
 		return {"ok": false, "error": "FEE AGREED, BUT " + no, "wanted": 0}
+	var pay := C26Contracts.wage_refusal(c, p, fee, years)
+	if pay != "":
+		return {"ok": false, "error": "FEE AGREED, BUT " + pay, "wanted": 0}
 	return buy(c, club, index, fee, years)
 
 
@@ -668,6 +671,8 @@ static func buy_agreed(c: C26Career, club: String, index: int, fee: int, years :
 	if board != "":
 		return {"ok": false, "error": board}
 	var no := player_says(c, club, squad(c, club).players[index])
+	if no == "":
+		no = C26Contracts.wage_refusal(c, squad(c, club).players[index], fee, years)
 	if no != "":
 		return {"ok": false, "error": "FEE AGREED, BUT " + no}
 	return buy(c, club, index, fee, years)
@@ -937,8 +942,9 @@ static func make_offer(c: C26Career) -> Dictionary:
 		var cash := budget_of(c, id) - C26Money.to_come(c, id)
 		var best := {}
 		var best_score := 0.0
+		var watched := C26Deals.watched_by(c, id, players)   # 20 Dec: only the one it's been watching (C26Deals.watch_list)
 		for p in players:
-			if C26Moves.on_loan(p) or settled(c, p) or int(p.position) != int(sq.players[weak].position) or ("%s>%s" % [id, p.name]) in refused:
+			if String(p.name) != watched or ("%s>%s" % [id, p.name]) in refused or not C26Deals.listing(c, String(p.name)).is_empty():
 				continue
 			var pr := PlayerRating.of_dict(p)
 			if pr < weak_r + BUY_GAIN:

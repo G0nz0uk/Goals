@@ -2385,9 +2385,25 @@ func _c26_hub(c: C26Career) -> Control:
 	for t in C26View.summer_lines(c):
 		hub.rows.append({"text": t, "mine": true})
 	var offer: Dictionary = c.offers[0] if not c.offers.is_empty() else {}
+	var counter := _c26_counter_for(c, offer)
+	if _c26_hub_note != "":
+		hub.rows.append({"text": _c26_hub_note, "mine": true})
+		_c26_hub_note = ""
 	if not offer.is_empty():
 		hub.rows.append({"text": "OFFER", "heading": true})
 		hub.rows.append({"text": C26Deals.offer_text(c, offer), "mine": true})
+		if C26Deals.on() and not offer.has("loan"):
+			var mine_i := C26Deals._mine(c, String(offer.player))
+			if mine_i >= 0:
+				var p0: Dictionary = C26Market.squad(c, c.club).players[mine_i]
+				hub.rows.append({"text": "HE'S WORTH %s  ·  ASK FOR %s, OR CHANGE ASK FOR ANOTHER PRICE" % [C26Market.money(C26Deals.worth(c, p0)), C26Market.money(counter)]})
+		elif C26Deals.on() and float(offer.get("share", 1.0)) < 1.0:
+			hub.rows.append({"text": "ASK FOR MORE: THEY MAY COME BACK PAYING MORE OF HIS WAGES, OR GO ELSEWHERE"})
+	var watching := C26Deals.watch_news(c)
+	if not watching.is_empty():
+		hub.rows.append({"text": "INTEREST IN YOUR PLAYERS", "heading": true})
+		for t in watching:
+			hub.rows.append({"text": t})
 	var answers := c.replies.filter(func(b): return int(b.day) >= int(s.day) - 1)
 	if not answers.is_empty():
 		hub.rows.append({"text": "YOUR BIDS", "heading": true})
@@ -2439,6 +2455,10 @@ func _c26_hub(c: C26Career) -> Control:
 			hub.rows.append({"text": d, "small": true})
 	if not offer.is_empty():
 		hub.top_buttons = [["accept", "ACCEPT OFFER"], ["reject", "TURN IT DOWN"]]
+		if C26Deals.on() and not offer.has("loan") and C26Deals._mine(c, String(offer.player)) >= 0:
+			hub.top_buttons = [["accept", "ACCEPT OFFER"], ["ask_more", "ASK FOR %s" % C26Market.money(counter)], ["ask_up", "CHANGE ASK"], ["reject", "TURN IT DOWN"]]
+		elif C26Deals.on() and offer.has("loan") and float(offer.get("share", 1.0)) < 1.0:
+			hub.top_buttons = [["accept", "ACCEPT OFFER"], ["ask_more", "ASK FOR MORE"], ["reject", "TURN IT DOWN"]]
 	elif finished:
 		hub.top_buttons = [["next", "NEXT SEASON"]]
 	elif m.is_empty():
@@ -2462,6 +2482,19 @@ func _c26_hub(c: C26Career) -> Control:
 				c.quick_player(m)
 			"accept", "reject":
 				C26Market.answer_offer(c, id == "accept")
+				_c26_counter = 0
+			"ask_up":   # up a step; past twice his worth (and twice their bid) back to just over their bid
+				var i := C26Deals._mine(c, String(offer.player))
+				if i >= 0:
+					var p0: Dictionary = C26Market.squad(c, c.club).players[i]
+					var up := C26Deals.stepped(c, p0, counter, true)
+					_c26_counter = up if up <= maxi(C26Deals.worth(c, p0), int(offer.fee)) * 2 else C26Deals.stepped(c, p0, int(offer.fee), true)
+				_show("c26")
+				return
+			"ask_more":
+				var r := C26Deals.ask_more(c, counter)
+				_c26_counter = 0
+				_c26_hub_note = String(r.text)
 			"continue":
 				c.run_to_next()
 			"next":
@@ -2882,6 +2915,8 @@ func _c26_squad(c: C26Career) -> Control:
 		if c.unhappy.has(String(players[i].name)):
 			tags += "  UNHAPPY"
 		var listed := C26Deals.listing(c, String(players[i].name))
+		if listed.is_empty() and not C26Deals.watchers(c, String(players[i].name)).is_empty():
+			tags += "  INTEREST"
 		if not listed.is_empty():
 			tags += "  FOR LOAN" if bool(listed.get("loan", false)) else "  FOR SALE %s" % C26Market.money(int(listed.price))
 		var ends := []
@@ -2915,9 +2950,12 @@ func _c26_squad(c: C26Career) -> Control:
 			"sell":
 				if _c26_sel < 0:
 					_c26_note = "CHOOSE A PLAYER TO SELL FIRST"
-				elif C26Deals.on():
-					_c26_note = String(C26Deals.toggle_list(c, _c26_sel, false).text)
-					c.save(C26Career.slot)
+				elif C26Deals.on():   # 20 Dec (owner): set your price first, on his page
+					var i := _c26_sel
+					_c26_open_player(c, c.club, i, "c26_squad")
+					_c26_note = ""   # the footer shows his worth and your price
+					_show("c26_player")
+					return
 				else:
 					var r := C26Market.sell(c, _c26_sel)
 					_c26_note = ("%s SOLD TO %s FOR %s" % [r.name, c.name_of(r.buyer), C26Market.money(r.fee)]) if r.ok else String(r.error)
@@ -2928,8 +2966,11 @@ func _c26_squad(c: C26Career) -> Control:
 				if _c26_sel < 0:
 					_c26_note = "CHOOSE A PLAYER TO LOAN OUT FIRST"
 				elif C26Deals.on():
-					_c26_note = String(C26Deals.toggle_list(c, _c26_sel, true).text)
-					c.save(C26Career.slot)
+					var i := _c26_sel
+					_c26_open_player(c, c.club, i, "c26_squad")
+					_c26_note = "CHOOSE HOW LONG, THEN LOAN LIST" if C26Deals.listing(c, String(C26Market.squad(c, c.club).players[i].name)).is_empty() else ""
+					_show("c26_player")
+					return
 				else:
 					var r := C26Moves.loan_out(c, _c26_sel, "jan" if C26Market.window_of(int(c.season.s.day)) == 0 else "end")
 					_c26_note = ("%s ON LOAN TO %s" % [r.name, c.name_of(r.club)]) if r.ok else String(r.error)
@@ -2959,6 +3000,10 @@ var _c26_typing := false   # the search is taking keys
 var _c26_view := {}        # the player shown: {club, index, back}
 var _c26_bid := 0          # the bid on the player screen
 var _c26_years := 0        # and the contract offered with it, in years (0: the one he wants)
+var _c26_ask := 0          # your own player's price before you list him (0: what he's worth)
+var _c26_term := ""        # and how long a loan you'd let him go for ("": either, "jan", "end")
+var _c26_counter := 0      # what you'd ask a club bidding for one of yours (0: a step over half way to his worth)
+var _c26_hub_note := ""
 var _c26_club_shown := ""  # the club shown on the club screen
 var _c26_scorer_comp := 0         # top scorers: the competition shown
 var _c26_stats_view := 0          # stats: the view shown (_C26_STATS_VIEWS)
@@ -3430,7 +3475,24 @@ func _c26_open_player(c: C26Career, club: String, index: int, back: String) -> v
 	var st := C26Market.stance(c, club, index)
 	_c26_bid = int(st.asking)
 	_c26_years = 0
+	_c26_ask = 0
+	_c26_term = ""
 	_show("c26_player")
+
+
+## What you'd ask the bidding club for: your choice, else his price if he's listed, else a fifth over their bid, at least what he's worth.
+func _c26_counter_for(c: C26Career, offer: Dictionary) -> int:
+	if offer.is_empty() or offer.has("loan"):
+		return 0
+	if _c26_counter > int(offer.fee):
+		return _c26_counter
+	var i := C26Deals._mine(c, String(offer.player))
+	if i < 0:
+		return 0
+	var p: Dictionary = C26Market.squad(c, c.club).players[i]
+	var l := C26Deals.listing(c, String(p.name))
+	var want := int(l.price) if not l.is_empty() and int(l.price) > int(offer.fee) else maxi(C26Deals.worth(c, p), int(offer.fee * 1.2))
+	return C26Deals._round(want)
 
 
 ## One player: his club, position, overall, value, skills, goals this season, injury, and what his
@@ -3474,10 +3536,14 @@ func _c26_player(c: C26Career) -> Control:
 	var on_list := C26Deals.listing(c, String(p.name)) if mine else {}
 	if mine and C26Deals.on() and not C26Moves.on_loan(p):
 		list.rows.append({"text": "SELLING", "heading": true})
+		list.rows.append({"text": C26Deals.watch_text(c, String(p.name)), "mine": not C26Deals.watchers(c, String(p.name)).is_empty()})
 		if on_list.is_empty():
-			list.rows.append({"text": "NOT ON THE TRANSFER OR LOAN LIST  ·  " + C26Deals.worth_text(c, p)})
+			var ask := _c26_ask if _c26_ask > 0 else C26Deals.first_price(p, c)
+			list.rows.append({"text": "NOT ON THE TRANSFER OR LOAN LIST  ·  %s  ·  WE'D ASK %s" % [C26Deals.worth_text(c, p), C26Market.money(C26Deals.first_price(p, c))]})
+			list.rows.append({"text": "YOUR PRICE IF YOU LIST HIM: %s  ·  %s" % [C26Market.money(ask), C26Deals.appeal_text(c, p, ask)], "mine": true})
+			list.rows.append({"text": "A LOAN %s: CLUBS SAY WHAT THEY'D PAY OF HIS WAGES (%s A WEEK)" % [C26Deals.until_text(_c26_term), C26Market.money(C26Market.wage(p))]})
 		elif bool(on_list.get("loan", false)):
-			list.rows.append({"text": "ON THE LOAN LIST: CLUBS WHO'D PLAY HIM MAY ASK FOR HIM IN THE WINDOW", "mine": true})
+			list.rows.append({"text": "ON THE LOAN LIST %s: CLUBS WHO'D PLAY HIM MAY ASK FOR HIM IN THE WINDOW, SAYING WHAT THEY'D PAY OF HIS WAGES" % C26Deals.until_text(String(on_list.get("until", ""))), "mine": true})
 		else:
 			list.rows.append({"text": "ON THE TRANSFER LIST: ASKING %s  ·  %s  ·  %s" % [C26Market.money(int(on_list.price)), C26Deals.worth_text(c, p),
 				C26Deals.appeal_text(c, p, int(on_list.price))], "mine": true})
@@ -3503,7 +3569,7 @@ func _c26_player(c: C26Career) -> Control:
 				var wish := C26Contracts.wish(c, p, c.club)
 				var n := _c26_years if _c26_years > 0 else wish
 				var no := C26Contracts.term_refusal(c, p, c.club, n)
-				list.rows.append({"text": "HE WANTS A %d-YEAR CONTRACT, TO %d%s" % [wish, c.year + wish, "  ·  HE CAN BE GIVEN %d AT MOST" % C26Contracts.most_years(p) if C26Contracts.most_years(p) < 5 else ""], "mine": c.year + wish <= c.year + 1})
+				list.rows.append({"text": "HIS AGENT ASKS FOR A %d-YEAR CONTRACT, TO %d, AT %s A WEEK%s" % [wish, c.year + wish, C26Market.money(C26Contracts.term_wage(c, p, c.club, wish)), "  ·  HE CAN BE GIVEN %d AT MOST" % C26Contracts.most_years(p) if C26Contracts.most_years(p) < 5 else ""], "mine": c.year + wish <= c.year + 1})
 				list.rows.append({"text": "YOUR OFFER: %d YEAR%s, TO %d, AT %s A WEEK%s" % [n, "" if n == 1 else "S", c.year + n, C26Market.money(C26Contracts.term_wage(c, p, c.club, n)),
 					("  ·  " + no) if no != "" else ("  (+%d%%)" % roundi((C26Contracts.term_pay(c, p, c.club, n) - 1.0) * 100.0) if C26Contracts.term_pay(c, p, c.club, n) > 1.0 else "")], "mine": no != ""})
 		else:
@@ -3516,7 +3582,8 @@ func _c26_player(c: C26Career) -> Control:
 		_c26_note if _c26_note != "" else (String(sent.get("text", "YOUR BID IS WITH THEM: THEY'LL ANSWER AFTER TODAY'S MATCHES")) if not sent.is_empty()
 			else (String(said.text) if not said.is_empty() else ("LOWER OR RAISE YOUR BID, THEN OFFER" if not mine and st.for_sale
 			else ("ASKING %s FOR HIM (WORTH %s): %s" % [C26Market.money(int(on_list.price)), C26Market.money(C26Deals.worth(c, p)), C26Deals.appeal_text(c, p, int(on_list.price))] if not on_list.is_empty() and not bool(on_list.get("loan", false))
-			else ("ON THE LOAN LIST" if not on_list.is_empty() else "")))))]
+			else ("ON THE LOAN LIST %s" % C26Deals.until_text(String(on_list.get("until", ""))) if not on_list.is_empty() else ("WORTH %s  ·  YOUR PRICE %s: %s  ·  THEN TRANSFER LIST" % [C26Market.money(C26Deals.worth(c, p)),
+				C26Market.money(_c26_ask if _c26_ask > 0 else C26Deals.first_price(p, c)), C26Deals.appeal_text(c, p, _c26_ask if _c26_ask > 0 else C26Deals.first_price(p, c))] if mine and C26Deals.on() and not C26Moves.on_loan(p) else ""))))))]
 	if not mine and st.for_sale:
 		list.top_buttons = [["lower", "LOWER BID"], ["higher", "RAISE BID"]]
 		if C26Contracts.has(c):
@@ -3527,9 +3594,11 @@ func _c26_player(c: C26Career) -> Control:
 	if not mine and st.for_sale and int(said.get("wanted", 0)) > 0 and sent.is_empty():
 		list.buttons.insert(1, ["their_price", "PAY %s" % C26Market.money(int(said.wanted))])
 	if mine and C26Deals.on() and not C26Moves.on_loan(p):
-		if not on_list.is_empty() and not bool(on_list.get("loan", false)):
+		if not bool(on_list.get("loan", false)):
 			list.top_buttons.append_array([["price_down", "LOWER PRICE"], ["price_up", "RAISE PRICE"]])
 		list.top_buttons.append(["list_sale", "TAKE OFF THE LIST" if not on_list.is_empty() and not bool(on_list.get("loan", false)) else "TRANSFER LIST"])
+		if on_list.is_empty() or bool(on_list.get("loan", false)):
+			list.top_buttons.append(["loan_term", "LOAN: " + {"": "EITHER", "jan": "TO JANUARY", "end": "TO MAY"}[String(on_list.get("until", _c26_term))]])
 		list.top_buttons.append(["list_loan", "OFF THE LOAN LIST" if bool(on_list.get("loan", false)) else "LOAN LIST"])
 	if mine and C26Contracts.has(c) and not C26Moves.on_loan(p):
 		for y in range(maxi(int(p.get("until", c.year)) + 1, c.year + 2), c.year + 1 + C26Contracts.most_years(p) + 1):
@@ -3576,11 +3645,21 @@ func _c26_player(c: C26Career) -> Control:
 				_c26_years = clampi(n, 1, C26Contracts.most_years(p))
 				_c26_note = ""
 			"price_down", "price_up":
-				C26Deals.change_price(c, String(p.name), id == "price_up")
+				if on_list.is_empty():
+					_c26_ask = C26Deals.stepped(c, p, _c26_ask if _c26_ask > 0 else C26Deals.first_price(p, c), id == "price_up")
+				else:
+					C26Deals.change_price(c, String(p.name), id == "price_up")
+					c.save(C26Career.slot)
 				_c26_note = ""
-				c.save(C26Career.slot)
+			"loan_term":
+				if bool(on_list.get("loan", false)):
+					on_list.until = C26Deals.next_term(c, String(on_list.get("until", "")))
+					c.save(C26Career.slot)
+				else:
+					_c26_term = C26Deals.next_term(c, _c26_term)
+				_c26_note = ""
 			"list_sale", "list_loan":
-				_c26_note = String(C26Deals.toggle_list(c, index, id == "list_loan").text)
+				_c26_note = String(C26Deals.toggle_list(c, index, id == "list_loan", _c26_ask if _c26_ask > 0 else -1, _c26_term).text)
 				c.save(C26Career.slot)
 			"their_price":
 				var r := C26Deals.pay_their_price(c, String(p.name))

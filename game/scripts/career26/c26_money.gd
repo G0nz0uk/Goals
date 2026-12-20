@@ -38,7 +38,15 @@ static func _sum(c: C26Career, id: String, tier: int) -> int:
 	for p in C26Market.squad(c, id).get("players", []):
 		var q: Dictionary = p.duplicate()
 		q.tier = tier
-		total += C26Market.wage(q)
+		total += int(C26Market.wage(q) * float(p.loan.get("share", 1.0) if p.has("loan") else 1.0))   # a lent man: the share agreed (C26Deals)
+	for l in c.loans:   # and his club the rest
+		if String(l.from) != id:
+			continue
+		for p in C26Market.squad(c, String(l.to)).get("players", []):
+			if String(p.name) == String(l.player) and p.has("loan") and float(p.loan.get("share", 1.0)) < 1.0:
+				var q: Dictionary = p.duplicate()
+				q.tier = tier
+				total += int(C26Market.wage(q) * (1.0 - float(p.loan.share)))
 	return total
 
 

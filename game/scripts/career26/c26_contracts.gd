@@ -199,6 +199,17 @@ static func signed(c: C26Career, p: Dictionary, to: String) -> void:
 	p.erase("talked")
 
 
+## Why you can't take him on for that fee: the money left wouldn't pay his wages to the season's end, with everyone else's
+## (as for free players, _can_pay; 20 Dec: a club at the bottom in Spain bought three and ran into debt). "" if you can.
+static func wage_refusal(c: C26Career, p: Dictionary, fee: int, years := -1) -> String:
+	if not C26Money.on() or c.club == "":
+		return ""
+	var w := term_wage(c, p, c.club, years) if years > 0 and has(c) else wage(c, c.club, p)
+	if c.budget - fee - C26Money.to_come(c, c.club) >= w * _weeks_left(c):
+		return ""
+	return "THE CLUB COULDN'T PAY HIS WAGES (%s A WEEK) TO THE SEASON'S END" % C26Market.money(w)
+
+
 ## You bought him for n years (signed() came first).
 static func signed_for(c: C26Career, p: Dictionary, to: String, n: int) -> void:
 	if not has(c) or n < 1:
