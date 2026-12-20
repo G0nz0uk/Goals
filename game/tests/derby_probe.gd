@@ -1,5 +1,5 @@
 extends SceneTree
-## Derbies, penalties in the scorers, and the fans at the boards (owner, 18-19 Dec):
+## Derbies, penalties in the scorers, and the stewards and paper after a goal (owner, 18-20 Dec):
 ##   godot --headless --path game --script res://tests/derby_probe.gd [-- fouls]
 ## "fouls" plays computer matches as each sort of derby and counts the fouls (about a minute).
 var ok := 0
@@ -17,7 +17,7 @@ func _init() -> void:
 		_fouls()
 	else:
 		_lists()
-		_fans()
+		_after_a_goal()
 		_penalties()
 		_half_time()
 	print("%d ok, %d failed" % [ok, bad])
@@ -56,43 +56,33 @@ func _lists() -> void:
 	print("not in the game: ", ", ".join(missing.keys()))
 
 
-func _fans() -> void:
+func _after_a_goal() -> void:
 	var touch = load("res://scripts/match/v2_touchline.gd").new()
-	var fans = load("res://scripts/match/v2_pitch_fans.gd").new()
+	var paper = load("res://scripts/match/v2_goal_paper.gd").new()
 	touch.setup(true, 5)
-	var down := 0
-	var hopped := 0
+	var thrown := 0
 	var left := 0
 	var moved := 0      # stewards' steps while a goal is celebrated (the owner, 19 Dec: they stand and face the crowd)
 	var turned := 0
-	var close := 0
 	for s in 30:
 		for k in 300:
 			touch.tick()
-		fans.start(Vector2(24 if s % 2 else 888, 300 + s * 25), 1.5, 1.0, 3, [], touch.people, s)
+		paper.start(Vector2(24 if s % 2 else 888, 300 + s * 25), 1.5, 1.0, [], touch.people, s)
+		thrown += int(paper.paper.size() > 0)
 		var posts: Array = touch.people.map(func(p): return p.at)
 		for k in 400:
 			touch.tick()
-			fans.tick(true)
+			paper.tick(true)
 			for i in touch.people.size():
 				moved += int(touch.people[i].at != posts[i])
 				turned += int(touch.cell(touch.people[i]) != (6 if float(touch.people[i].lane) < 0.0 else 2))
-			for f in fans.fans:
-				down += int(f.phase == "party" and not f.has("seen"))
-				if f.phase == "party":
-					f.seen = true
-					close += int(touch.people.any(func(p): return (p.at as Vector2).distance_to(f.at) < 8.0))
-				hopped += int(f.phase == "hop" and not f.has("hopped"))
-				if f.phase == "hop":
-					f.hopped = true
 		for k in 900:
 			touch.tick()
-			fans.tick(false)
-		left += fans.fans.size() + touch.people.filter(func(p): return p.has("busy")).size()
-	check(down > 100 and hopped > 3, "fans come down to the boards (%d in 30 goals); %d hopped over" % [down, hopped])
+			paper.tick(false)
+		left += paper.paper.size() + touch.people.filter(func(p): return p.has("busy")).size()
+	check(thrown == 30, "paper after every goal at a big ground")
 	check(moved == 0 and turned == 0, "the stewards and police stand where they are, facing the crowd (%d steps, %d turned)" % [moved, turned])
-	check(close == 0, "no fan stands on top of one (%d)" % close)
-	check(left == 0, "everyone is back in his place afterwards")
+	check(left == 0, "then back to their patrols, and no paper left in the air")
 
 
 func _penalties() -> void:

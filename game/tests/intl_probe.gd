@@ -16,12 +16,22 @@ func _init() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 3
 		var n := 0
+		var missing := 0
 		while t.next_index() >= 0 and n < 200:
 			var i := t.next_index()
 			var r := t.quick(i, rng)
+			var out := [t.unavailable(int(t.fixtures[i].home)), t.unavailable(int(t.fixtures[i].away))]
 			t.record(i, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
 			n += 1
+			# 20 Dec: injured and banned men scored, were booked and won man of the match in quick results.
+			var d: Dictionary = t.fixtures[i].details
+			missing += out[0].size() + out[1].size()
+			for e in d.goals + d.cards + ([d.motm] if d.motm.size() == 2 else []):
+				check(not out[int(e[0])].has(String(e[1]).to_upper()), "%s: %s is out, so he isn't in the report" % [t.occasion(i), e[1]])
 		check(t.completed() and t.champion() >= 0, "%s: played to a champion, %s (%d matches)" % [k, t.team_name(t.champion()), n])
+		check(missing > 10, "%s: some were out (%d)" % [k, missing])
+		var played := {"goals": [], "cards": [], "motm": [], "injuries": [[1, "A", true]]}
+		check(League._ints(JSON.parse_string(JSON.stringify(played))) == played, "a match's injuries load back")
 		print(k, " champion ", t.team_name(t.champion()), " in ", n, " matches")
 	# Your nation: one outside the field takes the place of its confederation's weakest.
 	var sm: Array = Tournament.nations().filter(func(n): return n.name == "San Marino")

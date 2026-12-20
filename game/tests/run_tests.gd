@@ -1720,6 +1720,16 @@ func _test_career26() -> void:
 			pairs[m.home + ">" + m.away] = int(pairs.get(m.home + ">" + m.away, 0)) + 1
 	_check(rr.size() == 10 and pairs.size() == 30 and pairs.values().all(func(v): return v == 1) and not clash,
 		"career26: double round robin, each pair home and away once")
+	for size in [13, 14, 15, 20]:   # turns at home and away, with an odd number too
+		var turns := {}
+		var most := 0
+		for rnd in C26Season._round_robin(range(size).map(func(i): return "t%d" % i), rr_rng):
+			for m in rnd:
+				for e in [[m.home, 1], [m.away, -1]]:
+					var x: int = turns.get(e[0], 0)
+					turns[e[0]] = x + e[1] if x * e[1] > 0 else e[1]
+					most = maxi(most, absi(turns[e[0]]))
+		_check(most <= 3, "career26: %d clubs, at most three home or away matches in a row (%d)" % [size, most])
 	# A whole season and two rollovers; play-off brackets; cups; save and load.
 	Settings.set_value("teams", "non_league", false)   # the National League as a pool; with it played: pyramid_probe.gd
 	var car := C26Career.start(pack, "", 99)

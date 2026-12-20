@@ -9,7 +9,9 @@ extends RefCounted
 ##    the list has, so some are short of the real number.
 ##  - UP: how many go up from each division of a level; as many come down, shared equally between the divisions above. v2's
 ##    figures, near the real ones; no play-offs. Nobody goes down from the fourth level: there is nothing below it here.
-##  - A club that comes down goes back to the group it was in before if there is room, else to the one with the most places.
+##  - A club that comes down goes to the nearest group with room (data/club_places.json, _share), or where that isn't known, as in
+##    the Netherlands, back to the group it was in before, else to the one with the most places. The fourth level's groups vary in
+##    size for it (_sizes).
 ##  - Every club is in the national cup, the strongest with byes. Clubs here pay fees and wages as those above do (C26Money).
 
 const FROM := 3
@@ -153,6 +155,92 @@ static func begin(c: C26Career, p: Dictionary) -> void:
 			club.groups = {str(int(t.tier)): t.division}
 
 
+const FEWEST := 12   # the lowest level's divisions, where they vary in size (_sizes)
+const MOST := 20
+static var _map := {}
+## Whether the middle of each of these divisions is known.
+static func _places(country: String, here: Array, was: Array) -> bool:
+	if _map.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/club_places.json"))
+		_map = d.get("countries", {}) if d is Dictionary else {"": {}}
+	var known: Dictionary = _map.get(country, {}).get("groups", {})
+	return here.size() > 1 and here.all(func(k): return known.has(String(was[k].name)))
+
+
+## Puts the clubs coming into a level's divisions each in the nearest with room, all of them together as near as can be (20 Dec:
+## Regensburg, in Bavaria, was put in the Regionalliga Nord). False where the places aren't known.
+static func _share(c: C26Career, here: Array, coming: Array, was: Array, out: Array) -> bool:
+	var country := c.country()
+	if not _places(country, here, was):
+		return false
+	var known: Dictionary = _map[country]
+	var seats := []
+	for k in here:
+		for n in was[k].teams.size() - out[k].teams.size():
+			seats.append(k)
+	if seats.size() != coming.size():
+		return false
+	var middle := func(k: int) -> Vector2: return Vector2(known.groups[String(was[k].name)][0], known.groups[String(was[k].name)][1])
+	var at := coming.map(func(id):
+		var name := String(c.clubs[id].name)
+		for g in groups(country):   # its own group, for one that began there
+			if known.groups.has(String(g.name)) and here.any(func(k): return String(was[k].name) == String(g.name)) and g.clubs.any(func(x): return String(x[0]) == name):
+				return Vector2(known.groups[g.name][0], known.groups[g.name][1])
+		var p: Array = known.clubs.get(name, [])
+		if p.is_empty():   # it began in a level below these: that group's middle
+			for g in groups(country):
+				if known.groups.has(String(g.name)) and g.clubs.any(func(x): return String(x[0]) == name):
+					p = known.groups[g.name]
+		return Vector2(p[0], p[1]) if p.size() == 2 else middle.call(here[0]))
+	var far := func(i: int, k: int) -> float:
+		var d: Vector2 = at[i] - middle.call(k)
+		return Vector2(d.x, d.y * 0.7).length()   # a degree east is about 0.7 of one north there
+	var better := true
+	while better:
+		better = false
+		for i in seats.size():
+			for j in range(i + 1, seats.size()):
+				if far.call(i, seats[j]) + far.call(j, seats[i]) < far.call(i, seats[i]) + far.call(j, seats[j]) - 0.0001:
+					var x = seats[i]
+					seats[i] = seats[j]
+					seats[j] = x
+					better = true
+	if was[here[0]].down.is_empty() and int(was[here[0]].tier) == int(was[-1].tier):
+		_sizes(here, coming.size(), seats, was, out, far)
+	for i in coming.size():
+		out[seats[i]].teams.append(coming[i])
+	return true
+
+
+## The lowest level's divisions vary in size, as the real ones do: each club to the nearest, then the fewest moves that keep every
+## division between FEWEST and MOST (no bigger than the country's biggest). With one place free in each, Munster was put in Bavaria.
+static func _sizes(here: Array, n: int, seats: Array, was: Array, out: Array, far: Callable) -> void:
+	var most := mini(MOST, was.map(func(d): return d.teams.size()).max())
+	for i in n:
+		for k in here:
+			if far.call(i, k) < far.call(i, seats[i]):
+				seats[i] = k
+	var size := func(k: int) -> int: return out[k].teams.size() + seats.count(k)
+	for guard in 200:
+		var from: Array = here.filter(func(k): return size.call(k) > most)
+		var to: Array = here.filter(func(k): return size.call(k) < FEWEST)
+		if from.is_empty() and to.is_empty():
+			return
+		var best := []
+		for i in n:
+			if not from.is_empty() and not seats[i] in from or from.is_empty() and size.call(seats[i]) <= FEWEST:
+				continue
+			for k in (to if not to.is_empty() else here):
+				if k == seats[i] or size.call(k) >= most:
+					continue
+				var extra: float = far.call(i, k) - far.call(i, seats[i])
+				if best.is_empty() or extra < best[0]:
+					best = [extra, i, k]
+		if best.is_empty():
+			return   # nobody to move: a small division stays small
+		seats[best[1]] = best[2]
+
+
 ## The next season's divisions (C26Career.next_season): [{name, teams}].
 static func moves(c: C26Career, finals: Array, errors: Array) -> Array:
 	var was: Array = c.season.s.divisions
@@ -172,13 +260,15 @@ static func moves(c: C26Career, finals: Array, errors: Array) -> Array:
 						C26Pyramid._grow(c, id, tier - 1)
 		var room := func(k: int) -> int: return was[k].teams.size() - out[k].teams.size()
 		var rest := []
-		for id in coming:
+		for id in (coming if not _places(c.country(), here, was) else []):
 			var old := String(c.clubs[id].get("groups", {}).get(str(tier), ""))
 			var back := here.filter(func(k): return String(was[k].name) == old and room.call(k) > 0)
 			if back.is_empty():
 				rest.append(id)
 			else:
 				out[back[0]].teams.append(id)
+		if _share(c, here, coming, was, out):
+			rest = []
 		for id in rest:
 			var best: int = here[0]
 			for k in here:
@@ -186,7 +276,7 @@ static func moves(c: C26Career, finals: Array, errors: Array) -> Array:
 					best = k
 			out[best].teams.append(id)
 		for k in here:
-			if room.call(k) != 0:
+			if room.call(k) != 0 and not (tier == int(was[-1].tier) and _places(c.country(), here, was)):
 				errors.append("%s would have %d clubs (%d before)" % [was[k].name, out[k].teams.size(), was[k].teams.size()])
 			if here.size() > 1:
 				for id in out[k].teams:

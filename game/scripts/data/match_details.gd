@@ -67,12 +67,12 @@ static func from_flow(flow, swapped: bool) -> Dictionary:
 
 ## Made-up details for a quick result. ft: each side's goals after 90 minutes (the rest came in
 ## extra time); seed: keeps a result's details the same every time.
-static func made_up(home_spec: String, away_spec: String, hg: int, ag: int, ft := [], seed := 0) -> Dictionary:
+static func made_up(home_spec: String, away_spec: String, hg: int, ag: int, ft := [], seed := 0, absent := [{}, {}]) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([home_spec, away_spec, hg, ag, seed])
 	if ft.size() != 2:
 		ft = [hg, ag]
-	var elevens := [_eleven(home_spec), _eleven(away_spec)]
+	var elevens := [_eleven(home_spec, absent[0]), _eleven(away_spec, absent[1])]
 	var goals := []
 	var cards := []
 	var reds := [red_minute(int(ft[0]), int(ft[1]), r), red_minute(int(ft[1]), int(ft[0]), r)]
@@ -108,10 +108,14 @@ static func _sorted(d: Dictionary) -> Dictionary:
 	return d
 
 
-static func _eleven(spec: String) -> Array:
+## absent: NAME (capitals) -> why, for the players who can't play: their places go to others, as in a match.
+static func _eleven(spec: String, absent := {}) -> Array:
 	var t: TeamFile.Team = Teams.find(spec)
 	if t == null:
 		return []
+	if not absent.is_empty():
+		t = OriginalAssets._copy_team(t)
+		BestLineup.leave_out(t, absent)
 	return t.lineup()
 
 

@@ -34,6 +34,10 @@ const FEE_WEEKS := [8, 4]          # the signing-on fee, full-time and part-time
 const START_FREE := 12             # free players a division when a career starts
 const RELEASE_SHARE := 0.5         # of his wages still to come
 const AUTO_YEARS := 2
+const PATIENCE := 3.0              # he asks for a lower level as the season goes on, by this much at most (6 until 20 Dec)
+const START_UNDER := 3             # the free players of a new career are rated this far under their division's elevens or more
+const GOOD := 3.0                  # so much better than its poorest starter, and a club with a full squad makes room for him
+const ROOM := 28
 const LEVEL := [5.0, 3.0, 1.0, -1.0]   # how far over a club's eleven a free player may be, by divisions down from his last
 
 
@@ -115,7 +119,7 @@ static func begin(c: C26Career) -> void:
 		if likes.is_empty():
 			continue
 		for k in START_FREE:
-			var p := C26Ages._made_up(likes[r.randi() % likes.size()], roundi(level) - r.randi_range(-1, 9), r.randi_range(21, 34), names, pool, r)
+			var p := C26Ages._made_up(likes[r.randi() % likes.size()], roundi(level) - r.randi_range(-1, 9) - (START_UNDER + 1 if int(d.tier) < C26Pyramid.FIRST else 0), r.randi_range(21, 34), names, pool, r)
 			p.freed = {"from": "", "tier": int(d.tier) if int(d.tier) > 0 else 1, "year": c.year}
 			c.free.append(p)
 
@@ -141,13 +145,18 @@ static func january_refusal(c: C26Career, club: String, p: Dictionary) -> String
 	return "%s WON'T SELL A FIRST-TEAM PLAYER IN MID-SEASON" % c.name_of(club)
 
 
+## The contract he'd sign at a club that buys him: to the summer of this year.
+static func signs_until(c: C26Career, p: Dictionary, to: String) -> int:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["signed", str(c.rng.seed), String(p.name), c.season.s.label])
+	return c.year + mini(maxi(_new_years(p, _tier(c, to), r), 2), most_years(p))
+
+
 ## He joins a club for a fee: a new contract there (C26Market's deals; p is the buyer's copy).
 static func signed(c: C26Career, p: Dictionary, to: String) -> void:
 	if not has(c):
 		return
-	var r := RandomNumberGenerator.new()
-	r.seed = hash(["signed", str(c.rng.seed), String(p.name), c.season.s.label])
-	p.until = c.year + mini(maxi(_new_years(p, _tier(c, to), r), 2), most_years(p))
+	p.until = signs_until(c, p, to)
 	p.erase("pay")
 	p.erase("talked")
 
@@ -272,6 +281,14 @@ static func _usual_eleven(c: C26Career, tier: int) -> float:
 	return _usual[tier]
 
 
+## The best eleven in the top division.
+static func _top_eleven(c: C26Career) -> float:
+	_usual_eleven(c, 1)   # a new day: forgets the last one's
+	if not _usual.has("top"):
+		_usual["top"] = c.season.s.divisions[0].teams.map(func(id): return C26Moves.eleven_average(C26Market.squad(c, id))).max()
+	return _usual["top"]
+
+
 ## Whether he'd sign for a club: "" yes, else why not. He looks for his own level; as the season goes on he asks for less.
 static func level_refusal(c: C26Career, id: String, p: Dictionary) -> String:
 	return _level_refusal(c, _tier(c, id), C26Moves.eleven_average(C26Market.squad(c, id)), p, PlayerRating.of_dict(p))
@@ -279,10 +296,13 @@ static func level_refusal(c: C26Career, id: String, p: Dictionary) -> String:
 
 static func _level_refusal(c: C26Career, tier: int, eleven: float, p: Dictionary, rating: int) -> String:
 	var down := clampi(tier - int(p.get("freed", {}).get("tier", 1)), 0, 3)
-	var patience := minf(int(c.season.s.day) * 0.25, 6.0)
+	var patience := minf(int(c.season.s.day) * 0.25, PATIENCE)
 	# A club just up from below is judged by its division too, or it could sign nobody fit to keep it there.
 	if (tier >= C26Pyramid.FIRST - 1 and C26Pyramid.has(c)) or (tier >= C26Lower.FROM - 1 and C26Lower.has(c)):
 		eleven = maxf(eleven, _usual_eleven(c, tier) - UP_GAP)
+	# The very best would go to the best clubs there are (20 Dec: nobody was good enough for Haaland, so he had no club for a year).
+	if tier == 1 and eleven >= _top_eleven(c) - 2.0:
+		return ""
 	if rating - eleven > float(LEVEL[down]) + patience:
 		return "%s WANTS A BIGGER CLUB%s" % [String(p.name).to_upper(), "" if int(c.season.s.day) > 24 else ": ASK AGAIN LATER IN THE SEASON"]
 	return ""
@@ -345,7 +365,7 @@ static func free_day(c: C26Career) -> void:
 	for d in c.season.s.divisions:
 		for id in d.teams:
 			var players: Array = C26Market.squad(c, id).get("players", [])
-			if id != c.club and not players.is_empty() and players.size() < FULL:
+			if id != c.club and not players.is_empty() and players.size() < ROOM:
 				clubs.append([float(c.strength.get(id, 0.0)), id])
 	clubs.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	var last := day == int(C26Market.WINDOWS[C26Market.window_of(day)][1])
@@ -358,9 +378,10 @@ static func free_day(c: C26Career) -> void:
 		if last or r.randf() < (0.7 if part else 0.45):
 			for k in 4 if last else 2:
 				var sq := C26Market.squad(c, id)
-				if sq.players.size() >= (THIN - (2 if part else 0) if last else FULL - 2):
+				var full: bool = sq.players.size() >= (THIN - (2 if part else 0) if last else FULL - 2)
+				if full and (part or sq.players.size() >= ROOM):
 					break
-				var at := _best_free(c, id, sq, ratings)
+				var at := _best_free(c, id, sq, ratings, GOOD if full else 0.99)
 				if at < 0:
 					break
 				ratings.remove_at(at)
@@ -375,8 +396,8 @@ static func free_day(c: C26Career) -> void:
 
 
 ## The free player who'd help a club most, or -1.
-## ratings: theirs, in order.
-static func _best_free(c: C26Career, id: String, sq: Dictionary, ratings: Array) -> int:
+## ratings: theirs, in order. least: how much better than its poorest starter he must be.
+static func _best_free(c: C26Career, id: String, sq: Dictionary, ratings: Array, least := 0.99) -> int:
 	var level := C26Moves.eleven_average(sq)
 	var tier := _tier(c, id)
 	var weakest := {}
@@ -386,7 +407,7 @@ static func _best_free(c: C26Career, id: String, sq: Dictionary, ratings: Array)
 		if int(p.shirt) >= 1 and int(p.shirt) <= 11:
 			weakest[int(p.position)] = mini(int(weakest.get(int(p.position), 99)), PlayerRating.of_dict(p))
 	var best := -1
-	var best_score := 0.99
+	var best_score := least
 	var spare := C26Market.budget_of(c, id) - C26Money.to_come(c, id)
 	var cover: bool = sq.players.size() < THIN - (3 if tier >= C26Pyramid.FIRST else 0)
 	for i in c.free.size():
@@ -465,7 +486,7 @@ static func offer(c: C26Career, index: int, until: int) -> Dictionary:
 	var no := contract_refusal(c, p, until)
 	if no != "":
 		return {"ok": false, "error": no}
-	p.pay = 1.0 + rise(c, p)
+	p.pay = maxf(1.0 + rise(c, p), float(p.get("pay", 1.0)))   # never a cut: an old man's rise was smaller than his last (20 Dec)
 	p.until = until
 	p.talked = String(c.season.s.label)
 	c._bills.erase(c.club)

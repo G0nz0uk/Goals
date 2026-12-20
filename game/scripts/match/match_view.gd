@@ -252,13 +252,12 @@ var _marks_tex: ImageTexture = null
 var _marks_keepers := {}  # keeper actor id -> his mode last update (a dive's landing: save -> recovery)
 var _marks_slide := 0     # updates into the human side's slide
 var _touchline = preload("res://scripts/match/v2_touchline.gd").new()
-## v2 fans at the boards after a goal, and the cheering figures (owner, 18-19 Dec).
+## v2: paper thrown from the stand after a goal, and the cheering figures in the dugouts (owner, 18-20 Dec).
 const V2Cheer := preload("res://scripts/match/v2_cheer.gd")
-const V2PitchFans := preload("res://scripts/match/v2_pitch_fans.gd")
-const FAN_SHEETS := 3
-var _fans = V2PitchFans.new()
-var _fans_on := false
-var _fans_goal := 0             # the goals seen so far
+const V2GoalPaper := preload("res://scripts/match/v2_goal_paper.gd")
+var _paper = V2GoalPaper.new()
+var _paper_on := false
+var _paper_goal := 0             # the goals seen so far
 var _fan_colours := [[], []]    # each club's [main, second]
 
 
@@ -271,34 +270,17 @@ func _derby_heat() -> float:
 	return Derbies.heat(String(a.name), String(b.name)) if a and b else 0.0
 
 
-## The fans' sheets: their club's colours (a coat in the snow) over jeans, so they don't look like players.
-func _fans_setup() -> void:
-	_fans_on = (Settings.get_value("match", "pitch_fans") == true and smoke_frames == 0 or "--pitch-fans" in OS.get_cmdline_user_args()) \
+## Each club's colours, for the paper.
+func _paper_setup() -> void:
+	_paper_on = (Settings.get_value("match", "pitch_fans") == true and smoke_frames == 0 or "--goal-paper" in OS.get_cmdline_user_args()) \
 		and not original_look and OriginalAssets.practice == "" and not (_ground != null and _ground.kind == _ground.Kind.TRAINING)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() != Kits.COLOURS:
-		_fans_on = false
+		_paper_on = false
 		return
 	for side in 2:
 		var kit := OriginalAssets.side_kit(side)
 		_fan_colours[side] = [] if kit.is_empty() else [pal[kit.main & 15].colour, pal[kit.second & 15].colour]
-		if not _fans_on or _fan_colours[side].is_empty():
-			continue
-		var snow: bool = OriginalAssets.surface() == "snow"
-		# Never a steward's orange or a policeman's yellow (_off_duty): they stand in the same place.
-		var worn := [_off_duty(_fan_colours[side][0], _fan_colours[side][1]), _off_duty(_fan_colours[side][1], _fan_colours[side][0])]
-		var tops := [worn[0], worn[0] if not snow else V2Crowd.COATS[1], worn[1] if not snow else V2Crowd.COATS[2]]
-		_fan_tops[side] = tops
-		var legs := [Color8(0x2c, 0x3c, 0x64), Color8(0x20, 0x20, 0x28), Color8(0x50, 0x48, 0x3c)]
-		for k in FAN_SHEETS:
-			var sheet: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), tops[k], legs[k], tops[k], Color(0, 0, 0, 0.35), not snow)
-			if sheet:
-				tex["fan%d%da" % [side, k]] = ImageTexture.create_from_image(sheet)
-			else:
-				_fans_on = false
-
-
-var _fan_tops := [[], []]   # what each side's fans at the boards wear, by sheet
 
 
 ## c, or `other` (or a plain dark top) where it is too like a steward's or a policeman's coat.
@@ -310,23 +292,21 @@ static func _off_duty(c: Color, other: Color) -> Color:
 	return Color8(0x38, 0x40, 0x58)
 
 
-func _fans_tick() -> void:
+func _paper_tick() -> void:
 	var count := flow.goals.size()
 	var going: bool = flow.state == MatchFlow.State.GOAL
-	if count > _fans_goal and going and not bool(flow.goals.back().get("shootout", false)):
+	if count > _paper_goal and going and not bool(flow.goals.back().get("shootout", false)):
 		var g: Dictionary = flow.goals.back()
 		var side := int(g.side)
 		var spot: Vector2 = Vector2(flow._celebration.target) if flow._celebration.has("target") else Vector2(_fan_spot(side, Vector2i(model.ball)))
 		var late: bool = flow.progress() > 0.85 and absi(int(flow.score[0]) - int(flow.score[1])) <= 1
-		var wild := 0.4 + 0.6 * flow.derby + (0.5 if late else 0.0) + (1.0 if "--pitch-fans" in OS.get_cmdline_user_args() else 0.0)
+		var wild := 0.4 + 0.6 * flow.derby + (0.5 if late else 0.0) + (1.0 if "--goal-paper" in OS.get_cmdline_user_args() else 0.0)
 		var big: float = [1.0, 0.65, 0.3, 0.1][clampi(_ground_level, 0, 3)] if _ground != null and _ground.kind != 0 else 0.8
-		_fans.start(spot, wild, big * (1.0 if side == _home_side() else 0.6), FAN_SHEETS, _fan_colours[side], _touchline.people if _touchline_on else [], hash([count, model.frame]))
-		_fans_side = side
-	_fans_goal = count
-	_fans.tick(going)
+		_paper.start(spot, wild, big * (1.0 if side == _home_side() else 0.6), _fan_colours[side], _touchline.people if _touchline_on else [], hash([count, model.frame]))
+	_paper_goal = count
+	_paper.tick(going)
 
 
-var _fans_side := 0
 var _touchline_on := false
 var _cards_seen := 0   # MatchFlow.card_log entries the referee has shown
 var _referee = preload("res://scripts/match/v2_referee.gd").new()   # v2: the referee on the pitch
@@ -610,7 +590,7 @@ func _ready() -> void:
 			tex["stewarda"] = ImageTexture.create_from_image(steward)
 		else:
 			_touchline_on = false
-	_fans_setup()
+	_paper_setup()
 	# v2 dugouts (v2_dugouts.gd; 7 Dec): the managers and coaches in a dark suit.
 	_dugouts_on = (Settings.get_value("match", "dugouts") and smoke_frames == 0 or "--dugouts" in OS.get_cmdline_user_args()) and not original_look
 	if _dugouts_on:
@@ -1578,8 +1558,8 @@ func _physics_step() -> void:
 			flow.last_toucher = [0, 9]
 			model.ball_motion.position_fixed = Vector2i(456, 2) * 65536
 			model.ball_motion.velocity_fixed = Vector2i(0, -4 * 65536)
-	if _fans_on:
-		_fans_tick()
+	if _paper_on:
+		_paper_tick()
 	if _referee_on:
 		# He walks out at the head of the teams and runs to his place with them (7 Dec: hidden
 		# for the whole walk-out before, and so missing at the kick-off and after goals).
@@ -2806,24 +2786,6 @@ func _snapshot() -> void:
 			if varied_looks:
 				var tl_look := Looks.look_for("touchline:%d:%s" % [i, flow.names_fallback(0) if flow else ""])
 				list["tl%d" % i]["look"] = Vector4i(tl_look.x, tl_look.y, tl_look.z, 0)
-	if _fans_on:
-		for f in _fans.fans:
-			if f.phase in ["wait", "gone"]:
-				continue
-			var key := "fan%d" % int(f.who)
-			list[key] = {"raw": V2PitchFans.cell(f.way, int(f.step), 2 if float(f.side) < 0.0 else 6), "side": "fan%d%d" % [_fans_side, int(f.sheet)],
-				"anchor": Vector2(8, 21), "at": f.at, "touchline": true, "lift": float(f.lift)}
-			if f.phase != "back":
-				var pose := V2Cheer.pose(int(f.who), model.frame)
-				if f.phase != "party":
-					pose.lift = 0.0
-				list[key].lift += float(pose.lift)
-				list[key]["cheer"] = pose
-				list[key]["sleeve"] = _fan_tops[_fans_side][int(f.sheet)]
-				list[key]["bare"] = OriginalAssets.surface() != "snow"
-				list[key]["scarf"] = _fan_colours[_fans_side] if f.scarf else []
-			var fl := Looks.look_for("fan:%d" % int(f.who))
-			list[key]["look"] = Vector4i(fl.x, fl.y, fl.z, 0)
 	if _dugouts_on:
 		# The managers and coaches in front of their dugouts (v2_dugouts.gd staff()): they turn to the
 		# ball, or to the player they point at. Worked out in first-half pixels, then turned with the ends
@@ -3698,7 +3660,7 @@ func _draw_frame() -> void:
 		if e.has("arms"):
 			_dugouts.draw_arms(self, p - item[3][2], e.arms[0], e.arms[1], e.arms[3], Looks.SKINS[clampi(e.get("look", Vector4i.ZERO).x, 0, Looks.SKINS.size() - 1)], model.frame, e.arms[2])
 		if e.has("cheer"):
-			V2Cheer.draw(self, p - item[3][2], e.cheer, e.sleeve, Looks.SKINS[clampi(e.get("look", Vector4i.ZERO).x, 0, Looks.SKINS.size() - 1)], bool(e.get("bare", false)), e.get("scarf", []))
+			V2Cheer.draw(self, p - item[3][2], e.cheer, e.sleeve, Looks.SKINS[clampi(e.get("look", Vector4i.ZERO).x, 0, Looks.SKINS.size() - 1)], bool(e.get("bare", false)))
 		if int(e.get("card", 0)) > 0:
 			_draw_card(p - item[3][2], int(e.card), e.get("look", Vector4i.ZERO).x)
 		if e.has("kit") and not horizontal and not original_look and _draw_scale >= 2.0 and Settings.get_value("match", "kit_details"):
@@ -3717,8 +3679,8 @@ func _draw_frame() -> void:
 				_draw_player_marker(feet)
 			if _lob_on and not replaying and (_lob_hold > 0 or _lob_shown_time > 0.0):
 				_draw_lob_bar(feet)
-	if _fans_on and not replaying:
-		_fans.draw_paper(self, _world)
+	if _paper_on and not replaying:
+		_paper.draw(self, _world)
 	_lap("players and ball")
 	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd), and the weather as the match goes on (it may change).
 	if flow:

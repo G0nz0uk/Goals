@@ -117,7 +117,7 @@ static func _places(c: C26Career, feeder: Array) -> int:
 	if not c.pack_id.begins_with(C26World.PREFIX):
 		return int(c.rules.get("cups", {}).get("FA", {}).get("feeder_entrants", 0)) - feeder.size()
 	var rounds: int = c._pack.get("cup_rounds", []).filter(func(r): return r.cup_id == "CUP").size()
-	var own := c.clubs.values().filter(func(x): return not bool(x.get("foreign", false)) and not bool(x.get("minnow", false))).size()
+	var own := c.clubs.values().filter(func(x): return not bool(x.get("foreign", false)) and not bool(x.get("minnow", false)) and not C26Seconds.SIDES.has(String(x.name))).size()   # second teams leave theirs to small clubs
 	return (1 << rounds) - own if rounds > 0 else 0
 
 
@@ -133,6 +133,7 @@ static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 	var abroad := c.pack_id.begins_with(C26World.PREFIX)
 	var places := _places(c, feeder)
 	var left: Array = (others(c.country()) if abroad else all()).duplicate()
+	left = left.filter(func(x): return not C26Seconds.SIDES.has(String(x[0])))
 	if C26Pyramid.has(c):   # the leagues below those that play
 		var below := C26Pyramid.pool(c, divisions)
 		left = below.keys()

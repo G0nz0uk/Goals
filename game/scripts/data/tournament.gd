@@ -266,13 +266,14 @@ func record(i: int, hg: int, ag: int, et := false, pens := [], details := {}, ft
 	f.ag = ag
 	f.et = et
 	f.pens = pens
-	if details.is_empty():
-		details = MatchDetails.made_up(String(teams[f.home].spec), String(teams[f.away].spec), hg, ag, ft, draw_seed + i)
+	var absent := [unavailable(int(f.home)), unavailable(int(f.away))]
+	if details.is_empty():   # 20 Dec: injured and banned men scored and were booked in quick results
+		details = MatchDetails.made_up(String(teams[f.home].spec), String(teams[f.away].spec), hg, ag, ft, draw_seed + i, absent)
 	f.details = details
 	last_details = details
 	last_index = i
 	MatchDetails.tally(stats, details, team_name(f.home), team_name(f.away))
-	_after_match(i, details)
+	_after_match(i, details, absent)
 	last_result = "%s %d %s %d%s%s" % [team_name(f.home).to_upper(), hg, team_name(f.away).to_upper(), ag, " A.E.T." if et else "",
 		(" (PENS %d-%d)" % [int(pens[0]), int(pens[1])]) if pens.size() == 2 else ""]
 	_advance()
@@ -282,7 +283,7 @@ func record(i: int, hg: int, ag: int, et := false, pens := [], details := {}, ft
 ## are added: a knock ("IS HURT", "PULLS UP") 1 match, a serious injury ("IS INJURED") 2 matches or,
 ## nearly half the time, the rest of the tournament; a second yellow card 1 match, a straight red 2.
 ## A quick result makes up its injuries at the career's rate (C26Career.INJURY_CHANCE).
-func _after_match(i: int, details: Dictionary) -> void:
+func _after_match(i: int, details: Dictionary, absent := [{}, {}]) -> void:
 	var f: Dictionary = fixtures[i]
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([draw_seed, i, "injuries"])
@@ -300,7 +301,7 @@ func _after_match(i: int, details: Dictionary) -> void:
 				if int(e[0]) == side:
 					_miss(mine, String(e[1]), (2 if r.randf() < 0.55 else REST) if bool(e[2]) else 1, "INJURED")
 		elif r.randf() < C26Career.INJURY_CHANCE:
-			var xi := MatchDetails._eleven(String(teams[ti].spec))
+			var xi := MatchDetails._eleven(String(teams[ti].spec), absent[side])
 			if not xi.is_empty():
 				_miss(mine, String(xi[r.randi() % xi.size()].name), [1, 1, 2, 2, 3, REST][r.randi() % 6], "INJURED")
 		var cards: Array = (details.get("cards", []) as Array).filter(func(c): return int(c[0]) == side)

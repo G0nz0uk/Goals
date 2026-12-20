@@ -495,9 +495,12 @@ static func starting_budget(c: C26Career) -> int:
 	return start_money(squad_value(squad(c, c.club)), _tier_of(c, c.club) if C26Pyramid.amateur(c, c.club) else 1)
 
 
-## A fifth of the squad's value; a tenth in the National League, where no fees are paid.
+## A fifth of the squad's value; a tenth in the National League, where no fees are paid. SMALL_START at least for a club that
+## pays the full least wage (WAGE_MIN): what the sponsors leave of a small squad's wages, about £110,000 a season (20 Dec: the
+## smallest clubs abroad began with £50,000 and were in debt by the spring).
+const SMALL_START := 130000
 static func start_money(worth: int, tier: int) -> int:
-	return int(worth / (10000 if tier == C26Pyramid.FIRST else 5000)) * 1000
+	return maxi(int(worth / (10000 if tier == C26Pyramid.FIRST else 5000)) * 1000, SMALL_START if tier < C26Pyramid.FIRST else 0)
 
 
 ## factor: what his contract makes of it (C26Contracts.factor).

@@ -78,6 +78,15 @@ func _init() -> void:
 		else:
 			check(String(r.error) != "", "or he says why not")
 	check(signed > mine.size() / 2, "most sign (%d of %d)" % [signed, mine.size()])
+	# Asked again a season later he never takes less.
+	for q in mine:
+		if q.has("pay"):
+			q.erase("talked")
+			var pay := float(q.pay)
+			q.pay = pay + 0.5
+			if C26Contracts.offer(c, mine.find(q), c.year + 5).ok:
+				check(float(q.pay) >= pay + 0.5, "%s: no pay cut" % q.name)
+			q.pay = pay
 	# Letting one go.
 	var n := mine.size()
 	var name := String(mine[n - 1].name)
@@ -112,6 +121,9 @@ func _init() -> void:
 		first.append(_level(c, di))
 	for year in 5:
 		c.simulate_season()
+		# 20 Dec: full squads left Haaland (92) a whole season without a club.
+		var idle := c.free.filter(func(q): return PlayerRating.of_dict(q) >= 80)
+		check(idle.is_empty(), "nobody rated 80 goes a season without a club (%s)" % [idle.map(func(q): return q.name)])
 		var ends := C26Contracts.ending_count(c)
 		c.next_season()
 		var names := {}

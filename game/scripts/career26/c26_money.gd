@@ -103,7 +103,10 @@ static func place_prize(c: C26Career, d: Dictionary, position: int) -> int:
 		return prize(int(d.tier), position, clubs)
 	if not on():
 		return int(prize(int(d.tier), position, clubs) * _share(c, d) / 1000) * 1000
-	return int(float(usual_of(c, d)) * WEEKS / maxi(clubs - 1, 1) / 1000) * 1000 * maxi(clubs - position, 0)
+	var out := int(float(usual_of(c, d)) * WEEKS / maxi(clubs - 1, 1) / 1000) * 1000 * maxi(clubs - position, 0)
+	# With no division below there's no cheaper one to go down to: the last places pay what the sponsors leave of a usual squad's
+	# wages (20 Dec: in 17 of 101 careers a club near the bottom was in debt the season after, whatever it did).
+	return maxi(out, int(usual_of(c, d) * (1.0 - SPONSORS) * WEEKS / 1000) * 1000) if d.get("down", []).is_empty() else out
 
 
 static func _share(c: C26Career, d: Dictionary) -> float:

@@ -66,7 +66,8 @@ func _divisions(country: String) -> void:
 	var c := C26Career.start(plain, club, 6)
 	var sizes: Array = c.season.s.divisions.map(func(d): return d.teams.size())
 	check(sizes == SIZES[country], "%s: the divisions %s" % [country, sizes])
-	check(c.season.s.minnows.is_empty() and c.season.s.cups.CUP.rounds[0].entrants.size() + c.season.s.cups.CUP.rounds[0].byes.size() == ids.size(), "%s: everybody in the cup" % country)
+	check(c.season.s.minnows.is_empty() and c.season.s.cups.CUP.rounds[0].entrants.size() + c.season.s.cups.CUP.rounds[0].byes.size()
+		== ids.size() - pack.teams.filter(func(t): return C26Seconds.SIDES.has(String(t.name))).size(), "%s: everybody in the cup but the second teams" % country)
 	var first := range(1, 5).map(func(t): return _level(c, t))
 	check(first[0] > first[1] and first[1] > first[2] and first[2] > first[3], "%s: each level weaker than the one above (%s)" % [country, first])
 	C26Pyramid.grounds(c)
@@ -85,7 +86,17 @@ func _divisions(country: String) -> void:
 		var e := c.next_season()
 		check(e.errors.is_empty(), "%s: the moves add up: %s" % [country, e.errors])
 		var now: Array = c.season.s.divisions
-		check(now.map(func(d): return d.teams.size()) == sizes, "%s: as many clubs in each" % country)
+		for di in sizes.size():
+			var size: int = now[di].teams.size()
+			check(size == sizes[di] or (country != "Netherlands" and int(now[di].tier) == 4 and size >= 11 and size <= 20), "%s: %s has %d clubs" % [country, now[di].name, size])
+		if country == "Germany":   # 20 Dec: Regensburg played in the north, Munster in Bavaria
+			var known: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/club_places.json")).countries.Germany
+			for d in now.filter(func(x): return int(x.tier) == 4):
+				for id in d.teams:
+					var at: Array = known.clubs.get(String(c.clubs[id].name), [])
+					if at.size() == 2:
+						var gap := Vector2(at[0] - known.groups[d.name][0], (at[1] - known.groups[d.name][1]) * 0.7).length()
+						check(gap < 3.2, "%s in the %s (%.1f)" % [c.name_of(id), d.name, gap])
 		var tier := {}
 		for d in now:
 			for id in d.teams:
@@ -95,8 +106,15 @@ func _divisions(country: String) -> void:
 		for di in sizes.size():
 			var d: Dictionary = old.s.divisions[di]
 			for k in tables[di].size():
-				var want: int = int(d.tier) - int(k + 1 in d.up) + int(k + 1 in d.down)
-				check(tier[tables[di][k]] == want, "%s: %s, place %d, to level %d" % [country, d.name, k + 1, want])
+				var id: String = tables[di][k]
+				var second: bool = C26Seconds.SIDES.has(String(c.clubs[id].name))
+				var want: int = int(d.tier) - int(id in e.divisions[di].promoted) + int(id in e.divisions[di].relegated)
+				check(e.divisions[di].promoted.size() == d.up.size() and e.divisions[di].relegated.size() == d.down.size(), "%s: as many up and down as ever" % d.name)
+				check(second or want <= int(d.tier) - int(k + 1 in d.up) + int(k + 1 in d.down), "%s: place %d no worse off for it" % [d.name, k + 1])
+				if second:
+					var side: Array = C26Seconds.SIDES[String(c.clubs[id].name)]
+					check(want >= int(side[1]) and tier.keys().all(func(x): return String(c.clubs[x].name) != String(side[0]) or int(tier[x]) < want), "%s under its first team" % c.name_of(id))
+				check(tier[id] == want, "%s: %s, place %d, to level %d" % [country, d.name, k + 1, want])
 		c.save("p")
 		var again := C26Career.load_slot("p")
 		check(JSON.stringify(JSON.parse_string(JSON.stringify(again.to_dict()))) == JSON.stringify(JSON.parse_string(JSON.stringify(c.to_dict()))), "%s: the same after saving and loading" % country)
@@ -117,7 +135,9 @@ func _money(country: String) -> void:
 		var n: int = d.teams.size()
 		var paid := C26Money.usual_of(c, d) * C26Money.WEEKS
 		var middle := C26Money.place_prize(c, d, (n + 1) / 2)
-		check(C26Money.place_prize(c, d, n) == 0 and middle > paid * 0.35 and middle < paid * 0.65, "%s: a middle place pays about half a year's wages (%d, %d)" % [d.name, middle, paid])
+		var last := C26Money.place_prize(c, d, n)
+		check(last == 0 if not d.down.is_empty() else last > paid * 0.19 and last < paid * 0.21, "%s: the last place pays only where there's no division below (%d)" % [d.name, last])
+		check(middle > paid * 0.35 and middle < paid * 0.65, "%s: a middle place pays about half a year's wages (%d, %d)" % [d.name, middle, paid])
 		for id in d.teams:
 			var short := (C26Money.bill(c, id) - C26Money.sponsors(c, id)) * C26Money.WEEKS
 			check(short < C26Money.place_prize(c, d, 1), "%s: the champions' prize covers %s's wages (short %d)" % [d.name, c.name_of(id), short])

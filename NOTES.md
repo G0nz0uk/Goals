@@ -64,6 +64,37 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   tests/crowd_shader_probe.gd compares 640 pictures with and without it, dot for dot; it needs a graphics card, so it isn't in
   run_tests.ps1. Still NOT measured on a Deck: if it's still slow there, next would be redrawing the crowd every third frame.
 
+**1.3.9, 20 December** (released as a pre-release for the owner to test):
+- **No fans at the boards** after a goal (asked for by the owner, who took them for stewards celebrating). The paper stays:
+  v2_goal_paper.gd, was v2_pitch_fans.gd; the option is still match/pitch_fans, now "Paper is thrown from the stand after a goal".
+- **Three seasons each played by script** with the new market and contracts: Bolton, Grimsby (promoted, then relegated) and Crystal Palace;
+  searches, bids, sales, new contracts, releases and free players, some matches in the real engine. Found and fixed (C26Contracts):
+  - Good players went a season or more without a club (Haaland, 92) or joined small clubs for a few weeks' wages (Rice, 88, to a
+    Championship club): clubs with 24 players signed nobody, and the very best were too good for all of them. Full squads now make room
+    (GOOD, ROOM), the best clubs can sign anyone, and a free player lowers his sights less as the season goes on (PATIENCE 3, was 6).
+  - The made-up free players of a new career were as good as their division's elevens (81 in the top one): now 3 or more under (START_UNDER).
+  - A player could sign a new contract for less than he was paid.
+  - A player's page says how long he'd sign for: a man of 35 signs to the summer only.
+- Left as it is: buying a man in his contract's last year, giving him a long one and selling him later makes good money (Hirst, £6.1M to
+  £26M in a year).
+- **Tournaments and careers abroad played by script** (the owner, 20 December: look for faults, then an hour with different teams and
+  countries, fix what's found, and release if all clear). Found and fixed:
+  - Injured and banned men scored, were booked and won man of the match in tournaments' quick results (about 100 goals in 7,500):
+    MatchDetails.made_up takes who is absent. A match's injuries were lost on loading (League._ints). Checks in intl_probe.gd.
+  - Second teams (C26Seconds, new): AZ's under-21s went up to the Eredivisie. Never in the first team's division or above it, never
+    over the highest level for them in their country (from memory), not in the national cup; a player in both squads is the first
+    team's in a new career.
+  - Relegated clubs went to any region (Regensburg to the north). They go to the nearest group (C26Lower._share, data/club_places.json:
+    places from memory), and the fourth level's groups vary from 12 to 20 clubs for it (_sizes). Not the Dutch Derde Divisie, which
+    isn't regional. Checks in lower_probe.gd.
+  - The smallest clubs abroad were in debt in their first spring: they start with C26Market.SMALL_START (£130,000) at least.
+  - With an odd number of clubs some had more than three home or away matches in a row: at most three now (C26Season._round_robin).
+  - Clubs near the bottom of a lowest division got next to no prize money and were in debt the next season (17 of 101 careers):
+    the last places there pay at least what the sponsors leave of a usual squad's wages (C26Money.place_prize).
+  - In all 51 tournaments and 101 careers in 55 countries, three seasons each, every eighth match in the real engine, then 25 careers again after the last fixes: no debts.
+- Left as it is: overspending can still put your club in debt. 13 squads abroad have two men with the same name and initial in the data;
+  a ban or an injury to one may count for both (not checked).
+
 **Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);
 the Netherlands tier 3 (16), tier 4 (18, 18); Scotland tier 5 (18, 16, 16); Wales tier 2 (16, 16), tier 3 (15, 16, 16, 16).

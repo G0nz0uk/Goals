@@ -3446,6 +3446,9 @@ func _c26_player(c: C26Career) -> Control:
 		if st.for_sale:
 			list.rows.append({"text": "ASKING %s%s  ·  %s'S BUDGET %s" % [C26Market.money(int(st.asking)), " (A KEY PLAYER)" if st.star else "",
 				c.name_of(club), C26Market.money(C26Market.budget_of(c, club))]})
+			if C26Contracts.has(c):   # 20 Dec: a man of 35 signs to the summer only, which nobody told you
+				var to := C26Contracts.signs_until(c, p, c.club)
+				list.rows.append({"text": "HE'D SIGN WITH YOU TO THE SUMMER OF %d%s" % [to, ": THIS SEASON ONLY" if to <= c.year + 1 else ""], "mine": to <= c.year + 1})
 		else:
 			list.rows.append({"text": "NOT FOR SALE: " + String(st.reason)})
 		var no_loan := C26Moves.loan_refusal(c, club, index)

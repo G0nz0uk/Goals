@@ -49,7 +49,7 @@ func tick(_away := false) -> void:
 	for p in people:
 		p.hidden = false
 		if p.has("busy"):
-			continue   # standing after a goal, facing the crowd (v2_pitch_fans.gd)
+			continue   # standing after a goal, facing the crowd (v2_goal_paper.gd)
 		if float(p.walk) > 0.0:
 			p.at.y += float(p.heading) * SPEED
 			p.walk = float(p.walk) - SPEED
@@ -71,9 +71,7 @@ func tick(_away := false) -> void:
 ## The sprite cell: walking (8 + facing * 8 + frame) while he walks, else standing facing the
 ## crowd (left side 6, right side 2). Facing 0 is up the screen, 4 down.
 static func cell(p: Dictionary) -> int:
-	if p.has("busy"):
-		return preload("res://scripts/match/v2_pitch_fans.gd").cell(p.get("way", Vector2.ZERO), int(p.step), 6 if float(p.lane) < 0.0 else 2)
-	if float(p.walk) > 0.0:
+	if float(p.walk) > 0.0 and not p.has("busy"):
 		var facing := 4 if float(p.heading) > 0.0 else 0
 		return 8 + facing * 8 + (int(p.step) / 6) % 8
 	return 6 if float(p.lane) < 0.0 else 2
@@ -85,9 +83,8 @@ static func cell(p: Dictionary) -> int:
 ## below it skin, socks and shorts become trousers. Above it everything but the face (skin within
 ## the hair's columns in the top rows) is coat, so the arms are sleeves; one row of the coat
 ## a few rows above the waist is a reflective band. v2's rule, checked by eye on the standing and
-## walking poses (11 Dec). fan: a supporter, not on duty: short sleeves and no band (20 Dec, the owner: "stewards in games
-## should not celebrate goals": it was fans at the boards, in the same coat and band as the stewards).
-static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color, band := Color8(0xd8, 0xd8, 0xd0), shadow := Color(0, 0, 0, 0.35), fan := false) -> Image:
+## walking poses (11 Dec).
+static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color, band := Color8(0xd8, 0xd8, 0xd0), shadow := Color(0, 0, 0, 0.35)) -> Image:
 	var ilbm := Ilbm.decode(sheet_iff)
 	if not ilbm.ok():
 		return null
@@ -136,8 +133,6 @@ static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color,
 					if r > waist:
 						if i in [3, Kits.SHEET_MAIN, Kits.SHEET_SECOND]:
 							img.set_pixel(x0 + c, y0 + r, trousers)
-					elif fan:
-						pass
 					elif i == 3 and not (r <= top + 5 and c >= hair_lo - 1 and c <= hair_hi + 1):
 						img.set_pixel(x0 + c, y0 + r, coat)
 					elif r == waist - 3 and i in [Kits.SHEET_MAIN, Kits.SHEET_SECOND]:

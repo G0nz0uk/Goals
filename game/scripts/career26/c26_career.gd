@@ -112,6 +112,7 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	c.rng.seed = seed if seed != 0 else hash(club_id + str(Time.get_unix_time_from_system()))
 	if squads.is_empty():
 		squads = C26Squads.load_squads(c.pack_id)
+	squads = C26Seconds.tidy(pack, squads)
 	# v2 (owner's list, 5 Dec; Settings teams/career_edits): the team editor's and CSV edits.
 	var edited := C26Squads.with_edits(pack, squads) if bool(Settings.get_value("teams", "career_edits")) else {}
 	for t in pack.teams:
@@ -157,6 +158,8 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		if c.strength.has(id):
 			C26Market._restrength(c, id)
 	var part_time := C26Pyramid.squads(pack, bool(Settings.get_value("teams", "career_edits"))) if C26Pyramid.has(c) or C26Lower.has(c) else {}
+	if C26Lower.has(c):
+		part_time = C26Seconds.tidy(pack, part_time, squads)
 	for id in part_time:
 		c.squads[id] = C26Market.best_eleven(part_time[id], {})
 		c.clubs[id].squad = true
@@ -476,6 +479,7 @@ func next_season() -> Dictionary:
 		var down: Array = d.down.map(func(p): return order[int(p) - 1])
 		if String(d.name) in C26Pyramid.SIDES:
 			down.erase(club)   # nowhere below to play: let off
+		C26Seconds.settle(self, di, order, up, down, finals)
 		finals.append({"order": order, "up": up, "down": down})
 		entry.divisions.append({"name": d.name, "order": order, "champions": order[0], "promoted": up,
 			"playoff_winner": po_winner, "relegated": down,

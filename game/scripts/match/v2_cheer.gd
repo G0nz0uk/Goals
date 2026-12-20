@@ -1,7 +1,7 @@
 extends RefCounted
 ## v2 cheering figures (owner, 19 Dec: "the dugout celebration animation needs to be better, their arms just stay
 ## straight, it needs to all be random arms being thrust into the air and random jumps"): the substitutes and staff
-## in the dugouts and the fans at the boards (not the players). Everyone keeps his own time: beat after beat he
+## in the dugouts (not the players). Everyone keeps his own time: beat after beat he
 ## punches one arm or both, sweeps them up, pumps his fists, claps over his head or whirls an arm, with or without a
 ## jump. Worked out from his number and the update, so it needs no memory. Presentation only; v2's figures.
 
@@ -63,10 +63,8 @@ static func pose(who: int, frame: int) -> Dictionary:
 
 
 ## The arms over a standing sprite. feet: where he is drawn (his jump taken off already). bare: short sleeves.
-## scarf: [two colours] held between his hands when both are up, or [].
-static func draw(ci: CanvasItem, feet: Vector2, p: Dictionary, sleeve: Color, skin: Color, bare: bool, scarf := []) -> void:
+static func draw(ci: CanvasItem, feet: Vector2, p: Dictionary, sleeve: Color, skin: Color, bare: bool) -> void:
 	var f := feet.floor()
-	var hands := []
 	for side in [-1.0, 1.0]:
 		var d: Vector2 = p.left if side < 0.0 else p.right
 		var from := f + Vector2(SHOULDER.x * side - 1.0, SHOULDER.y)
@@ -79,12 +77,6 @@ static func draw(ci: CanvasItem, feet: Vector2, p: Dictionary, sleeve: Color, sk
 		_limb(ci, from, elbow, sleeve)
 		_limb(ci, elbow, to, skin if bare else sleeve.darkened(0.1))
 		ci.draw_rect(Rect2(to.round(), Vector2(2, 2)), skin)
-		hands.append(to.round())
-	if scarf.size() == 2 and hands[0].y < f.y - 18.0 and hands[1].y < f.y - 18.0:
-		var n := int(maxf(absf(hands[1].x - hands[0].x), 1.0))
-		for k in n + 1:
-			var q: Vector2 = hands[0].lerp(hands[1], float(k) / n).round()
-			ci.draw_rect(Rect2(q + Vector2(0, 1 if k * 3 / (n + 1) == 1 else 0), Vector2(1, 3)), scarf[(k / 2) % 2])
 
 
 static func _limb(ci: CanvasItem, a: Vector2, b: Vector2, c: Color) -> void:

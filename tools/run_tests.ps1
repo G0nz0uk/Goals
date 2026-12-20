@@ -221,10 +221,10 @@ if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 
 $intl = & $Godot --headless --path $game --quit-after 900000 --script res://tests/intl_probe.gd 2>&1 | Out-String
 if ($intl -match 'SCRIPT ERROR' -or $intl -notmatch 'INTL PROBE: \d+ checks, 0 failures') { Write-Output "FAIL international:`n$intl"; $code = 1 }
 else { Write-Output 'international: World Cup and Euros to a champion, groups, knockouts, saving OK' }
-# Derbies, fans at the boards, penalties in the report, half-time changes (tests/derby_probe.gd).
+# Derbies, stewards and paper after a goal, penalties in the report, half-time changes (tests/derby_probe.gd).
 $derby = & $Godot --headless --path $game --quit-after 900000 --script res://tests/derby_probe.gd 2>&1 | Out-String
 if ($derby -match 'SCRIPT ERROR' -or $derby -notmatch '\d+ ok, 0 failed') { Write-Output "FAIL derbies:`n$derby"; $code = 1 }
-else { Write-Output 'derbies: lists, fans at the boards, penalties, half-time changes OK' }
+else { Write-Output 'derbies: lists, after a goal, penalties, half-time changes OK' }
 # The Cup (tests/cup_probe.gd): every number of rounds and rule to a winner, legs, away goals,
 # replays, penalties, saving.
 $cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String

@@ -99,7 +99,7 @@ static func _round_robin(teams: Array, rng: RandomNumberGenerator) -> Array:
 		ids[i] = ids[j]
 		ids[j] = t
 	if ids.size() % 2 == 1:
-		ids.append("")
+		ids.push_front("")   # the week off kept in the fixed place: the others take turns at home and away all season (20 Dec)
 	var n := ids.size()
 	var first := []
 	for r in n - 1:
@@ -143,6 +143,10 @@ func _make_cup(id: String, pack: Dictionary, rules: Dictionary, rng: RandomNumbe
 			"settle": settle, "entrants": _entrants(cr.get("entry", {}).get(n[1], []), cr), "ties": [], "drawn": false})
 	if id == "CUP" and not rounds.is_empty():   # another country's small clubs, in the places that were byes
 		rounds[0].entrants.append_array(s.get("minnows", []))
+	if id == "CUP":   # clubs' second teams don't play in it; somebody has a bye instead
+		var seconds: Array = pack.get("teams", []).filter(func(t): return C26Seconds.SIDES.has(String(t.name))).map(func(t): return t.id)
+		for r in rounds:
+			r.entrants = r.entrants.filter(func(t): return not t in seconds)
 	# Sizes back from the final.
 	var need := 2
 	for i in range(rounds.size() - 1, -1, -1):

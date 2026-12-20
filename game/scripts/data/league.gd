@@ -296,6 +296,8 @@ static func _ints(d: Dictionary) -> Dictionary:
 	var m: Array = d.get("motm", [])
 	if m.size() == 2:
 		out.motm = [int(m[0]), String(m[1])]
+	if d.has("injuries"):   # a match played; they were lost on loading until 20 Dec
+		out.injuries = d.injuries.map(func(e): return [int(e[0]), String(e[1]), bool(e[2])])
 	return out if not d.is_empty() else {}
 
 
