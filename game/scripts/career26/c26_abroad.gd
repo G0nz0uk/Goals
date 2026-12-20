@@ -33,6 +33,40 @@ static var _aged_key := ""
 static var _aged := {}       # club id -> [summers, squad]
 
 
+## The clubs' strengths on the career's scale as the world file has them: a few worked out each frame on the career's page (warm),
+## the rest in _ready.
+static var _scaled := {}
+static var _scaled_key := ""
+static func _scaled_of(c: C26Career, id: String) -> float:
+	var key := "%s|%s|%s|%d" % [c.pack_id, str(c.rng.seed), c.season.s.get("label", ""), c.strength_base.size()]
+	if key != _scaled_key:
+		_scaled_key = key
+		_scaled = {}
+		_pairs = C26Europe._pairs(c)
+	if not _scaled.has(id):
+		_scaled[id] = C26Europe.strength_for(_pairs, C26Squads.strength(C26Europe.squad(id)))
+	return _scaled[id]
+
+
+## A little of the work for the transfer pages, for a frame with time to spare; false when there's none left.
+static func warm(c: C26Career) -> bool:
+	if C26World.reading():
+		return true
+	if not on() or c.season == null or c.strength_base.is_empty() or not C26Europe.available():
+		return false
+	if C26Europe.load_step():
+		return true
+	var n := 0
+	for lg in C26Europe._leagues:
+		for id in lg.teams:
+			if n < 10 and (not _scaled.has(id) or n == 0):
+				n += int(not _scaled.has(id))
+				_scaled_of(c, id)
+	if n == 0:
+		_ready(c)
+	return n > 0
+
+
 static func on() -> bool:
 	return bool(Settings.get_value("teams", "abroad"))
 
@@ -58,7 +92,7 @@ static func _ready(c: C26Career) -> void:
 			continue
 		var mean := 0.0
 		for id in lg.teams:
-			mean += C26Europe.strength_for(_pairs, C26Squads.strength(C26Europe.squad(id))) / lg.teams.size()   # as in the world file: the same leagues every season
+			mean += _scaled_of(c, id) / lg.teams.size()   # as in the world file: the same leagues every season
 		_leagues.append({"name": lg.name, "country": lg.country, "teams": lg.teams, "mean": mean})
 	_leagues.sort_custom(func(a, b): return a.mean > b.mean)
 	_leagues = _leagues.slice(0, LEAGUES)
@@ -71,7 +105,7 @@ static func _ready(c: C26Career) -> void:
 	for i in _leagues.size():
 		for id in _leagues[i].teams:
 			_of[id] = i
-			var mine := maxf(C26Europe.strength_for(_pairs, C26Squads.strength(C26Europe.squad(id))), 1.0)
+			var mine := maxf(_scaled_of(c, id), 1.0)
 			var nearest := INF
 			for m in means:
 				if absf(log(mine / m[1])) < nearest:

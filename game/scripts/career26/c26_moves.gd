@@ -384,6 +384,8 @@ static func wants_to_leave(c: C26Career, club: String, p: Dictionary) -> bool:
 		return false
 	if PlayerRating.of_dict(p) >= SUPERSTAR and c.name_of(c.club) != SUPERCLUB:
 		return false   # he wouldn't leave (move_refusal): Haaland's page said both (20 Dec)
+	if C26Market.settled(c, p):
+		return false   # he only joined this season, and can't be sold again
 	var sq := C26Market.squad(c, club)
 	var xi: Array = sq.get("players", []).filter(func(q): return int(q.shirt) >= 1 and int(q.shirt) <= 11)
 	if xi.is_empty():

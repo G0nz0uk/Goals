@@ -17,7 +17,37 @@ var _next := DELAY
 var _keys := false          # held on the keyboard
 
 
+## Whether a pad was the last thing used in the menus: the lists then say what its buttons do.
+static var pad := false
+var _stick := {}            # axis -> the way it's pushed, -1, 0 or 1
+
+
+## The stick says where it is many times on its way over, and each one past half-way moved the highlight again: only the first
+## of a push goes on to the screen (20 Dec). Let go of at LET_GO. main.gd keeps this node last, so it's asked first.
+const PUSHED := 0.5
+const LET_GO := 0.35
+func fresh(event: InputEventJoypadMotion) -> bool:
+	if not event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		return true
+	var key := "%d:%d" % [event.device, event.axis]
+	var was: int = _stick.get(key, 0)
+	var now := was
+	if absf(event.axis_value) >= PUSHED:
+		now = 1 if event.axis_value > 0 else -1
+	elif absf(event.axis_value) < LET_GO:
+		now = 0
+	_stick[key] = now
+	return now != was
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED):
+		pad = true
+	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 2.0):
+		pad = false
+	if event is InputEventJoypadMotion and not when.is_valid() and not fresh(event):
+		get_viewport().set_input_as_handled()
+		return
 	for a in ACTIONS:
 		if event.is_action(a) and not event is InputEventAction:
 			_keys = event is InputEventKey

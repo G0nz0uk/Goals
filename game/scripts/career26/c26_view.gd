@@ -7,12 +7,19 @@ extends RefCounted
 
 ## Every match of the season: {day, kind, comp, home, away, played, hg, ag, et, pens, tie}
 ## (et and pens on a tie's last leg once settled), in day order.
-static func fixtures(c: C26Career) -> Array:
+## club, day: only that club's, or that day's (the whole list is 2,000 matches and more, 25 ms to make).
+static func fixtures(c: C26Career, club := "", day := -1) -> Array:
 	var s := c.season.s
 	var out := []
 	for d in s.divisions:
+		if club != "" and not d.teams.has(club):
+			continue
 		for r in d.rounds:
+			if day >= 0 and int(r.day) != day:
+				continue
 			for m in r.matches:
+				if club != "" and m.home != club and m.away != club:
+					continue
 				out.append({"day": int(r.day), "cup": "", "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
 					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": [],
 					"goals": m.get("goals", []), "motm": m.get("motm", [])})
@@ -20,11 +27,15 @@ static func fixtures(c: C26Career) -> Array:
 		var cup: Dictionary = s.cups[id]
 		for r in cup.rounds:
 			for t in r.ties:
+				if club != "" and t.get("a", club) != club and t.get("b", club) != club:
+					continue
 				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()], String(id))
 	for name in s.playoffs:
 		for st in s.playoffs[name].stages:
 			for t in st.ties:
 				_tie_legs(out, t, "%s %s" % [String(name).to_upper(), String(st.name).to_upper()])
+	if club != "" or day >= 0:
+		out = out.filter(func(f): return (club == "" or f.home == club or f.away == club) and (day < 0 or f.day == day))
 	out.sort_custom(func(a, b): return a.day < b.day or (a.day == b.day and int(C26Calendar.CUP_DAYS.get(a.cup, 0)) < int(C26Calendar.CUP_DAYS.get(b.cup, 0))))
 	return out
 
@@ -70,7 +81,7 @@ static func score_line(c: C26Career, f: Dictionary) -> String:
 ## The club's matches still to play (drawn ones only): [{day, comp, home (bool), opponent}].
 static func club_next(c: C26Career, count: int) -> Array:
 	var out := []
-	for f in fixtures(c):
+	for f in fixtures(c, c.club):
 		if f.played or (f.home != c.club and f.away != c.club):
 			continue
 		out.append({"day": f.day, "cup": f.cup, "comp": f.comp, "home": f.home == c.club, "opponent": c.name_of(f.away if f.home == c.club else f.home)})
@@ -82,7 +93,7 @@ static func club_next(c: C26Career, count: int) -> Array:
 ## The club's latest played match, or {}.
 static func club_last(c: C26Career) -> Dictionary:
 	var last := {}
-	for f in fixtures(c):
+	for f in fixtures(c, c.club):
 		if f.played and (f.home == c.club or f.away == c.club) and (last.is_empty() or f.day >= last.day):
 			last = f
 	return last
@@ -91,9 +102,21 @@ static func club_last(c: C26Career) -> Dictionary:
 ## Days that have results, in order.
 static func result_days(c: C26Career) -> Array:
 	var days := {}
-	for f in fixtures(c):
-		if f.played:
-			days[f.day] = true
+	for d in c.season.s.divisions:
+		for r in d.rounds:
+			if not days.has(int(r.day)) and r.matches.any(func(m): return bool(m.played)):
+				days[int(r.day)] = true
+	var ties := []
+	for id in c.season.s.cups:
+		for r in c.season.s.cups[id].rounds:
+			ties.append_array(r.ties)
+	for name in c.season.s.playoffs:
+		for st in c.season.s.playoffs[name].stages:
+			ties.append_array(st.ties)
+	for t in ties:
+		for l in t.legs:
+			if bool(l.played):
+				days[int(l.day)] = true
 	var out := days.keys()
 	out.sort()
 	return out
@@ -103,7 +126,7 @@ static func result_days(c: C26Career) -> Array:
 static func day_rows(c: C26Career, day: int) -> Array:
 	var rows := []
 	var comp := ""
-	for f in fixtures(c):
+	for f in fixtures(c, "", day):
 		if f.day != day or not f.played:
 			continue
 		if f.comp != comp:

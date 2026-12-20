@@ -40,6 +40,21 @@ static func tidy(pack: Dictionary, squads: Dictionary, others := {}) -> Dictiona
 	return out
 
 
+## Two men of one name at a club (the world file has 13 pairs, "A.PETROSYAN" twice at BKMA Yerevan): injuries, bans, goals and
+## contracts go by the name, so a ban for one kept both out. The second becomes "A.PETROSYAN II".
+static func tell_apart(sq: Dictionary) -> void:
+	var seen := {}
+	for p in sq.get("players", []):
+		var name := String(p.name)
+		var n := 2
+		while seen.has(name):
+			name = "%s %s" % [String(p.name), "I".repeat(n)]
+			n += 1
+		if name != String(p.name):
+			p.name = name
+		seen[name] = true
+
+
 ## A division's promoted and relegated clubs put right before the season ends (C26Career.next_season, from the top division
 ## down): order: its table; up, down: changed here; finals: the divisions above, done already.
 static func settle(c: C26Career, di: int, order: Array, up: Array, down: Array, finals: Array) -> void:

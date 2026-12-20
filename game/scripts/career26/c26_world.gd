@@ -49,8 +49,12 @@ const SEASON := "2026/27"
 
 ## The countries in the world file with their divisions, in the file's order:
 ## [{name, divisions: [{name, files: [list file names]}]}]. National teams left out.
+static var _countries := []
+static var _countries_stamp := -1
 static func countries() -> Array:
 	var lists := _lists()
+	if _countries_stamp == _cached_stamp:
+		return _countries.duplicate(true)
 	var out := []
 	var by_name := {}
 	for l in lists:
@@ -70,7 +74,9 @@ static func countries() -> Array:
 		divs[-1].files.append(String(l.file))
 	for c in out:
 		c.divisions = c.divisions.slice(0, int(MAX_DIVISIONS.get(c.name, DEFAULT_MAX_DIVISIONS)))
-	return out
+	_countries = out
+	_countries_stamp = _cached_stamp
+	return out.duplicate(true)
 
 
 ## A club's division in the world file (1 the top; "England 2" is 2), 1 if it isn't there (the
@@ -189,7 +195,8 @@ static func _moves(exchange: Array, i: int) -> int:
 
 ## A world pack's squads: club id -> squad (C26Squads' shape), the skills, overalls and years of
 ## birth as the team lists have them.
-static func squads(pack_id: String) -> Dictionary:
+## levels: only its first divisions.
+static func squads(pack_id: String, levels := 99) -> Dictionary:
 	var country := ""
 	for c in countries():
 		if pack_id_for(c.name) == pack_id:
@@ -203,7 +210,7 @@ static func squads(pack_id: String) -> Dictionary:
 	var files := []
 	for c in countries():
 		if c.name == country:
-			for d in c.divisions:
+			for d in c.divisions.slice(0, levels):
 				files.append_array(d.files)
 	for l in _lists():
 		if not String(l.file) in files:
@@ -271,6 +278,32 @@ static func _lists() -> Array:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(C26Teams.WORLD)) if stamp != 0 else null
 		_cached = d if d is Array else []
 	return _cached
+
+
+## Reads the file beside the game's own work (it takes a frame or ten); true while it's still at it. Whoever needs the lists
+## meanwhile reads them at once, as before.
+static var _task := -1
+static func reading() -> bool:
+	if _task < 0:
+		var stamp := FileAccess.get_modified_time(C26Teams.WORLD) if FileAccess.file_exists(C26Teams.WORLD) else 0
+		if stamp == 0 or stamp == _cached_stamp:
+			return false
+		var got := []
+		_got = [stamp, got]
+		_task = WorkerThreadPool.add_task(func(): got.append(JSON.parse_string(FileAccess.get_file_as_string(C26Teams.WORLD))))
+		return true
+	if not WorkerThreadPool.is_task_completed(_task):
+		return true
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if _cached_stamp != int(_got[0]):
+		_cached_stamp = int(_got[0])
+		_cached = _got[1][0] if _got[1][0] is Array else []
+	_got = []
+	return false
+
+
+static var _got := []
 
 
 static func _slug(s: String) -> String:

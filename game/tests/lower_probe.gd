@@ -70,6 +70,11 @@ func _divisions(country: String) -> void:
 		== ids.size() - pack.teams.filter(func(t): return C26Seconds.SIDES.has(String(t.name))).size(), "%s: everybody in the cup but the second teams" % country)
 	var first := range(1, 5).map(func(t): return _level(c, t))
 	check(first[0] > first[1] and first[1] > first[2] and first[2] > first[3], "%s: each level weaker than the one above (%s)" % [country, first])
+	for id in c.squads:
+		var called := {}
+		for p in c.squads[id].players:
+			check(not called.has(p.name), "%s: %s twice" % [c.name_of(id), p.name])
+			called[p.name] = true
 	C26Pyramid.grounds(c)
 	for id in [club, pack.teams.filter(func(t): return int(t.tier) == 3)[0].id]:
 		c.club = id

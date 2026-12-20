@@ -182,6 +182,8 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 			if id != club_id:
 				c.squads[id] = C26Market.best_eleven(c.squads.get(id, squads[id]), {})
 			C26Market.rebase(c, id)
+	for id in c.squads:
+		C26Seconds.tell_apart(c.squads[id])
 	c.fit_curve()
 	for id in part_time:
 		C26Pyramid.place(c, id)
@@ -1044,12 +1046,44 @@ static func from_dict(d: Dictionary) -> C26Career:
 
 
 func save(slot := "slot1") -> bool:
+	var path := DIR.path_join(slot + ".json")
+	var all := to_dict()
+	var now := all.hash()
+	if self == _open and path == _open_path and now == _open_hash and _stamp(path) == _open_stamp:
+		return true   # nothing new since it was read or written
 	DirAccess.make_dir_recursive_absolute(DIR)
-	var f := FileAccess.open(DIR.path_join(slot + ".json"), FileAccess.WRITE)
+	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(to_dict()))
+	f.store_string(JSON.stringify(all))
+	f.close()
+	if self == _open and path == _open_path:
+		_open_hash = now
+		_open_stamp = _stamp(path)
+	elif path == _open_path:
+		_open = null   # another copy was saved over it (a match's result): read afresh
 	return true
+
+
+## The saved career for the menus, kept in memory while its file is as it was (the owner, 20 Dec: "navigating around the career
+## menu seems sluggish": every page read the whole save again, 75 ms on the PC). load_slot always reads it.
+static var _open: C26Career = null
+static var _open_path := ""
+static var _open_hash := 0
+static var _open_stamp := []
+static func current(slot := "slot1") -> C26Career:
+	var path := DIR.path_join(slot + ".json")
+	if _open == null or path != _open_path or _stamp(path) != _open_stamp:
+		_open = load_slot(slot)
+		_open_path = path
+		_open_stamp = _stamp(path)
+		_open_hash = _open.to_dict().hash() if _open != null else 0
+	return _open
+
+
+static func _stamp(path: String) -> Array:
+	var f := FileAccess.open(path, FileAccess.READ)
+	return [FileAccess.get_modified_time(path), f.get_length()] if f != null else []
 
 
 static func load_slot(slot := "slot1") -> C26Career:

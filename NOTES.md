@@ -98,7 +98,23 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
 **1.3.10, 20 December** (released as a pre-release for the owner to test):
 - Haaland's page said "he wants to leave" and "wouldn't leave": C26Moves.wants_to_leave is false for a SUPERSTAR, unless you manage
   SUPERCLUB. ModernList._nice no longer puts a capital after the apostrophe in "won't", "he'd" and the like.
-- Not tested yet: a career begun in 1.3.8 or earlier, carried on in this version.
+
+**1.3.11, 20 December** (released as a pre-release for the owner to test, the owner agreeing):
+- **Career menus quicker** (the owner: "sluggish"). On the PC, a career from 1.3.8: the career page took 78 ms a frame, now 6 at most;
+  first visit to Transfers 1.1 s, now 25 ms. The career stays in memory while its file is unchanged (C26Career.current), the career
+  page works its boxes out once, and the leagues abroad load a little at a time on that page, over about 2 seconds (C26Abroad.warm;
+  straight to Transfers before that still waits). Still slower: opening Stadium 0.1 to 0.3 s, the career menu 0.1 s.
+  NOT measured on a Deck.
+- **Joypad** (the owner: "a bit confusing"): in lists, past the last or first row goes to the buttons there, and back to the same row;
+  left and right stay in their own row of buttons; LB and RB turn a page; one push of the stick is one step (hold_repeat.gd); pages
+  keep the highlight after a choice, and the career page keeps the button you came from (main.gd _places). Clearer highlight, a line
+  saying what the buttons do, a dark strip behind the text under a list. Checks in menu_flow.gd, with made-up pad events, no real pad.
+- **Two men of one name at a club**: the second is now "... II" in new careers (C26Seconds.tell_apart); a ban or injury counted for
+  both. Saved careers keep the old names, and a man bought or lent can still meet his namesake.
+- A player who only joined this season no longer "wants to leave" (his club can't sell him).
+- **Old careers carried on**: 25 made with the real 1.3.4, 1.3.6, 1.3.7, 1.3.8 and 1.3.9 (England, Germany, Spain, Netherlands, Wales)
+  and a copy of the owner's, two seasons each: no faults in the game. Careers from before 1.3.9 still have some men at both a club
+  and its second team (AZ).
 
 **Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);

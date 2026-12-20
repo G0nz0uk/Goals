@@ -47,7 +47,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(queue_redraw)
 	Settings.apply()
-	add_child(preload("res://scripts/ui/hold_repeat.gd").new())   # up or down held keeps moving (20 Dec)
+	_hold = preload("res://scripts/ui/hold_repeat.gd").new()
+	add_child(_hold)   # up or down held keeps moving (20 Dec)
 	add_child(MenuMusic.new())   # v2: menu music from a file, when there is one (Options > Sound)
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
@@ -109,7 +110,21 @@ func _ready() -> void:
 static var _bundled_read := false
 
 
+var _hold: Node
+## Where the highlight was on each of the career's pages (20 Dec, "a bit confusing when using a joypad": a page drawn again after a
+## choice began at its top, and the career's page at PLAY). Kept while you're in a page and the ones it opens.
+var _places := {}
+
+
+func _keep_place(to: String) -> void:
+	if _screen != null and is_instance_valid(_screen) and _screen.has_method("place"):
+		_places[_current] = _screen.place()
+	if _current == "c26" and to != "c26":   # a page opened from the career's begins at its beginning
+		_places = {"c26": _places.get("c26", {})}
+
+
 func _show(screen_name: String) -> void:
+	_keep_place(screen_name)
 	ModernStyle.calm = screen_name == _current
 	if screen_name not in ["teams", "practice", "single"]:
 		OriginalAssets.practice = ""   # only the Practice menu's way to the team choice keeps it
@@ -241,7 +256,11 @@ func _show(screen_name: String) -> void:
 	# the window at their own scale.
 	var v2_page := screen_name in ["teams", "edit_teams", "options", "browser", "import", "lan"] or (screen_name in ["extras", "replays"] and not _modern()) or screen_name.begins_with("edit:")
 	get_window().content_scale_factor = Settings.menu_scale() if v2_page else 1.0
+	if _screen.has_method("go_to") and _places.has(screen_name):
+		_screen.go_to(_places[screen_name])
 	add_child(_screen)
+	if _hold != null:
+		move_child(_hold, -1)   # asked first about the pad's stick
 	_animate(_screen)
 	_current = screen_name
 	_focus_later(_screen)
@@ -1442,7 +1461,7 @@ func _career_menu() -> Control:
 		var m := ModernMenu.new()
 		m.title = "Career"
 		m.subtitle = "Manage a club season after season"
-		var c26 := C26Career.load_slot(C26Career.slot)
+		var c26 := C26Career.current(C26Career.slot)
 		var old := Career.load_from()
 		m.items = [
 			{"id": "c26", "text": "2026/27 season", "primary": true,
@@ -1723,6 +1742,8 @@ func _replace(screen: Control) -> void:
 	_screen = screen
 	ModernStyle.calm = false
 	add_child(_screen)
+	if _hold != null:
+		move_child(_hold, -1)
 	_animate(_screen)
 
 
@@ -1839,7 +1860,7 @@ func _c26_pack_id() -> String:
 func _c26_screen(screen_name: String) -> Control:
 	var c: C26Career = null
 	if not screen_name in ["c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "c26_club_ground"]:
-		c = C26Career.load_slot(C26Career.slot)
+		c = C26Career.current(C26Career.slot)
 		if c == null:
 			screen_name = "c26_menu"
 	# Sacked, or out of work: the JOBS page until a club takes you on (C26Jobs); a summer's tournament is shown once.
@@ -1936,7 +1957,7 @@ func _c26_menu() -> Control:
 	var pack_id := _c26_pack_id()
 	var pack := C26Pack.load_pack(pack_id) if pack_id != "" else {}
 	var squads := C26Squads.load_squads(pack_id) if pack_id != "" else {}
-	var saved := C26Career.load_slot(C26Career.slot)
+	var saved := C26Career.current(C26Career.slot)
 	menu.rows.append({"text": "YOUR FILES", "heading": true})
 	menu.rows.append({"text": ("PACK: %s, %d CLUBS" % [String(pack.get("season", pack_id)).to_upper(), pack.teams.size()]) if not pack.is_empty()
 		else "PACK: NOT IMPORTED (THE 2026/27 ZIP)"})

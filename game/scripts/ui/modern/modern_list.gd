@@ -49,6 +49,7 @@ var _hover_button := -1
 var _focus_button := 0
 var _hover_row := -1
 var _focus_row := -1
+var _last_row := -1         # the row the highlight left for the buttons
 var _faces: Array = []     # [[id, Rect2, text, primary]]
 var _u := 1.0
 var _card := Rect2()
@@ -73,7 +74,44 @@ func _ready() -> void:
 	for i in top_buttons.size():
 		if top_buttons[i][0] == picked:
 			_focus_button = i
+	if not _start.is_empty():
+		_return_to(_start)
 	queue_redraw()
+
+
+## Where the highlight is, for a page drawn again after a choice or come back to (main.gd): the button's id, the row and how far
+## the list is scrolled.
+var _start := {}
+func place() -> Dictionary:
+	return {"id": String(_faces[_focus_button][0]) if _focus_button < _faces.size() else "", "row": _focus_row, "last": _last_row, "scroll": scroll, "title": title}
+
+
+func go_to(where: Dictionary) -> void:
+	_start = where
+
+
+func _return_to(where: Dictionary) -> void:
+	_layout()
+	for i in _faces.size():
+		if String(_faces[i][0]) == String(where.get("id", "")):
+			_focus_button = i
+	var same: bool = String(where.get("title", "")) == title
+	var far := clampi(int(where.get("scroll", 0)), 0, maxi(rows.size() - visible_rows(), 0)) if same else 0
+	if not selectable:
+		if same and _want_row < 0:
+			scroll = far
+		return
+	if start_row >= 0:
+		return
+	var row := int(where.get("row", -1))
+	if row < 0:   # it was on a button
+		_last_row = clampi(int(where.get("last", -1)), -1, rows.size() - 1) if same else -1
+		_focus_row = -1
+		scroll = far
+	elif same and not rows.is_empty():
+		row = mini(row, rows.size() - 1)
+		_focus_row = row if not rows[row].get("heading", false) else _next_choosable(row, -1)
+		scroll = far
 
 
 ## Redraw while the screen's items slide in (ModernStyle.enter), so they finish in place without
@@ -179,10 +217,12 @@ func _draw() -> void:
 			ModernStyle.box(self, r, ModernStyle.HEADING, 6 * _u)
 		elif row.get("mine", false):
 			ModernStyle.box(self, r, ModernStyle.MINE, 6 * _u)
-		elif selectable and (k == _hover_row or k == _focus_row):
-			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * _u, ModernStyle.ACCENT if k == _focus_row else Color(0, 0, 0, 0), 1.5 * _u if k == _focus_row else 0.0)
+		elif selectable and k == _hover_row and k != _focus_row:
+			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * _u)
 		elif k % 2 == 0:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * _u)
+		if selectable and k == _focus_row:   # plain to see on a small screen, on your own rows too (20 Dec: a thin line, and none there)
+			ModernStyle.box(self, r, Color(ModernStyle.ACCENT, 0.3), 6 * _u, ModernStyle.ACCENT, 3 * _u)
 		if table:
 			for c in COLS.size():
 				var cell := Rect2(cols[c].x, r.position.y, cols[c].y, r.size.y)
@@ -215,6 +255,8 @@ func _draw() -> void:
 		var h := maxf(track.size.y * n / rows.size(), 24 * _u)
 		var y := track.position.y + (track.size.y - h) * scroll / maxf(rows.size() - n, 1)
 		ModernStyle.box(self, Rect2(track.position.x, y, track.size.x, h), Color(1, 1, 1, 0.35), 3 * _u)
+	if not footer.is_empty() and ModernStyle._busy:   # over a stadium picture the words were lost on the pitch
+		ModernStyle.box(self, Rect2(_card.position.x, _card.end.y + 8 * _u, wide, footer.size() * 24 * _u + 2 * _u), Color(0.03, 0.07, 0.08, 0.72), 8 * _u)
 	for i in footer.size():
 		ModernStyle.text(self, Rect2(_card.position.x, _card.end.y + 10 * _u + i * 24 * _u, wide, 22 * _u), _nice(String(footer[i]), false), 16 * _u, ModernStyle.DIM, 1)
 	var glow_to := Rect2()
@@ -234,6 +276,8 @@ func _draw() -> void:
 	if glow_to.size != Vector2.ZERO and ModernStyle.animated():
 		_glow = ModernStyle.glide(_glow, glow_to)
 		ModernStyle.box(self, _glow.grow(4 * _u), Color(0, 0, 0, 0), 11 * _u, Color(ModernStyle.ACCENT, 0.5), 2 * _u)
+	if preload("res://scripts/ui/hold_repeat.gd").pad:
+		ModernStyle.text(self, Rect2(_card.position.x, size.y - 34 * _u, wide, 22 * _u), "A  Choose    ·    B  Back" + ("    ·    LB / RB  Page up and down" if rows.size() > n else ""), 14 * _u, ModernStyle.DIM, 1)
 	if _drop != "":
 		_draw_drop()
 
@@ -527,6 +571,46 @@ func _next_choosable(from: int, d: int) -> int:
 	return from
 
 
+## The buttons of a bar: the one above the rows, or the one below.
+func _bar(above: bool) -> Array:
+	return range(top_buttons.size()) if above else range(top_buttons.size(), _faces.size())
+
+
+## From the rows on to the bar above or below them: to the button it was last on, if it's in that bar, else the bar's first.
+func _to_bar(above: bool) -> bool:
+	var bar := _bar(above)
+	if bar.is_empty():
+		return false
+	if _focus_row >= 0:
+		_last_row = _focus_row
+	_focus_row = -1
+	if not _focus_button in bar:
+		_focus_button = bar[0]
+	return true
+
+
+## From a bar back to the rows: where it was if that's in sight, else the nearest row in sight.
+func _to_rows(d: int) -> void:
+	var n := visible_rows()
+	var row := _last_row
+	if row < scroll or row >= scroll + n or row >= rows.size() or rows[row].get("heading", false):
+		row = _next_choosable(scroll - 1, 1) if d > 0 else _next_choosable(mini(scroll + n, rows.size()), -1)
+	if row >= 0 and row < rows.size() and not rows[row].get("heading", false):
+		_focus_row = row
+
+
+## A page of rows at a time, the highlight with it.
+func _page(d: int) -> void:
+	var n := visible_rows()
+	scroll_by(n * d)
+	if selectable and _focus_row >= 0:
+		var to := clampi(_focus_row + n * d, 0, rows.size() - 1)
+		if rows[to].get("heading", false):
+			to = _next_choosable(to, d) if _next_choosable(to, d) != to else _next_choosable(to, -d)
+		_focus_row = to
+		scroll = clampi(scroll, maxi(to - n + 1, 0), to)
+
+
 ## Moves the focus to the nearest button in direction dir (on screen), favouring ones in line
 ## with the focused button. False when there is none that way.
 func _step_focus(dir: Vector2) -> bool:
@@ -619,6 +703,15 @@ func _keys(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	var handled := true
+	var page := 0
+	if event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		page = -1 if event.button_index == JOY_BUTTON_LEFT_SHOULDER else 1
+	elif event.is_action_pressed("ui_page_down") or event.is_action_pressed("ui_page_up"):
+		page = 1 if event.is_action_pressed("ui_page_down") else -1
+	if _hover_button >= 0 or _hover_row >= 0:
+		if page != 0 or ["ui_up", "ui_down", "ui_left", "ui_right"].any(func(a): return event.is_action_pressed(a)):
+			_hover_button = -1   # one highlight, not the one under a still pointer too
+			_hover_row = -1
 	if _drop != "":
 		var n: int = (drops[_drop].options as Array).size()
 		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
@@ -635,24 +728,33 @@ func _keys(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		var d := 1 if event.is_action_pressed("ui_down") else -1
+		var above := _focus_button < top_buttons.size()
 		if selectable and _focus_row >= 0:
-			_focus_row = _next_choosable(_focus_row, d)
-			if _focus_row < scroll or _focus_row >= scroll + visible_rows():
-				scroll_by(d)
-		elif selectable and d < 0:
-			_focus_row = _next_choosable(rows.size(), -1)
-			scroll = maxi(rows.size() - visible_rows(), 0)
-		elif rows.size() <= visible_rows() and _step_focus(Vector2(0, d)):
-			pass   # 13 Dec (owner, the league screen on the Deck): up and down move between the buttons
-		else:
+			var to := _next_choosable(_focus_row, d)
+			if to != _focus_row:
+				_focus_row = to
+				scroll = clampi(scroll, maxi(to - visible_rows() + 1, 0), to)
+			elif d < 0 and scroll > 0:
+				scroll_by(d)   # a heading over the first row
+			else:
+				_to_bar(d < 0)   # past the first or last: on to the buttons there (20 Dec; it stopped)
+		elif selectable and rows.any(func(r): return not r.get("heading", false)):
+			if above == (d > 0):
+				_to_rows(d)   # back to the row it left (it went to the last row of all)
+		elif rows.size() > visible_rows() and scroll + d >= 0 and scroll + d <= rows.size() - visible_rows():
 			scroll_by(d)
+		else:
+			_step_focus(Vector2(0, d))   # 13 Dec (owner, the league screen on the Deck): up and down move between the buttons
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-		_focus_row = -1
 		var dx := 1 if event.is_action_pressed("ui_right") else -1
-		if not _step_focus(Vector2(dx, 0)):
-			_focus_button = posmod(_focus_button + dx, maxi(_faces.size(), 1))
-	elif event.is_action_pressed("ui_page_down") or event.is_action_pressed("ui_page_up"):
-		scroll_by(visible_rows() * (1 if event.is_action_pressed("ui_page_down") else -1))
+		if _focus_row >= 0:
+			if not _to_bar(false):   # from a row to the buttons below; it doesn't pass any by
+				_to_bar(true)
+		elif not _faces.is_empty():
+			var bar := _bar(_focus_button < top_buttons.size())   # along its own bar, round from end to end
+			_focus_button = bar[posmod(bar.find(_focus_button) + dx, bar.size())]
+	elif page != 0:
+		_page(page)
 	elif event.is_action_pressed("ui_accept"):
 		if selectable and _focus_row >= 0:
 			row_chosen.emit(_focus_row)

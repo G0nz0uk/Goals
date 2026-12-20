@@ -26,6 +26,7 @@ var _hot: Array = []
 var _focus := ""
 var _hover := ""
 var _born := 0.0
+var _warming := true
 var _kits := {}
 var _team: TeamFile.Team
 
@@ -37,14 +38,28 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 	_born = ModernStyle.clock()
 	grab_focus.call_deferred()
-	set_process(ModernStyle.animated())
 	var sq := C26Market.squad(career, career.club)
 	_team = C26Squads.to_team(sq) if not sq.is_empty() else null
-	_focus = String(top_buttons[0][0]) if not top_buttons.is_empty() else (String(buttons[0][0]) if not buttons.is_empty() else "")
+	if not _start in (top_buttons + buttons).map(func(b): return String(b[0])):
+		_start = ""
+	_focus = _start if _start != "" else String(top_buttons[0][0]) if not top_buttons.is_empty() else (String(buttons[0][0]) if not buttons.is_empty() else "")
+
+
+## The button the highlight is on, for coming back to the page (main.gd).
+var _start := ""
+func place() -> Dictionary:
+	return {"id": _focus}
+
+
+func go_to(where: Dictionary) -> void:
+	_start = String(where.get("id", ""))
 
 
 func _process(_d: float) -> void:
-	queue_redraw()
+	if ModernStyle.animated():
+		queue_redraw()
+	if _warming and ModernStyle.clock() - _born > 0.5 and Engine.get_process_frames() % 2 == 0:   # once the page has settled
+		_warming = C26Abroad.warm(career)
 
 
 func _kit(id: String) -> Texture2D:
@@ -52,6 +67,15 @@ func _kit(id: String) -> Texture2D:
 		var sq := C26Market.squad(career, id)
 		_kits[id] = ModernStyle.kit_icon(C26Squads.to_team(sq)) if not sq.is_empty() else null
 	return _kits[id]
+
+
+## What the panels show, worked out once: the page is drawn again every frame (its picture moves), and the tables, fixtures and
+## news took 78 ms each time in a career with seven divisions (the owner, 20 Dec: "sluggish").
+var _known := {}
+func _once(key: String, work: Callable) -> Variant:
+	if not _known.has(key):
+		_known[key] = work.call()
+	return _known[key]
 
 
 func _hotspot(id: String, r: Rect2) -> void:
@@ -82,7 +106,7 @@ func _draw() -> void:
 		draw_texture_rect(k, Rect2(m, 24 * _u, 64 * _u, 64 * _u), false)
 	var tx := m + 80 * _u
 	ModernStyle.text(self, Rect2(tx, 22 * _u, size.x * 0.6, 44 * _u), c.name_of(c.club), 34 * _u, ModernStyle.TEXT, 0)
-	ModernStyle.text(self, Rect2(tx, 64 * _u, size.x * 0.6, 22 * _u), _season_line(), 17 * _u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(tx, 64 * _u, size.x * 0.6, 22 * _u), _once("line", _season_line), 17 * _u, ModernStyle.DIM, 0)
 	ModernStyle.text(self, Rect2(size.x * 0.55, 26 * _u, size.x * 0.45 - m, 30 * _u), "BUDGET " + C26Market.money(c.budget), 22 * _u, ModernStyle.ACCENT, 2)
 	ModernStyle.text(self, Rect2(size.x * 0.55, 60 * _u, size.x * 0.45 - m, 22 * _u), C26Market.window_text(c), 15 * _u, ModernStyle.DIM, 2)
 	var banner := Rect2(m, 102 * _u, size.x - 2 * m, 124 * _u)
@@ -144,9 +168,9 @@ func _banner(r: Rect2) -> void:
 			main = second
 	_gradient(r, Color(main.darkened(0.35), 0.92), Color(main.darkened(0.8), 0.92), 16 * _u)
 	var c := career
-	var last := C26View.club_last(c)
-	var next := _next_fixture()
-	if c.season.finished():
+	var last: Dictionary = _once("last", C26View.club_last.bind(c))
+	var next: Dictionary = _once("next", _next_fixture)
+	if _once("over", c.season.finished):
 		_season_over(r)
 		return
 	if not last.is_empty() and not next.is_empty():
@@ -161,7 +185,7 @@ func _banner(r: Rect2) -> void:
 
 
 func _next_fixture() -> Dictionary:
-	for f in C26View.fixtures(career):
+	for f in C26View.fixtures(career, career.club):
 		if not f.played and (f.home == career.club or f.away == career.club):
 			return f
 	return {}
@@ -169,16 +193,8 @@ func _next_fixture() -> Dictionary:
 
 func _season_over(r: Rect2) -> void:
 	var c := career
-	var s := c.season.s
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 10 * _u, r.size.x, 22 * _u), "THE SEASON IS OVER", 14 * _u, GOLD, 1)
-	var lines := []
-	for k in s.divisions.size():
-		var order := c.season.table(k)
-		lines.append("%s: %s" % [String(s.divisions[k].name).to_upper(), c.name_of(order[0].team)])
-	for id in s.cups:
-		var w := C26Career._cup_winner(s.cups[id])
-		if w != "":
-			lines.append("%s: %s" % [C26View.competition_name(c, id), c.name_of(w)])
+	var lines: Array = _once("winners", _winners)
 	var cols := 2
 	var per := ceili(lines.size() / float(cols))
 	var lh := (r.size.y - 44 * _u) / maxf(per, 1)
@@ -187,6 +203,20 @@ func _season_over(r: Rect2) -> void:
 		var row := i % per
 		ModernStyle.text(self, Rect2(r.position.x + 24 * _u + col * r.size.x / cols, r.position.y + 38 * _u + row * lh, r.size.x / cols - 32 * _u, lh),
 			lines[i], minf(16 * _u, lh * 0.8), ModernStyle.ACCENT if String(lines[i]).ends_with(c.name_of(c.club)) else Color.WHITE, 0)
+
+
+func _winners() -> Array:
+	var c := career
+	var s := c.season.s
+	var lines := []
+	for k in s.divisions.size():
+		var order := c.season.table(k)
+		lines.append("%s: %s" % [String(s.divisions[k].name).to_upper(), c.name_of(order[0].team)])
+	for id in s.cups:
+		var w := C26Career._cup_winner(s.cups[id])
+		if w != "":
+			lines.append("%s: %s" % [C26View.competition_name(c, id), c.name_of(w)])
+	return lines
 
 
 func _last(r: Rect2, f: Dictionary) -> void:
@@ -253,7 +283,7 @@ func _table(r: Rect2) -> void:
 		_panel(r, "TABLE", 0)
 		return
 	var inner := _panel(r, String(c.season.s.divisions[di].name).to_upper(), 0)
-	var tb := c.season.table(di)
+	var tb: Array = _once("table", c.season.table.bind(di))
 	var lh := 19 * _u
 	var fit := int(inner.size.y / lh) - 1
 	var me := 0
@@ -291,8 +321,18 @@ func _table(r: Rect2) -> void:
 
 ## The club's news, the most pressing first.
 func _news(r: Rect2) -> void:
-	var c := career
 	var inner := _panel(r, "NEWS", 1)
+	var lh := 22 * _u
+	var y := inner.position.y
+	for it in _once("news", _items):
+		if y + lh > inner.end.y:
+			break
+		ModernStyle.text(self, Rect2(inner.position.x + 4 * _u, y, inner.size.x - 8 * _u, lh), String(it[0]), 13 * _u, it[1], 0)
+		y += lh
+
+
+func _items() -> Array:
+	var c := career
 	var items := []   # [text, colour]
 	if not c.offers.is_empty():
 		var o: Dictionary = c.offers[0]
@@ -359,13 +399,7 @@ func _news(r: Rect2) -> void:
 		var p: Dictionary = players[i]
 		items.append(["STAR: %s, OVERALL %d" % [String(p.get("name", "")).to_upper(), PlayerRating.of_dict(p)], ModernStyle.TEXT])
 	items.append(["BUDGET: %s" % C26Market.money(c.budget), ModernStyle.TEXT])
-	var lh := 22 * _u
-	var y := inner.position.y
-	for it in items:
-		if y + lh > inner.end.y:
-			break
-		ModernStyle.text(self, Rect2(inner.position.x + 4 * _u, y, inner.size.x - 8 * _u, lh), String(it[0]), 13 * _u, it[1], 0)
-		y += lh
+	return items
 
 
 static func _in_ties(rd: Dictionary, club: String) -> bool:
@@ -381,9 +415,7 @@ func _fixtures(r: Rect2) -> void:
 	var lh := 34 * _u
 	var y := inner.position.y
 	var shown := 0
-	for f in C26View.fixtures(c):
-		if f.played or (f.home != c.club and f.away != c.club):
-			continue
+	for f in _once("mine", func(): return C26View.fixtures(c, c.club).filter(func(x): return not x.played and (x.home == c.club or x.away == c.club))):
 		if y + lh > inner.end.y:
 			break
 		var home: bool = f.home == c.club
@@ -429,6 +461,7 @@ func _gui_input(event: InputEvent) -> void:
 			chosen.emit(h)
 		accept_event()
 		return
+	_hover = ""   # one highlight: the pad's or the keys', not the one under a still pointer too
 	if event.is_action_pressed("ui_cancel"):
 		chosen.emit("exit")
 	elif event.is_action_pressed("ui_accept"):

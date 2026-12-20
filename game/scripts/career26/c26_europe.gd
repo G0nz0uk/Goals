@@ -58,15 +58,34 @@ static func squad(id: String) -> Dictionary:
 
 ## Every first-division club of every country in the world file (not the career's own country).
 static func _load() -> void:
+	while load_step():
+		pass
+
+
+## One country more; false when all are in. The career's page takes a step a frame (20 Dec: the first look at the transfers
+## stood still for over a second).
+static var _left = null
+static func load_step() -> bool:
 	if _loaded:
-		return
+		return false
+	if _left == null:
+		_left = C26World.countries().map(func(c): return String(c.name))
+	if not _left.is_empty():
+		_load_country(_left.pop_front())
+		return true
 	_loaded = true
-	for c in C26World.countries():
+	_left = null
+	_load_england()
+	return false
+
+
+static func _load_country(name: String) -> void:
+	for c in [{"name": name}]:
 		var pack := C26World.pack_for(String(c.name))
 		if pack.is_empty() or pack.divisions.is_empty():
 			continue
 		var top_name: String = pack.divisions[0].name
-		var sq := C26World.squads(String(pack.id))
+		var sq := C26World.squads(String(pack.id), 1)
 		var ids := []
 		for t in pack.teams:
 			if String(t.division) == top_name and sq.has(t.id):
@@ -76,7 +95,10 @@ static func _load() -> void:
 				ids.append(String(t.id))
 		if ids.size() >= 4:
 			_leagues.append({"name": top_name, "country": String(c.name), "teams": ids})
-	# England's clubs come from the English pack, not the world file: for careers in other countries (19 Dec).
+
+
+## England's clubs come from the English pack, not the world file: for careers in other countries (19 Dec).
+static func _load_england() -> void:
 	for id in C26Pack.installed():
 		var pack := C26Pack.load_pack(String(id))
 		if String(id).begins_with(C26World.PREFIX) or pack.get("divisions", []).is_empty() or _leagues.any(func(l): return l.country == ENGLAND):

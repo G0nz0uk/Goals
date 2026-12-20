@@ -741,6 +741,81 @@ func _transfer_search() -> void:
 	_check(t._focus_row < down and not Input.is_action_pressed("ui_up"), "up held goes back, and nothing is left held")
 	hold.step(0.03, false, false)
 	hold.set_process(true)
+	await _pad_pages()
+
+
+## The career's pages with a pad (the owner, 20 Dec: "a bit confusing when using a joypad"), and the career kept in memory.
+func _pad_button(b: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(2)
+
+
+func _pad_pages() -> void:
+	main._c26_div = 0
+	main._c26_rows.clear()
+	await _show("c26")
+	await _press("ui_down")
+	main._screen._focus = "transfers"
+	var t := await _show("c26_transfers")
+	_check(t._focus_row == 0, "the transfers open on the first row")
+	# One push of the stick, told in many steps, is one row.
+	for v in [0.2, 0.45, 0.55, 0.7, 0.8, 0.95, 1.0, 1.0, 0.9, 0.6, 0.4, 0.1, 0.0]:
+		var e := InputEventJoypadMotion.new()
+		e.axis = JOY_AXIS_LEFT_Y
+		e.axis_value = v
+		Input.parse_input_event(e)
+		await _frames(1)
+	_check(t._focus_row == 1, "a push of the stick is one row (%d)" % t._focus_row)
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_check(t._focus_row == 2, "and the D-pad too (%d)" % t._focus_row)
+	await _pad_button(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(t._focus_row == 2 + t.visible_rows() and t._focus_row >= t.scroll and t._focus_row < t.scroll + t.visible_rows(), "RB goes a page down, in sight (%d)" % t._focus_row)
+	await _pad_button(JOY_BUTTON_LEFT_SHOULDER)
+	_check(t._focus_row == 2, "LB back up (%d)" % t._focus_row)
+	for n in 3:
+		await _pad_button(JOY_BUTTON_DPAD_UP)
+	_check(t._focus_row == -1 and t._focus_button == 0, "up past the first row: the buttons above")
+	await _pad_button(JOY_BUTTON_DPAD_LEFT)
+	_check(t._focus_button == t.top_buttons.size() - 1, "left goes round the same bar")
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_check(t._focus_row == 0, "down: the row it left (%d)" % t._focus_row)
+	await _pad_button(JOY_BUTTON_DPAD_RIGHT)
+	_check(t._focus_row == -1 and t._focus_button == t.top_buttons.size(), "right from a row: the first button below")
+	await _pad_button(JOY_BUTTON_DPAD_UP)
+	_check(t._focus_row == 0 and t.scroll == 0, "up: the row again")
+	t._focus_row = t.rows.size() - 1
+	t.scroll = t.rows.size() - t.visible_rows()
+	await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	_check(t._focus_row == -1 and t._focus_button >= t.top_buttons.size(), "down past the last row: the buttons below")
+	await _pad_button(JOY_BUTTON_B)
+	_check(main._current == "c26" and main._screen._focus == "transfers", "B: the career's page, on TRANSFERS (%s)" % main._screen.get("_focus"))
+	# A choice on a page leaves the highlight where it is.
+	var sq := await _show("c26_squad")
+	for n in 5:
+		await _pad_button(JOY_BUTTON_DPAD_DOWN)
+	var row: int = sq._focus_row
+	await _pad_button(JOY_BUTTON_A)
+	_check(main._screen != sq and main._screen._focus_row == row, "a player chosen in the squad: still on him (%d, %d)" % [row, main._screen._focus_row])
+	await _pad_button(JOY_BUTTON_A)
+	await _show("c26")
+	var res := await _show("c26_results")
+	res._focus_button = 1
+	await _pad_button(JOY_BUTTON_A)
+	_check(main._current == "c26_results" and main._screen._focus_button == 1, "NEXT stays on NEXT")
+	# The career kept in memory: the same one until its file changes.
+	var kept := C26Career.current(C26Career.slot)
+	_check(kept == C26Career.current(C26Career.slot), "read once")
+	kept.budget += 1000
+	kept.save(C26Career.slot)
+	_check(C26Career.load_slot(C26Career.slot).budget == kept.budget and C26Career.current(C26Career.slot) == kept, "a change is saved")
+	var other := C26Career.load_slot(C26Career.slot)
+	other.budget += 1000
+	other.save(C26Career.slot)   # a match's result is saved by a copy of its own
+	_check(C26Career.current(C26Career.slot) != kept and C26Career.current(C26Career.slot).budget == other.budget, "another copy's save is read afresh")
 
 
 func _cup_ties_won(c: C26Career) -> int:
