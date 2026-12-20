@@ -651,20 +651,52 @@ void seller(inout vec3 col, vec2 q, float k, float along, bool carry) {
 	if (carry) paint(col, sd_circle(f, vec2(0.0, -0.2), 0.55), JACKET_);
 }
 
-// Whether anything of the fan or seat in a slot may be at q: the quick answer, before he is worked out (slot). Nobody's
-// arms up (no goal, song or applause, nor is he one of those who wave as the ball nears): nothing above his head, nor
-// behind a seat seen side on.
+// Whether q may be on an empty seat (seat() and its outline).
+bool on_seat(vec2 q) {
+	if (view == 2) return q.x > -2.55 - px && q.x < 2.65 + px && q.y > 4.15 - px && q.y < 8.95 + px;
+	if (view == 0) return abs(q.x) < 2.95 + px && q.y > 4.05 - px && q.y < 8.85 + px;
+	return abs(q.x) < 3.05 + px && q.y > 6.85 - px && q.y < 9.35 + px;
+}
+
+// Whether anything of the fan or seat in a slot may be at q: the quick answer, before he is worked out (slot). A fan
+// with nothing of his own going on (no goal, snow, flag or applause, nor one of those who wave or shout) keeps to his
+// seat and the outline of his head, arms and legs: the rest of his slot, over half of it, is passed by. 20 Dec, again
+// for the Steam Deck: round a curved corner the fans are further apart, so most dots had several worked out for nothing.
+// The figures are the widest of slot()'s parts; tests/crowd_shader_probe.gd checks the picture is the same without this.
+uniform bool quick = true;
 bool reaches(vec2 q, ivec2 id) {
 	if (q.y > 11.5 || q.y < -12.0 || q.x < -4.8 || q.x > 10.4) return false;
 	if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) return false;
 	int bits = int(round(texelFetch(fans_a, id, 0).a * 255.0));
 	if ((bits & 3) == 0) return false;
+	if (!quick) return true;
+	if ((bits & 3) == 1) return on_seat(q);
 	if ((bits & 8) != 0) return true;
 	if (q.y < -6.0 || q.x > 4.8) return false;
-	if (winter || joy.x + joy.y + chant + applaud.x + applaud.y + applause.x + applause.y > 0.0) return true;
-	if (q.y >= -2.9 && (view != 2 || q.x >= -3.1)) return true;
-	float kind = texelFetch(fans_b, id, 0).a;
-	return level > 0.6 && kind >= 0.8 && kind <= 0.9;
+	if (winter || joy.x + joy.y > 0.0 || arm_style != 2) return true;
+	vec4 b = texelFetch(fans_b, id, 0);
+	bool away = (bits & 4) != 0;
+	if (b.a < (away ? leave.y : leave.x)) return on_seat(q);
+	float kind = b.a;
+	if ((level > 0.6 && kind >= 0.8 && kind <= 0.9) || (kind > 0.6 && kind < 0.667)) return true;   // waving, shouting
+	if (!away && chant > 0.0 && (bits & 16) != 0) return true;                                        // his scarf up
+	int rb = int(round(b.r * 255.0));
+	float claps = max(away ? applaud.y : applaud.x, away ? applause.y : applause.x);
+	if (claps > 0.0 && fract(kind * 5.31 + float(rb & 63) / 64.0 * 6.2832 * 0.7) <= claps) return true;
+	if (on_seat(q)) return true;
+	// On his feet or not, and a child's smaller figure, as slot() has them; then the outline.
+	vec2 f = vec2(q.x, q.y + smoothstep(b.b, b.b + 0.08, level) * 1.6);
+	if ((rb >> 6) == 2) f = vec2(f.x / 0.72, (f.y - 10.0) / 0.72 + 10.0);
+	float m = px + 0.2;   // the outline, and his swaying
+	if (view == 2) {
+		if (f.y < 1.2 - px) return f.y > -0.4 - m && f.x > -1.0 - m && f.x < 1.8 + m;
+		if (f.y < 2.95) return f.x > -1.4 - m && f.x < 3.0 + m;
+		return f.x > (f.y > 8.8 ? -0.9 : -1.75) - m && f.x < 4.05 + m;
+	}
+	if (f.y < 1.4 - px) return f.y > -0.55 - m && abs(f.x) < 1.6 + m;
+	if (f.y < 3.65 - px) return abs(f.x) < 2.15 + m;
+	if (f.y < 7.85 + px) return f.x > -2.8 - m && f.x < (kind < 0.6 ? 3.8 : 2.8) + m;   // clapping: his elbows
+	return view == 0 && abs(f.x) < 2.05 + m && f.y < 10.05 + m;
 }
 
 void fragment() {

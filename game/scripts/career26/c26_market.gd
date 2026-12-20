@@ -1049,8 +1049,13 @@ static func cup_prize(cups: Dictionary, share := 1.0) -> Dictionary:
 ##   available    true: only players their club will sell (stance());
 ##   joins        true: only players who'd come to your club (C26Moves.move_refusal);
 ##   eleven       1: first eleven only (shirts 1-11), 2: the rest only;
-##   sort         SORTS: "dearest" (default), "cheapest", "rating", "value" (rating for the money), "name".
-const SORTS := ["dearest", "cheapest", "rating", "value", "name"]
+##   max_age      this old or younger (0 any);
+##   skills       {a skill's place in SKILLS: at least this} (owner, 20 Dec: "also search on any");
+##   sort         SORTS: "dearest" (default), "cheapest", "rating", "value" (rating for the money), "name",
+##                "youngest", or one of SKILLS (the best first).
+## Every division with a name or a skill asked for: the leagues abroad (C26Abroad) are looked through too.
+const SKILLS := ["pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping"]
+const SORTS := ["dearest", "cheapest", "rating", "value", "name", "youngest"]
 static func for_sale(c: C26Career, position := -1, division := -1, search := "", filters := {}) -> Array:
 	var min_rating := int(filters.get("min_rating", 0))
 	var max_price: int = filters.get("max_price", -1) if filters.get("max_price", -1) is int else -1
@@ -1060,6 +1065,9 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 	var eleven := int(filters.get("eleven", 0))
 	var joins := bool(filters.get("joins", false))
 	var ends := int(filters.get("contract", 0)) if C26Contracts.has(c) else 0   # years left at most, 0 any
+	var max_age := int(filters.get("max_age", 0))
+	var least: Dictionary = filters.get("skills", {})
+	var by := SKILLS.find(String(filters.get("sort", "")))
 	var out := []
 	search = search.strip_edges().to_upper()
 	var divs: Array = c.season.s.divisions
@@ -1069,7 +1077,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			ids.append_array(divs[di].teams)
 	var leagues := C26Abroad.leagues(c)
 	for i in leagues.size():
-		if division == divs.size() + i or (division < 0 and search != ""):
+		if division == divs.size() + i or (division < 0 and (search != "" or not least.is_empty() or by >= 0)):
 			ids.append_array(leagues[i].teams)
 	for id in ids:
 		if id == c.club:
@@ -1087,6 +1095,14 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
 			if (eleven == 1 and not first) or (eleven == 2 and first):
 				continue
+			if max_age > 0 and C26Ages.age(p) > max_age:
+				continue
+			var sk: Array = p.get("skills", [])
+			var short := false
+			for k in least:
+				short = short or int(k) >= sk.size() or int(sk[int(k)]) < int(least[k])
+			if short:
+				continue
 			var rating := PlayerRating.of_dict(p)
 			if rating < min_rating or (ends > 0 and C26Contracts.years(c, p) > ends):
 				continue
@@ -1100,7 +1116,13 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			if joins and C26Moves.move_refusal(c, id, c.club, p) != "":
 				continue
 			out.append({"club": id, "index": i, "player": p, "asking": ask, "rating": rating})
+	if by >= 0:
+		var of := func(e: Dictionary) -> int: return int(e.player.skills[by]) if by < (e.player.get("skills", []) as Array).size() else 0
+		out.sort_custom(func(a, b): return of.call(a) > of.call(b) or (of.call(a) == of.call(b) and a.rating > b.rating))
+		return out
 	match String(filters.get("sort", "dearest")):
+		"youngest":
+			out.sort_custom(func(a, b): return C26Ages.age(a.player) < C26Ages.age(b.player) or (C26Ages.age(a.player) == C26Ages.age(b.player) and a.rating > b.rating))
 		"cheapest":
 			out.sort_custom(func(a, b): return a.asking < b.asking)
 		"rating":

@@ -147,6 +147,9 @@ bought once a season at most. Each summer everyone is a year older: young player
 and the youth team replaces them. Players who hardly play can lose rating and value, in January and in the
 summer. Options > Teams and career > **Wages** and **Players age and retire** turn these off.
 
+**Finding players:** Transfers > **View clubs** goes through the clubs a division or a league abroad at a time. **Skills & filters** looks for
+players by any skill, age, price and more. Choose a player to see all his skills and make a bid.
+
 **Clubs abroad:** Transfers also lists the eight strongest leagues abroad. You and the other clubs can buy from them and sell to
 them (Options > Teams and career > **Transfers abroad**). The very best players rarely join a rival in their own league.
 
@@ -258,7 +261,7 @@ Options > Controls, where you can also add your own keys and change the pad's fi
 pads, each has their own. On one keyboard, player 1 has W A S D and Space or K, player 2 the
 arrow keys and Numpad 0 or /.
 
-**In the menus:** stick or d-pad to move, A to choose, B to go back. Start (or F10) opens the
+**In the menus:** stick or d-pad to move (hold up or down to keep moving), A to choose, B to go back. Start (or F10) opens the
 Extras page: Options, LAN friendly, the asset browser and more. Options > Controls >
 Set fire button changes the fire button.
 

@@ -641,7 +641,21 @@ func _career_2026() -> void:
 		await _frames(1)
 		tr = main._screen
 	_check(String(tr.title).begins_with("TRANSFERS") and tr.rows.size() < all_rows and tr.rows.size() > 3, "typing ARSENAL narrows the transfer list (%d of %d)" % [tr.rows.size(), all_rows])
+	# The club itself comes first (20 Dec): its squad opens, a player in it, and BACK all the way to the search.
 	tr.row_chosen.emit(0)
+	await _frames(1)
+	_check(main._current == "c26_clubview" and main._c26_club_shown.contains("arsenal") or String(main._screen.title) == "ARSENAL", "a search for a club finds the club: its squad opens")
+	main._screen.row_chosen.emit(3)
+	await _frames(1)
+	_check(main._current == "c26_player", "a player in the club's squad opens")
+	main._screen.chosen.emit("back")
+	await _frames(1)
+	_check(main._current == "c26_clubview" and main._screen._focus_row == 3, "back to the squad, on the same player")
+	main._screen.chosen.emit("back")
+	await _frames(1)
+	_check(main._current == "c26_transfers" and main._c26_search == "ARSENAL", "and back to the search")
+	tr = main._screen
+	tr.row_chosen.emit(1)
 	await _frames(1)
 	var pl = main._screen
 	# A row's text, or its first cell's (the modern player page shows the skills as cells).
@@ -650,9 +664,83 @@ func _career_2026() -> void:
 	pl.chosen.emit("club")
 	await _frames(1)
 	_check(main._screen.title == "ARSENAL" or String(main._screen.rows[0].text).begins_with("BUDGET"), "HIS CLUB shows the club's squad and budget")
+	await _transfer_search()
 	for scr in ["c26_clubs", "c26_scorers"]:
 		var x := await _show(scr)
 		_check(is_instance_valid(x) and x.rows.size() > 0, "%s screen opens" % scr)
+
+
+## v2 (20 Dec): clubs looked through by division and abroad, players found by any skill, free players' pages, and up or
+## down held.
+func _transfer_search() -> void:
+	main._c26_search = ""
+	main._c26_typing = false
+	var t := await _show("c26_transfers")
+	t.chosen.emit("clubs")
+	await _frames(1)
+	var first: int = main._screen.rows.size()
+	_check(main._current == "c26_clubs" and first >= 18 and first <= 24, "VIEW CLUBS shows a division's clubs (%d)" % first)
+	main._screen.chosen.emit("division:%d" % (main._screen.drops.division.options.size() - 1))
+	await _frames(1)
+	_check(String(main._screen.title).begins_with("CLUBS: ABROAD") and main._screen.rows.size() > 5, "and a league abroad's (%s, %d)" % [main._screen.title, main._screen.rows.size()])
+	main._screen.row_chosen.emit(0)
+	await _frames(1)
+	_check(main._current == "c26_clubview" and main._screen.rows.size() > 11, "its squad opens")
+	t = await _show("c26_filters")
+	for k in 8:
+		_check(String(t.rows[k].text) == main._C26_SKILLS[k] + ":  ANY", "a search by %s" % main._C26_SKILLS[k])
+	for n in 7:                                     # PASSING 180 or more
+		main._screen.row_chosen.emit(4)
+		await _frames(1)
+	_check(main._screen._focus_row == 4 and String(main._screen.rows[4].text) == "PASSING:  180 OR MORE", "the highlight stays on the line being changed")
+	var c := C26Career.load_slot(C26Career.slot)
+	var found := C26Market.for_sale(c, -1, -1, "", main._c26_filter_values())
+	_check(found.size() > 0 and found.all(func(e): return int(e.player.skills[4]) >= 180), "only good passers are found (%d)" % found.size())
+	_check(found.any(func(e): return C26Abroad.has(c, e.club)), "abroad too")
+	for k in 8:
+		var by := C26Market.for_sale(c, -1, -1, "", {"sort": C26Market.SKILLS[k]})
+		_check(by.size() > 1000 and int(by[0].player.skills[k]) >= int(by[50].player.skills[k]) and int(by[50].player.skills[k]) >= int(by[-1].player.skills[k]), "sorted by %s" % C26Market.SKILLS[k])
+	var young := C26Market.for_sale(c, -1, -1, "", {"max_age": 21, "sort": "youngest"})
+	_check(young.size() > 0 and young.all(func(e): return C26Ages.age(e.player) <= 21), "21 or younger (%d)" % young.size())
+	main._screen.chosen.emit("done")
+	await _frames(1)
+	_check(main._screen.columns.any(func(x): return x.title == "PASSING"), "the skill asked for has a column")
+	main._c26_div = -1
+	t = await _show("c26_filters")
+	t.chosen.emit("clear")
+	await _frames(1)
+	_check(main._c26_filters_active() == 0, "CLEAR ALL clears the skills")
+	if C26Contracts.has(c):
+		var p: Dictionary = C26Market.squad(c, c.club).players[-1].duplicate(true)
+		p.name = "FREE FELLOW"
+		c.free.append(p)
+		c.save(C26Career.slot)
+		t = await _show("c26_free")
+		t.row_chosen.emit(0)
+		await _frames(1)
+		_check(main._current == "c26_freeplayer" and main._screen.rows.any(func(r): return String(r.get("cells", [{}])[0].get("text", "") if r.has("cells") else "") == "KEEPING"), "a free player's page shows his skills")
+		main._screen.chosen.emit("back")
+		await _frames(1)
+		_check(main._current == "c26_free", "and back")
+	# Up or down held.
+	t = await _show("c26_transfers")
+	var hold: Node = main.get_children().filter(func(n): return n.get_script() == preload("res://scripts/ui/hold_repeat.gd"))[0]
+	hold.set_process(false)
+	var was: int = t._focus_row
+	hold.step(0.02, false, true)
+	for n in 10:
+		hold.step(0.03, false, true)
+	_check(t._focus_row == was, "down just pressed: nothing more yet")
+	for n in 30:
+		hold.step(0.03, false, true)
+	var down: int = t._focus_row
+	_check(down >= was + 6, "down held goes on (%d rows)" % (down - was))
+	hold.step(0.03, false, false)
+	for n in 40:
+		hold.step(0.03, true, false)
+	_check(t._focus_row < down and not Input.is_action_pressed("ui_up"), "up held goes back, and nothing is left held")
+	hold.step(0.03, false, false)
+	hold.set_process(true)
 
 
 func _cup_ties_won(c: C26Career) -> int:

@@ -1,7 +1,7 @@
 # Notes
 
 
-## 20 December 2026: 1.3.8 (committed for the owner to try; not released)
+## 20 December 2026: 1.3.8 (released as a pre-release for the owner to test)
 Agreed by the owner, 19 Dec. New careers only; a copy of the owner's saved career plays out the same as in 1.3.7, but for the fixtures fix.
 - **Non-league divisions** (C26Pyramid, option teams/non_league, tests/pyramid_probe.gd): the National League, North and South are
   played, with two up from each and four down from the National League. Who plays North or South goes by latitude
@@ -34,7 +34,7 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   £43.9M after finishing sixth and Ammanford £66.9M after winning it. Other small countries probably the same: not tried.
 - Worthing (National League) had £1.3M after four seasons with little to spend it on, as clubs there pay no fees.
 
-**Later on 20 December (not committed):**
+**Later on 20 December:**
 - **Money abroad** (C26Money.place_prize, cup_share, sponsors): a middle place pays about half a year of the division's usual wages, as
   in England; national cups pay by the top division's wages; sponsors cover 80% of the usual wages, or of the club's if less.
   Saved careers get it too. England's figures are unchanged.
@@ -47,6 +47,22 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   finishing second), Salamanca (promoted), Toulon, Emden, Hollandia and Siena. Left as they are: the smallest clubs can be up to about
   £50,000 in debt late in their first season, until the prize money; groups with an odd number of clubs can have a run of home or away
   matches longer than three, as a week off comes in between.
+
+**The owner's five requests, 20 December** (for 1.3.8):
+- **Clubs in the transfer market**: VIEW CLUBS is now a top button (it was in the bottom row). Clubs by division or league abroad, their
+  players with ages and prices; a search by name lists matching clubs first. BACK returns to where you were, on the same row
+  (ModernList.start_row).
+- **Any skill**: C26Market.for_sale filters `skills`, `max_age` and sorts by a skill; asked for any of these but age, it looks abroad too.
+  The player's page has the skills first; free players have a page (c26_freeplayer).
+- **Up or down held** (scripts/ui/hold_repeat.gd): every menu, and the pages in a match's breaks. 0.4 s, then every 0.09 s, 0.045 s after
+  1.6 s: v2's figures.
+- **Stewards** never did celebrate: it was the fans at the boards, drawn from the stewards' coat sheet. They now have short sleeves and
+  no band, and no orange or yellow tops (match_view.gd _off_duty), nor do the coaches.
+- **Curved corners**: in 1.3.7 the two stands at a curved corner cost about 45% more to draw than where there is none (0.81 against
+  0.56 ms on the PC's card, whole stands, quiet crowd). 1.3.8 had cut that by drawing only the part in view; the shader's quick check
+  (crowd.gdshader reaches()) now knows a fan's outline, another quarter off: 0.12 ms for both stands.
+  tests/crowd_shader_probe.gd compares 640 pictures with and without it, dot for dot; it needs a graphics card, so it isn't in
+  run_tests.ps1. Still NOT measured on a Deck: if it's still slow there, next would be redrawing the crowd every third frame.
 
 **Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);

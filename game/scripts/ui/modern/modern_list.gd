@@ -43,6 +43,7 @@ var buttons: Array = []
 var top_buttons: Array = []
 var picked := ""            # v2: the top button of the view on show (drawn in the accent; the rest plain)
 var scroll := 0
+var start_row := -1         # v2 (20 Dec): the row the highlight starts on (back from a player's page: where he was)
 
 var _hover_button := -1
 var _focus_button := 0
@@ -62,10 +63,13 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	resized.connect(queue_redraw)
-	_born = ModernStyle.clock()
+	_born = ModernStyle.clock() - (10.0 if start_row >= 0 else 0.0)   # coming back to a row: in place at once
 	grab_focus.call_deferred()
 	if selectable:
 		_focus_row = _next_choosable(-1, 1)
+		if start_row >= 0 and start_row < rows.size() and not rows[start_row].get("heading", false):
+			_focus_row = start_row
+			show_row(start_row)
 	for i in top_buttons.size():
 		if top_buttons[i][0] == picked:
 			_focus_button = i

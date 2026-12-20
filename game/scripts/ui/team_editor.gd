@@ -166,9 +166,9 @@ func _input(event: InputEvent) -> void:
 			step = 1
 		elif event.is_action_pressed("ui_left", true):
 			step = -1
-		elif event.is_action_pressed("ui_up", true):
+		elif event.is_action_pressed("ui_up"):
 			step = 10
-		elif event.is_action_pressed("ui_down", true):
+		elif event.is_action_pressed("ui_down"):
 			step = -10
 		if step != 0:
 			it.set_range(tc, clampf(it.get_range(tc) + step, it.get_range_config(tc).min, it.get_range_config(tc).max))

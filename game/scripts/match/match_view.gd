@@ -285,14 +285,29 @@ func _fans_setup() -> void:
 		if not _fans_on or _fan_colours[side].is_empty():
 			continue
 		var snow: bool = OriginalAssets.surface() == "snow"
-		var tops := [_fan_colours[side][0], _fan_colours[side][0] if not snow else V2Crowd.COATS[1], _fan_colours[side][1] if not snow else V2Crowd.COATS[2]]
+		# Never a steward's orange or a policeman's yellow (_off_duty): they stand in the same place.
+		var worn := [_off_duty(_fan_colours[side][0], _fan_colours[side][1]), _off_duty(_fan_colours[side][1], _fan_colours[side][0])]
+		var tops := [worn[0], worn[0] if not snow else V2Crowd.COATS[1], worn[1] if not snow else V2Crowd.COATS[2]]
+		_fan_tops[side] = tops
 		var legs := [Color8(0x2c, 0x3c, 0x64), Color8(0x20, 0x20, 0x28), Color8(0x50, 0x48, 0x3c)]
 		for k in FAN_SHEETS:
-			var sheet: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), tops[k], legs[k], _fan_colours[side][1])
+			var sheet: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), tops[k], legs[k], tops[k], Color(0, 0, 0, 0.35), not snow)
 			if sheet:
 				tex["fan%d%da" % [side, k]] = ImageTexture.create_from_image(sheet)
 			else:
 				_fans_on = false
+
+
+var _fan_tops := [[], []]   # what each side's fans at the boards wear, by sheet
+
+
+## c, or `other` (or a plain dark top) where it is too like a steward's or a policeman's coat.
+static func _off_duty(c: Color, other: Color) -> Color:
+	for top: Color in [c, other]:
+		var near := func(coat: Color) -> bool: return Vector3(top.r - coat.r, top.g - coat.g, top.b - coat.b).length() < REFEREE_CLASH
+		if not near.call(STEWARD_TOP) and not near.call(POLICE_COAT):
+			return top
+	return Color8(0x38, 0x40, 0x58)
 
 
 func _fans_tick() -> void:
@@ -336,6 +351,7 @@ const SUIT := Color8(0x22, 0x24, 0x2c)             # v2's pick: the managers' an
 var _dugouts = preload("res://scripts/match/v2_dugouts.gd").new()
 var _dugouts_on := false
 var _dugout_kits: Array = []
+var _coach_tops := [Color.WHITE, Color.WHITE]
 var _kit_details = preload("res://scripts/match/v2_kit_details.gd").new()
 var _kit_images := {}     # sheet name -> Image (kit details' torso search)
 var _kit_info := []       # per team: [main, second, sponsor] (v2_kit_details.gd)
@@ -472,6 +488,9 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	var hold = preload("res://scripts/ui/hold_repeat.gd").new()   # up or down held keeps moving, on the breaks' pages only
+	hold.when = func() -> bool: return _break_layer != null or _sheet_layer != null
+	add_child(hold)
 	# A saved replay chosen on the Replays screen: its teams and pitch decide the textures.
 	var saved: Dictionary = ReplayStore.pending
 	ReplayStore.pending = {}
@@ -604,7 +623,8 @@ func _ready() -> void:
 			for side in 2:
 				var kit := OriginalAssets.side_kit(side)
 				_dugout_kits.append([] if kit.is_empty() or pal.size() != Kits.COLOURS else [pal[kit.main & 15].colour, pal[kit.second & 15].colour])
-				var top: Color = _dugout_kits[side][0] if not _dugout_kits[side].is_empty() else SUIT
+				var top: Color = _off_duty(_dugout_kits[side][0], SUIT) if not _dugout_kits[side].is_empty() else SUIT
+				_coach_tops[side] = top   # his sleeves when he points or cheers
 				var coach: Image = _touchline.coat_sheet(OriginalBinary.file("s1a.iff"), top, SUIT, top.lightened(0.5) if top.get_luminance() < 0.6 else SUIT)
 				tex["coach%da" % side] = ImageTexture.create_from_image(coach if coach else suit)
 		else:
@@ -2799,7 +2819,8 @@ func _snapshot() -> void:
 					pose.lift = 0.0
 				list[key].lift += float(pose.lift)
 				list[key]["cheer"] = pose
-				list[key]["sleeve"] = _fan_colours[_fans_side][0] if int(f.sheet) < 1 or OriginalAssets.surface() != "snow" and int(f.sheet) < 2 else (V2Crowd.COATS[int(f.sheet)] if OriginalAssets.surface() == "snow" else _fan_colours[_fans_side][1])
+				list[key]["sleeve"] = _fan_tops[_fans_side][int(f.sheet)]
+				list[key]["bare"] = OriginalAssets.surface() != "snow"
 				list[key]["scarf"] = _fan_colours[_fans_side] if f.scarf else []
 			var fl := Looks.look_for("fan:%d" % int(f.who))
 			list[key]["look"] = Vector4i(fl.x, fl.y, fl.z, 0)
@@ -2846,10 +2867,10 @@ func _snapshot() -> void:
 				if not glad.is_empty():
 					list[key]["cheer"] = glad
 					list[key]["lift"] = float(glad.lift)
-					list[key]["sleeve"] = SUIT if who == 0 or _dugout_kits[side].is_empty() else _dugout_kits[side][0]
+					list[key]["sleeve"] = SUIT if who == 0 else _coach_tops[side]
 				elif int(st.arms) != _dugouts.Arms.NONE:
 					list[key]["arms"] = [int(st.arms), _world(turned.call(to)) - _world(spot), bool(st.shout),
-						SUIT if who == 0 or _dugout_kits[side].is_empty() else _dugout_kits[side][0]]
+						SUIT if who == 0 else _coach_tops[side]]
 				if varied_looks:
 					var sl := Looks.look_for("staff:%d:%d:%s" % [side, who, flow.names_fallback(side) if flow else ""])
 					list[key]["look"] = Vector4i(sl.x, sl.y, sl.z, 0)

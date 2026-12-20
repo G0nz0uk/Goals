@@ -85,8 +85,9 @@ static func cell(p: Dictionary) -> int:
 ## below it skin, socks and shorts become trousers. Above it everything but the face (skin within
 ## the hair's columns in the top rows) is coat, so the arms are sleeves; one row of the coat
 ## a few rows above the waist is a reflective band. v2's rule, checked by eye on the standing and
-## walking poses (11 Dec).
-static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color, band := Color8(0xd8, 0xd8, 0xd0), shadow := Color(0, 0, 0, 0.35)) -> Image:
+## walking poses (11 Dec). fan: a supporter, not on duty: short sleeves and no band (20 Dec, the owner: "stewards in games
+## should not celebrate goals": it was fans at the boards, in the same coat and band as the stewards).
+static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color, band := Color8(0xd8, 0xd8, 0xd0), shadow := Color(0, 0, 0, 0.35), fan := false) -> Image:
 	var ilbm := Ilbm.decode(sheet_iff)
 	if not ilbm.ok():
 		return null
@@ -135,6 +136,8 @@ static func coat_sheet(sheet_iff: PackedByteArray, coat: Color, trousers: Color,
 					if r > waist:
 						if i in [3, Kits.SHEET_MAIN, Kits.SHEET_SECOND]:
 							img.set_pixel(x0 + c, y0 + r, trousers)
+					elif fan:
+						pass
 					elif i == 3 and not (r <= top + 5 and c >= hair_lo - 1 and c <= hair_hi + 1):
 						img.set_pixel(x0 + c, y0 + r, coat)
 					elif r == waist - 3 and i in [Kits.SHEET_MAIN, Kits.SHEET_SECOND]:

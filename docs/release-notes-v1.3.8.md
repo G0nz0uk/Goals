@@ -35,11 +35,24 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
 - You can release a player by paying part of what is left of his contract.
 - Most clubs won't sell a first-team player in January, and those who do want more for him.
 
+**Finding players** (2026/27 career)
+- Transfers > **View clubs**: look through the clubs a division at a time, the leagues abroad too. Choose a club to see its players with their
+  ages and prices, then a player to see him and make a bid. Typing a club's name in the search finds the club as well as its players.
+- A player's page shows all eight of his skills at the top. Free players have a page too.
+- Transfers > **Skills & filters**: look for players by any skill, such as pace of 180 or more, and by age, or sort the list by a skill. The
+  list then shows those skills. Both look through the leagues abroad as well.
+
+**Menus**
+- Hold up or down on the D-pad, the stick or the keyboard and the list keeps moving, faster after a moment.
+
 **Steam Deck**
-- Corners and crosses at big grounds should run more smoothly: the crowd and the goal nets now take much less work to draw.
+- Corners and crosses at big grounds should run more smoothly, most of all by the curved corner stands, which took the most work to draw in
+  1.3.7. The crowd there now takes under a fifth of the work, and the goal nets less too. The pictures are the same.
   It was measured on a PC, not on a Deck, so please say how it runs.
 
 **Fixed**
+- Stewards don't celebrate goals. They already stood still, but the fans who run down to the boards wore the same long coat with a bright
+  band, so some looked just like them. Fans now wear short sleeves, and never a steward's orange or a policeman's yellow.
 - Money in other countries suits the country. Small Scottish clubs ran into debt whatever they did, and clubs in small countries like
   Wales were paid the Premier League's prize money.
 - League tables in a career show again who goes up, who is in the play-offs and who goes down: the colours were missing.

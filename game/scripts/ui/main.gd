@@ -47,6 +47,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(queue_redraw)
 	Settings.apply()
+	add_child(preload("res://scripts/ui/hold_repeat.gd").new())   # up or down held keeps moving (20 Dec)
 	add_child(MenuMusic.new())   # v2: menu music from a file, when there is one (Options > Sound)
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")
@@ -1894,6 +1895,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_wishlist(c)
 		"c26_free":
 			return _c26_free(c)
+		"c26_freeplayer":
+			return _c26_free_player(c)
 		"c26_contracts":
 			return _c26_contracts(c)
 		"c26_stadium":
@@ -2957,40 +2960,60 @@ func _c26_transfers(c: C26Career) -> Control:
 	var sale := C26Market.for_sale(c, _c26_pos, _c26_div, _c26_search, _c26_filter_values())
 	var may := C26Board.allowance(c)
 	list.title = "TRANSFERS: %s" % ("ALL DIVISIONS" if _c26_div < 0 else String(divs[_c26_div].name).to_upper())
-	_c26_cols(list, [{"title": "POS", "px": 50, "align": 1}, {"title": "PLAYER", "w": 2.4}, {"title": "OVR", "px": 60, "align": 1},
-		{"title": "CLUB", "w": 2.2}] + ([{"title": "CONTRACT", "px": 110, "align": 1}] if C26Contracts.has(c) else []) + [{"title": "VALUE", "px": 110, "align": 2}, {"title": "ASKING", "px": 120, "align": 2}])
+	# The skills asked for or sorted by (the first three) take the contract's and the value's places.
+	var shown := _c26_skills_shown()
+	var signed := C26Contracts.has(c) and shown.is_empty()
+	_c26_cols(list, [{"title": "POS", "px": 50, "align": 1}, {"title": "PLAYER", "w": 2.4}, {"title": "OVR", "px": 60, "align": 1}, {"title": "AGE", "px": 56, "align": 1},
+		{"title": "CLUB", "w": 2.2}] + ([{"title": "CONTRACT", "px": 110, "align": 1}] if signed else []) + (shown.map(func(k): return {"title": _C26_SKILLS[k], "px": 112, "align": 1}))
+		+ ([{"title": "VALUE", "px": 110, "align": 2}] if shown.is_empty() else []) + [{"title": "ASKING", "px": 120, "align": 2}])
 	var shirts := {}
+	# Clubs of the name searched for come first: choose one to see its squad.
+	var clubs := _c26_find_clubs(c, _c26_search, -1).slice(0, 8) if _c26_search.strip_edges().length() >= 2 else []
+	for e in clubs:
+		var blank := []
+		blank.resize(shown.size() if not shown.is_empty() else (2 if signed else 1))
+		blank.fill("")
+		list.rows.append({"text": "CLUB: %s  (%s)" % [c.name_of(e[0]), String(e[1]).to_upper()],
+			"cells": ["", {"text": c.club_name(e[0]), "icon": _c26_shirt(C26Market.squad(c, e[0])), "bold": true}, "", "", {"text": String(e[1]), "dim": true}] + blank + [{"text": "SEE SQUAD", "colour": ModernStyle.ACCENT}]})
 	for e in sale.slice(0, 400):
 		var club_id := String(e.club)
 		if not shirts.has(club_id):
 			shirts[club_id] = _c26_shirt(C26Market.squad(c, club_id))
 		var p: Dictionary = e.player
 		_c26_shown = C26Market.squad(c, String(e.club))
-		list.rows.append({"text": _c26_player_line(e.player, "  %s  ASKING %s" % [c.name_of(e.club), C26Market.money(e.asking)]),
-			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
-				{"icon": shirts[club_id], "text": c.club_name(club_id), "dim": true}] + ([{"text": str(c.year + C26Contracts.years(c, p)), "dim": true}] if C26Contracts.has(c) else []) + [
-				{"text": C26Market.money(C26Market.value(p)), "dim": true}, {"text": C26Market.money(e.asking), "colour": ModernStyle.ACCENT if int(e.asking) <= may else ModernStyle.TEXT}]})
-	if sale.is_empty():
+		list.rows.append({"text": _c26_player_line(e.player, "  %s%s  ASKING %s" % [c.name_of(e.club), "".join(shown.map(func(k): return "  %s %d" % [_C26_SKILLS[k], int(p.skills[k])] if k < (p.get("skills", []) as Array).size() else "")), C26Market.money(e.asking)]),
+			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)}, {"text": str(C26Ages.age(p)) if C26Ages.age(p) > 0 else "", "dim": true},
+				{"icon": shirts[club_id], "text": c.club_name(club_id), "dim": true}] + ([{"text": str(c.year + C26Contracts.years(c, p)), "dim": true}] if signed else [])
+				+ shown.map(func(k): return {"text": str(int(p.skills[k])) if k < (p.get("skills", []) as Array).size() else "", "bold": true})
+				+ ([{"text": C26Market.money(C26Market.value(p)), "dim": true}] if shown.is_empty() else []) + [{"text": C26Market.money(e.asking), "colour": ModernStyle.ACCENT if int(e.asking) <= may else ModernStyle.TEXT}]})
+	if sale.is_empty() and clubs.is_empty():
 		list.rows.append({"text": "NOBODY FOUND"})
 	elif sale.size() > 400:
 		list.rows.append({"text": "AND %d MORE: SEARCH OR CHOOSE A POSITION" % (sale.size() - 400)})
 	list.selectable = true
 	var active := _c26_filters_active()
 	list.footer = ["%s  ·  %s  ·  %d FOUND" % [C26Board.budget_text(c), C26Market.window_text(c), sale.size()],
-		_c26_note if _c26_note != "" else (_c26_filter_summary() if active > 0 else "CHOOSE A PLAYER TO SEE HIM AND MAKE A BID")]
+		_c26_note if _c26_note != "" else (_c26_filter_summary() if active > 0 else "CHOOSE A PLAYER TO SEE ALL HIS SKILLS AND MAKE A BID, OR CLUBS TO LOOK THROUGH THE SQUADS")]
 	list.top_buttons = [["position", "POSITION: " + ("ALL" if _c26_pos < 0 else _C26_POS[_c26_pos])],
 		["division", "DIVISION: " + ("ALL" if _c26_div < 0 else str(_c26_div + 1))], ["search", _c26_search_label()],
-		["filters", "FILTERS (%d)" % active if active > 0 else "FILTERS"]]
-	list.buttons = ([["free", "FREE PLAYERS"]] if C26Contracts.has(c) else []) + [["clubs", "CLUBS"], ["wishlist", "WISH LIST (%d)" % c.wishlist.size()], ["squad", "YOUR SQUAD"], ["deals", "DEALS"], ["exit", "EXIT"]]
+		["filters", "SKILLS & FILTERS (%d)" % active if active > 0 else "SKILLS & FILTERS"], ["clubs", "VIEW CLUBS"]]
+	list.buttons = ([["free", "FREE PLAYERS"]] if C26Contracts.has(c) else []) + [["wishlist", "WISH LIST (%d)" % c.wishlist.size()], ["squad", "YOUR SQUAD"], ["deals", "DEALS"], ["exit", "EXIT"]]
 	if list is ModernList:   # drop-downs (owner, 13 Dec)
 		list.drops["position"] = {"options": ["ALL POSITIONS", "GOALKEEPERS", "DEFENDERS", "MIDFIELDERS", "FORWARDS"], "current": _c26_pos + 1}
 		list.drops["division"] = {"options": ["ALL DIVISIONS"] + divs.map(func(x): return String(x.name)), "current": _c26_div + 1}
 	_c26_searching(list, "c26_transfers")
 	list.row_chosen.connect(func(r: int):
+		_c26_rows["c26_transfers"] = r
+		if r < clubs.size():
+			_c26_open_club(clubs[r][0], "c26_transfers")
+			return
+		r -= clubs.size()
 		if r < sale.size() and r < 400:
 			_c26_open_player(c, sale[r].club, int(sale[r].index), "c26_transfers"))
+	_c26_at_row(list, "c26_transfers")
 	list.chosen.connect(func(id: String):
 		_c26_note = ""
+		_c26_rows.erase("c26_transfers")
 		if id.begins_with("position:"):
 			_c26_pos = int(id.get_slice(":", 1)) - 1
 			_show("c26_transfers")
@@ -3013,6 +3036,8 @@ func _c26_transfers(c: C26Career) -> Control:
 				return
 			"clubs":
 				_c26_typing = false
+				_c26_search = ""
+				_c26_rows.erase("c26_clubs")
 				_show("c26_clubs")
 				return
 			"squad":
@@ -3047,10 +3072,34 @@ const _C26_FILTERS := {
 	"joins": ["WOULD JOIN YOU", [["ALL PLAYERS", false], ["ONLY THOSE WHO'D COME", true]]],
 	"contract": ["CONTRACT", [["ANY", 0], ["ENDS THIS SUMMER", 1], ["2 YEARS OR LESS", 2]]],
 	"eleven": ["PLAYING", [["ANY", 0], ["FIRST ELEVEN", 1], ["SUBSTITUTES AND RESERVES", 2]]],
+	"max_age": ["AGE", [["ANY", 0], ["18 OR YOUNGER", 18], ["21 OR YOUNGER", 21], ["23 OR YOUNGER", 23], ["25 OR YOUNGER", 25], ["28 OR YOUNGER", 28], ["30 OR YOUNGER", 30], ["33 OR YOUNGER", 33]]],
 	"sort": ["SORT BY", [["DEAREST FIRST", "dearest"], ["CHEAPEST FIRST", "cheapest"], ["BEST RATING", "rating"],
-		["BEST VALUE FOR MONEY", "value"], ["NAME", "name"]]],
+		["BEST VALUE FOR MONEY", "value"], ["NAME", "name"], ["YOUNGEST", "youngest"],
+		["MOST PACE", "pace"], ["MOST STAMINA", "stamina"], ["MOST RESILIENCE", "resilience"], ["MOST AGGRESSION", "aggression"],
+		["BEST PASSING", "passing"], ["BEST SHOOTING", "shooting"], ["BEST TACKLING", "tackling"], ["BEST KEEPING", "keeping"]]],
 }
-const _C26_FILTER_ORDER := ["min_rating", "max_price", "available", "joins", "contract", "eleven", "sort"]
+## v2 (owner, 20 Dec: "also search on any" of a player's skills): the least of each, in the numbers his page shows
+## (C26Squads.RANGE: about 100 to 197).
+const _C26_SKILLS := ["PACE", "STAMINA", "RESILIENCE", "AGGRESSION", "PASSING", "SHOOTING", "TACKLING", "KEEPING"]
+const _C26_LEAST := [0, 120, 130, 140, 150, 160, 170, 180, 190]
+var _c26_least := {}       # the skill's place in _C26_SKILLS -> at least this
+var _c26_rows := {}        # screen -> the row last chosen there, for coming back to it
+
+
+func _c26_at_row(list, screen: String) -> void:
+	if list is ModernList:
+		list.start_row = int(_c26_rows.get(screen, -1))
+
+
+## The skills with a filter, then the one sorted by: three at most.
+func _c26_skills_shown() -> Array:
+	var out := _c26_least.keys()
+	var by := C26Market.SKILLS.find(String(_c26_filter_values().sort))
+	if by >= 0 and not by in out:
+		out.push_front(by)
+	return out.slice(0, 3)
+
+const _C26_FILTER_ORDER := ["min_rating", "max_price", "available", "joins", "contract", "eleven", "max_age", "sort"]
 var _c26_filter := {}      # filter key -> chosen choice index (0: the first, "any")
 
 
@@ -3063,11 +3112,12 @@ func _c26_filter_values() -> Dictionary:
 	var out := {}
 	for k in _C26_FILTER_ORDER:
 		out[k] = _C26_FILTERS[k][1][int(_c26_filter.get(k, 0))][1]
+	out.skills = _c26_least
 	return out
 
 
 func _c26_filters_active() -> int:
-	var n := 0
+	var n := _c26_least.size()
 	for k in _C26_FILTER_ORDER:
 		if int(_c26_filter.get(k, 0)) != 0:
 			n += 1
@@ -3086,30 +3136,48 @@ func _c26_filter_summary() -> String:
 				"max_price": label = "UP TO " + label if String(_C26_FILTERS[k][1][i][0]) == "" else label
 				"sort": label = "SORTED: " + label
 				"contract": label = "CONTRACT " + label
+				"max_age": label = "AGE " + label
 			parts.append(label)
+	for k in _c26_least:
+		parts.append("%s %d+" % [_C26_SKILLS[k], _c26_least[k]])
 	return "  ·  ".join(parts)
 
 
-## The filters page: choose a filter to step through its choices; CLEAR puts them all back.
+## The filters page: choose a filter to step through its choices; CLEAR puts them all back. The skills come first.
 func _c26_filters(c: C26Career) -> Control:
 	var list = _c26_list()
-	list.title = "TRANSFER FILTERS"
+	list.title = "SEARCH BY SKILL, PRICE AND MORE"
+	var keys := []
+	var line := func(name: String, says: String, set_: bool, key) -> void:
+		list.rows.append({"text": "%s:  %s" % [name, says], "cells": [{"text": name}, {"text": says, "bold": set_, "colour": ModernStyle.ACCENT if set_ else ModernStyle.DIM}]})
+		keys.append(key)
+	_c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 1.0}])
+	for k in _C26_SKILLS.size():
+		var v := int(_c26_least.get(k, 0))
+		line.call(_C26_SKILLS[k], "ANY" if v == 0 else "%d OR MORE" % v, v > 0, k)
 	for k in _C26_FILTER_ORDER:
-		var f: Array = _C26_FILTERS[k]
-		list.rows.append({"text": "%s:  %s" % [f[0], _c26_filter_label(k, int(_c26_filter.get(k, 0)))]})
+		var i := int(_c26_filter.get(k, 0))
+		line.call(_C26_FILTERS[k][0], _c26_filter_label(k, i), i > 0, k)
 	var found := C26Market.for_sale(c, _c26_pos, _c26_div, _c26_search, _c26_filter_values()).size()
 	list.selectable = true
-	list.footer = ["%d PLAYERS FOUND" % found, "CHOOSE A FILTER TO CHANGE IT"]
+	list.footer = ["%d PLAYERS FOUND" % found, "CHOOSE A LINE TO CHANGE IT. SKILLS GO FROM ABOUT 100 TO 200, AS ON A PLAYER'S PAGE"]
 	list.buttons = [["clear", "CLEAR ALL"], ["done", "SHOW PLAYERS"]]
+	_c26_at_row(list, "c26_filters")
 	list.row_chosen.connect(func(r: int):
-		if r < _C26_FILTER_ORDER.size():
-			var k: String = _C26_FILTER_ORDER[r]
-			_c26_filter[k] = (int(_c26_filter.get(k, 0)) + 1) % (_C26_FILTERS[k][1] as Array).size()
-			_c26_sel = r
+		if r < keys.size():
+			if keys[r] is int:
+				var next: int = _C26_LEAST[(_C26_LEAST.find(int(_c26_least.get(keys[r], 0))) + 1) % _C26_LEAST.size()]
+				if next == 0: _c26_least.erase(keys[r])
+				else: _c26_least[keys[r]] = next
+			else:
+				_c26_filter[keys[r]] = (int(_c26_filter.get(keys[r], 0)) + 1) % (_C26_FILTERS[keys[r]][1] as Array).size()
+			_c26_rows["c26_filters"] = r
 			_show("c26_filters"))
 	list.chosen.connect(func(id: String):
+		_c26_rows.erase("c26_filters")
 		if id == "clear":
 			_c26_filter = {}
+			_c26_least = {}
 			_show("c26_filters")
 			return
 		_c26_sel = -1
@@ -3204,10 +3272,7 @@ func _c26_free(c: C26Career) -> Control:
 	if order.is_empty():
 		list.rows.append({"text": "NOBODY WITHOUT A CLUB NOW: CONTRACTS END IN THE SUMMER"})
 	list.selectable = not order.is_empty()
-	list.footer = [C26Board.budget_text(c), _c26_note if _c26_note != "" else "THEY CAN JOIN AT ANY TIME. CHOOSE A PLAYER, THEN HOW LONG FOR"]
-	if _c26_sel >= 0:
-		for y in mini(C26Contracts.most_years(c.free[_c26_sel]), 3):
-			list.top_buttons.append(["years:%d" % (y + 1), "SIGN HIM UNTIL %d" % (c.year + y + 1)])
+	list.footer = [C26Board.budget_text(c), _c26_note if _c26_note != "" else "THEY CAN JOIN AT ANY TIME. CHOOSE A PLAYER TO SEE HIS SKILLS AND SIGN HIM"]
 	list.top_buttons.append(["position", "POSITION: " + ("ALL" if _c26_pos < 0 else _C26_POS[_c26_pos])])
 	list.top_buttons.append(["search", _c26_search_label()])
 	if list is ModernList:
@@ -3216,19 +3281,15 @@ func _c26_free(c: C26Career) -> Control:
 	_c26_searching(list, "c26_free")
 	list.row_chosen.connect(func(r: int):
 		if r < order.size():
-			_c26_sel = order[r] if _c26_sel != order[r] else -1
-			_c26_note = String(no[order[r]]) if _c26_sel >= 0 else ""
-			_show("c26_free"))
+			_c26_sel = order[r]
+			_c26_note = ""
+			_c26_typing = false
+			_c26_rows["c26_free"] = r
+			_show("c26_freeplayer"))
+	_c26_at_row(list, "c26_free")
 	list.chosen.connect(func(id: String):
 		_c26_note = ""
-		if id.begins_with("years:"):
-			var r := C26Contracts.sign_free(c, _c26_sel, int(id.substr(6)))
-			_c26_note = "%s SIGNS FOR YOU (SIGNING-ON FEE %s)" % [r.name, C26Market.money(int(r.fee))] if r.ok else String(r.error)
-			if r.ok:
-				_c26_sel = -1
-			c.save(C26Career.slot)
-			_show("c26_free")
-			return
+		_c26_rows.erase("c26_free")
 		if id == "search":
 			_c26_typing = not _c26_typing
 			_show("c26_free")
@@ -3242,6 +3303,87 @@ func _c26_free(c: C26Career) -> Control:
 		_c26_typing = false
 		_show("c26" if id == "exit" else "c26_" + id))
 	return list
+
+
+## A free player's page: his skills, what he asks and how long to sign him for.
+func _c26_free_player(c: C26Career) -> Control:
+	if _c26_sel < 0 or _c26_sel >= c.free.size():
+		return _c26_free(c)
+	var list = _c26_list()
+	var p: Dictionary = c.free[_c26_sel]
+	var from := String(p.get("freed", {}).get("from", ""))
+	list.title = String(p.name)
+	list.rows.append({"text": "FREE PLAYER  ·  %s%s" % [_C26_POSITIONS[clampi(int(p.position), 0, 3)], "  ·  LAST CLUB %s" % c.name_of(from) if from != "" else ""], "heading": true})
+	list.rows.append({"text": "OVERALL %d  ·  AGE %d  ·  VALUE %s" % [PlayerRating.of_dict(p), C26Ages.age(p), C26Market.money(C26Market.value(p))]})
+	list.rows.append({"text": "SIGNING-ON FEE %s  ·  WAGE %s A WEEK" % [C26Market.money(C26Contracts.signing_fee(c, c.club, p)), C26Market.money(C26Contracts.wage(c, c.club, p))]})
+	_c26_skill_rows(list, p)
+	var no := C26Contracts.free_refusal(c, p)
+	list.footer = [C26Board.budget_text(c), _c26_note if _c26_note != "" else (no if no != "" else "HE WOULD SIGN: CHOOSE HOW LONG FOR")]
+	for y in mini(C26Contracts.most_years(p), 3):
+		list.top_buttons.append(["years:%d" % (y + 1), "SIGN HIM UNTIL %d" % (c.year + y + 1)])
+	list.buttons = [["back", "BACK"]]
+	list.chosen.connect(func(id: String):
+		_c26_note = ""
+		if id.begins_with("years:"):
+			var r := C26Contracts.sign_free(c, _c26_sel, int(id.substr(6)))
+			_c26_note = "%s SIGNS FOR YOU (SIGNING-ON FEE %s)" % [r.name, C26Market.money(int(r.fee))] if r.ok else String(r.error)
+			if r.ok:
+				_c26_sel = -1
+				_c26_rows.erase("c26_free")
+			c.save(C26Career.slot)
+			_show("c26_free" if r.ok else "c26_freeplayer")
+			return
+		_c26_sel = -1
+		_show("c26_free"))
+	return list
+
+
+## The club page, and where BACK on it goes.
+func _c26_open_club(id: String, back: String) -> void:
+	_c26_club_shown = id
+	_c26_club_back = back
+	_c26_typing = false
+	_c26_note = ""
+	_c26_rows.erase("c26_clubview")
+	_show("c26_clubview")
+
+
+var _c26_club_back := "c26_clubs"
+var _c26_clubs_div := 0     # the clubs page: the division shown (-1 all), the leagues abroad after the career's own
+
+
+## Clubs with `search` in their names: [[id, its division's or country's name]]. division: -1 all (abroad too, when searching).
+func _c26_find_clubs(c: C26Career, search: String, division: int) -> Array:
+	search = search.strip_edges().to_upper()
+	var all: Array = c.season.s.divisions.map(func(d): return [String(d.name), d.teams])
+	var own := all.size()
+	all.append_array(C26Abroad.leagues(c).map(func(l): return [String(l.country), l.teams]))
+	var out := []
+	for i in all.size():
+		if division >= 0 and i != division and search == "" or division < 0 and search == "" and i >= own:
+			continue
+		for id in all[i][1]:
+			if search == "" or c.name_of(id).to_upper().contains(search):
+				out.append([id, all[i][0]])
+	return out
+
+
+const _C26_POSITIONS := ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"]
+
+
+## A player's eight skills. Modern style: each a bar across its range in the career's players (C26Squads.RANGE), with no
+## column titles, so the page's other lines stay as they are (owner, 13 Dec).
+func _c26_skill_rows(list, p: Dictionary) -> void:
+	list.rows.append({"text": "SKILLS", "heading": true})
+	var sk: Array = p.get("skills", [])
+	var bars := _c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 3.0}])
+	for k in mini(sk.size(), _C26_SKILLS.size()):
+		if bars:
+			var r: Array = C26Squads.RANGE.get(C26Market.SKILLS[k], [0, 255])
+			var f := clampf((float(sk[k]) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
+			list.rows.append({"cells": [{"text": _C26_SKILLS[k], "dim": true}, {"bar": f, "text": str(int(sk[k])), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
+		else:
+			list.rows.append({"text": "%s  %d" % [_C26_SKILLS[k], int(sk[k])]})
 
 
 func _c26_open_player(c: C26Career, club: String, index: int, back: String) -> void:
@@ -3275,6 +3417,8 @@ func _c26_player(c: C26Career) -> Control:
 		C26Market.wage_text(_c26_tiered(c, club, p)).to_upper(), "FIRST ELEVEN, SHIRT %d" % _c26_number(p, C26Market.squad(c, club)) if int(p.shirt) <= 11 else "SUBSTITUTE OR RESERVE"]})
 	if C26Ages.age(p) > 0:
 		list.rows.append({"text": "AGE %s%d%s" % ["ABOUT " if p.get("age_guess", false) else "", C26Ages.age(p), "  ·  FROM THE YOUTH TEAM" if p.get("made_up", false) and not sq.get("made_up", false) else ""]})
+	_c26_skill_rows(list, p)   # first, so all are in sight (20 Dec; they were under his seasons and moves)
+	list.rows.append({"text": "THIS SEASON", "heading": true})
 	if C26Contracts.has(c) and not C26Moves.on_loan(p):
 		var gone := C26Contracts.ending(c, p)
 		list.rows.append({"text": C26Contracts.text(c, p) + ("" if not mine or not C26Contracts.contract_refusal(c, p, int(p.get("until", c.year)) + 1) == ""
@@ -3297,20 +3441,6 @@ func _c26_player(c: C26Career) -> Control:
 	if C26Moves.watched(c, String(p.name)):
 		list.rows.append({"text": "ON YOUR WISH LIST"})
 	list.rows.append_array(C26Stats.player_rows(c, club, String(p.name)))   # v2: his seasons and moves (13 Dec)
-	list.rows.append({"text": "SKILLS", "heading": true})
-	var names := ["PACE", "STAMINA", "RESILIENCE", "AGGRESSION", "PASSING", "SHOOTING", "TACKLING", "KEEPING"]
-	var keys := ["pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping"]
-	var sk: Array = p.get("skills", [])
-	# Modern style: each skill as a bar across its range in the career's players (C26Squads.RANGE),
-	# with no column titles, so the page's other lines stay as they are (owner, 13 Dec).
-	var bars := _c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 3.0}])
-	for k in mini(sk.size(), names.size()):
-		if bars:
-			var r: Array = C26Squads.RANGE.get(keys[k], [0, 255])
-			var f := clampf((float(sk[k]) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
-			list.rows.append({"cells": [{"text": names[k], "dim": true}, {"bar": f, "text": str(int(sk[k])), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
-		else:
-			list.rows.append({"text": "%s  %d" % [names[k], int(sk[k])]})
 	if not mine:
 		list.rows.append({"text": "THE CLUB", "heading": true})
 		if st.for_sale:
@@ -3378,9 +3508,7 @@ func _c26_player(c: C26Career) -> Control:
 					return
 				_c26_note = String(r.error)
 			"club":
-				_c26_club_shown = club
-				_c26_note = ""
-				_show("c26_clubview")
+				_c26_open_club(club, back if back != "c26_clubview" else _c26_club_back)
 				return
 			"loan_jan", "loan_end":
 				var r := C26Moves.loan_in(c, club, index, "jan" if id == "loan_jan" else "end")
@@ -3402,16 +3530,14 @@ func _c26_player(c: C26Career) -> Control:
 	return list
 
 
-## Every club in the career's divisions (SEARCH by name): division, squad value and budget.
+## The clubs, a division or a league abroad at a time (SEARCH looks through them all): squad value and budget.
 func _c26_clubs(c: C26Career) -> Control:
 	var list = _c26_list()
-	list.title = "CLUBS"
-	var ids := []
-	var search := _c26_search.strip_edges().to_upper()
-	for d in c.season.s.divisions:
-		for id in d.teams:
-			if search == "" or c.name_of(id).to_upper().contains(search):
-				ids.append([id, String(d.name)])
+	var names: Array = c.season.s.divisions.map(func(d): return String(d.name)) + C26Abroad.leagues(c).map(func(l): return "ABROAD: " + String(l.country).to_upper())
+	if _c26_clubs_div >= names.size():
+		_c26_clubs_div = 0
+	list.title = "CLUBS: %s" % ("ALL" if _c26_search.strip_edges() != "" or _c26_clubs_div < 0 else String(names[_c26_clubs_div]).to_upper())
+	var ids := _c26_find_clubs(c, _c26_search, _c26_clubs_div)
 	var cols := _c26_cols(list, [{"title": "CLUB", "w": 3.0}, {"title": "DIVISION", "w": 2.2}, {"title": "SQUAD VALUE", "px": 150, "align": 2},
 		{"title": "BUDGET", "px": 140, "align": 2}])
 	for e in ids:
@@ -3425,22 +3551,31 @@ func _c26_clubs(c: C26Career) -> Control:
 	if ids.is_empty():
 		list.rows.append({"text": "NO CLUB FOUND"})
 	list.selectable = true
-	list.footer = ["BUDGET %s" % C26Market.money(c.budget), "CHOOSE A CLUB TO SEE ITS SQUAD"]
-	list.top_buttons = [["search", _c26_search_label()]]
+	list.footer = ["BUDGET %s" % C26Market.money(c.budget), "CHOOSE A CLUB TO SEE ITS PLAYERS"]
+	list.top_buttons = [["division", "DIVISION: " + ("ALL" if _c26_clubs_div < 0 else str(_c26_clubs_div + 1))], ["search", _c26_search_label().replace("A NAME", "A CLUB")]]
+	if list is ModernList:
+		list.drops["division"] = {"options": ["ALL DIVISIONS"] + names, "current": _c26_clubs_div + 1}
 	list.buttons = [["players", "PLAYERS"], ["exit", "EXIT"]]
 	_c26_searching(list, "c26_clubs")
+	_c26_at_row(list, "c26_clubs")
 	list.row_chosen.connect(func(r: int):
 		if r < ids.size():
-			_c26_club_shown = ids[r][0]
-			_c26_typing = false
-			_show("c26_clubview"))
+			_c26_rows["c26_clubs"] = r
+			_c26_open_club(ids[r][0], "c26_clubs"))
 	list.chosen.connect(func(id: String):
+		_c26_rows.erase("c26_clubs")
+		if id.begins_with("division"):
+			_c26_clubs_div = int(id.get_slice(":", 1)) - 1 if id.contains(":") else (_c26_clubs_div + 1 if _c26_clubs_div + 1 < names.size() else -1)
+			_c26_search = ""
+			_show("c26_clubs")
+			return
 		match id:
 			"search":
 				_c26_typing = not _c26_typing
 				_show("c26_clubs")
 			"players":
 				_c26_typing = false
+				_c26_search = ""
 				_show("c26_transfers")
 			_:
 				_show("c26")
@@ -3460,26 +3595,32 @@ func _c26_clubview(c: C26Career) -> Control:
 	var order := range(players.size())
 	order.sort_custom(func(a, b): return _c26_number(players[a], sq) < _c26_number(players[b], sq))
 	list.title = c.name_of(id)
-	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "STATUS", "w": 1.4}])
+	_c26_cols(list, _C26_PLAYER_COLS + [{"title": "AGE", "px": 56, "align": 1}, {"title": "ASKING", "px": 130, "align": 2}, {"title": "STATUS", "w": 1.4}])
 	var map := [-1]
 	list.rows.append({"text": "BUDGET %s  ·  SQUAD VALUE %s" % [C26Market.money(C26Market.budget_of(c, id)), C26Market.money(C26Market.squad_value(sq))], "heading": true})
 	for i in order:
 		var out := c.injured_for(id, String(players[i].name))
 		var ban := c.suspended_for(id, String(players[i].name))
 		var tags_c := (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else "")
-		list.rows.append({"text": _c26_player_line(players[i], tags_c),
-			"cells": _c26_player_cells(players[i], [{"text": tags_c.strip_edges().replace("  ", ", "), "colour": Color8(0xe0, 0x6f, 0x5f)}])})
+		var st := C26Market.stance(c, id, i) if id != c.club else {}
+		var price := "" if st.is_empty() else (C26Market.money(int(st.asking)) if st.for_sale else "NOT FOR SALE")
+		list.rows.append({"text": _c26_player_line(players[i], ("  " + price if price != "" else "") + tags_c),
+			"cells": _c26_player_cells(players[i], [{"text": str(C26Ages.age(players[i])) if C26Ages.age(players[i]) > 0 else "", "dim": true}, {"text": price, "dim": not st.get("for_sale", false)}, {"text": tags_c.strip_edges().replace("  ", ", "), "colour": Color8(0xe0, 0x6f, 0x5f)}])})
 		map.append(i)
 	if players.is_empty():
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
 	list.selectable = true
-	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(c)], "CHOOSE A PLAYER TO SEE HIM"]
-	list.buttons = [["clubs", "CLUBS"], ["players", "PLAYERS"], ["ground", "STADIUM"], ["exit", "EXIT"]]
+	list.footer = ["BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(c)], "CHOOSE A PLAYER TO SEE ALL HIS SKILLS AND MAKE A BID"]
+	list.buttons = [["back", "BACK"], ["clubs", "CLUBS"], ["players", "ALL PLAYERS"], ["ground", "STADIUM"], ["exit", "EXIT"]]
+	_c26_at_row(list, "c26_clubview")
 	list.row_chosen.connect(func(r: int):
 		if r < map.size() and int(map[r]) >= 0:
+			_c26_rows["c26_clubview"] = r
 			_c26_open_player(c, id, int(map[r]), "c26_clubview"))
 	list.chosen.connect(func(b: String):
 		match b:
+			"back":
+				_show(_c26_club_back)
 			"clubs":
 				_show("c26_clubs")
 			"players":
