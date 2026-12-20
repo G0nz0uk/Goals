@@ -357,8 +357,8 @@ static func player_rows(c: C26Career, club: String, name: String) -> Array:
 	if not moves.is_empty():
 		rows.append({"text": "TRANSFERS", "heading": true})
 		for t in moves:
-			rows.append({"text": "%s %s  %s TO %s  %s%s" % [t.season, C26Calendar.season_text(String(t.season), int(t.day)), c.name_of(t.from), c.name_of(t.to),
-				("ON LOAN %s, " % String(t.loan)) if t.has("loan") else "", C26Market.money(int(t.fee))]})
+			rows.append({"text": "%s %s  %s TO %s  %s%s" % [t.season, C26Calendar.season_text(String(t.season), int(t.day)), c.name_of(t.from) if String(t.from) != "" else "NO CLUB", c.name_of(t.to),
+				("ON LOAN %s, " % String(t.loan)) if t.has("loan") else "", "FREE" if t.get("free", false) else C26Market.money(int(t.fee))]})
 	if e.is_empty() and past.is_empty():
 		rows.append({"text": "NO MATCHES YET"})
 	return rows

@@ -651,6 +651,22 @@ void seller(inout vec3 col, vec2 q, float k, float along, bool carry) {
 	if (carry) paint(col, sd_circle(f, vec2(0.0, -0.2), 0.55), JACKET_);
 }
 
+// Whether anything of the fan or seat in a slot may be at q: the quick answer, before he is worked out (slot). Nobody's
+// arms up (no goal, song or applause, nor is he one of those who wave as the ball nears): nothing above his head, nor
+// behind a seat seen side on.
+bool reaches(vec2 q, ivec2 id) {
+	if (q.y > 11.5 || q.y < -12.0 || q.x < -4.8 || q.x > 10.4) return false;
+	if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) return false;
+	int bits = int(round(texelFetch(fans_a, id, 0).a * 255.0));
+	if ((bits & 3) == 0) return false;
+	if ((bits & 8) != 0) return true;
+	if (q.y < -6.0 || q.x > 4.8) return false;
+	if (winter || joy.x + joy.y + chant + applaud.x + applaud.y + applause.x + applause.y > 0.0) return true;
+	if (q.y >= -2.9 && (view != 2 || q.x >= -3.1)) return true;
+	float kind = texelFetch(fans_b, id, 0).a;
+	return level > 0.6 && kind >= 0.8 && kind <= 0.9;
+}
+
 void fragment() {
 	vec2 p = UV * band;
 	if (mirror) p.x = band.x - p.x;
@@ -671,13 +687,32 @@ void fragment() {
 			// Nobody leans over the stairs (owner, 29 Nov: "there are no stairs between
 			// sections": the fans either side covered them).
 			if (on_stairs) k1 = k0 - 1;
-			for (int k = k0; k <= k1; k++) {
-				int c0 = int(floor(curve_flat(p.x, float(k) * hy) / cell.x));
-				for (int c = c0 - 1; c <= c0 + 1; c++) {
+			// Nearest first, and no further once something is hit (20 Dec: the Steam Deck; every dot had all five or so fans
+			// that reach it worked out, for the last to cover the rest). Each turn looks on quickly to the next fan who
+			// may be there, then works him out: dots side by side wait for one another, so they do the slow part together.
+			// Snow's breath and steam are seen through: back to front, all of them.
+			int all = (k1 - k0 + 1) * 3;
+			int i = 0;
+			for (int turn = 0; turn < 48; turn++) {
+				vec2 q = vec2(0.0);
+				vec2 o = vec2(0.0);
+				ivec2 id = ivec2(-1);
+				bool found = false;
+				for (; i < all && !found; i++) {
+					int k = winter ? k0 + i / 3 : k1 - i / 3;
+					int c = int(floor(curve_flat(p.x, float(k) * hy) / cell.x)) + (winter ? i % 3 - 1 : 1 - i % 3);
 					if ((c & 1) != (k & 1)) continue;
-					int r = (k - (c & 1)) / 2;
-					vec2 o = vec2(curve_row(float(c) * cell.x + cell.x * 0.5, float(k) * hy), float(k) * hy);
-					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
+					id = ivec2(c, (k - (c & 1)) / 2);
+					o = vec2(curve_row(float(c) * cell.x + cell.x * 0.5, float(k) * hy), float(k) * hy);
+					q = (p - o) / fan_scale;
+					found = reaches(q, id);
+				}
+				if (!found) break;
+				vec3 got = winter ? col : vec3(-1.0);
+				slot(got, q, id, o);
+				if (got.r >= 0.0) {
+					col = got;
+					if (!winter) break;
 				}
 			}
 		} else {
@@ -693,13 +728,29 @@ void fragment() {
 				r0 = int(floor(curve_flat(p.y - 11.5 * fan_scale, p.x) / cell.y)) - 2;
 				r1 = int(floor(curve_flat(p.y + 12.0 * fan_scale, p.x) / cell.y)) + 2;
 			}
-			for (int r = r0; r <= r1; r++) {
-				float off = (r & 1) == 1 ? cell.x * 0.5 : 0.0;
-				int c0 = int(floor((p.x - off) / cell.x));
-				for (int c = c0 - 1; c <= c0 + 1; c++) {
-					vec2 o = vec2(float(c) * cell.x + off + cell.x * 0.5, 0.0);
+			int all = (r1 - r0 + 1) * 3;   // as side on, above
+			int i = 0;
+			for (int turn = 0; turn < 48; turn++) {
+				vec2 q = vec2(0.0);
+				vec2 o = vec2(0.0);
+				ivec2 id = ivec2(-1);
+				bool found = false;
+				for (; i < all && !found; i++) {
+					int r = winter ? r0 + i / 3 : r1 - i / 3;
+					float off = (r & 1) == 1 ? cell.x * 0.5 : 0.0;
+					int c = int(floor((p.x - off) / cell.x)) + (winter ? i % 3 - 1 : 1 - i % 3);
+					id = ivec2(c, r);
+					o = vec2(float(c) * cell.x + off + cell.x * 0.5, 0.0);
 					o.y = curve_row(float(r) * cell.y, o.x);
-					slot(col, (p - o) / fan_scale, ivec2(c, r), o);
+					q = (p - o) / fan_scale;
+					found = reaches(q, id);
+				}
+				if (!found) break;
+				vec3 got = winter ? col : vec3(-1.0);
+				slot(got, q, id, o);
+				if (got.r >= 0.0) {
+					col = got;
+					if (!winter) break;
 				}
 			}
 		}

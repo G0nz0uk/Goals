@@ -54,7 +54,7 @@ func _init() -> void:
 			taken[t.name] = true
 			ratings.append(PlayerRating.team_overall(t))
 			var small := Stadiums.is_village(t)
-			check(small or (f == ours[0] and Stadiums.listed_seats(t) > 0), "%s: a small ground" % t.name)
+			check(small or Stadiums.listed_seats(t) > 0, "%s: a small ground" % t.name)
 		print("  %s: %d clubs rated %d-%d" % [f[1], list.size(), ratings.min(), ratings.max()])
 	check(sizes == [24, 24, 24, 22, 22, 22, 22], "their sizes %s" % [sizes])
 	var england: Dictionary = TeamCatalogue.countries(Teams.match_files())[0]

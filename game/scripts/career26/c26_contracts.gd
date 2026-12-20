@@ -1,0 +1,532 @@
+class_name C26Contracts
+extends RefCounted
+## v2 (the owner, 19 Dec: "players are under contract for various lengths. so 1-5 years, if someone is on a 5 year contract
+## it would cost more to get them [than] on a 1 year contract. if [they] get to the end of the season then they can go for a
+## free transfer, that's why clubs like to negotiate a new better contract if a player they want to keep is near the end"):
+## contracts in careers begun from 1.3.8 on (rules "contracts"). Options "Contracts" (Settings teams/contracts). Every rule
+## and figure here is v2's own.
+##
+##  - Each player has "until", the year his contract ends (in the summer), and "pay", what he asked for over the usual wage
+##    for his rating. New men get 1 to 5 years by age and division; part-timers one or two.
+##  - The price goes by the years left (PRICE). In January a club wants more (JANUARY), and KEEP_SHARE in 5 of its first
+##    eleven aren't for sale, unless his contract ends in the summer: then he is cheap, as he could soon go for nothing.
+##  - Other clubs offer new contracts to the men they want to keep, as January's window shuts and again in the summer. The
+##    rest leave when the season ends: free players (C26Career.free). One who finds no club in a season gives up the game.
+##  - Yours: offer() at any time (he wants more money, may refuse); whoever has none by the summer goes.
+##  - Free players sign for any club whose level suits them (level_refusal), the bigger clubs choosing first in the window;
+##    you can sign one at any time (sign_free). He gets a signing-on fee of some weeks' wages. Part-timers' clubs sign nobody else.
+##  - Squads stay SMALLEST or more: the youth team makes up the number.
+
+const YEARS := {"top": [15, 22, 26, 22, 15], "low": [34, 34, 21, 8, 3], "part": [72, 25, 3, 0, 0]}   # chances of 1 to 5 years
+const PRICE := [0.5, 0.6, 0.85, 1.0, 1.15, 1.3]   # by years left
+const JANUARY := 1.3
+const JANUARY_LAST := 0.45
+const KEEP_SHARE := 4
+const PART_TIME := 0.5
+const SMALLEST := 18
+const STAY_GAP := 8                # computer clubs keep a man rated no more than this under their eleven
+const BOY_GAP := 16
+const THIN := 23                   # a squad this small keeps men rated BOY_GAP under, and takes free players for cover
+const RENEW := [0.85, 0.75]        # the chance he signs, in January and in the summer
+const COVER := 11.0
+const FULL := 26
+const FEE_WEEKS := [8, 4]          # the signing-on fee, full-time and part-time
+const START_FREE := 12             # free players a division when a career starts
+const RELEASE_SHARE := 0.5         # of his wages still to come
+const AUTO_YEARS := 2
+const LEVEL := [5.0, 3.0, 1.0, -1.0]   # how far over a club's eleven a free player may be, by divisions down from his last
+
+
+static func on() -> bool:
+	return bool(Settings.get_value("teams", "contracts"))
+
+
+static func has(c: C26Career) -> bool:
+	return bool(c.rules.get("contracts", false))
+
+
+static func _h(parts: Array) -> int:
+	return hash(parts) & 0x7fffffff
+
+
+# ---- how long ----
+
+## Years left, this season counted: 1 means it ends this summer. Someone with none written down (a club abroad) has one
+## that runs down and is made again.
+static func years(c: C26Career, p: Dictionary) -> int:
+	if p.has("until"):
+		return maxi(int(p.until) - c.year, 0)
+	return 1 + posmod(_h(["until", String(p.name)]) - c.year, 4)
+
+
+static func _new_years(p: Dictionary, tier: int, r: RandomNumberGenerator) -> int:
+	var odds: Array = YEARS.top if tier <= 2 else (YEARS.low if tier < C26Pyramid.FIRST else YEARS.part)
+	var x := r.randi() % 100
+	var n := 5
+	for i in 5:
+		x -= int(odds[i])
+		if x < 0:
+			n = i + 1
+			break
+	return mini(n, most_years(p))
+
+
+## The longest he'd be given, by age.
+static func most_years(p: Dictionary) -> int:
+	var a := C26Ages.age(p) - (3 if int(p.position) == 0 else 0)
+	return 5 if a < 30 else (3 if a < 32 else (2 if a < 34 else 1))
+
+
+static func _tier(c: C26Career, id: String) -> int:
+	return mini(C26Market._tier_of(c, id), 7)
+
+
+## Contracts for every player of a club who has none.
+static func assign(c: C26Career, id: String) -> void:
+	if not has(c):
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["contracts", str(c.rng.seed), id, c.year])
+	var tier := _tier(c, id)
+	var sq := C26Market._own(c, id)
+	var best := C26Market.stars(sq) if tier <= 2 else []
+	for i in sq.players.size():
+		var p: Dictionary = sq.players[i]
+		if not p.has("until"):
+			p.until = c.year + maxi(_new_years(p, tier, r), mini(2, most_years(p)) if i in best else 1)
+
+
+## A career's first contracts and free players (C26Career.start).
+static func begin(c: C26Career) -> void:
+	if not has(c):
+		return
+	for id in C26Ages._clubs(c):
+		assign(c, id)
+	var names := C26Ages._names(c)
+	var pool := C26Ages._name_pool(c)
+	var r := C26Ages._rng(c, "free")
+	for d in c.season.s.divisions:
+		var likes := []
+		var level := 0.0
+		for id in d.teams:
+			var sq := C26Market.squad(c, id)
+			likes.append_array(sq.get("players", []))
+			level += C26Moves.eleven_average(sq) / d.teams.size()
+		if likes.is_empty():
+			continue
+		for k in START_FREE:
+			var p := C26Ages._made_up(likes[r.randi() % likes.size()], roundi(level) - r.randi_range(-1, 9), r.randi_range(21, 34), names, pool, r)
+			p.freed = {"from": "", "tier": int(d.tier) if int(d.tier) > 0 else 1, "year": c.year}
+			c.free.append(p)
+
+
+# ---- what he costs ----
+
+static func factor(c: C26Career, club: String, p: Dictionary) -> float:
+	if not has(c):
+		return 1.0
+	var left := years(c, p)
+	var f: float = PRICE[clampi(left, 0, 5)]
+	if C26Market.window_of(int(c.season.s.day)) == 1:
+		f = JANUARY_LAST if left <= 1 else f * JANUARY
+	return f * (PART_TIME if C26Pyramid.amateur(c, club) else 1.0)
+
+
+## Why a club won't sell him in January, "" if it would.
+static func january_refusal(c: C26Career, club: String, p: Dictionary) -> String:
+	if not has(c) or int(p.shirt) > 11 or C26Market.window_of(int(c.season.s.day)) != 1 or years(c, p) <= 1:
+		return ""
+	if _h(["january", club, String(p.name), c.season.s.label]) % 5 >= KEEP_SHARE or C26Moves.keen(c, club, p):
+		return ""
+	return "%s WON'T SELL A FIRST-TEAM PLAYER IN MID-SEASON" % c.name_of(club)
+
+
+## He joins a club for a fee: a new contract there (C26Market's deals; p is the buyer's copy).
+static func signed(c: C26Career, p: Dictionary, to: String) -> void:
+	if not has(c):
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["signed", str(c.rng.seed), String(p.name), c.season.s.label])
+	p.until = c.year + mini(maxi(_new_years(p, _tier(c, to), r), 2), most_years(p))
+	p.erase("pay")
+	p.erase("talked")
+
+
+# ---- the other clubs ----
+
+static func _wanted(p: Dictionary, level: float, thin: bool) -> bool:
+	var a := C26Ages.age(p)
+	var under := level - PlayerRating.of_dict(p)
+	return under <= (BOY_GAP if thin or a > 0 and a <= C26Ages.YOUNG else STAY_GAP) and (a < 35 or int(p.shirt) <= 11)
+
+
+## As January's window shuts most computer clubs give the men they want to keep new contracts.
+static func january(c: C26Career) -> void:
+	if not has(c):
+		return
+	var r := C26Ages._rng(c, "january contracts")
+	for id in C26Ages._clubs(c):
+		if id != c.club:
+			_renew(c, id, r, RENEW[0])
+
+
+static func _renew(c: C26Career, id: String, r: RandomNumberGenerator, chance: float) -> void:
+	var sq := C26Market._own(c, id)
+	var level := C26Moves.eleven_average(sq)
+	var tier := _tier(c, id)
+	for p in sq.players:
+		var x := r.randf()
+		if years(c, p) > 1 or C26Moves.on_loan(p) or not _wanted(p, level, sq.players.size() <= THIN):
+			continue
+		if x < chance * (0.6 if PlayerRating.of_dict(p) > level + 5.0 else 1.0):
+			p.until = c.year + 1 + mini(_new_years(p, tier, r), most_years(p))
+
+
+## The season is over (C26Career.next_season, after the birthdays): contracts that end now end. c.summer.left: yours.
+static func summer(c: C26Career) -> void:
+	if not has(c):
+		return
+	c.summer.left = []
+	c.free = []   # a year without a club: he gives up the game
+	var r := C26Ages._rng(c, "summer contracts")
+	var names := C26Ages._names(c)
+	var pool := C26Ages._name_pool(c)
+	for id in C26Ages._clubs(c):
+		var sq := C26Market._own(c, id)
+		if id != c.club:
+			_renew(c, id, r, RENEW[1])
+		var gone: Array = sq.players.filter(func(p): return years(c, p) <= 1)
+		gone.sort_custom(func(a, b): return PlayerRating.of_dict(a) < PlayerRating.of_dict(b) or (PlayerRating.of_dict(a) == PlayerRating.of_dict(b) and String(a.name) < String(b.name)))
+		if gone.is_empty():
+			continue
+		# Enough must stay: another club talks its best round, yours has the youth team.
+		var keepers: int = sq.players.filter(func(p): return int(p.position) == 0 and not p in gone).size()
+		var stay: int = sq.players.size() - gone.size()
+		if id != c.club:
+			for i in range(gone.size() - 1, -1, -1):
+				var p: Dictionary = gone[i]
+				if stay < C26Market.MIN_SQUAD or (int(p.position) == 0 and keepers < 2):
+					p.until = c.year + 2
+					stay += 1
+					keepers += int(int(p.position) == 0)
+					gone.remove_at(i)
+		else:
+			for p in _youth(c, sq, C26Market.MIN_SQUAD - stay, 2 - keepers, names, pool, r):
+				c.summer.youth.append([String(p.name), C26Ages.age(p), PlayerRating.of_dict(p)])
+		var tier := _tier(c, id)
+		for p in gone:
+			_leave(c, id, sq, p, tier)
+			if id == c.club:
+				c.summer.left.append([String(p.name), PlayerRating.of_dict(p)])
+		C26Market._restrength(c, id)
+	c.summer.left.reverse()   # the best first
+
+
+static func _leave(c: C26Career, id: String, sq: Dictionary, p: Dictionary, tier: int) -> void:
+	sq.players.erase(p)
+	C26Market._fill_gap(sq, p)
+	var q := p.duplicate(true)
+	for key in ["until", "pay", "talked", "moved", "loan"]:
+		q.erase(key)
+	q.shirt = 40
+	q.freed = {"from": id, "tier": tier, "year": c.year}
+	if id == c.club:
+		c.unhappy.erase(String(p.name))
+	c.free.append(q)
+
+
+## Youth players for a squad that is short: n more, keepers among them.
+static func _youth(c: C26Career, sq: Dictionary, n: int, keepers: int, names: Dictionary, pool: Dictionary, r: RandomNumberGenerator) -> Array:
+	var out := []
+	var level := C26Moves.eleven_average(sq)
+	for k in maxi(n, keepers):
+		var want := 0 if k < keepers else 1 + (k - maxi(keepers, 0)) % 3
+		var likes: Array = sq.players.filter(func(p): return int(p.position) == want)
+		if likes.is_empty():
+			likes = sq.players
+		var p := C26Ages._made_up(likes[r.randi() % likes.size()], int(level) - r.randi_range(int(C26Ages.YOUTH_BELOW[0]), int(C26Ages.YOUTH_BELOW[1])), r.randi_range(17, 19), names, pool, r)
+		p.shirt = C26Market._free_shirt(sq)
+		p.until = c.year + 3
+		sq.players.append(p)
+		out.append(p)
+	return out
+
+
+# ---- free players ----
+
+const UP_GAP := 4.0
+static var _usual := {}     # the last day asked about: tier -> its clubs' usual eleven
+static func _usual_eleven(c: C26Career, tier: int) -> float:
+	var day := [c.get_instance_id(), c.season.s.label, int(c.season.s.day)]
+	if _usual.get("day") != day:
+		_usual = {"day": day}
+	if not _usual.has(tier):
+		var total := 0.0
+		var n := 0
+		for d in c.season.s.divisions:
+			if int(d.tier) == tier:
+				for id in d.teams:
+					total += C26Moves.eleven_average(C26Market.squad(c, id))
+					n += 1
+		_usual[tier] = total / maxi(n, 1)
+	return _usual[tier]
+
+
+## Whether he'd sign for a club: "" yes, else why not. He looks for his own level; as the season goes on he asks for less.
+static func level_refusal(c: C26Career, id: String, p: Dictionary) -> String:
+	return _level_refusal(c, _tier(c, id), C26Moves.eleven_average(C26Market.squad(c, id)), p, PlayerRating.of_dict(p))
+
+
+static func _level_refusal(c: C26Career, tier: int, eleven: float, p: Dictionary, rating: int) -> String:
+	var down := clampi(tier - int(p.get("freed", {}).get("tier", 1)), 0, 3)
+	var patience := minf(int(c.season.s.day) * 0.25, 6.0)
+	# A club just up from below is judged by its division too, or it could sign nobody fit to keep it there.
+	if tier >= C26Pyramid.FIRST - 1 and C26Pyramid.has(c):
+		eleven = maxf(eleven, _usual_eleven(c, tier) - UP_GAP)
+	if rating - eleven > float(LEVEL[down]) + patience:
+		return "%s WANTS A BIGGER CLUB%s" % [String(p.name).to_upper(), "" if int(c.season.s.day) > 24 else ": ASK AGAIN LATER IN THE SEASON"]
+	return ""
+
+
+static func wage(c: C26Career, id: String, p: Dictionary) -> int:
+	var q := p.duplicate()
+	q.tier = _tier(c, id)
+	return C26Market.wage(q)
+
+
+static func signing_fee(c: C26Career, id: String, p: Dictionary) -> int:
+	return int(ceil(wage(c, id, p) * int(FEE_WEEKS[int(_tier(c, id) >= C26Pyramid.FIRST)]) / 100.0)) * 100
+
+
+static func _weeks_left(c: C26Career) -> int:
+	return C26Money.WEEKS - int(c.wages.get("weeks", 0))
+
+
+## Whether the club can find his fee and his wages to the season's end. spare: what it has once everyone else is paid.
+static func _can_pay(c: C26Career, id: String, p: Dictionary, spare: int) -> bool:
+	return spare > 0 and spare >= signing_fee(c, id, p) + (wage(c, id, p) * _weeks_left(c) if C26Money.on() else 0)
+
+
+static func find(c: C26Career, name: String) -> int:
+	for i in c.free.size():
+		if String(c.free[i].name) == name:
+			return i
+	return -1
+
+
+## He joins for n years.
+static func _join(c: C26Career, id: String, index: int, n: int) -> Dictionary:
+	var p: Dictionary = c.free.pop_at(index)
+	var sq := C26Market._own(c, id)
+	var from := String(p.get("freed", {}).get("from", ""))
+	var fee := signing_fee(c, id, p)
+	p.erase("freed")
+	p.moved = String(c.season.s.label)
+	p.until = c.year + mini(n, most_years(p))
+	p.shirt = C26Market._free_shirt(sq)
+	p.role = 1 if int(p.position) == 0 else 0
+	sq.players.append(p)
+	C26Market.add_budget(c, id, -fee)
+	C26Market._restrength(c, id)
+	var deal := {"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": from, "to": id, "fee": 0, "free": true}
+	if id == c.club or from == c.club or _tier(c, id) < C26Pyramid.FIRST:   # the part-timers' comings and goings aren't kept
+		c.transfers.append(deal)
+	return deal
+
+
+## The computer clubs' day among the free players (C26Career._market_day, window days).
+static func free_day(c: C26Career) -> void:
+	var day := int(c.season.s.day)
+	if not has(c) or not C26Market.window_open(day):
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["free", str(c.rng.seed), c.season.s.label, day])
+	var clubs := []
+	for d in c.season.s.divisions:
+		for id in d.teams:
+			var players: Array = C26Market.squad(c, id).get("players", [])
+			if id != c.club and not players.is_empty() and players.size() < FULL:
+				clubs.append([float(c.strength.get(id, 0.0)), id])
+	clubs.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var last := day == int(C26Market.WINDOWS[C26Market.window_of(day)][1])
+	var names := {}
+	var pool := {}
+	var ratings: Array = c.free.map(func(p): return PlayerRating.of_dict(p))
+	for e in clubs:
+		var id: String = e[1]
+		var part := _tier(c, id) >= C26Pyramid.FIRST
+		if last or r.randf() < (0.7 if part else 0.45):
+			for k in 4 if last else 2:
+				var sq := C26Market.squad(c, id)
+				if sq.players.size() >= (THIN - (2 if part else 0) if last else FULL - 2):
+					break
+				var at := _best_free(c, id, sq, ratings)
+				if at < 0:
+					break
+				ratings.remove_at(at)
+				_join(c, id, at, _new_years(c.free[at], _tier(c, id), r))
+		var short: int = SMALLEST - C26Market.squad(c, id).players.size() if last else 0
+		if short > 0:
+			if names.is_empty():
+				names = C26Ages._names(c)
+				pool = C26Ages._name_pool(c)
+			_youth(c, C26Market._own(c, id), short, 0, names, pool, r)
+			C26Market._restrength(c, id)
+
+
+## The free player who'd help a club most, or -1.
+## ratings: theirs, in order.
+static func _best_free(c: C26Career, id: String, sq: Dictionary, ratings: Array) -> int:
+	var level := C26Moves.eleven_average(sq)
+	var tier := _tier(c, id)
+	var weakest := {}
+	var count := [0, 0, 0, 0]
+	for p in sq.players:
+		count[int(p.position)] += 1
+		if int(p.shirt) >= 1 and int(p.shirt) <= 11:
+			weakest[int(p.position)] = mini(int(weakest.get(int(p.position), 99)), PlayerRating.of_dict(p))
+	var best := -1
+	var best_score := 0.99
+	var spare := C26Market.budget_of(c, id) - C26Money.to_come(c, id)
+	var cover: bool = sq.players.size() < THIN - (3 if tier >= C26Pyramid.FIRST else 0)
+	for i in c.free.size():
+		var p: Dictionary = c.free[i]
+		var pos := int(p.position)
+		var rating: int = ratings[i]
+		var score := float(rating) - float(weakest.get(pos, 0)) + (6.0 if int(count[pos]) < int([2, 6, 6, 4][pos]) else 0.0) + (COVER if cover else 0.0)
+		if score <= best_score or rating < level - COVER or (pos == 0 and int(count[0]) >= 3):
+			continue
+		if _level_refusal(c, tier, level, p, rating) != "" or not _can_pay(c, id, p, spare):
+			continue
+		best = i
+		best_score = score
+	return best
+
+
+# ---- yours ----
+
+## Why a free player can't join you now, "" if he can.
+static func free_refusal(c: C26Career, p: Dictionary) -> String:
+	if C26Market.squad(c, c.club).get("players", []).size() >= C26Market.MAX_SQUAD:
+		return "YOUR SQUAD IS FULL (%d)" % C26Market.MAX_SQUAD
+	var no := level_refusal(c, c.club, p)
+	if no != "":
+		return no
+	var fee := signing_fee(c, c.club, p)
+	if fee > C26Board.allowance(c):
+		return C26Board.fee_refusal(c, fee) if C26Board.on() else "NOT ENOUGH MONEY (%s NEEDED)" % C26Market.money(fee)
+	if not _can_pay(c, c.club, p, c.budget - C26Money.to_come(c, c.club)):
+		return "THE CLUB CAN'T PAY HIS WAGES TO THE SEASON'S END"
+	return ""
+
+
+## {ok, error, name, fee}: a free player signs for you, at any time of the season.
+static func sign_free(c: C26Career, index: int, n := AUTO_YEARS) -> Dictionary:
+	if index < 0 or index >= c.free.size():
+		return {"ok": false, "error": "NO SUCH PLAYER"}
+	var no := free_refusal(c, c.free[index])
+	if no != "":
+		return {"ok": false, "error": no}
+	var fee := signing_fee(c, c.club, c.free[index])
+	var deal := _join(c, c.club, index, n)
+	return {"ok": true, "error": "", "name": String(deal.player), "fee": fee}
+
+
+## The rise he wants for a new contract, over the usual wage for his rating.
+static func rise(c: C26Career, p: Dictionary) -> float:
+	var above := maxf(PlayerRating.of_dict(p) - C26Moves.eleven_average(C26Market.squad(c, c.club)), 0.0)
+	return snappedf(0.05 + 0.1 * (_h(["rise", String(p.name), c.season.s.label]) % 100) / 99.0 + 0.04 * above, 0.01)
+
+
+## Why he won't sign a new contract now, "" if he would.
+static func contract_refusal(c: C26Career, p: Dictionary, until: int) -> String:
+	var name := String(p.name).to_upper()
+	if C26Moves.on_loan(p):
+		return "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))
+	if until <= int(p.get("until", 0)):
+		return "%s IS SIGNED UNTIL %d ALREADY" % [name, int(p.until)]
+	if String(p.get("talked", "")) == String(c.season.s.label):
+		return "%s HAS SIGNED THIS SEASON: ASK AGAIN NEXT SEASON" % name
+	if until - c.year > most_years(p) + 1:
+		return "THE BOARD WON'T SIGN A MAN OF %d FOR THAT LONG" % C26Ages.age(p)
+	if c.unhappy.has(String(p.name)):
+		return "%s WON'T SIGN: HE %s" % [name, String(c.unhappy[String(p.name)])]
+	var above := PlayerRating.of_dict(p) - C26Moves.eleven_average(C26Market.squad(c, c.club))
+	if above > 6.0 and C26Market._tier_of(c, c.club) > 1 and _h(["bigger", name, c.season.s.label]) % 2 == 0:
+		return "%s WANTS TO SEE WHETHER A BIGGER CLUB COMES FOR HIM" % name
+	if _h(["sign", name, c.season.s.label]) % 10 == 0:
+		return "%s ISN'T READY TO SIGN THIS SEASON" % name
+	return ""
+
+
+## You offer one of your players a new contract, to the summer of `until`. {ok, error, name, wage}.
+static func offer(c: C26Career, index: int, until: int) -> Dictionary:
+	var p: Dictionary = C26Market._own(c, c.club).players[index]
+	var no := contract_refusal(c, p, until)
+	if no != "":
+		return {"ok": false, "error": no}
+	p.pay = 1.0 + rise(c, p)
+	p.until = until
+	p.talked = String(c.season.s.label)
+	c._bills.erase(c.club)
+	return {"ok": true, "error": "", "name": String(p.name), "wage": wage(c, c.club, p)}
+
+
+## Two years more for everyone whose contract ends this summer and will sign. [signed, refused].
+static func offer_all(c: C26Career) -> Array:
+	var out := [0, 0]
+	var players: Array = C26Market._own(c, c.club).players
+	for i in players.size():
+		if ending(c, players[i]):
+			out[0 if offer(c, i, c.year + 1 + mini(AUTO_YEARS, most_years(players[i]))).ok else 1] += 1
+	return out
+
+
+static func ending(c: C26Career, p: Dictionary) -> bool:
+	return has(c) and not C26Moves.on_loan(p) and years(c, p) <= 1
+
+
+static func release_cost(c: C26Career, p: Dictionary) -> int:
+	if not C26Money.on():
+		return 0
+	var weeks := _weeks_left(c) + (years(c, p) - 1) * C26Money.WEEKS
+	return int(wage(c, c.club, p) * weeks * RELEASE_SHARE / 100.0) * 100
+
+
+## You let a player go now, paying part of what's left of his contract. {ok, error, name, cost}.
+static func release(c: C26Career, index: int) -> Dictionary:
+	var sq := C26Market._own(c, c.club)
+	var p: Dictionary = sq.players[index]
+	if C26Moves.on_loan(p):
+		return {"ok": false, "error": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
+	if sq.players.size() <= C26Market.MIN_SQUAD:
+		return {"ok": false, "error": "YOUR SQUAD CAN'T GO BELOW %d" % C26Market.MIN_SQUAD}
+	if int(p.position) == 0 and sq.players.filter(func(q): return int(q.position) == 0).size() < 2:
+		return {"ok": false, "error": "HE'S YOUR ONLY GOALKEEPER"}
+	var cost := release_cost(c, p)
+	if cost > c.budget:
+		return {"ok": false, "error": "PAYING HIM OFF COSTS %s" % C26Market.money(cost)}
+	c.budget -= cost
+	_leave(c, c.club, sq, p, _tier(c, c.club))
+	C26Market._restrength(c, c.club)
+	return {"ok": true, "error": "", "name": String(p.name), "cost": cost}
+
+
+static func ending_count(c: C26Career) -> int:
+	return C26Market.squad(c, c.club).get("players", []).filter(func(p): return ending(c, p)).size()
+
+
+## For the hub, "" for nothing.
+static func news(c: C26Career) -> String:
+	if not has(c) or c.club == "" or int(c.season.s.day) < 10:
+		return ""
+	var n := ending_count(c)
+	return "" if n == 0 else "%d CONTRACT%s THIS SUMMER: SEE YOUR SQUAD" % [n, " ENDS" if n == 1 else "S END"]
+
+
+## "CONTRACT UNTIL 2029 (3 YEARS)".
+static func text(c: C26Career, p: Dictionary) -> String:
+	if not has(c):
+		return ""
+	var n := years(c, p)
+	return "CONTRACT ENDS THIS SUMMER" if n <= 1 else "CONTRACT UNTIL %d (%d YEARS)" % [c.year + n, n]

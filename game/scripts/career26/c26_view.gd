@@ -282,6 +282,8 @@ static func history_rows(c: C26Career) -> Array:
 
 ## "J.SMITH  BURNLEY TO LEEDS UNITED  £4.5M" (a transfer entry, C26Market).
 static func deal_line(c: C26Career, t: Dictionary) -> String:
+	if t.get("free", false):   # C26Contracts
+		return "%s  TO %s  FREE%s" % [t.player, c.name_of(t.to), " (WAS AT %s)" % c.name_of(t.from) if String(t.from) != "" else ""]
 	if t.has("loan"):   # v2 (13 Dec): loans
 		return "%s  %s TO %s  ON LOAN %s (%s)" % [t.player, c.name_of(t.from), c.name_of(t.to), String(t.loan), C26Market.money(int(t.fee))]
 	return "%s  %s TO %s  %s" % [t.player, c.name_of(t.from), c.name_of(t.to), C26Market.money(int(t.fee))]
@@ -326,6 +328,11 @@ static func _summer(c: C26Career) -> Array:
 	var out := []
 	for e in c.summer.get("retired", []):
 		out.append("RETIRED: %s (%d)" % [String(e[0]), int(e[1])])
+	var left: Array = c.summer.get("left", [])   # C26Contracts
+	for e in left.slice(0, 5):
+		out.append("CONTRACT ENDED: %s (OVERALL %d) HAS LEFT" % [String(e[0]), int(e[1])])
+	if left.size() > 5:
+		out.append("AND %d MORE WHOSE CONTRACTS ENDED" % (left.size() - 5))
 	for e in c.summer.get("youth", []):
 		out.append("FROM THE YOUTH TEAM: %s (%d), OVERALL %d" % [String(e[0]), int(e[1]), int(e[2])])
 	var better: Array = c.summer.get("better", [])

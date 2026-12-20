@@ -27,6 +27,8 @@ var s := {}
 ## first, with the pack's rules; feeder: placeholder ids; european: ids in Europe; shield: [a, b].
 ## v2: called with (match, home goals, away goals) for every result (C26Career: scorers, injuries).
 var on_result: Callable
+## v2 (20 Dec): called with (cup id, the round's index, the tie) when a cup tie has its winner (C26Pyramid: cup money).
+var on_tie: Callable
 
 static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Array, feeder: Array, european: Array, shield: Array, rng: RandomNumberGenerator, minnows := []) -> C26Season:
 	var season := C26Season.new()
@@ -96,7 +98,9 @@ static func _round_robin(teams: Array, rng: RandomNumberGenerator) -> Array:
 			var b: String = ids[n - 1 - i]
 			if a == "" or b == "":
 				continue
-			games.append({"home": a if (r + i) % 2 == 0 else b, "away": b if (r + i) % 2 == 0 else a, "played": false, "hg": 0, "ag": 0})
+			# Home and away by turns (20 Dec: by the round as well, most clubs had ten or more home matches in a row).
+			var first_home := (r if i == 0 else i) % 2 == 0
+			games.append({"home": a if first_home else b, "away": b if first_home else a, "played": false, "hg": 0, "ag": 0})
 		first.append(games)
 		ids.insert(1, ids.pop_back())
 	var out := first.duplicate(true)
@@ -142,7 +146,8 @@ func _make_cup(id: String, pack: Dictionary, rules: Dictionary, rng: RandomNumbe
 		var k := e - want
 		var low: Array = first.entrants.slice(e - 2 * k)
 		first.entrants = first.entrants.slice(0, e - 2 * k)
-		rounds.insert(0, {"name": "Preliminary", "day": int(cal.get("Preliminary", maxi(int(first.day) - 1, 1))), "legs": 1,
+		var called := String(cr.get("preliminary", "Preliminary"))
+		rounds.insert(0, {"name": called, "day": int(cal.get(called, maxi(int(first.day) - 1, 1))), "legs": 1,
 			"neutral": false, "settle": cr.settle.default, "entrants": low, "ties": [], "drawn": false, "size": 2 * k, "byes": []})
 	elif e < want:
 		# Byes for the strongest (the first entered).
@@ -158,9 +163,14 @@ func _entrants(spec: Array, cr: Dictionary) -> Array:
 	var out := []
 	for e in spec:
 		if e is float or e is int:
+			var at := out.size()
 			for d in s.divisions:
 				if int(d.tier) == int(e):
 					out.append_array(d.teams)
+			if int(e) > C26Pyramid.FIRST:   # North and South together, neither first (the last named may play a round more)
+				var both := out.slice(at)
+				both.sort_custom(func(a, b): return hash([a, s.year]) < hash([b, s.year]))
+				out = out.slice(0, at) + both
 		elif e == "feeder":
 			out.append_array(s.feeder.slice(0, int(cr.get("feeder_entrants", 0))))
 			out.append_array(s.get("minnows", []))
@@ -310,6 +320,8 @@ func record(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> void:
 			t.winner = last.home if home_won else last.away
 		else:
 			t.winner = t.a  # level with no shoot-out given: shouldn't happen
+		if m.kind == "cup" and on_tie.is_valid():
+			on_tie.call(String(ref[0]), int(ref[1]), t)
 
 
 ## v2 (owner, 6 Dec): each result keeps its scorers with their minutes and the man of the match:

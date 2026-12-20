@@ -8,7 +8,8 @@ extends RefCounted
 ## Europe and the Community Shield come from the season's results, and the season goes into the
 ## history. Saved in user://career26/<slot>.json after every day.
 ##
-## The National League isn't played (owner, 1 Dec: "skip national leagues"; rules feeder): its
+## The National Leagues are played in careers begun from 1.3.8 on (C26Pyramid). In older ones, and with that off, the
+## National League isn't (owner, 1 Dec: "skip national leagues"; rules feeder): its
 ## clubs are a pool below League Two, which League Two's relegated join and its promoted come
 ## from, at random; they still enter the FA Cup. Placeholder clubs (rules feeder placeholders)
 ## can be added to the pool; none now. Strength (for quick results) is by tier until squads are
@@ -49,9 +50,11 @@ var board := {}     # what the club's board have decided (C26Board, 18 Dec)
 var wages := {"weeks": 0}
 var sponsors := {}
 var summer := {}
+var free: Array = []   # players without a club (C26Contracts)
 var abroad := {}    # the clubs abroad (C26Abroad): {since, net}
 var rusty := {}     # who has got worse at your club for want of games (C26Ages): {when: "season:window", players: [[name, was, now]]}
 var _bills := {}    # club id -> [division, wages a week] (C26Money.bill), not saved
+var _usual := {}    # "season:division" -> its average wages (C26Money._usual), not saved
 var squads := {}
 var transfers: Array = []
 var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
@@ -97,10 +100,15 @@ const SQUAD_POWER := 3.8
 ## A new career in a pack with the player's club. squads: club id -> squad (C26Squads); empty
 ## reads the pack's imported squads.json; clubs without a squad keep the strength by tier.
 static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) -> C26Career:
+	pack = C26Pyramid.pack(pack)
 	var c := C26Career.new()
 	c.pack_id = pack.get("id", "")
 	c.club = club_id
 	c.rules = (pack.rules as Dictionary).duplicate(true) if pack.has("rules") else default_rules()   # C26World's packs carry their own
+	if pack.get("pyramid", false):
+		C26Pyramid.rules(c.rules, pack)
+	if C26Contracts.on():
+		c.rules.contracts = true
 	c.year = int(String(pack.season).get_slice("/", 0)) if pack.has("season") else 2026
 	c.rng.seed = seed if seed != 0 else hash(club_id + str(Time.get_unix_time_from_system()))
 	if squads.is_empty():
@@ -134,7 +142,9 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 	# v2 (owner, 5 Dec): the reference strengths (ClubStrength), unless switched off.
 	if ClubStrength.enabled():
 		c.scale = C26Europe.world_scale(c.pack_id)
-		if c.scale.is_empty():
+		if C26Pyramid.has(c):   # the part-timers are placed on the curve these give, below
+			ClubStrength.apply_career(c, divisions.slice(0, C26Pyramid.FIRST - 1), [])
+		elif c.scale.is_empty():
 			ClubStrength.apply_career(c, divisions, feeder)
 		else:
 			ClubStrength.apply_world(c, divisions, squads)
@@ -147,6 +157,14 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		c.squads[id] = edited[id]
 		if c.strength.has(id):
 			C26Market._restrength(c, id)
+	var part_time := C26Pyramid.squads(pack, bool(Settings.get_value("teams", "career_edits"))) if C26Pyramid.has(c) else {}
+	for id in part_time:
+		c.squads[id] = C26Market.best_eleven(part_time[id], {})
+		c.clubs[id].squad = true
+	for t in pack.teams if C26Pyramid.has(c) else []:
+		if int(t.tier) >= C26Pyramid.FIRST:
+			c.clubs[t.id].village = true
+			c.clubs[t.id].nl = true
 	# Your club starts with its best eleven, as the computer clubs pick theirs (C26Market.best_eleven;
 	# the owner, 13 Dec: a 68 forward in Manchester City's listed eleven). v2's rule.
 	var own: Dictionary = c.squads.get(club_id, squads.get(club_id, {}))
@@ -161,16 +179,20 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 				c.squads[id] = C26Market.best_eleven(c.squads.get(id, squads[id]), {})
 			C26Market.rebase(c, id)
 	c.fit_curve()
+	for id in part_time:
+		C26Pyramid.place(c, id)
 	var top: Array = divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])
 	var european := C26Europe.qualifiers(c, top)
 	c._pack = pack
-	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng, C26NonLeague.draw(c, feeder))
+	c.season = C26Season.create(c.year, pack, c.rules, divisions, feeder, european, [], c.rng, C26NonLeague.draw(c, feeder, divisions))
 	c.season.on_result = c._on_result
+	c.season.on_tie = c._on_tie
 	c.abroad = {"since": c.year, "net": 0}
 	c._fill_in()
 	C26Europe.add(c)   # v2 (13 Dec): the Champions League, Europa League and Conference League
 	C26Europe.add_leagues(c)
+	C26Contracts.begin(c)
 	if club_id != "":
 		c.budget = C26Market.starting_budget(c)
 		C26Board.allowance(c)   # the board decide as the window opens, before any deal (19 Dec)
@@ -243,9 +265,19 @@ static func _strength_for(id: String, tier: int) -> float:
 
 ## The clubs below the divisions played (the National League's pool, and the cup's from lower down), for their grounds (Stadiums.is_village):
 ## the match team's name -> the whole one.
+func _village_ground(id: String) -> bool:
+	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.capacity(club_name(id)) <= 0
+		and (id != club or int(stadium.get("extra", 0)) == 0))
+
+
 func non_league() -> Dictionary:
 	var out := {}
-	for id in season.s.feeder + season.s.get("minnows", []):
+	var small: Array = season.s.feeder + season.s.get("minnows", [])
+	for d in season.s.divisions if C26Pyramid.has(self) else []:
+		if int(d.tier) >= C26Pyramid.FIRST:
+			# Not a League club that has come down, one whose own ground is known, or yours with a new stand.
+			small.append_array(d.teams.filter(_village_ground))
+	for id in small:
 		if bool(clubs[id].get("village", true)):
 			out[name_of(id).substr(0, 19)] = name_of(id)
 	return out
@@ -285,6 +317,9 @@ func _market_day() -> void:
 		C26Ages.january(self)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
+	C26Contracts.free_day(self)
+	if int(season.s.day) == int(C26Market.WINDOWS[1][1]):
+		C26Contracts.january(self)
 	C26Market.make_offer(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Jobs.look(self)
@@ -437,6 +472,8 @@ func next_season() -> Dictionary:
 		if po_winner != "":
 			up.append(po_winner)
 		var down: Array = d.down.map(func(p): return order[int(p) - 1])
+		if String(d.name) in C26Pyramid.SIDES:
+			down.erase(club)   # nowhere below to play: let off
 		finals.append({"order": order, "up": up, "down": down})
 		entry.divisions.append({"name": d.name, "order": order, "champions": order[0], "promoted": up,
 			"playoff_winner": po_winner, "relegated": down,
@@ -475,6 +512,7 @@ func next_season() -> Dictionary:
 	unhappy = {}
 	injuries = {}   # the summer heals everyone
 	C26Ages.summer(self)
+	C26Contracts.summer(self)
 	C26Money.summer(self)
 	C26Abroad.summer(self)
 	wages = {"weeks": 0}
@@ -483,7 +521,9 @@ func next_season() -> Dictionary:
 	# pool, and that many placeholders come up.
 	var new_divs := []
 	var feeder: Array = s.feeder.duplicate()
-	for di in finals.size():
+	if C26Pyramid.has(self):
+		new_divs = C26Pyramid.moves(self, finals, entry.errors)
+	for di in finals.size() if not C26Pyramid.has(self) else 0:
 		var keep: Array = s.divisions[di].teams.filter(func(t): return not t in finals[di].up and not t in finals[di].down)
 		if di > 0:
 			keep.append_array(finals[di - 1].down)
@@ -513,9 +553,12 @@ func next_season() -> Dictionary:
 	summer.season = "%d/%02d" % [year, (year + 1) % 100]
 	rusty.when = "%s:0" % summer.season
 	_world_rules()
-	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng, C26NonLeague.draw(self, feeder))
+	season = C26Season.create(year, _pack, rules, new_divs, feeder, european, shield, rng, C26NonLeague.draw(self, feeder, new_divs))
 	season.on_result = _on_result
+	season.on_tie = _on_tie
 	C26Ages.fill_squads(self)   # the cup's new non-league clubs
+	if C26Pyramid.has(self):
+		C26Money.sign_sponsors(self)
 	C26Europe.add(self, standing)   # this season's European places from last season's table
 	C26Europe.add_leagues(self)
 	if club != "":
@@ -554,6 +597,10 @@ func _world_rules() -> void:
 ## out. v2 figures, not SWOS's (its injury rules aren't traced here).
 const INJURY_CHANCE := 0.07
 const INJURY_MATCHES := [1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 8]
+
+func _on_tie(cup_id: String, ri: int, t: Dictionary) -> void:
+	C26Pyramid.tie_over(self, cup_id, ri, t)
+
 
 func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	if club != "" and String(m.get("home", "")) == club:
@@ -914,7 +961,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad}
+		"offers": offers, "refused": refused, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -928,6 +975,8 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.history = d.get("history", [])
 	c.season = C26Season.from_dict(d.get("season", {}))
 	c.season.on_result = c._on_result
+	c.season.on_tie = c._on_tie
+	c.free = d.get("free", [])
 	c.budgets = d.get("budgets", {})
 	c.stadium = d.get("stadium", {})
 	c.board = d.get("board", {})

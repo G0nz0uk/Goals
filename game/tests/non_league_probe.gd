@@ -28,6 +28,7 @@ func _init() -> void:
 		_end()
 		return
 	var pack := C26Pack.load_pack("england-2026-27")
+	Settings.set_value("teams", "non_league", false)   # the National League as a pool; with it played: pyramid_probe.gd
 	for t in pack.teams:
 		check(not ids.has("nl_" + String(t.id)), "%s isn't in the list too" % t.name)
 	var c := C26Career.start(pack, pack.teams.filter(func(t): return t.name == "Crawley Town")[0].id, 5, C26Squads.load_squads("england-2026-27"))

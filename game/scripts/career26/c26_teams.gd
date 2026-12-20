@@ -260,34 +260,14 @@ static func _refresh() -> void:
 
 ## The non-league lists after League Two (the owner, 19 Dec: "can you player single games against none league clubs or
 ## custom cups and leagues?"): the National League (the pack's clubs) and tiers 6 and 7 (C26NonLeague). Their players are
-## made up, the same every time: League Two's are who they take after. A career makes its own.
+## made up, the same every time; a career plays with the same ones (C26Pyramid).
 static func _non_league(pack: Dictionary, squads: Dictionary) -> void:
-	var likes := [[], [], [], []]
-	var pool := {}
-	var names := {}
-	for t in pack.get("teams", []):
-		if squads.has(t.id):
-			var players: Array = squads[t.id].players
-			for p in players:
-				names[String(p.name)] = true
-			if t.division == DIVISIONS[-1]:
-				C26Ages._add_names(pool, players)
-				for p in players:
-					likes[clampi(int(p.position), 0, 3)].append(p)
-	if likes.any(func(l): return l.is_empty()):
-		return
-	var lists := [["National League", pack.get("teams", []).filter(func(t): return t.division == "National League").map(func(t): return [String(t.name), 5, String(t.id)])]]
-	lists.append_array(C26NonLeague.leagues())
-	var palette := Kits.palette(OriginalBinary.file("master.dex"))
 	var season := String(pack.get("season", ""))
-	for l in lists:
+	for l in C26NonLeague.lists(pack, squads):
 		var list: Array[TeamFile.Team] = []
 		var file := file_for(String(l[0]))
 		for club in l[1]:
-			var level: int = C26NonLeague.rating(club[0], club[1]) if int(club[1]) > 5 else C26Ages.feeder_rating(club[2])
-			var r := RandomNumberGenerator.new()
-			r.seed = hash("squad:" + String(club[0]))
-			var team := C26Squads.to_team(C26Ages.make_squad(club[0], level, likes, C26Ages.ENGLISH, names, pool, r, palette))
+			var team := C26Squads.to_team(club[2])
 			team.name = String(club[0]).substr(0, 19).strip_edges()
 			team.index_name = team.name
 			team.small_club = String(club[0])

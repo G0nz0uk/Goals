@@ -283,11 +283,35 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	var rect := ColorRect.new()
 	rect.size = Vector2(vp.size)
 	rect.material = mat
-	vp.add_child(rect)
+	var part := Control.new()   # the part on screen (show_part): the rest isn't drawn
+	part.size = rect.size
+	part.clip_contents = true
+	part.add_child(rect)
+	vp.add_child(part)
 	var tex := CanvasTexture.new()
 	tex.diffuse_texture = vp.get_texture()
 	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # sharp pixels, as the players (17 Dec; was LINEAR)
-	return {"viewport": vp, "material": mat, "texture": tex}
+	return {"viewport": vp, "material": mat, "texture": tex, "part": part}
+
+
+## Only the part of the band's picture in `seen` (its own pitch pixels), and a little round it, is drawn (the owner,
+## 20 Dec: the Steam Deck fell from 60 to 40 frames a second at corners and crosses; a stand is up to 1,860 px
+## long, the screen shows 256 to 512 of them, and every fan costs the graphics card the same seen or not).
+const PART_MARGIN := 12.0    # the camera's way between redraws
+static func part_drawn(band: Dictionary, seen: Rect2) -> bool:
+	var part: Control = band.part
+	return Rect2(part.position, part.size).grow(1.0).encloses(Rect2(seen.position * SCALE, seen.size * SCALE).intersection(Rect2(Vector2.ZERO, Vector2((band.viewport as SubViewport).size))))
+
+
+static func show_part(band: Dictionary, seen: Rect2) -> void:
+	var part: Control = band.part
+	var whole := Rect2(Vector2.ZERO, Vector2((band.viewport as SubViewport).size))
+	var r := Rect2(((seen.position - Vector2.ONE * PART_MARGIN) * SCALE).floor(), ((seen.size + Vector2.ONE * PART_MARGIN * 2.0) * SCALE).ceil()).intersection(whole)
+	if part.position == r.position and part.size == r.size:
+		return
+	part.position = r.position
+	part.size = r.size
+	(part.get_child(0) as Control).position = -r.position
 
 
 ## How far a point (along the stand, across its depth) is from the middle of the nearest flight

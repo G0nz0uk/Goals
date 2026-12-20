@@ -171,7 +171,8 @@ const WAGE_MIN := 500
 ## clubs below the top division pay less for the same rating: WAGE_TIER[tier - 1] (tier 1 the top
 ## division; 4 and below the last). v2's figures, unverified.
 const WAGE_KEEPER := 0.7
-const WAGE_TIER := [1.0, 0.55, 0.3, 0.18]
+const WAGE_TIER := [1.0, 0.55, 0.3, 0.18, 0.12, 0.1]   # the last two part-timers (C26Pyramid)
+const WAGE_LEAST := [WAGE_MIN, WAGE_MIN, WAGE_MIN, WAGE_MIN, 150, 60]
 
 
 ## The wage for an overall rating at any age up to 33.
@@ -205,8 +206,10 @@ static func wage(p: Dictionary) -> int:
 		w *= WAGE_KEEPER
 	var tier := clampi(int(p.get("tier", 1)), 1, WAGE_TIER.size())
 	w *= float(WAGE_TIER[tier - 1])
-	w = maxf(w, WAGE_MIN)
+	w = maxf(w * float(p.get("pay", 1.0)), float(WAGE_LEAST[tier - 1]))   # pay: C26Contracts
 	var step := 100.0 if w < 10000.0 else 1000.0
+	if tier > 4 and w < 1000.0:
+		step = 10.0
 	return int(round(w / step) * step)
 
 
@@ -256,6 +259,8 @@ static func money(v: int) -> String:
 	var x := v * float(cur[1])
 	if absf(x) >= 1000000.0:
 		return "%s%.1fM" % [cur[0], x / 1000000.0]
+	if absf(x) < 1000.0:
+		return "%s%d" % [cur[0], int(x)]
 	return "%s%dK" % [cur[0], int(x / 1000.0)]
 
 
@@ -487,12 +492,18 @@ static func squad_value(sq: Dictionary) -> int:
 
 
 static func starting_budget(c: C26Career) -> int:
-	return int(squad_value(squad(c, c.club)) / 5000) * 1000
+	return start_money(squad_value(squad(c, c.club)), _tier_of(c, c.club) if C26Pyramid.amateur(c, c.club) else 1)
 
 
-static func asking(p: Dictionary) -> int:
+## A fifth of the squad's value; a tenth in the National League, where no fees are paid.
+static func start_money(worth: int, tier: int) -> int:
+	return int(worth / (10000 if tier == C26Pyramid.FIRST else 5000)) * 1000
+
+
+## factor: what his contract makes of it (C26Contracts.factor).
+static func asking(p: Dictionary, factor := 1.0) -> int:
 	var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
-	return int(value(p) * (1.5 if first else 1.1) / 1000) * 1000
+	return int(value(p) * (1.5 if first else 1.1) * factor / 1000) * 1000
 
 
 ## A club's budget (the player's club: C26Career.budget).
@@ -500,7 +511,7 @@ static func budget_of(c: C26Career, id: String) -> int:
 	if id == c.club:
 		return c.budget
 	if not c.budgets.has(id):
-		c.budgets[id] = int(squad_value(squad(c, id)) / 5000) * 1000
+		c.budgets[id] = start_money(squad_value(squad(c, id)), _tier_of(c, id) if C26Pyramid.amateur(c, id) else 1)
 	return int(c.budgets[id])
 
 
@@ -551,7 +562,7 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	var p: Dictionary = players[index]
 	var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
 	var star := index in stars(sq)
-	var price := int(asking(p) * (1.3 if star else 1.0) / 1000) * 1000
+	var price := int(asking(p, C26Contracts.factor(c, club, p)) * (1.3 if star else 1.0) / 1000) * 1000
 	var out := {"for_sale": true, "reason": "", "asking": price, "star": star}
 	if C26Moves.on_loan(p):
 		out.for_sale = false
@@ -571,6 +582,9 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	elif c.club != "" and keeps(c, club, p, c.club):
 		out.for_sale = false
 		out.reason = "HE'S PLAYING WELL: %s WON'T SELL HIM" % c.name_of(club)
+	elif C26Contracts.january_refusal(c, club, p) != "":
+		out.for_sale = false
+		out.reason = C26Contracts.january_refusal(c, club, p)
 	return out
 
 
@@ -710,13 +724,14 @@ static func computer_deals(c: C26Career) -> Array:
 			if int(p.position) == 0 and keepers < 2:
 				continue   # never a club's last keeper
 			var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
-			if (first and closed) or C26Moves.on_loan(p) or settled(c, p):
+			if (first and closed) or C26Moves.on_loan(p) or settled(c, p) or C26Contracts.january_refusal(c, id, p) != "":
 				continue
 			var star := i in top
 			pool.append({"club": id, "abroad": sellers.has(id), "name": String(p.name), "player": p, "position": int(p.position), "rating": PlayerRating.of_dict(p),
-				"star": star, "asking": int(asking(p) * (1.3 if star else 1.0) / 1000) * 1000})
+				"star": star, "asking": int(asking(p, C26Contracts.factor(c, id, p)) * (1.3 if star else 1.0) / 1000) * 1000})
 	var touched := {}   # clubs whose squads changed today: their entries in the pool are stale
 	var out := []
+	ids = ids.filter(func(id): return not C26Pyramid.amateur(c, id))   # part-timers' clubs sell, but pay no fees
 	for k in range(ids.size() - 1, 0, -1):   # a fair order each day
 		var j := r.randi_range(0, k)
 		var t = ids[k]
@@ -867,7 +882,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 	var abroad := C26Abroad.sample(c, C26Abroad.BIDDERS, r)
 	clubs = abroad + clubs if r.randf() < C26Abroad.BID_FIRST else clubs + abroad
 	for id in clubs:
-		if id == c.club or r.randf() >= OFFER_CHANCE:
+		if id == c.club or r.randf() >= OFFER_CHANCE * (0.5 if C26Contracts.has(c) and window_of(day) == 1 else 1.0) or C26Pyramid.amateur(c, id):
 			continue
 		var sq := squad(c, id)
 		var weak := -1
@@ -889,8 +904,8 @@ static func make_offer(c: C26Career) -> Dictionary:
 			if pr < weak_r + BUY_GAIN:
 				continue
 			var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
-			var worth := value(p) * r.randf_range(1.0, 1.3) * (OFFER_FIRST if first else 1.0)
-			var step := 100000 if worth >= 1000000.0 else 10000
+			var worth := value(p) * r.randf_range(1.0, 1.3) * (OFFER_FIRST if first else 1.0) * C26Contracts.factor(c, c.club, p)
+			var step := 100000 if worth >= 1000000.0 else (10000 if worth >= 50000.0 or not C26Contracts.has(c) else 1000)
 			var fee := int(worth / step) * step
 			if fee > int(cash * BUY_SHARE) or fee <= 0:
 				continue
@@ -945,6 +960,7 @@ static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_
 	_fill_gap(seller, p)
 	p = p.duplicate(true)
 	p.moved = String(c.season.s.label)
+	C26Contracts.signed(c, p, buyer_id)
 	if replace >= 0 and replace < buyer.players.size():
 		var w: Dictionary = buyer.players[replace]
 		p.shirt = int(w.shirt)
@@ -981,7 +997,7 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 	if low < 0:
 		return {}
 	var p: Dictionary = sq.players[low]
-	var fee := int(value(p) * 0.9 / 1000) * 1000
+	var fee := int(value(p) * 0.9 * C26Contracts.factor(c, id, p) / 1000) * 1000
 	var to := ""
 	var fewest := MAX_SQUAD
 	for other in ids:
@@ -1040,6 +1056,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 	var available := bool(filters.get("available", false))
 	var eleven := int(filters.get("eleven", 0))
 	var joins := bool(filters.get("joins", false))
+	var ends := int(filters.get("contract", 0)) if C26Contracts.has(c) else 0   # years left at most, 0 any
 	var out := []
 	search = search.strip_edges().to_upper()
 	var divs: Array = c.season.s.divisions
@@ -1068,9 +1085,9 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			if (eleven == 1 and not first) or (eleven == 2 and first):
 				continue
 			var rating := PlayerRating.of_dict(p)
-			if rating < min_rating:
+			if rating < min_rating or (ends > 0 and C26Contracts.years(c, p) > ends):
 				continue
-			var ask := asking(p)
+			var ask := asking(p, C26Contracts.factor(c, id, p))
 			if i in top:
 				ask = int(ask * 1.3 / 1000) * 1000
 			if max_price >= 0 and ask > max_price:
@@ -1104,7 +1121,7 @@ static func buy(c: C26Career, club: String, index: int, offer := -1) -> Dictiona
 	if index < 0 or index >= seller.players.size():
 		return {"ok": false, "error": "NO SUCH PLAYER"}
 	var p: Dictionary = seller.players[index]
-	var fee := asking(p) if offer < 0 else offer
+	var fee := asking(p, C26Contracts.factor(c, club, p)) if offer < 0 else offer
 	if fee > c.budget:
 		return {"ok": false, "error": "NOT ENOUGH MONEY (%s NEEDED)" % money(fee)}
 	if mine.players.size() >= MAX_SQUAD:
@@ -1115,6 +1132,7 @@ static func buy(c: C26Career, club: String, index: int, offer := -1) -> Dictiona
 	_fill_gap(seller, p)
 	p = p.duplicate(true)
 	p.moved = String(c.season.s.label)
+	C26Contracts.signed(c, p, c.club)
 	p.shirt = _free_shirt(mine)
 	p.role = 1 if int(p.position) == 0 else 0
 	mine.players.append(p)
@@ -1142,7 +1160,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	if settled(c, p):
 		return {"ok": false, "error": "HE ONLY JOINED THIS SEASON: SELL HIM NEXT SUMMER, OR LEND HIM OUT"}
 	c.unhappy.erase(String(p.name))
-	var fee := int(value(p) * 0.9 / 1000) * 1000
+	var fee := int(value(p) * 0.9 * C26Contracts.factor(c, c.club, p) / 1000) * 1000
 	# The buyer: a club in the same division with room and the money (the lowest squad value),
 	# else the same from the other divisions.
 	var buyer := ""
@@ -1154,7 +1172,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 			if (pass_no == 0) == (dj == di):
 				clubs.append_array(c.season.s.divisions[dj].teams)
 		for id in clubs:
-			if id == c.club:
+			if id == c.club or C26Pyramid.amateur(c, id):
 				continue
 			var sq := squad(c, id)
 			if sq.get("players", []).is_empty() or sq.players.size() >= MAX_SQUAD or budget_of(c, id) < fee:
@@ -1177,6 +1195,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	var theirs := _own(c, buyer)
 	p = p.duplicate(true)
 	p.moved = String(c.season.s.label)
+	C26Contracts.signed(c, p, buyer)
 	p.shirt = _free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0
 	theirs.players.append(p)
@@ -1266,7 +1285,7 @@ static func rebase(c: C26Career, id: String) -> void:
 ## League Two 1.5 + 0.1 (millions).
 static func season_income(tier: int, position: int, clubs: int) -> int:
 	# x2.2 with the players' values (7 Dec), so the money still goes as far.
-	var base: Array = [44000000, 17600000, 6600000, 3300000]
-	var step: Array = [4400000, 1100000, 440000, 220000] if not C26Money.on() else C26Money.PLACE
-	var t := clampi(tier - 1, 0, 3)
+	var base: Array = [44000000, 17600000, 6600000, 3300000, 600000, 200000]
+	var step: Array = [4400000, 1100000, 440000, 220000, 30000, 12000] if not C26Money.on() else C26Money.PLACE
+	var t := clampi(tier - 1, 0, 5)
 	return int(base[t]) + int(step[t]) * maxi(clubs - position, 0)

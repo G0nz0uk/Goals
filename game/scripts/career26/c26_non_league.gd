@@ -10,8 +10,9 @@ extends RefCounted
 ## "yeah" (19 Dec) to the same in other countries' cups, filling their first rounds: France, Spain, Germany, the
 ## Netherlands, Scotland and Wales from the owner's lists, Italy from the world file. Third-level clubs abroad have small grounds. The ratings are v2's figures.
 const LIST := "res://data/non_league.json"
-const RATING := {6: 47, 7: 41}   # their elevens' average, EVEN either way by club
+const RATING := {6: 49, 7: 41}   # their elevens' average, EVEN either way by club (tier 6 was 47 to 1.3.7; it plays in the career now)
 const EVEN := 2
+const EVEN_6 := 3
 const EVEN_LOW := 4              # below LOW: "the very low leagues maybe make some late 30s" (the owner, 19 Dec)
 const LOW := 44
 static var _all: Array = []      # [[name, tier]]
@@ -36,16 +37,63 @@ static func leagues() -> Array:
 	return out
 
 
+## league -> its clubs' names.
+static func by_league() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(LIST))
+	var out := {}
+	for league in (d.clubs if d is Dictionary else {}):
+		out[league] = d.clubs[league].names.map(func(n): return String(n))
+	return out
+
+
+## The non-league lists after League Two, made up the same every time: [[league, [[name, tier, squad]]]], the National
+## League (the pack's clubs) and the list's leagues, the first `most` of them. League Two's players are who they take after.
+static func lists(pack: Dictionary, squads: Dictionary, most := 99) -> Array:
+	var likes := [[], [], [], []]
+	var pool := {}
+	var names := {}
+	for t in pack.get("teams", []):
+		if squads.has(t.id):
+			var players: Array = squads[t.id].players
+			for p in players:
+				names[String(p.name)] = true
+			if t.division == C26Teams.DIVISIONS[-1]:
+				C26Ages._add_names(pool, players)
+				for p in players:
+					likes[clampi(int(p.position), 0, 3)].append(p)
+	if likes.any(func(l): return l.is_empty()):
+		return []
+	var out := [["National League", pack.get("teams", []).filter(func(t): return t.division == "National League").map(func(t): return [String(t.name), 5, String(t.id)])]]
+	out.append_array(leagues())
+	out = out.slice(0, most)
+	var palette := Kits.palette(OriginalBinary.file("master.dex"))
+	for l in out:
+		l[1] = l[1].map(func(club):
+			var level: int = rating(club[0], club[1]) if int(club[1]) > 5 else C26Ages.feeder_rating(club[2])
+			var r := RandomNumberGenerator.new()
+			r.seed = hash("squad:" + String(club[0]))
+			return [club[0], club[1], C26Ages.make_squad(club[0], level, likes, C26Ages.ENGLISH, names, pool, r, palette)])
+	return out
+
+
 static func id_of(name: String) -> String:
 	return "nl_" + name.to_lower().replace("&", "and").replace("'", "").replace(".", "").replace("-", "_").replace(" ", "_")
 
 
 static func rating(name: String, tier: int) -> int:
-	return _spread(name, int(RATING.get(tier, 41)))
+	return spread(name, int(RATING[6]), EVEN_6) if tier == 6 else _spread(name, int(RATING.get(tier, 41)))
+
+
+## Tier 6 as it was to 1.3.7, for careers without the North and South.
+static func rating_before(name: String) -> int:
+	return _spread(name, 47)
 
 
 static func _spread(name: String, about: int) -> int:
-	var even := EVEN if about >= LOW else EVEN_LOW
+	return spread(name, about, EVEN if about >= LOW else EVEN_LOW)
+
+
+static func spread(name: String, about: int, even: int) -> int:
 	return about + (hash("level:" + name) & 0x7fffffff) % (2 * even + 1) - even
 
 
@@ -75,7 +123,7 @@ static func _places(c: C26Career, feeder: Array) -> int:
 
 ## This season's clubs for the cup, made known to the career; last season's are cleared away (their names stay,
 ## for the history). [] where the cup has no places left, and in countries without a list.
-static func draw(c: C26Career, feeder: Array) -> Array:
+static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 	for id in c.clubs:
 		if bool(c.clubs[id].get("minnow", false)):
 			for what in [c.squads, c.strength, c.strength_base, c.injuries, c.suspensions]:
@@ -83,16 +131,21 @@ static func draw(c: C26Career, feeder: Array) -> Array:
 	var abroad := c.pack_id.begins_with(C26World.PREFIX)
 	var places := _places(c, feeder)
 	var left: Array = (others(c.country()) if abroad else all()).duplicate()
+	if C26Pyramid.has(c):   # the leagues below those that play
+		var below := C26Pyramid.pool(c, divisions)
+		left = below.keys()
+		left.sort()
+		left = left.map(func(id): return [below[id], 7, id])
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(["non-league", str(c.rng.seed), c.year])   # its own numbers: the career's draws don't change
 	var out := []
 	while out.size() < places and not left.is_empty():
 		var club: Array = left.pop_at(r.randi_range(0, left.size() - 1))
-		var id := id_of(club[0])
+		var id: String = club[2] if C26Pyramid.has(c) else id_of(club[0])
 		if id in out:
 			continue
 		c.clubs[id] = {"name": club[0], "placeholder": false, "minnow": true, "tier": club[1]}
-		var level := rating(club[0], club[1])
+		var level := rating(club[0], club[1]) if C26Pyramid.has(c) or int(club[1]) != 6 else rating_before(club[0])
 		if abroad:
 			level = int(club[2])
 			c.clubs[id].village = club[3]

@@ -192,6 +192,8 @@ static func rows(c: C26Career) -> Array:
 	if C26Money.on():
 		out.append({"text": "WAGES %s A WEEK, %s MORE THIS SEASON" % [C26Market.money(C26Money.bill(c, c.club)),
 			C26Market.money(C26Money.bill(c, c.club) * (C26Money.WEEKS - int(c.wages.get("weeks", 0))))]})
+		if int(c.wages.get("cups", 0)) > 0:
+			out.append({"text": "CUP TIES HAVE PAID %s THIS SEASON" % C26Market.money(int(c.wages.cups))})
 		if C26Money.sponsors(c, c.club) > 0:
 			out.append({"text": "SPONSORS AND TELEVISION PAY %s A WEEK" % C26Market.money(C26Money.sponsors(c, c.club))})
 	var low := c.budget < low_line(c)

@@ -60,6 +60,8 @@ func _init() -> void:
 		quit()
 		return
 	var club: String = pack.teams.filter(func(t): return t.name == "Bromley")[0].id
+	Settings.set_value("teams", "contracts", false)   # nobody leaves but by age: contracts_probe.gd has the rest
+	Settings.set_value("teams", "non_league", false)   # the National League as a pool; with it played: pyramid_probe.gd
 	var c := C26Career.start(pack, club, 5, squads)
 
 	# The elevens, and squads for everyone.

@@ -16,10 +16,13 @@ if ($Teams) {
     if ($made -notmatch 'TEAM BASE: ok') { Write-Output "FAIL the teams weren't made:`n$made"; exit 1 }
 }
 if (-not (Test-Path $base)) { Write-Output 'Note: no data\football\teams_2627.json, so this build has the squads without the owner''s ratings' }
+$started = Get-Date
 & $Godot --headless --path $game --export-release 'Windows Desktop' (Join-Path $root 'build\Goal-v2.exe') | Out-Null
 & $Godot --headless --path $game --export-release 'Linux' (Join-Path $root 'build\Goal-v2.x86_64') | Out-Null
 $exe = Join-Path $root 'build\Goal-v2.exe'
-if (-not (Test-Path $exe)) { Write-Output 'FAIL: export produced no exe'; exit 1 }
+foreach ($f in $exe, (Join-Path $root 'build\Goal-v2.x86_64')) {   # an old build left there isn't a new one
+    if (-not (Test-Path $f) -or (Get-Item $f).LastWriteTime -lt $started) { Write-Output "FAIL: the export made no new $f"; exit 1 }
+}
 $log = & $exe --headless --audio-driver Dummy -- --match --smoke=120 2>&1 | Out-String
 if ($log -match 'SCRIPT ERROR') { Write-Output "FAIL exported build smoke:`n$log"; exit 1 }
 Write-Output "Built $exe ($([math]::Round((Get-Item $exe).Length / 1MB)) MB); 120-tick match smoke OK."

@@ -21,7 +21,8 @@ const SPONSORS := 0.8
 const MOST_CASH := 0.25
 ## Prize money for each place above the bottom, by division (C26Market.season_income). Less below the Premier League since the
 ## sponsors, gates and television pay there too and the players cost less (19 Dec, Crawley).
-const PLACE := [4400000, 600000, 130000, 60000]
+const PLACE := [4400000, 600000, 130000, 60000, 14000, 6000]   # the last two the National Leagues' (C26Pyramid)
+const PART_CASH := 150000    # what a part-timers' club may keep
 
 
 static func on() -> bool:
@@ -52,8 +53,27 @@ static func bill(c: C26Career, id: String) -> int:
 
 
 ## What the club's sponsors and television pay it a week.
+## A club that began non-league gets at least SPONSORS of what wages usually are in its division now, or of its own if
+## they're less: it has more people to pay it as it climbs (20 Dec: one that went up a division lost money every year).
 static func sponsors(c: C26Career, id: String) -> int:
-	return int(int(c.sponsors.get(id, 0)) * float(C26Market.WAGE_TIER[clampi(_tier(c, id) - 1, 0, C26Market.WAGE_TIER.size() - 1)]))
+	var out := int(int(c.sponsors.get(id, 0)) * float(C26Market.WAGE_TIER[clampi(_tier(c, id) - 1, 0, C26Market.WAGE_TIER.size() - 1)]))
+	if c.clubs.get(id, {}).has("nl"):
+		out = maxi(out, int(mini(_usual(c, id), bill(c, id)) * SPONSORS))
+	return out
+
+
+## The average wages a week in a club's division, worked out once a season.
+static func _usual(c: C26Career, id: String) -> int:
+	for d in c.season.s.divisions:
+		if d.teams.has(id):
+			var key := "%s:%s" % [c.season.s.label, d.name]
+			if not c._usual.has(key):
+				var total := 0
+				for t in d.teams:
+					total += bill(c, t)
+				c._usual[key] = int(total / maxi(d.teams.size(), 1))
+			return int(c._usual[key])
+	return 0
 
 
 ## The sponsors' sums, once, for every club that has none yet.
@@ -103,7 +123,8 @@ static func summer(c: C26Career) -> void:
 	for d in c.season.s.divisions:
 		for id in d.teams:
 			if id != c.club:
-				c.budgets[id] = mini(C26Market.budget_of(c, id), int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000)
+				var most := int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000
+				c.budgets[id] = mini(C26Market.budget_of(c, id), maxi(most, PART_CASH) if C26Pyramid.amateur(c, id) else most)
 
 
 ## The league's prize for a place: all of it, or with wages on only the part for the place.

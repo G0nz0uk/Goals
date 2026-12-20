@@ -163,8 +163,16 @@ results stay under **Nations** (Options > Teams and career > **Summer tournament
 corner" builds one, and you see it in your matches. The fans follow the corner round; most big grounds have a
 curve, and some grounds go straight across.
 
-**Non-league clubs:** each season eight clubs from the sixth and seventh tiers reach the FA Cup's first round, with made-up
-players rated in the 40s. Drawn away to one of them, or to a small National League club, you play at a ground with a few rows
+**From non-league to the top:** an English career can start in the National League, National League North or National League
+South. The players there are made-up part-timers on small wages, and the clubs sign only free players; your league place, the gate
+and cup runs pay for better ones (Options > Teams and career turns these divisions off for new careers).
+
+**Contracts:** every player has one to five years. The more he has left, the dearer he is; when it ends he can leave for nothing.
+**Squad > Contracts** shows whose end and lets you offer new ones. **Transfers > Free players** lists those without a club, who can
+join at any time. Few clubs sell a first-team player in January. Careers started before 1.3.8 have no contracts.
+
+**Small clubs in the cups:** the FA Cup starts with the third qualifying round, and eight of its clubs come from the tier below
+those divisions. Drawn away to one of them, or to a small National League club, you play at a ground with a few rows
 of seats, no roofs and often a worn pitch. Other countries' cups (Spain, Germany, France, Italy, the Netherlands, Scotland and
 Wales) have their small clubs too. The English ones, from the National League down to the
 seventh tier, can be picked for single matches and your own leagues and cups as well. The ball runs on when it rains; bare earth is hard and quick on a dry day and slow mud on a

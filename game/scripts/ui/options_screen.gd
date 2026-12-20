@@ -76,6 +76,8 @@ func _ready() -> void:
 	_check(team_lists, "Wages (v2: in the 2026/27 career every club pays its players each week; prize money then only counts your place and the cups; off: wages are only shown)", "teams", "wages")
 	_check(team_lists, "Players age and retire (v2: each summer the career's players get a year older, better or worse, and the old ones retire; young players take their places. Those who hardly play lose rating and value)", "teams", "ageing")
 	_check(team_lists, "Transfers abroad (v2: in the 2026/27 career you and the computer clubs can buy from and sell to clubs in the eight strongest leagues abroad)", "teams", "abroad")
+	_check(team_lists, "Non-league football (v2: new careers in England also play the National League and the National League North and South: start there and climb; careers already started stay as they are)", "teams", "non_league")
+	_check(team_lists, "Contracts (v2: in new careers players are signed for one to five years: more years left cost more, and a player whose contract runs out leaves for nothing; careers already started stay as they are)", "teams", "contracts")
 
 	var lengths := PackedStringArray()
 	for n in MatchFlow.LENGTH_NAMES:

@@ -49,8 +49,8 @@ const AGES := {18: 28, 19: 56, 20: 94, 21: 134, 22: 163, 23: 182, 24: 174, 25: 1
 ## A made-up squad: positions (keeper 0 ... forward 3) and how many; its eleven about this rating,
 ## EVEN either way by club: a few points under League Two's, as C26Career's tiers have it.
 const SQUAD := [2, 7, 7, 5]
-const FEEDER_RATING := 60
-const EVEN := 2
+const FEEDER_RATING := 58   # 60, 2 either way, to 1.3.7
+const EVEN := 3
 const ENGLISH := 8   # the imported squads' nationality number (C26Squads "nat")
 ## The National League clubs' usual colours: [shirt, shorts or second colour, style (TeamFile: 0
 ## plain, 1 stripes, 2 hoops, 3 sleeves)], from memory, unverified.
@@ -248,6 +248,8 @@ static func summer(c: C26Career) -> void:
 			var eleven := C26Moves.eleven_average(sq)
 			var young := _made_up(p, int(eleven) - r.randi_range(int(YOUTH_BELOW[0]), int(YOUTH_BELOW[1])), r.randi_range(17, 19), names, pool, r)
 			young.shirt = C26Market._free_shirt(sq)
+			if C26Contracts.has(c):
+				young.until = c.year + r.randi_range(2, 4)
 			players.append(young)
 			c.wishlist.erase(String(p.name))
 			(c.suspensions.get(id, {}) as Dictionary).erase(String(p.name))
@@ -303,6 +305,8 @@ static func _names(c: C26Career) -> Dictionary:
 	for id in _clubs(c):
 		for p in C26Market.squad(c, id).players:
 			out[String(p.name)] = true
+	for p in c.free:
+		out[String(p.name)] = true
 	return out
 
 
@@ -374,7 +378,11 @@ static func fill_squads(c: C26Career) -> void:
 	if empty.is_empty():
 		return
 	var likes := [[], [], [], []]
-	for id in c.season.s.divisions[-1].teams:
+	var last: Dictionary = c.season.s.divisions[-1]
+	for d in c.season.s.divisions if C26Pyramid.has(c) else []:
+		if int(d.tier) < C26Pyramid.FIRST:
+			last = d
+	for id in last.teams:
 		for p in C26Market.squad(c, id).get("players", []):
 			likes[clampi(int(p.position), 0, 3)].append(p)
 	if likes.any(func(l): return l.is_empty()):
@@ -395,12 +403,15 @@ static func fill_squads(c: C26Career) -> void:
 	for id in empty:
 		var name := String(c.clubs[id].get("name", id))
 		var minnow: bool = c.clubs[id].has("minnow")
-		var level := int(c.clubs[id].get("rating", C26NonLeague.rating(name, int(c.clubs[id].tier)))) if minnow else feeder_rating(String(id))
+		var level := int(c.clubs[id].get("rating", C26NonLeague.rating(name, int(c.clubs[id].tier)) if C26Pyramid.has(c) or int(c.clubs[id].tier) != 6 else C26NonLeague.rating_before(name))) if minnow else int(c.clubs[id].get("level", feeder_rating(String(id))))
 		c.squads[id] = make_squad(name, level, likes, native, names, pool, r, palette)
 		c.clubs[id].squad = true
 		if not c.strength.has(id):
 			c.strength[id] = C26Career._strength_for(id, 5)
 		C26Market.rebase(c, id)
+		if C26Pyramid.has(c) and not minnow:
+			C26Pyramid.place(c, id)
+			C26Contracts.assign(c, id)
 
 
 ## A National League club's rating.

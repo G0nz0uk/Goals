@@ -177,6 +177,14 @@ if ($stands -match 'SCRIPT ERROR' -or $stands -notmatch 'STANDS: \d+ checks, 0 f
 $minnows = & $Godot --headless --path $game --quit-after 900000 --script res://tests/non_league_probe.gd 2>&1 | Out-String
 if ($minnows -match 'SCRIPT ERROR' -or $minnows -notmatch 'NON-LEAGUE: \d+ checks, 0 failures') { Write-Output "FAIL non-league:`n$minnows"; $code = 1 } else { Write-Output 'non-league: the list, eight a season, squads, grounds and results OK' }
 
+# The National League, North and South in a career (tests/pyramid_probe.gd).
+$pyramid = & $Godot --headless --path $game --quit-after 900000 --script res://tests/pyramid_probe.gd 2>&1 | Out-String
+if ($pyramid -match 'SCRIPT ERROR' -or $pyramid -notmatch 'PYRAMID: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL non-league divisions:`n$pyramid"; $code = 1 } else { Write-Output 'non-league divisions: up and down, FA Cup, money, saving, the option off OK' }
+
+# Contracts and free players (tests/contracts_probe.gd).
+$contracts = & $Godot --headless --path $game --quit-after 900000 --script res://tests/contracts_probe.gd 2>&1 | Out-String
+if ($contracts -match 'SCRIPT ERROR' -or $contracts -notmatch 'CONTRACTS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL contracts:`n$contracts"; $code = 1 } else { Write-Output 'contracts: lengths, prices, offers, releases, free players, five summers, the option off OK' }
+
 # Other countries' cups with small clubs in (tests/small_clubs_probe.gd).
 $small = & $Godot --headless --path $game --quit-after 900000 --script res://tests/small_clubs_probe.gd 2>&1 | Out-String
 if ($small -match 'SCRIPT ERROR' -or $small -notmatch 'SMALL CLUBS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL small clubs:`n$small"; $code = 1 } else { Write-Output 'small clubs: seven countries'' cups full, two seasons each OK' }

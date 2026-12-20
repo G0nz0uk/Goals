@@ -1878,10 +1878,13 @@ func _draw_crowd(visible: Rect2) -> void:
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			band.shown = false
 			continue
-		# Just come into view: drawn at once; then every other frame.
-		var due := not bool(band.get("shown", false)) or (_crowd_frame + bi) % 2 == 0
+		# Just come into view (or a part of it that wasn't drawn): drawn at once; then every other frame.
+		var seen := Rect2(visible.position - at.position, visible.size)
+		var due := not bool(band.get("shown", false)) or (_crowd_frame + bi) % 2 == 0 or not V2Crowd.part_drawn(band, seen)
 		band.shown = true
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE if due else SubViewport.UPDATE_DISABLED
+		if due and not "--crowd-whole" in OS.get_cmdline_user_args():
+			V2Crowd.show_part(band, seen)
 		var mat: ShaderMaterial = band.material
 		mat.set_shader_parameter("time", now)
 		mat.set_shader_parameter("level", level)

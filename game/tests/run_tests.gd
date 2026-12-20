@@ -1721,6 +1721,7 @@ func _test_career26() -> void:
 	_check(rr.size() == 10 and pairs.size() == 30 and pairs.values().all(func(v): return v == 1) and not clash,
 		"career26: double round robin, each pair home and away once")
 	# A whole season and two rollovers; play-off brackets; cups; save and load.
+	Settings.set_value("teams", "non_league", false)   # the National League as a pool; with it played: pyramid_probe.gd
 	var car := C26Career.start(pack, "", 99)
 	car.simulate_season()
 	var champ_po: Dictionary = car.season.s.playoffs.get("Championship", {})

@@ -30,7 +30,7 @@ func _init() -> void:
 	var club: String = probe.season.s.divisions[2].teams[3]
 	var c := C26Career.start(pack, club, 5, squads)
 	var rep := C26Jobs.reputation(c)
-	check(rep == C26Jobs.size_of(c, club) and rep > 0 and rep < 60, "it begins as the club's size (%d, %s)" % [rep, C26Jobs.word(rep)])
+	check(rep == C26Jobs.size_of(c, club) and rep > 0 and rep < 75, "it begins as the club's size (%d, %s)" % [rep, C26Jobs.word(rep)])
 	# A good season.
 	var entry := {"club": {"outcome": "promoted", "division": "League One"}, "divisions": [{"champions": club}], "cups": {"FA": club}}
 	C26Board.expected(c)

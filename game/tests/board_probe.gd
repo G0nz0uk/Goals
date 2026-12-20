@@ -128,7 +128,7 @@ func _players(pack: Dictionary, squads: Dictionary, divs: Array) -> void:
 				best = maxi(best, int(e.rating))
 			line += "  %d/%d (best %d)" % [yes.size(), of.size(), best]
 			check(yes.all(func(e): return e.rating - C26Moves.eleven_average(C26Market.squad(c, c.club)) <= 10.0), "nobody more than 10 above %s's eleven comes" % c.name_of(c.club))
-			if dj < di:
+			if int(divs[dj].get("tier", dj + 1)) < int(divs[di].get("tier", di + 1)):   # the North and South are level
 				check(yes.size() < of.size() / 2, "most players %d up won't come down to %s" % [di - dj, c.name_of(c.club)])
 			if dj == di - 1:
 				check(not yes.is_empty(), "some from the division above %s would" % c.name_of(c.club))

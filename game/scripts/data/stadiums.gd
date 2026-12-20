@@ -551,6 +551,7 @@ static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary
 ## career's clubs below its divisions: the name of the match team -> the whole name (C26Career.non_league). Those whose ground
 ## (and the non-league lists' teams, TeamFile.Team.small_club) isn't in the lists (they have those of about 5,000 and up), or rated under 50, have a village ground.
 static var non_league := {}
+static var grown := {}        # a career's clubs up from non-league: the name of the match team -> seats (C26Pyramid.grounds)
 static func is_village(team: TeamFile.Team) -> bool:
 	return team != null and (team.small_club != "" or non_league.has(team.name.to_upper())) and (listed_seats(team) <= 0 or PlayerRating.team_overall(team) < 50)
 
@@ -576,7 +577,7 @@ static func seats_of(team: TeamFile.Team) -> int:
 	if is_village(team):
 		return int(village(team.name).seats)
 	var listed := listed_seats(team)
-	return listed if listed > 0 else estimate(team)
+	return listed if listed > 0 else int(grown.get(team.name.to_upper(), estimate(team)))
 
 
 ## A ground not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.

@@ -302,6 +302,8 @@ func _news(r: Rect2) -> void:
 	var board := C26Board.news(c)
 	if board != "":
 		items.append([board, ModernStyle.ACCENT if C26Market.window_open(int(c.season.s.day)) else ModernStyle.TEXT])
+	if C26Contracts.news(c) != "":
+		items.append([C26Contracts.news(c), ModernStyle.ACCENT])
 	for t in C26View.summer_lines(c):
 		items.append([t, ModernStyle.ACCENT])
 	for name in c.unhappy:

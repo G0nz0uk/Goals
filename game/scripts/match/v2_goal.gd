@@ -116,6 +116,7 @@ func _apply_depths() -> void:
 		var g: Dictionary = goals[gi]
 		var art: Vector2 = g.art_out
 		g.out = art.normalized() * _sim_depth(gi) / DEPTH
+		g.meshes = {}
 
 
 func _sheet(cols: int, rows: int) -> Dictionary:
@@ -386,6 +387,7 @@ func draw_shadows(ci: CanvasItem) -> void:
 ## Each goal's two parts: {goal, parts, key (how far down the world they stand, as the players'
 ## feet), rect (where they are drawn)}.
 func pieces() -> Array:
+	_ready_one()
 	var out := []
 	for gi in goals.size():
 		var g: Dictionary = goals[gi]
@@ -411,10 +413,12 @@ func draw_piece(ci: CanvasItem, piece: Dictionary) -> void:
 	var g: Dictionary = goals[piece.goal]
 	for part in piece.parts:
 		match part:
-			"back": _draw_back(ci, g)
-			"roof": _draw_roof(ci, g)
-			"side0": _draw_side(ci, g, 0)
-			"side1": _draw_side(ci, g, 1)
+			"back", "roof", "side0", "side1":
+				if g.quiet:
+					ci.draw_mesh(_still_mesh(g, part), null)
+				elif part == "back": _draw_back(ci, g)
+				elif part == "roof": _draw_roof(ci, g)
+				else: _draw_side(ci, g, int(part.right(1)))
 			"post0": _draw_bar(ci, point(g, 0, 0, 0), point(g, 0, 0, 1))
 			"post1": _draw_bar(ci, point(g, W, 0, 0), point(g, W, 0, 1))
 			"bar":
@@ -502,6 +506,76 @@ func _lines(ci: CanvasItem, pts: PackedVector2Array, cols: int, rows: int, first
 		for r in rows:
 			line[r] = pts[r * cols + c]
 		ci.draw_polyline(line, NET, 0.35, true)
+
+
+## v2 (the owner, 20 Dec: the Steam Deck fell from 60 to 40 frames a second at corners and crosses, when a goal is in
+## view): a net hanging still is one picture made once, not some 90 fine lines worked out and drawn again every frame
+## (a goal in view took the frame from 1.2 ms to 4.0 ms of a fast desktop's processor). The same fill and lines.
+func _still_mesh(g: Dictionary, part: String) -> ArrayMesh:
+	if g.meshes.has(part):
+		return g.meshes[part]
+	var keep := [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	match part:
+		"back": _mesh_panel(keep, _flat(g, part), NU, NH, NET_FILL_BACK, 0, 0, true)
+		"roof": _mesh_panel(keep, _flat(g, part), NU, NR, NET_FILL_ROOF, 1, 0, false)
+		_: _mesh_panel(keep, _flat(g, part), ND, NH, NET_FILL_SIDE, 0, 1, true)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = keep[0]
+	arrays[Mesh.ARRAY_COLOR] = keep[1]
+	arrays[Mesh.ARRAY_INDEX] = keep[2]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	g.meshes[part] = mesh
+	return mesh
+
+
+## A panel's points in their places.
+func _flat(g: Dictionary, part: String) -> PackedVector2Array:
+	return _back_grid(g) if part == "back" else (_roof_grid(g) if part == "roof" else _side_grid(g, int(part.right(1))))
+
+
+## One still net's picture a frame until all are made, so the first goal to come into view doesn't hold a frame up.
+func _ready_one() -> void:
+	for g in goals:
+		for part in ["back", "roof", "side0", "side1"] if g.quiet else []:
+			if not g.meshes.has(part):
+				_still_mesh(g, part)
+				return
+
+
+static func _mesh_panel(keep: Array, pts: PackedVector2Array, cols: int, rows: int, fill: Color, first_row: int, first_col: int, rope_row: bool) -> void:
+	keep[0].append_array(pts)
+	for i in pts.size():
+		keep[1].append(fill)
+	for r in rows - 1:
+		for c in cols - 1:
+			var i := r * cols + c
+			keep[2].append_array([i, i + 1, i + cols + 1, i, i + cols + 1, i + cols])
+	for r in range(first_row, rows):
+		_mesh_line(keep, pts.slice(r * cols, r * cols + cols), ROPE if rope_row and r == 0 else NET, 0.6 if rope_row and r == 0 else 0.35)
+	for c in range(first_col, cols):
+		var line := PackedVector2Array()
+		for r in rows:
+			line.append(pts[r * cols + c])
+		_mesh_line(keep, line, NET, 0.35)
+
+
+## A line as Godot's draw_polyline draws a smooth one under a pixel wide: its width, and a little each side
+## fading to nothing (0.3 of the width, matched by measuring against the old drawing at three zooms).
+static func _mesh_line(keep: Array, line: PackedVector2Array, colour: Color, width: float) -> void:
+	var clear := Color(colour, 0.0)
+	var from: int = keep[0].size()
+	for i in line.size():
+		var way := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		var across := Vector2(-way.y, way.x)
+		for e in [[0.5 + 0.3, clear], [0.5, colour], [-0.5, colour], [-0.5 - 0.3, clear]]:
+			keep[0].append(line[i] + across * width * float(e[0]))
+			keep[1].append(e[1])
+		if i > 0:
+			for k in 3:
+				var a := from + (i - 1) * 4 + k
+				keep[2].append_array([a, a + 1, a + 5, a, a + 5, a + 4])
 
 
 func _draw_back(ci: CanvasItem, g: Dictionary) -> void:

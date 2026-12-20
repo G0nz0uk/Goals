@@ -15,6 +15,7 @@ func _init() -> void:
 	Settings.PATH = "user://_abroad_probe.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))   # left by a run that was stopped
 	Settings.reread()
+	Settings.set_value("teams", "contracts", false)   # the players are counted: nobody leaves when his contract ends
 	C26Bundled.import_if_needed()
 	var ids := C26Pack.installed().keys()
 	ids.sort()

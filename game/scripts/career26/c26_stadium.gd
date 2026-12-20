@@ -31,6 +31,8 @@ static func base(c: C26Career) -> int:
 	var listed := Stadiums.capacity(name)
 	if listed > 0:
 		return listed
+	if c.clubs.get(c.club, {}).has("nl"):   # a village ground, or the one it has had since it went up (C26Pyramid)
+		return int(c.clubs[c.club].get("seats", Stadiums.village(name.substr(0, 19)).seats))
 	# Estimated from the side's overall once, then kept: the squad changes, the ground doesn't.
 	if int(c.stadium.get("base", 0)) <= 0:
 		c.stadium["base"] = Stadiums.estimate(C26Squads.team_for(c.club, name, C26Market.all_squads(c)))

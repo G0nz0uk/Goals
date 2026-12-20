@@ -222,7 +222,7 @@ func _init() -> void:
 	Settings.set_value("teams", "computer_transfers", false)
 	var none := C26Career.start(pack, club, 11, squads)
 	none.run_to_next()
-	check(none.transfers.is_empty(), "Computer transfers OFF: no deals")
+	check(none.transfers.all(func(t): return t.get("free", false)), "Computer transfers OFF: nobody is bought or sold (free players still find clubs)")
 
 	# The team editor's and CSV edits start a new career (Settings teams/career_edits).
 	var real_edits := Teams.EDITS

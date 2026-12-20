@@ -169,7 +169,7 @@ func _career() -> void:
 	var pack := C26Pack.load_pack(pids[0])
 	var squads := C26Squads.load_squads(pids[0])
 	var c := C26Career.start(pack, "", 7, squads)
-	var div: Dictionary = c.season.s.divisions[-1]
+	var div: Dictionary = c.season.s.divisions.filter(func(d): return int(d.get("tier", 1)) <= 4)[-1]
 	c = C26Career.start(pack, div.teams[0], 7, squads)
 	var before := C26Stadium.capacity(c)
 	check(before > 1000 and C26Stadium.gate(c) == 0, "a small club's ground: %d seats, no extra money yet" % before)
@@ -194,9 +194,11 @@ func _career() -> void:
 	check(C26Stadium.seat_cost(6000) == 1200 and C26Stadium.seat_cost(25000) == 4000 and C26Stadium.seat_cost(62850) == 11000, "a seat costs a big club far more")
 	var years := float(plan.cost) / (C26Stadium.gate(c) * 23.0)
 	print("  %s: %d seats, a stand of %d for %s pays back in %.1f seasons" % [c.name_of(c.club), before, int(plan.seats), C26Market.money(int(plan.cost)), years])
+	C26Pyramid.grounds(c)
 	for d in c.season.s.divisions:
 		for id in d.teams:
-			check(Stadiums.capacity(C26Squads.team_for(id, c.name_of(id), C26Market.all_squads(c)).name) > 0, "%s's ground is known in a match" % c.name_of(id))
+			var t := C26Squads.team_for(id, c.name_of(id), C26Market.all_squads(c))
+			check(Stadiums.capacity(t.name) > 0 or Stadiums.is_village(t) or Stadiums.grown.has(t.name.to_upper()), "%s's ground is known in a match" % c.name_of(id))
 	# Everyone in his own line in a career match, as far as the eleven's positions allow (18 Dec).
 	var t0 := Time.get_ticks_msec()
 	var out_of := 0

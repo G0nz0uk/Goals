@@ -1,13 +1,44 @@
 # Notes
 
 
-## Next: 1.3.8 (agreed by the owner, 19 Dec 2026, to start 20 Dec)
-Non-league clubs playable in a career, climbing the leagues over the years. New careers only; saved ones stay as they are.
-1. The National League as a proper fifth division: table, promotion to League Two, play-offs, relegation; a career can start there.
-   (Now a pool below League Two, its promoted clubs drawn at random: rules feeder, c26_career.gd.)
-2. National League North and South below it: two divisions feeding one.
-3. The other countries too ("also the other countries too"): first check which lower divisions and clubs the data has for each.
-Also: smaller budgets, wages and gate money; a run over many seasons to see that small clubs can climb, but not too easily.
+## 20 December 2026: 1.3.8 (committed for the owner to try; not released)
+Agreed by the owner, 19 Dec. New careers only; a copy of the owner's saved career plays out the same as in 1.3.7, but for the fixtures fix.
+- **Non-league divisions** (C26Pyramid, option teams/non_league, tests/pyramid_probe.gd): the National League, North and South are
+  played, with two up from each and four down from the National League. Who plays North or South goes by latitude
+  (data/club_latitudes.json). The bottom of the North and South swap with clubs from the cup's list, but the player's own club is let
+  off: there is nowhere below to play. The FA Cup starts with the third qualifying round.
+  v2's figures: elevens of 58 (National) and 49 (North, South), 3 either way; cup prizes, crowds and a 45% gate share.
+- **Money there:** part-time wages, no fees paid by the clubs, free players only; league place, gate and cups pay. Sponsors follow the
+  division. A club just promoted can attract free players by its division's level (UP_GAP), or it went straight back down.
+- **Grounds:** a village ground on the Stadium page and in the match alike; at least 5,000 / 7,000 / 10,000 / 15,000 seats once in
+  League Two / One / the Championship / the Premier League, and kept (C26Pyramid.GROUNDS).
+- **Contracts** (C26Contracts, option teams/contracts, tests/contracts_probe.gd), every country: 1 to 5 years, made up by age and
+  level. The price goes by the years left; dearer and mostly refused in January. Squad > Contracts, a player's page (new contract,
+  release), Transfers > Free players, a contract filter. With computer transfers off, free players still sign.
+- **Fixtures:** most clubs had ten or more home matches in a row (the round-robin never changed sides); three at most now.
+- **Steam Deck slowdown** (the owner: 60 to 40 fps at corners and crosses with Tottenham): only the part of a stand in view is drawn,
+  the crowd shader skips fans who can't be at a dot (same pictures, dot for dot), and a still net is drawn from a kept mesh. On the PC
+  the crowd's GPU time at a corner is about a third, the net's frame time 3.99 to 1.28 ms. NOT measured on a Deck.
+- Simulated: five seasons keep every division's level; a managed club can climb (Worthing to League Two) and can fall back.
+  A season takes 8 to 11 s (5 to 7 before), a save grows from 1.5 to about 2.9 MB in five seasons.
+
+**Played through by script, 20 December** (no screens; a share of the matches in the real match engine, the rest quick results; four
+seasons each): Worthing (England), Annan (Scotland, fourth division) and Havelse (Germany, third division), since only England has
+non-league divisions to manage in; a World Cup as England and a Euros as Scotland, the nation's own matches in the real engine.
+Squads, shirts, tables, home and away runs, saving, job changes, bans and injuries all held up. Found, both with the same rules in
+1.3.7, for the owner to decide (not changed):
+- **Small Scottish clubs can't pay their way.** Annan went to -£805,000 in three seasons. The least wage (£500 a week, WAGE_MIN) makes
+  a squad cost about £12,000 a week, and the sponsors pay £2,000 to £5,000. Four fourth-division clubs tried each lost £306,000 to
+  £413,000 before prize money; the third division's lost about £240,000 to £300,000, mostly made up by prize money.
+- **Welsh clubs get Premier League prize money**: one-division countries use the top tier's figures (£4.4M a place), so Airbus UK had
+  £43.9M after finishing sixth and Ammanford £66.9M after winning it. Other small countries probably the same: not tried.
+- Worthing (National League) had £1.3M after four seasons with little to spend it on, as clubs there pay no fees.
+
+**Other countries, for the owner to decide** (not built). The pack has these clubs below the divisions that play:
+France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);
+the Netherlands tier 3 (16), tier 4 (18, 18); Scotland tier 5 (18, 16, 16); Wales tier 2 (16, 16), tier 3 (15, 16, 16, 16).
+Complete enough to play now: France 3, the Netherlands 3 and 4, Wales 2. The regional ones are short of clubs: play them short, or
+fill them with made-up clubs.
 
 ## 24 November 2026: project started
 
