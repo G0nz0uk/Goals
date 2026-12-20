@@ -26,7 +26,7 @@ Agreed by the owner, 19 Dec. New careers only; a copy of the owner's saved caree
 seasons each): Worthing (England), Annan (Scotland, fourth division) and Havelse (Germany, third division), since only England has
 non-league divisions to manage in; a World Cup as England and a Euros as Scotland, the nation's own matches in the real engine.
 Squads, shirts, tables, home and away runs, saving, job changes, bans and injuries all held up. Found, both with the same rules in
-1.3.7, for the owner to decide (not changed):
+1.3.7 (fixed the same day, below):
 - **Small Scottish clubs can't pay their way.** Annan went to -£805,000 in three seasons. The least wage (£500 a week, WAGE_MIN) makes
   a squad cost about £12,000 a week, and the sponsors pay £2,000 to £5,000. Four fourth-division clubs tried each lost £306,000 to
   £413,000 before prize money; the third division's lost about £240,000 to £300,000, mostly made up by prize money.
@@ -34,7 +34,21 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   £43.9M after finishing sixth and Ammanford £66.9M after winning it. Other small countries probably the same: not tried.
 - Worthing (National League) had £1.3M after four seasons with little to spend it on, as clubs there pay no fees.
 
-**Other countries, for the owner to decide** (not built). The pack has these clubs below the divisions that play:
+**Later on 20 December (not committed):**
+- **Money abroad** (C26Money.place_prize, cup_share, sponsors): a middle place pays about half a year of the division's usual wages, as
+  in England; national cups pay by the top division's wages; sponsors cover 80% of the usual wages, or of the club's if less.
+  Saved careers get it too. England's figures are unchanged.
+- **Lower divisions abroad** (C26Lower, option teams/non_league, tests/lower_probe.gd), asked for by the owner: France, Germany, Italy, the
+  Netherlands and Spain down to the fourth level, new careers only. Groups keep the sizes the lists have, so some are short. How many go up
+  from each (C26Lower.UP) is v2's figure. Clubs there pay fees, unlike England's part-timers.
+- **Fixed:** league tables had lost their up, play-off and down colours in any loaded career (1.0 isn't `in` a list of 1s).
+
+- Played by script afterwards, two or three seasons each: Hornchurch, Genk, Annan (promoted, never in debt), Airbus UK (about £1.6M after
+  finishing second), Salamanca (promoted), Toulon, Emden, Hollandia and Siena. Left as they are: the smallest clubs can be up to about
+  £50,000 in debt late in their first season, until the prize money; groups with an odd number of clubs can have a run of home or away
+  matches longer than three, as a week off comes in between.
+
+**Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);
 the Netherlands tier 3 (16), tier 4 (18, 18); Scotland tier 5 (18, 16, 16); Wales tier 2 (16, 16), tier 3 (15, 16, 16, 16).
 Complete enough to play now: France 3, the Netherlands 3 and 4, Wales 2. The regional ones are short of clubs: play them short, or

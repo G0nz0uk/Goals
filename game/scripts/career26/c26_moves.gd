@@ -137,7 +137,7 @@ static func loan_out(c: C26Career, index: int, until: String) -> Dictionary:
 	var to := ""
 	var fewest := C26Market.MAX_SQUAD
 	var near := [di, di + 1]
-	if C26Pyramid.has(c) and di >= 0:   # by tier: the National League North and South are side by side
+	if (C26Pyramid.has(c) or C26Lower.has(c)) and di >= 0:   # by tier: the National League North and South are side by side
 		var tier := int(c.season.s.divisions[di].tier)
 		near = [di] + range(c.season.s.divisions.size()).filter(func(k): return k != di and int(c.season.s.divisions[k].tier) in [tier, tier + 1])
 	for dj in near:

@@ -166,6 +166,7 @@ curve, and some grounds go straight across.
 **From non-league to the top:** an English career can start in the National League, National League North or National League
 South. The players there are made-up part-timers on small wages, and the clubs sign only free players; your league place, the gate
 and cup runs pay for better ones (Options > Teams and career turns these divisions off for new careers).
+Careers in France, Germany, Italy, the Netherlands and Spain have their divisions down to the fourth level in the same way.
 
 **Contracts:** every player has one to five years. The more he has left, the dearer he is; when it ends he can leave for nothing.
 **Squad > Contracts** shows whose end and lets you offer new ones. **Transfers > Free players** lists those without a club, who can

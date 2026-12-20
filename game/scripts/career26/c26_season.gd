@@ -47,12 +47,14 @@ static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Ar
 			"points": pr.get("points", [3, 1, 0]), "order": tb.order, "up": pr.get("up", []), "playoff": pr.get("playoff", []),
 			"playoff_winners": int(pr.get("playoff_winners", 0)), "down": pr.get("down", []),
 			"stages": rules.playoffs.get(d.name, {}).get("stages", []), "rounds": []}
+		_whole(dv)
 		var rounds := _round_robin(d.teams, rng)
 		var days := int(rules.calendar.league_matchdays)
 		for i in rounds.size():
 			dv.rounds.append({"day": 1 + int(round(float(i) * (days - 1) / maxf(rounds.size() - 1, 1))), "matches": rounds[i]})
 		s.divisions.append(dv)
 	s.feeder = feeder.duplicate()
+	s.lower = bool(rules.get("lower", false))
 	s.minnows = minnows.duplicate()   # the FA Cup's clubs from lower still (C26NonLeague)
 	s.european = european.duplicate()
 	s.playoffs = {}
@@ -75,7 +77,16 @@ static func create(year: int, pack: Dictionary, rules: Dictionary, divisions: Ar
 static func from_dict(d: Dictionary) -> C26Season:
 	var season := C26Season.new()
 	season.s = d
+	# A saved career's numbers come back as 1.0, which isn't `in` a list of whole ones: the tables lost their colours (20 Dec).
+	for dv in d.get("divisions", []):
+		_whole(dv)
 	return season
+
+
+static func _whole(dv: Dictionary) -> void:
+	for key in ["up", "playoff", "down"]:
+		if dv.has(key):
+			dv[key] = dv[key].map(func(x): return int(x))
 
 
 ## Double round robin (circle method), each pair home and away, the second half the first
@@ -202,6 +213,11 @@ func _draw(cup: Dictionary, ri: int, rng: RandomNumberGenerator) -> void:
 		pool[j] = t
 	r.ties = []
 	var small: Array = s.get("minnows", []) if cup.get("small_hosts", false) and not bool(r.neutral) else []
+	if s.get("lower", false) and cup.get("small_hosts", false) and not bool(r.neutral):   # C26Lower's clubs, as when they were only the cup's
+		small = []
+		for d in s.divisions:
+			if int(d.tier) >= C26Lower.FROM:
+				small.append_array(d.teams)
 	for i in range(0, pool.size() - 1, 2):
 		if pool[i + 1] in small and not pool[i] in small:   # the small club at home
 			var away = pool[i]

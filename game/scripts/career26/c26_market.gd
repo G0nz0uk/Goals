@@ -1014,12 +1014,15 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 
 ## Cup prize money (v2 figures, millions): FA Cup winner 5, runner-up 2.5, losing semi-finalists
 ## 1; EFL Cup 2, 1, 0.5. {club id -> amount}.
-static func cup_prize(cups: Dictionary) -> Dictionary:
+## share: what another country's cups pay of that (C26Money.cup_share).
+static func cup_prize(cups: Dictionary, share := 1.0) -> Dictionary:
 	var out := C26Europe.prizes(cups)   # v2: the European competitions (13 Dec)
 	var prizes := {"FA": [5000000, 2500000, 1000000], "EFL": [2000000, 1000000, 500000], "CUP": [5000000, 2500000, 1000000], "LC": [2000000, 1000000, 500000]}   # CUP, LC: another country's (C26World)
 	for id in prizes:
 		if not cups.has(id) or cups[id].rounds.is_empty():
 			continue
+		if id in ["CUP", "LC"]:
+			prizes[id] = prizes[id].map(func(x): return int(x * share / 1000) * 1000)
 		var rounds: Array = cups[id].rounds
 		var final_tie: Dictionary = rounds[-1].ties[0] if not rounds[-1].ties.is_empty() else {}
 		var w := String(final_tie.get("winner", ""))

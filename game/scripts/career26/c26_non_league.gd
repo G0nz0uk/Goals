@@ -128,6 +128,8 @@ static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 		if bool(c.clubs[id].get("minnow", false)):
 			for what in [c.squads, c.strength, c.strength_base, c.injuries, c.suspensions]:
 				what.erase(id)
+	if C26Lower.has(c):
+		return []   # they play in the divisions
 	var abroad := c.pack_id.begins_with(C26World.PREFIX)
 	var places := _places(c, feeder)
 	var left: Array = (others(c.country()) if abroad else all()).duplicate()

@@ -2,8 +2,8 @@ class_name C26Pyramid
 extends RefCounted
 ## v2 (the owner, 19 Dec: "in career mode can you play as a non league team and go up the leagues of the years?", and
 ## yes to the plan): the divisions under League Two, in careers begun from 1.3.8 on (rules "pyramid"; a saved career
-## stays as it was). Options "Non-league football" (Settings teams/non_league). England only: the other countries' lists
-## haven't whole divisions below theirs.
+## stays as it was). Options "Non-league football" (Settings teams/non_league). England's; the other countries' are
+## C26Lower's.
 ##
 ##  - The National League is played: one up and a play-off winner (2nd to 7th) to League Two, four down. Under it the
 ##    National League North and South, two divisions side by side feeding the one: each sends up its champions and a
@@ -50,7 +50,9 @@ static func amateur(c: C26Career, id: String) -> bool:
 
 ## The English pack with the two divisions put in; any other pack, or with the option off, as it is.
 static func pack(p: Dictionary) -> Dictionary:
-	if p.get("pyramid", false) or p.has("rules") or not on():
+	if p.has("rules"):
+		return C26Lower.pack(p)   # another country's
+	if p.get("pyramid", false) or not on():
 		return p
 	var parent := {}
 	for d in p.get("divisions", []):
@@ -98,7 +100,7 @@ static var _squads_key := ""
 ## The part-timers' squads as the team lists have them, club id -> squad, the base's and your own edits made.
 static func squads(p: Dictionary, edits := true) -> Dictionary:
 	if not p.get("pyramid", false):
-		return {}
+		return C26Lower.squads(p)
 	var mine: Dictionary = Teams.pack().teams if edits else {}
 	var key := "%s|%s|%d" % [p.get("id", ""), TeamBase.stamp(), hash(mine)]
 	if key == _squads_key:
@@ -243,8 +245,8 @@ static func grounds(c: C26Career) -> void:
 static func pack_grounds(p: Dictionary) -> void:
 	Stadiums.grown = {}
 	Stadiums.non_league = {}
-	for t in p.get("teams", []) if p.get("pyramid", false) else []:
-		if int(t.tier) >= FIRST:
+	for t in p.get("teams", []) if p.get("pyramid", false) or p.get("lower", false) else []:
+		if int(t.tier) >= FIRST or (t.has("rating") and C26Moves.eleven_average(squads(p).get(t.id, {})) < C26Lower.VILLAGE):
 			var key := String(t.name).to_upper().substr(0, 19)
 			if Stadiums.capacity(String(t.name)) <= 0:
 				Stadiums.non_league[key] = String(t.name).to_upper()

@@ -57,7 +57,7 @@ static func bill(c: C26Career, id: String) -> int:
 ## they're less: it has more people to pay it as it climbs (20 Dec: one that went up a division lost money every year).
 static func sponsors(c: C26Career, id: String) -> int:
 	var out := int(int(c.sponsors.get(id, 0)) * float(C26Market.WAGE_TIER[clampi(_tier(c, id) - 1, 0, C26Market.WAGE_TIER.size() - 1)]))
-	if c.clubs.get(id, {}).has("nl"):
+	if c.clubs.get(id, {}).has("nl") or abroad(c):
 		out = maxi(out, int(mini(_usual(c, id), bill(c, id)) * SPONSORS))
 	return out
 
@@ -66,14 +66,53 @@ static func sponsors(c: C26Career, id: String) -> int:
 static func _usual(c: C26Career, id: String) -> int:
 	for d in c.season.s.divisions:
 		if d.teams.has(id):
-			var key := "%s:%s" % [c.season.s.label, d.name]
-			if not c._usual.has(key):
-				var total := 0
-				for t in d.teams:
-					total += bill(c, t)
-				c._usual[key] = int(total / maxi(d.teams.size(), 1))
-			return int(c._usual[key])
+			return usual_of(c, d)
 	return 0
+
+
+## The same for a division, kept with the season, so a saved career goes on with the same figure.
+static func usual_of(c: C26Career, d: Dictionary) -> int:
+	if not d.has("usual"):
+		var total := 0
+		for t in d.teams:
+			total += bill(c, t)
+		d.usual = int(total / maxi(d.teams.size(), 1))
+	return int(d.usual)
+
+
+static func new_season(c: C26Career) -> void:
+	for d in c.season.s.divisions:
+		usual_of(c, d)
+
+
+# ---- other countries (20 Dec) ----
+# They had England's prizes by division, so Welsh clubs got the Premier League's (Airbus UK: £44M for sixth place), and in
+# Scotland's lower divisions the least wage (C26Market.WAGE_MIN) cost more than sponsors and prizes paid. In England the places
+# of a division pay about half its clubs' yearly wages on average: so do they everywhere else now, by each division's own wages;
+# and sponsors pay SPONSORS of what wages usually are there, or of the club's own if they're less (sponsors()).
+const ENGLISH := [1730000, 250000, 55000, 20000]   # a club's usual weekly wages by division, December 2026
+
+
+static func abroad(c: C26Career) -> bool:
+	return c.pack_id.begins_with(C26World.PREFIX)
+
+
+static func place_prize(c: C26Career, d: Dictionary, position: int) -> int:
+	var clubs: int = d.teams.size()
+	if not abroad(c):
+		return prize(int(d.tier), position, clubs)
+	if not on():
+		return int(prize(int(d.tier), position, clubs) * _share(c, d) / 1000) * 1000
+	return int(float(usual_of(c, d)) * WEEKS / maxi(clubs - 1, 1) / 1000) * 1000 * maxi(clubs - position, 0)
+
+
+static func _share(c: C26Career, d: Dictionary) -> float:
+	return minf(float(usual_of(c, d)) / float(ENGLISH[clampi(int(d.tier) - 1, 0, ENGLISH.size() - 1)]), 1.0)
+
+
+## What a country's own cups pay of the English ones' prizes.
+static func cup_share(c: C26Career) -> float:
+	return _share(c, c.season.s.divisions[0]) if abroad(c) else 1.0
 
 
 ## The sponsors' sums, once, for every club that has none yet.

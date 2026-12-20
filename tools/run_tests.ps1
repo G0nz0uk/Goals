@@ -181,6 +181,21 @@ if ($minnows -match 'SCRIPT ERROR' -or $minnows -notmatch 'NON-LEAGUE: \d+ check
 $pyramid = & $Godot --headless --path $game --quit-after 900000 --script res://tests/pyramid_probe.gd 2>&1 | Out-String
 if ($pyramid -match 'SCRIPT ERROR' -or $pyramid -notmatch 'PYRAMID: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL non-league divisions:`n$pyramid"; $code = 1 } else { Write-Output 'non-league divisions: up and down, FA Cup, money, saving, the option off OK' }
 
+# The lower divisions abroad and other countries' money (tests/lower_probe.gd), the countries at the same time.
+$lower = foreach ($c in 'France', 'Spain', 'Germany', 'Netherlands', 'Italy', 'Scotland Wales Belgium') {
+    $out = [IO.Path]::GetTempFileName()
+    $p = Start-Process $Godot "--headless --path `"$game`" --quit-after 900000 --script res://tests/lower_probe.gd -- $c" -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+    [pscustomobject]@{ Country = $c; Process = $p; Out = $out }
+}
+$bad = $false
+foreach ($l in $lower) {
+    $l.Process.WaitForExit()
+    $text = (Get-Content $l.Out, "$($l.Out).err") -join "`n"
+    Remove-Item $l.Out, "$($l.Out).err"
+    if ($text -match 'SCRIPT ERROR' -or $text -notmatch 'LOWER: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL lower divisions, $($l.Country):`n$text"; $code = 1; $bad = $true }
+}
+if (-not $bad) { Write-Output 'lower divisions abroad: five countries, up and down, cup, grounds, saving, money OK' }
+
 # Contracts and free players (tests/contracts_probe.gd).
 $contracts = & $Godot --headless --path $game --quit-after 900000 --script res://tests/contracts_probe.gd 2>&1 | Out-String
 if ($contracts -match 'SCRIPT ERROR' -or $contracts -notmatch 'CONTRACTS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL contracts:`n$contracts"; $code = 1 } else { Write-Output 'contracts: lengths, prices, offers, releases, free players, five summers, the option off OK' }

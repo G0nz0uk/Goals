@@ -22,6 +22,12 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
   gate and the cups: a good FA Cup run can pay for a better team.
 - The FA Cup starts with the third qualifying round, so these clubs have to earn their place in the first round.
 
+**The bottom abroad too** (new careers)
+- France, Germany, Italy, the Netherlands and Spain now have their divisions down to the fourth level: France's Ligue 3 and National 1,
+  the five Regionalligas, Serie C and D, the Tweede and Derde Divisie, and the Primera and Segunda Federacion. Take a job at any of
+  their clubs, go up and down, and play in the national cup.
+- Italy's clubs have their own players; the others' are made up. Some groups are short of a few clubs, and there are no play-offs.
+
 **Contracts** (new careers in every country)
 - Every player has a contract, from one to five years. The longer it has left, the dearer he is.
 - When it ends he can leave for nothing, so offer the players you want to keep a new one in time. They will ask for better wages.
@@ -34,10 +40,13 @@ anyone with their own Goal! disks is welcome to use it. It needs your own Goal! 
   It was measured on a PC, not on a Deck, so please say how it runs.
 
 **Fixed**
+- Money in other countries suits the country. Small Scottish clubs ran into debt whatever they did, and clubs in small countries like
+  Wales were paid the Premier League's prize money.
+- League tables in a career show again who goes up, who is in the play-offs and who goes down: the colours were missing.
 - League fixtures take turns at home and away. Before, a club could have ten or more home matches in a row.
 
-Careers you've already started stay as they are, without contracts or the new divisions; only the fixtures fix reaches them, from
-their next season. Options > Teams and career turns either of the new things off for new careers.
+Careers you've already started stay as they are, without contracts or the new divisions. The fixes do reach them, the fixtures
+from their next season. Options > Teams and career turns either of the new things off for new careers.
 
 ## Also new, from 1.3.7
 
@@ -112,7 +121,7 @@ a new career.
 ## Known issues
 
 - The career's changes have been tested over many seasons of quick results, but hardly played by hand: say if anything looks wrong.
-- Leagues abroad have no play-offs, and the divisions below the ones you can play in there are not in the game yet.
+- Leagues abroad have no play-offs. Scotland's and Wales's lower divisions are not in the game yet, only their clubs in the cups.
 - The contract lengths and the non-league players are made up.
 - If you change clubs in mid-season, your record counts the new club's whole season.
 - Aiming a free kick at a post or the bar and trying to curl or dip it has been reported to get stuck. If it happens, say what was on

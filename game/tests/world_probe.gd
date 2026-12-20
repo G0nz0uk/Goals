@@ -39,8 +39,8 @@ func _init() -> void:
 		"a squad for every Spanish club (%d)" % squads.size())
 	var madrid: Array = spain.teams.filter(func(t): return String(t.name).contains("Real Madrid"))
 	var c := C26Career.start(spain, madrid[0].id if not madrid.is_empty() else spain.teams[0].id, 1234)
-	check(c.season.s.divisions.size() == 2 and c.season.s.cups.has("CUP") and String(c.season.s.cups.CUP.name) == "COPA DEL REY",
-		"a Spanish career: two divisions and the Copa del Rey")
+	check(c.season.s.divisions.size() == 9 and c.season.s.cups.has("CUP") and String(c.season.s.cups.CUP.name) == "COPA DEL REY",
+		"a Spanish career: two divisions, seven below them (C26Lower) and the Copa del Rey")
 	check(c.budget > 0, "a budget from the squad (%s)" % C26Market.money(c.budget))
 	var top: Array = c.season.s.divisions[0].teams.duplicate()
 	top.sort_custom(func(a, b): return c.strength[a] > c.strength[b])

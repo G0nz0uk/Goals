@@ -281,7 +281,7 @@ static func _level_refusal(c: C26Career, tier: int, eleven: float, p: Dictionary
 	var down := clampi(tier - int(p.get("freed", {}).get("tier", 1)), 0, 3)
 	var patience := minf(int(c.season.s.day) * 0.25, 6.0)
 	# A club just up from below is judged by its division too, or it could sign nobody fit to keep it there.
-	if tier >= C26Pyramid.FIRST - 1 and C26Pyramid.has(c):
+	if (tier >= C26Pyramid.FIRST - 1 and C26Pyramid.has(c)) or (tier >= C26Lower.FROM - 1 and C26Lower.has(c)):
 		eleven = maxf(eleven, _usual_eleven(c, tier) - UP_GAP)
 	if rating - eleven > float(LEVEL[down]) + patience:
 		return "%s WANTS A BIGGER CLUB%s" % [String(p.name).to_upper(), "" if int(c.season.s.day) > 24 else ": ASK AGAIN LATER IN THE SEASON"]

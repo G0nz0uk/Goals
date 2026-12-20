@@ -2026,6 +2026,7 @@ func _c26_country_pack(country: String) -> Dictionary:
 		return pack
 	var w := C26World.pack_for(country)
 	if not w.is_empty():
+		w = C26Pyramid.pack(w)   # the divisions below (C26Lower)
 		w.shown = w.divisions
 	return w
 
@@ -2033,7 +2034,7 @@ func _c26_country_pack(country: String) -> Dictionary:
 ## The squads a career in this pack would start with: the imported ones and the part-timers' (C26Pyramid).
 func _c26_start_squads(pack: Dictionary) -> Dictionary:
 	var out := C26Squads.load_squads(String(pack.get("id", "")))
-	if pack.get("pyramid", false):
+	if pack.get("pyramid", false) or pack.get("lower", false):
 		out = out.duplicate()
 		out.merge(C26Pyramid.squads(pack, bool(Settings.get_value("teams", "career_edits"))))
 	return out
@@ -2060,7 +2061,10 @@ func _c26_club() -> Control:
 			for l in C26World._lists():
 				if String(l.file) in d.files:
 					n += (l.squads as Array).size()
-		countries.append([String(c.name), c.divisions.size(), n])
+		var below := C26Lower.groups(String(c.name)) if C26Pyramid.on() else []
+		for g in below:
+			n += (g.clubs as Array).size()
+		countries.append([String(c.name), c.divisions.size() + below.size(), n])
 	var modern := _c26_cols(list, [{"title": "COUNTRY", "w": 3.0}, {"title": "LEAGUES", "px": 130, "align": 1}, {"title": "CLUBS", "px": 110, "align": 1}])
 	if not modern:
 		list.rows.append({"text": "COUNTRY", "heading": true})
@@ -2107,7 +2111,7 @@ func _c26_club_div() -> Control:
 			if t.id == best:
 				best_name = String(t.name)
 		list.rows.append({"text": "%s  ·  %d CLUBS" % [String(d.name).to_upper(), teams.size()],
-			"cells": [{"text": str(k + 1), "dim": true}, {"text": String(d.name), "bold": true}, {"text": str(teams.size()), "dim": true},
+			"cells": [{"text": str(int(d.get("tier", k + 1))), "dim": true}, {"text": String(d.name), "bold": true}, {"text": str(teams.size()), "dim": true},
 				{"icon": _c26_shirt(squads_d.get(best, {})), "text": best_name, "dim": true}]})
 	list.selectable = true
 	list.buttons = [["exit", "BACK"]]

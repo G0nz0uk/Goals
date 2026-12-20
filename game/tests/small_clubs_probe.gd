@@ -16,6 +16,7 @@ func _init() -> void:
 	Settings.PATH = "user://small_clubs_test_settings.cfg"   # never the player's own
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.reread()
+	Settings.set_value("teams", "non_league", false)   # on, the five countries' play in divisions (C26Lower, lower_probe.gd)
 	if C26World.countries().is_empty():
 		print("SMALL CLUBS: skipped (no world file imported)")
 		quit()
