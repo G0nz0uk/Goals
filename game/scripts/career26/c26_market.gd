@@ -572,7 +572,7 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 		out.reason = "ON LOAN FROM %s" % c.name_of(String(p.loan.from))
 	elif settled(c, p):
 		out.for_sale = false
-		out.reason = "HE ONLY JOINED %s THIS SEASON" % c.name_of(club)
+		out.reason = settled_text(c, club, p)
 	elif players.size() <= MIN_SQUAD:
 		out.for_sale = false
 		out.reason = "THEIR SQUAD IS TOO SMALL TO SELL"
@@ -582,6 +582,9 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	elif star and C26Abroad.strength(c, club) > C26Abroad.strength(c, c.club):
 		out.for_sale = false
 		out.reason = "A KEY PLAYER: %s WON'T SELL HIM TO A SMALLER CLUB" % c.name_of(club)
+	elif c.club != "" and C26Moves.rival_sale(c, club, c.club, p) != "":
+		out.for_sale = false
+		out.reason = C26Moves.rival_sale(c, club, c.club, p)
 	elif c.club != "" and keeps(c, club, p, c.club):
 		out.for_sale = false
 		out.reason = "HE'S PLAYING WELL: %s WON'T SELL HIM" % c.name_of(club)
@@ -593,8 +596,25 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 
 ## v2 (owner, 19 Dec; Bruno Fernandes had three new clubs in one January): a player is bought once a
 ## season at most. Whether he has been in this one ("moved", the season he was last bought in).
+## The owner, 20 Dec: "a player that has just joined a new club will not want to talk or go to another club": one bought in
+## January stays until the next January too ("moved_jan"), not only to the summer.
 static func settled(c: C26Career, p: Dictionary) -> bool:
-	return String(p.get("moved", "")) == String(c.season.s.label)
+	var moved := String(p.get("moved", ""))
+	if moved == String(c.season.s.label):
+		return true
+	return bool(p.get("moved_jan", false)) and moved == "%d/%02d" % [c.year - 1, c.year % 100] and window_of(int(c.season.s.day)) != 1
+
+
+## When he joined, for settled(): p is the joining club's copy.
+static func joined(c: C26Career, p: Dictionary) -> void:
+	p.moved = String(c.season.s.label)
+	p.moved_jan = window_of(int(c.season.s.day)) == 1
+
+
+## Why he isn't going anywhere yet, for his page.
+static func settled_text(c: C26Career, club: String, p: Dictionary) -> String:
+	var when := "THIS SEASON" if String(p.get("moved", "")) == String(c.season.s.label) else "LAST JANUARY"
+	return "HE ONLY JOINED %s %s AND WON'T TALK ABOUT LEAVING" % [c.name_of(club), when]
 
 
 ## The lowest bid the club takes for the player: 80-100% of its asking price.
@@ -610,11 +630,14 @@ static func minimum(c: C26Career, club: String, index: int, ask: int) -> int:
 ## after PATIENCE turned-down bids for a player in a window the club won't talk about him again
 ## until the next window; and "the 2 clubs might agree on the sale, but the player might not agree
 ## on wages or something else": once the fee is agreed the player decides (player_says).
-static func bid(c: C26Career, club: String, index: int, fee: int) -> Dictionary:
+## years: the contract you offer him (C26Contracts.term_*), -1 the one he'd sign.
+static func bid(c: C26Career, club: String, index: int, fee: int, years := -1) -> Dictionary:
 	var st := stance(c, club, index)
 	if not st.for_sale:
 		return {"ok": false, "error": st.reason, "wanted": 0}
 	var p: Dictionary = squad(c, club).players[index]
+	if years > 0 and C26Contracts.has(c) and C26Contracts.term_refusal(c, p, c.club, years) != "":
+		return {"ok": false, "error": C26Contracts.term_refusal(c, p, c.club, years), "wanted": 0}
 	var key := _talk_key(c, club, String(p.name))
 	if int(c.talks.get(key, 0)) >= PATIENCE:
 		return {"ok": false, "error": "%s HAVE BROKEN OFF TALKS ABOUT %s UNTIL THE NEXT WINDOW" % [c.name_of(club), String(p.name).to_upper()], "wanted": 0}
@@ -630,10 +653,24 @@ static func bid(c: C26Career, club: String, index: int, fee: int) -> Dictionary:
 	var no := player_says(c, club, p)
 	if no != "":
 		return {"ok": false, "error": "FEE AGREED, BUT " + no, "wanted": 0}
-	return buy(c, club, index, fee)
+	return buy(c, club, index, fee, years)
 
 
 const PATIENCE := 3
+
+
+## A fee the club has named (C26Deals.pay_their_price): no haggling, but the board, the money and the player still have a say.
+static func buy_agreed(c: C26Career, club: String, index: int, fee: int, years := -1) -> Dictionary:
+	var st := stance(c, club, index)
+	if not st.for_sale:
+		return {"ok": false, "error": st.reason}
+	var board := C26Board.fee_refusal(c, fee)
+	if board != "":
+		return {"ok": false, "error": board}
+	var no := player_says(c, club, squad(c, club).players[index])
+	if no != "":
+		return {"ok": false, "error": "FEE AGREED, BUT " + no}
+	return buy(c, club, index, fee, years)
 
 
 static func _talk_key(c: C26Career, club: String, player: String) -> String:
@@ -791,7 +828,7 @@ static func computer_deals(c: C26Career) -> Array:
 			if e.star and C26Abroad.strength(c, e.club) > mine:
 				continue
 			var score := float(int(e.rating) - weak_r) / sqrt(maxf(float(e.asking), 100000.0))
-			if score > best_score and C26Moves.move_refusal(c, e.club, id, e.player) == "" and not keeps(c, e.club, e.player, id):
+			if score > best_score and C26Moves.move_refusal(c, e.club, id, e.player) == "" and not keeps(c, e.club, e.player, id) and C26Moves.rival_sale(c, e.club, id, e.player) == "":
 				best_score = score
 				best = e
 		if best.is_empty():
@@ -838,7 +875,7 @@ static func _great_deal(c: C26Career, id: String, sq: Dictionary, pool: Array, t
 			continue
 		var gain := rating - int(weakest[e.position][0])
 		var score := rating + 0.3 * gain
-		if gain >= GREAT_GAIN and score > best_score and C26Moves.move_refusal(c, e.club, id, e.player) == "" and not keeps(c, e.club, e.player, id):
+		if gain >= GREAT_GAIN and score > best_score and C26Moves.move_refusal(c, e.club, id, e.player) == "" and not keeps(c, e.club, e.player, id) and C26Moves.rival_sale(c, e.club, id, e.player) == "":
 			best_score = score
 			best = e
 	if best.is_empty():
@@ -913,7 +950,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 			if fee > int(cash * BUY_SHARE) or fee <= 0:
 				continue
 			var score := float(pr - weak_r) / sqrt(float(fee))
-			if score > best_score and C26Moves.move_refusal(c, c.club, id, p) == "":
+			if score > best_score and C26Moves.move_refusal(c, c.club, id, p) == "" and C26Moves.rival_sale(c, c.club, id, p) == "":
 				best_score = score
 				best = {"season": c.season.s.label, "day": day, "club": id, "player": String(p.name), "fee": fee, "replace": weak}
 		if not best.is_empty():
@@ -936,6 +973,8 @@ static func answer_offer(c: C26Career, accept: bool) -> Dictionary:
 	if c.offers.is_empty():
 		return {}
 	var o: Dictionary = c.offers.pop_front()
+	if o.get("listed", false):
+		return C26Deals.answer(c, o, accept)
 	if not accept:
 		var key: String = c.season.s.label + ":" + str(window_of(int(c.season.s.day)))
 		var list: Array = c.refused.get(key, [])
@@ -962,7 +1001,8 @@ static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_
 	seller.players.remove_at(index)
 	_fill_gap(seller, p)
 	p = p.duplicate(true)
-	p.moved = String(c.season.s.label)
+	joined(c, p)
+	C26Moves.left_club(c, p, seller_id)
 	C26Contracts.signed(c, p, buyer_id)
 	if replace >= 0 and replace < buyer.players.size():
 		var w: Dictionary = buyer.players[replace]
@@ -1007,7 +1047,7 @@ static func _computer_release(c: C26Career, id: String, ids: Array) -> Dictionar
 		if other == id:
 			continue
 		var n: int = squad(c, other).players.size()
-		if n < fewest and budget_of(c, other) >= fee:
+		if n < fewest and budget_of(c, other) >= fee and C26Moves.rival_sale(c, id, other, p) == "" and C26Moves.old_rival(c, other, p) == "":
 			fewest = n
 			to = other
 	if to == "":
@@ -1141,7 +1181,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 
 
 ## Buys a player. {ok, error}.
-static func buy(c: C26Career, club: String, index: int, offer := -1) -> Dictionary:
+static func buy(c: C26Career, club: String, index: int, offer := -1, years := -1) -> Dictionary:
 	if not window_open(int(c.season.s.day)):
 		return {"ok": false, "error": "THE TRANSFER WINDOW IS CLOSED"}
 	var seller := _own(c, club)
@@ -1159,8 +1199,10 @@ static func buy(c: C26Career, club: String, index: int, offer := -1) -> Dictiona
 	seller.players.remove_at(index)
 	_fill_gap(seller, p)
 	p = p.duplicate(true)
-	p.moved = String(c.season.s.label)
+	joined(c, p)
+	C26Moves.left_club(c, p, club)
 	C26Contracts.signed(c, p, c.club)
+	C26Contracts.signed_for(c, p, c.club, years)
 	p.shirt = _free_shirt(mine)
 	p.role = 1 if int(p.position) == 0 else 0
 	mine.players.append(p)
@@ -1186,7 +1228,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	if C26Moves.on_loan(p):
 		return {"ok": false, "error": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
 	if settled(c, p):
-		return {"ok": false, "error": "HE ONLY JOINED THIS SEASON: SELL HIM NEXT SUMMER, OR LEND HIM OUT"}
+		return {"ok": false, "error": "HE ONLY JOINED %s: SELL HIM NEXT %s, OR LEND HIM OUT" % ["THIS SEASON" if String(p.get("moved", "")) == String(c.season.s.label) else "LAST JANUARY", "SUMMER" if not bool(p.get("moved_jan", false)) else "JANUARY"]}
 	c.unhappy.erase(String(p.name))
 	var fee := int(value(p) * 0.9 * C26Contracts.factor(c, c.club, p) / 1000) * 1000
 	# The buyer: a club in the same division with room and the money (the lowest squad value),
@@ -1205,6 +1247,8 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 			var sq := squad(c, id)
 			if sq.get("players", []).is_empty() or sq.players.size() >= MAX_SQUAD or budget_of(c, id) < fee:
 				continue  # no squad (none imported), full, or can't pay
+			if C26Moves.rival_sale(c, c.club, id, p) != "":
+				continue   # you won't, and they wouldn't ask
 			if C26Moves.move_refusal(c, c.club, id, p, true) != "":
 				unwilling = true
 				continue
@@ -1222,7 +1266,8 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	_fill_gap(mine, p)
 	var theirs := _own(c, buyer)
 	p = p.duplicate(true)
-	p.moved = String(c.season.s.label)
+	joined(c, p)
+	C26Moves.left_club(c, p, c.club)
 	C26Contracts.signed(c, p, buyer)
 	p.shirt = _free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0

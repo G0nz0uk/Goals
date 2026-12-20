@@ -200,6 +200,14 @@ if (-not $bad) { Write-Output 'lower divisions abroad: five countries, up and do
 $contracts = & $Godot --headless --path $game --quit-after 900000 --script res://tests/contracts_probe.gd 2>&1 | Out-String
 if ($contracts -match 'SCRIPT ERROR' -or $contracts -notmatch 'CONTRACTS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL contracts:`n$contracts"; $code = 1 } else { Write-Output 'contracts: lengths, prices, offers, releases, free players, five summers, the option off OK' }
 
+# Rivals and new signings (tests/rivals_probe.gd).
+$rivals = & $Godot --headless --path $game --quit-after 900000 --script res://tests/rivals_probe.gd 2>&1 | Out-String
+if ($rivals -match 'SCRIPT ERROR' -or $rivals -notmatch 'RIVALS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL rivals:`n$rivals"; $code = 1 } else { Write-Output 'rivals: derby rivals hardly deal, old rivals fade, new signings stay, the option off OK' }
+
+# Transfer talks (tests/deals_probe.gd).
+$deals = & $Godot --headless --path $game --quit-after 900000 --script res://tests/deals_probe.gd 2>&1 | Out-String
+if ($deals -match 'SCRIPT ERROR' -or $deals -notmatch 'DEALS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL deals:`n$deals"; $code = 1 } else { Write-Output 'transfer talks: listed players draw bids, come back, too dear draws nobody, loans, your bids answered with a price, deadline day OK' }
+
 # Other countries' cups with small clubs in (tests/small_clubs_probe.gd).
 $small = & $Godot --headless --path $game --quit-after 900000 --script res://tests/small_clubs_probe.gd 2>&1 | Out-String
 if ($small -match 'SCRIPT ERROR' -or $small -notmatch 'SMALL CLUBS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL small clubs:`n$small"; $code = 1 } else { Write-Output 'small clubs: seven countries'' cups full, two seasons each OK' }

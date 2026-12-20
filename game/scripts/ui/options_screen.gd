@@ -70,6 +70,8 @@ func _ready() -> void:
 	_check(team_lists, "Edited squads in the career (new 2026/27 careers start with your team editor and CSV changes to the 2026/27 teams; careers already started keep theirs)", "teams", "career_edits")
 	_check(team_lists, "Computer transfers (v2: in the 2026/27 career's transfer windows the other clubs buy and sell among themselves)", "teams", "computer_transfers")
 	_check(team_lists, "Offers for your players (v2: in the transfer windows other clubs bid for your players; you accept or turn them down)", "teams", "computer_bids")
+	_check(team_lists, "Rivals (v2: in the 2026/27 career derby rivals hardly ever sell or lend each other players, and a player who leaves a club won't join its rivals for a few seasons)", "teams", "rivals")
+	_check(team_lists, "Transfer talks (v2: in the 2026/27 career you list players for sale or loan and clubs bid over the window, and clubs answer your bids a day later, naming their price; off: deals happen at once)", "teams", "negotiation")
 	_check(team_lists, "The board (v2: in the 2026/27 career your club's board decide how much you may spend on players and the ground, and may want players sold first; off: spend the whole budget as you like)", "teams", "board")
 	_check(team_lists, "Job offers and the sack (v2: in the 2026/27 career your results make your reputation: bigger clubs may ask you to manage them, and a long bad run or relegation can cost you your job; off: you stay at your club)", "teams", "jobs")
 	_check(team_lists, "Summer tournaments (v2: the World Cup, the Euros and the Africa Cup are played between the 2026/27 career's seasons, for you to follow)", "teams", "internationals")

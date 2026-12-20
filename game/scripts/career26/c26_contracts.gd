@@ -152,6 +152,44 @@ static func signs_until(c: C26Career, p: Dictionary, to: String) -> int:
 	return c.year + mini(maxi(_new_years(p, _tier(c, to), r), 2), most_years(p))
 
 
+## v2 (owner, 20 Dec: "when buying a player he might want a short or long contract, a longer one will cost more"): you choose
+## the length when you buy him. He wants wish() years; each year more puts LONGER on his wage, each year from his wish AWAY, and
+## FAR or more from it he won't sign. v2's figures.
+const LONGER := 0.05
+const AWAY := 0.08
+const FAR := 3
+
+
+## The years he'd like (this season counted, as years() counts them).
+static func wish(c: C26Career, p: Dictionary, to: String) -> int:
+	return clampi(signs_until(c, p, to) - c.year, 1, most_years(p))
+
+
+## What n years do to his wage: 1.0 his usual.
+static func term_pay(c: C26Career, p: Dictionary, to: String, n: int) -> float:
+	return snappedf(1.0 + LONGER * (n - 1) + AWAY * absi(n - wish(c, p, to)), 0.01)
+
+
+## Why he won't sign for n years, "" if he would.
+static func term_refusal(c: C26Career, p: Dictionary, to: String, n: int) -> String:
+	var name := String(p.name).to_upper()
+	if n < 1 or n > most_years(p):
+		return "THE BOARD WON'T SIGN A MAN OF %d FOR THAT LONG" % C26Ages.age(p) if n > 1 else "TOO SHORT"
+	var w := wish(c, p, to)
+	if n - w >= FAR:
+		return "%s WANTS A SHORTER CONTRACT" % name
+	if w - n >= FAR:
+		return "%s WANTS A LONGER CONTRACT" % name
+	return ""
+
+
+## His wage with you for n years.
+static func term_wage(c: C26Career, p: Dictionary, to: String, n: int) -> int:
+	var q := p.duplicate()
+	q.pay = term_pay(c, p, to, n)
+	return wage(c, to, q)
+
+
 ## He joins a club for a fee: a new contract there (C26Market's deals; p is the buyer's copy).
 static func signed(c: C26Career, p: Dictionary, to: String) -> void:
 	if not has(c):
@@ -159,6 +197,14 @@ static func signed(c: C26Career, p: Dictionary, to: String) -> void:
 	p.until = signs_until(c, p, to)
 	p.erase("pay")
 	p.erase("talked")
+
+
+## You bought him for n years (signed() came first).
+static func signed_for(c: C26Career, p: Dictionary, to: String, n: int) -> void:
+	if not has(c) or n < 1:
+		return
+	p.pay = term_pay(c, p, to, n)
+	p.until = c.year + n
 
 
 # ---- the other clubs ----
@@ -235,10 +281,11 @@ static func _leave(c: C26Career, id: String, sq: Dictionary, p: Dictionary, tier
 	sq.players.erase(p)
 	C26Market._fill_gap(sq, p)
 	var q := p.duplicate(true)
-	for key in ["until", "pay", "talked", "moved", "loan"]:
+	for key in ["until", "pay", "talked", "moved", "moved_jan", "loan"]:
 		q.erase(key)
 	q.shirt = 40
 	q.freed = {"from": id, "tier": tier, "year": c.year}
+	C26Moves.left_club(c, q, id)
 	if id == c.club:
 		c.unhappy.erase(String(p.name))
 	c.free.append(q)
@@ -341,7 +388,7 @@ static func _join(c: C26Career, id: String, index: int, n: int) -> Dictionary:
 	var from := String(p.get("freed", {}).get("from", ""))
 	var fee := signing_fee(c, id, p)
 	p.erase("freed")
-	p.moved = String(c.season.s.label)
+	C26Market.joined(c, p)
 	p.until = c.year + mini(n, most_years(p))
 	p.shirt = C26Market._free_shirt(sq)
 	p.role = 1 if int(p.position) == 0 else 0
@@ -417,7 +464,7 @@ static func _best_free(c: C26Career, id: String, sq: Dictionary, ratings: Array,
 		var score := float(rating) - float(weakest.get(pos, 0)) + (6.0 if int(count[pos]) < int([2, 6, 6, 4][pos]) else 0.0) + (COVER if cover else 0.0)
 		if score <= best_score or rating < level - COVER or (pos == 0 and int(count[0]) >= 3):
 			continue
-		if _level_refusal(c, tier, level, p, rating) != "" or not _can_pay(c, id, p, spare):
+		if _level_refusal(c, tier, level, p, rating) != "" or not _can_pay(c, id, p, spare) or C26Moves.old_rival(c, id, p) != "":
 			continue
 		best = i
 		best_score = score
@@ -431,6 +478,8 @@ static func free_refusal(c: C26Career, p: Dictionary) -> String:
 	if C26Market.squad(c, c.club).get("players", []).size() >= C26Market.MAX_SQUAD:
 		return "YOUR SQUAD IS FULL (%d)" % C26Market.MAX_SQUAD
 	var no := level_refusal(c, c.club, p)
+	if no == "":
+		no = C26Moves.old_rival(c, c.club, p)
 	if no != "":
 		return no
 	var fee := signing_fee(c, c.club, p)

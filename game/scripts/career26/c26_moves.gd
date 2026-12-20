@@ -69,10 +69,14 @@ static func loan_refusal(c: C26Career, club: String, index: int) -> String:
 	var p: Dictionary = players[index]
 	if on_loan(p):
 		return "HE'S ALREADY ON LOAN AT %s" % c.name_of(club)
+	if C26Market.settled(c, p):
+		return C26Market.settled_text(c, club, p)
 	if int(p.shirt) >= 1 and int(p.shirt) <= 11:
 		return "%s DON'T LOAN OUT FIRST-TEAM PLAYERS" % c.name_of(club)
 	if index in C26Market.stars(sq):
 		return "%s WON'T LOAN OUT A KEY PLAYER" % c.name_of(club)
+	if rival_sale(c, club, c.club, p) != "":
+		return rival_sale(c, club, c.club, p)
 	if PlayerRating.of_dict(p) >= STAR and C26Abroad.league_of(c, club) == C26Abroad.league_of(c, c.club):
 		return "%s WON'T LEND A PLAYER THAT GOOD TO A RIVAL" % c.name_of(club)
 	if players.size() <= C26Market.MIN_SQUAD:
@@ -145,7 +149,7 @@ static func loan_out(c: C26Career, index: int, until: String) -> Dictionary:
 			continue
 		for id in c.season.s.divisions[dj].teams:
 			var n: int = C26Market.squad(c, id).get("players", []).size()
-			if id != c.club and n > 0 and n < fewest:
+			if id != c.club and n > 0 and n < fewest and rival_sale(c, c.club, id, p) == "" and old_rival(c, id, p) == "":
 				fewest = n
 				to = id
 		if to != "":
@@ -324,10 +328,63 @@ static func keen(c: C26Career, club: String, p: Dictionary) -> bool:
 	return wants_to_leave(c, club, p) or wants_games(c, club, p)
 
 
+## v2 (owner, 20 Dec: "It's very rare a rival team will sell players to one another ... if a player left Arsenal and went to
+## another club then later in their career they might be ok to go to an old rival then as the memories start to fade"):
+## the derby lists (Derbies) are the rivals. A club sells or lends to its rival one player in RIVAL_SALE in a season; a player
+## who left a club (p.left: club -> the year of the season he went) won't join its rivals that season or the next, then
+## FADES seasons later he would, a little more likely each season in between. Option teams/rivals. v2's figures.
+const RIVAL_SALE := 30
+const FADES := 5
+
+
+static func settled_text_for(c: C26Career, club: String, p: Dictionary) -> String:
+	return "%s %s" % [String(p.name).to_upper(), C26Market.settled_text(c, club, p).trim_prefix("HE ")]
+
+
+static func rivals_on() -> bool:
+	return bool(Settings.get_value("teams", "rivals"))
+
+
+static func rivals(c: C26Career, a: String, b: String) -> bool:
+	return rivals_on() and a != "" and b != "" and a != b and Derbies.heat(c.club_name(a), c.club_name(b)) > 0.0
+
+
+## Whether the club sells (or lends) him to the other: "" yes, else why not.
+static func rival_sale(c: C26Career, from: String, to: String, p: Dictionary) -> String:
+	if not rivals(c, from, to) or (hash("rival:%s:%s:%s" % [from, String(p.name), c.season.s.label]) & 0x7fffffff) % RIVAL_SALE == 0:
+		return ""
+	return "%s WON'T DEAL WITH THEIR RIVALS %s" % [c.name_of(from), c.name_of(to)]
+
+
+## Whether he'd join the rivals of a club he left: "" yes, else why not.
+static func old_rival(c: C26Career, to: String, p: Dictionary) -> String:
+	var left: Dictionary = p.get("left", {})
+	for id in left:
+		var gone := c.year - int(left[id])
+		if gone >= FADES or not rivals(c, String(id), to):
+			continue
+		if gone >= 2 and (hash("faded:%s:%s:%s" % [id, String(p.name), c.season.s.label]) & 0x7fffffff) % (FADES - 1) < gone - 1:
+			continue
+		return "%s WON'T JOIN %s'S RIVALS SO SOON AFTER LEAVING" % [String(p.name).to_upper(), c.name_of(String(id))]
+	return ""
+
+
+## He has left a club for good (sold or let go, not lent): p is the copy that goes on.
+static func left_club(c: C26Career, p: Dictionary, from: String) -> void:
+	var left: Dictionary = p.get("left", {})
+	left[from] = c.year
+	p.left = left
+
+
 ## Whether he'd go from one club to another: "" yes, else why not. pushed: his club want him to
 ## go, or it's a loan, so he's as ready as a keen player.
 static func move_refusal(c: C26Career, from: String, to: String, p: Dictionary, pushed := false) -> String:
 	var name := String(p.name).to_upper()
+	if not pushed and C26Market.settled(c, p):
+		return settled_text_for(c, from, p)
+	var feud := old_rival(c, to, p)
+	if feud != "":
+		return feud
 	var down := C26Market._tier_of(c, to) - C26Market._tier_of(c, from)
 	var rating := PlayerRating.of_dict(p)
 	if not pushed and rating >= SUPERSTAR and c.name_of(to) != SUPERCLUB:

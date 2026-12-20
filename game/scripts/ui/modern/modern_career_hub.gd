@@ -336,7 +336,9 @@ func _items() -> Array:
 	var items := []   # [text, colour]
 	if not c.offers.is_empty():
 		var o: Dictionary = c.offers[0]
-		items.append(["OFFER: %s BID %s FOR %s" % [c.name_of(o.club), C26Market.money(int(o.fee)), String(o.player)], ModernStyle.ACCENT])
+		items.append(["OFFER: " + C26Deals.offer_text(c, o), ModernStyle.ACCENT])
+	for b in c.replies.filter(func(b): return int(b.day) >= int(c.season.s.day) - 1):
+		items.append([String(b.text), ModernStyle.ACCENT])
 	if C26Jobs.news(c) != "":
 		items.append([C26Jobs.news(c), ModernStyle.ACCENT])
 	var board := C26Board.news(c)

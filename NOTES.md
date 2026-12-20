@@ -116,6 +116,28 @@ Squads, shirts, tables, home and away runs, saving, job changes, bans and injuri
   and a copy of the owner's, two seasons each: no faults in the game. Careers from before 1.3.9 still have some men at both a club
   and its second team (AZ).
 
+**1.3.12, 20 December** (released as a pre-release for the owner to test, the owner agreeing; the owner's requests that evening):
+- **Rivals** (C26Moves.rival_sale, old_rival; option teams/rivals; tests/rivals_probe.gd): the derby lists (Derbies) are the rivals.
+  A club sells or lends to its rival one player in 30 a season; a player who left a club (p.left: club -> year) won't join its rivals
+  that season or the next, and would after five, more likely each season between. Two seasons simulated: 356 deals, none between
+  rivals. v2's figures.
+- **Just joined** (C26Market.settled): a player bought this season won't talk or go, nor be lent; one bought in January stays to
+  the next January ("moved_jan").
+- **Contract length when you buy** (C26Contracts.wish, term_pay, term_refusal): he wants a length; FEWER YEARS / MORE YEARS on his
+  page; each year more adds 5% to his wage, each year from his wish 8%; three or more years from it and he won't sign. v2's figures.
+- **Transfer talks** (C26Deals; option teams/negotiation, off = deals at once as before; tests/deals_probe.gd): SELL and LOAN OUT
+  put the player on the transfer or loan list. Asking price starts at his worth x 1.1 (worth: value with his contract taken into
+  account), LOWER PRICE / RAISE PRICE on his page, with how keen clubs will be. Each window day a listed player draws a bid with
+  chance 0.5, less the dearer he is (none at 1.6 x his worth); bids are 70-100% of his worth, never over your price; turned down, a
+  club may come back a day or two later with more, up to three bids. Loan list: clubs he'd play for ask (0.4 a day). Your bids are
+  answered after the day's matches (at once late in the window): accepted, or turned down with a price they'd take (between your
+  bid and their asking, never under their least), which PAY £X takes at once. Loans in are still at once.
+- Played by script (tests not kept: scratchpad soak_deals.gd), three seasons each, every eighth match in the real engine: Brentford,
+  Arsenal, Tottenham, Chelmsford City, Athletic Bilbao, Campobasso, Atlas Delmenhorst, FC Borgo, Ayr United, then nine more after a
+  fix. No deals between rivals, nobody joined a former club's rivals too soon. Found and fixed: a price named on the window's last
+  day couldn't be paid; a club turned down came back later with less. Known: two different players of one name in a country (9 in
+  Germany's 5,531, e.g. Jonas Hofmann, Ben Davies in England) can confuse lookups by name (C26Moves.find).
+
 **Other countries.** Scotland's and Wales's lower divisions are not built. The pack has these clubs below the divisions that play in 1.3.7:
 France tier 3 (18 clubs), tier 4 (16, 15, 15); Spain tier 3 (18, 17), tier 4 (14, 13, 13, 14, 14); Germany tier 4 (14, 16, 12, 14, 15);
 the Netherlands tier 3 (16), tier 4 (18, 18); Scotland tier 5 (18, 16, 16); Wales tier 2 (16, 16), tier 3 (15, 16, 16, 16).

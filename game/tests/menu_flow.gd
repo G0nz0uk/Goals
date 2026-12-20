@@ -816,6 +816,39 @@ func _pad_pages() -> void:
 	other.budget += 1000
 	other.save(C26Career.slot)   # a match's result is saved by a copy of its own
 	_check(C26Career.current(C26Career.slot) != kept and C26Career.current(C26Career.slot).budget == other.budget, "another copy's save is read afresh")
+	# Transfer talks (the owner, 20 Dec): SELL lists him, it doesn't sell him; a bid is sent and answered later.
+	var c: C26Career = C26Career.current(C26Career.slot)
+	var sqd := await _show("c26_squad")
+	var players: Array = C26Market.squad(c, c.club).players
+	var spare := -1
+	for i in players.size():
+		if int(players[i].shirt) > 11 and C26Deals.listing(c, String(players[i].name)).is_empty() and not C26Market.settled(c, players[i]):
+			spare = i
+	main._c26_sel = spare
+	var count := players.size()
+	sqd.chosen.emit("sell")
+	await _frames(2)
+	c = C26Career.current(C26Career.slot)
+	var who := String(C26Market.squad(c, c.club).players[spare].name)
+	_check(C26Market.squad(c, c.club).players.size() == count and not C26Deals.listing(c, who).is_empty() and main._c26_note.contains("TRANSFER LIST"), "SELL puts him on the transfer list: %s" % main._c26_note)
+	_check(main._screen.rows.any(func(r): return r.has("cells") and String(r.cells[-1].get("text", "")).contains("FOR SALE")), "the squad shows him for sale")
+	main._c26_open_player(c, c.club, spare, "c26_squad")
+	await _frames(2)
+	var price: int = int(C26Deals.listing(c, who).price)
+	main._screen.chosen.emit("price_up")
+	await _frames(2)
+	_check(int(C26Deals.listing(C26Career.current(C26Career.slot), who).price) > price and main._screen.footer[1].contains("ASKING"), "RAISE PRICE: %s" % main._screen.footer[1])
+	main._screen.chosen.emit("list_sale")
+	await _frames(2)
+	_check(C26Deals.listing(C26Career.current(C26Career.slot), who).is_empty(), "and off the list again")
+	if C26Market.window_open(int(c.season.s.day)) and C26Market.window_open(int(c.season.s.day) + 1):
+		var e: Dictionary = C26Market.for_sale(c, -1, -1, "", {"available": true, "max_price": "budget"})[0]
+		main._c26_open_player(c, e.club, e.index, "c26_transfers")
+		await _frames(2)
+		main._screen.chosen.emit("offer")
+		await _frames(2)
+		c = C26Career.current(C26Career.slot)
+		_check(not C26Deals.waiting(c, String(e.player.name)).is_empty() and main._current == "c26_player" and main._screen.footer[1].contains("ANSWER"), "OFFER sends the bid: %s" % main._screen.footer[1])
 
 
 func _cup_ties_won(c: C26Career) -> int:

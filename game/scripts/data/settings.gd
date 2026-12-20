@@ -121,6 +121,11 @@ const DEFAULTS := {
 		"computer_transfers": true,
 		# computer_bids (v2, 7 Dec): computer clubs bid for the player's own players (C26Market.make_offer).
 		"computer_bids": true,
+		# rivals (owner, 20 Dec): derby rivals hardly ever deal, and a player won't join a club's rivals soon after leaving it
+		# (C26Moves.rival_sale, old_rival).
+		"rivals": true,
+		# negotiation (owner, 20 Dec): your players go on a list and clubs bid over the window; your bids are answered (C26Deals).
+		"negotiation": true,
 		# board (owner, 18 Dec): the career club's board agree to what you spend (C26Board).
 		"board": true,
 		# wages, ageing (owner, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
