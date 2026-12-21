@@ -266,8 +266,13 @@ Extras page: Options, LAN friendly, the asset browser and more. Options > Contro
 Set fire button changes the fire button.
 
 **LAN friendly** (Extras): two computers on the same network, such as a PC and the Deck, one
-each. The host plays the home side with its Single Match teams, and its screen shows its
-address; on the other computer type that address and press Join. Both need the same version.
+each. The host plays the home side with its Single Match teams and presses **Host a match**; on
+the other computer the game appears in the list by itself: choose it. Both need the same version.
+For a friend in another house, join the two computers with an app such as Tailscale (not tested yet), type
+the address the host's screen shows (with Tailscale, the one that begins with 100.) and press Join. Give the
+address a name and press **Save friend**, and the list says when that friend is hosting. While you are hosting and
+waiting, other computers that ask are told your teams, the game's version and your computer's name. If Windows
+asks about the firewall, allow the game (it uses UDP ports 24680 and 24681).
 
 ## Credits
 

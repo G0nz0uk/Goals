@@ -1,5 +1,18 @@
 # Notes
 
+## 21 December 2026, 1.3.17, finding LAN games (committed, built and released as a pre-release, the owner asking)
+The owner: "Can the LAN game look up if a game is hosting automatically instead, like a broadcast on a certain port?", then yes to that and
+to saved friends.
+- LanFind (scripts/net/lan_find.gd): the computer looking asks once a second on UDP 24681, by broadcast from each of its own networks and at
+  each saved friend's address (Tailscale carries no broadcasts); a host still waiting answers with teams, version and computer name.
+  Answers are checked, cut to 40 characters and forgotten after 4 seconds. The match itself is as before (24680).
+- LAN friendly page: GAMES ON THIS NETWORK, FRIENDS (HOSTING NOW or not; a silent one can still be tried), Save friend, Remove, Stop hosting.
+  "No answer from ..." after 12 seconds (it said "Joining" for ever before), and a player leaving before the start is noticed.
+- 1.3.16 and earlier don't answer, so they aren't in the list (and can't play a newer version anyway).
+- tests/lan_find_probe.gd; --lan-auto=find joins the first game found (two copies found each other and played a whole match in step).
+- tools/run_tests.ps1 had an unescaped apostrophe ("who's watching"), so the whole script didn't start; its parts had been run one by one.
+Not tested: two real computers, a real firewall, Tailscale.
+
 ## 21 December 2026: 1.3.16, the second long test, two hours (committed and built for a pre-release, the owner asking; 1.3.14 and 1.3.15 are skipped)
 The owner: "do another 2 hour long test". Aimed at what the first missed: a busy manager (buying, selling, lending, new contracts, building,
 changing clubs, the sack; saved and loaded as it goes), Options set at random, the original menu style, and LAN between two copies on one PC.

@@ -329,7 +329,7 @@ func _title() -> Control:
 		m.items = [
 			{"id": "teams", "text": "Play match", "detail": "Two teams side by side with their kits, the pitch and the length", "primary": true},
 			{"id": "replays", "text": "Replays", "detail": "Watch or delete the replays you saved"},
-			{"id": "lan", "text": "LAN friendly", "detail": "Play someone on another computer on the same network"},
+			{"id": "lan", "text": "LAN friendly", "detail": "Play someone on another computer on the same network, or a saved friend"},
 			{"id": "options", "text": "Options", "detail": "Display, sound, keys, match presentation and v2's additions"},
 			{"id": "edit_teams", "text": "Edit teams and players", "detail": "Search for a team or a player, and change names, skills, kits and looks"},
 			{"id": "import_data", "text": "Import and export", "detail": "Teams and players to a spreadsheet and back, and your own ratings"},
