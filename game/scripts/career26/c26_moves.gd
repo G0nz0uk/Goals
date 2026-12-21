@@ -113,6 +113,7 @@ static func loan_in(c: C26Career, club: String, index: int, until: String) -> Di
 	p.loan = {"from": club, "until": until}
 	p.shirt = C26Market._free_shirt(mine)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = C26Market.own_name(mine, String(p.name))
 	mine.players.append(p)
 	c.budget -= fee
 	C26Market.add_budget(c, club, fee)
@@ -162,6 +163,7 @@ static func loan_out(c: C26Career, index: int, until: String) -> Dictionary:
 	p.loan = {"from": c.club, "until": until}
 	p.shirt = C26Market._free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = C26Market.own_name(theirs, String(p.name))
 	theirs.players.append(p)
 	_moved(c, c.club, to, p, 0, until)
 	return {"ok": true, "error": "", "club": to, "name": String(p.name)}
@@ -195,6 +197,7 @@ static func end_loans(c: C26Career, all: bool) -> Array:
 				p.erase("loan")
 				p.shirt = C26Market._free_shirt(home)
 				p.role = 1 if int(p.position) == 0 else 0
+				p.name = C26Market.own_name(home, String(p.name))
 				home.players.append(p)
 				C26Market._restrength(c, String(l.to))
 				C26Market._restrength(c, String(l.from))

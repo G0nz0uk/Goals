@@ -1019,6 +1019,7 @@ static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_
 	else:
 		p.shirt = _free_shirt(buyer)
 		p.role = 1 if int(p.position) == 0 else 0
+	p.name = own_name(buyer, String(p.name))
 	buyer.players.append(p)
 	add_budget(c, buyer_id, -fee)
 	add_budget(c, seller_id, fee)
@@ -1211,6 +1212,7 @@ static func buy(c: C26Career, club: String, index: int, offer := -1, years := -1
 	C26Contracts.signed_for(c, p, c.club, years)
 	p.shirt = _free_shirt(mine)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = own_name(mine, String(p.name))
 	mine.players.append(p)
 	c.budget -= fee
 	add_budget(c, club, fee)
@@ -1277,6 +1279,7 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	C26Contracts.signed(c, p, buyer)
 	p.shirt = _free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = own_name(theirs, String(p.name))
 	theirs.players.append(p)
 	c.budget += fee
 	add_budget(c, buyer, -fee)
@@ -1301,24 +1304,39 @@ static func swap(c: C26Career, i: int, j: int) -> void:
 
 
 ## A player leaving a first-eleven place: the best substitute in the same position (else any)
-## takes his shirt and role, so the eleven stays whole.
+## takes his shirt and role, so the eleven stays whole. A keeper only when there's no one else (21 Dec: a squad short of players
+## started two or three keepers).
 static func _fill_gap(sq: Dictionary, gone: Dictionary) -> void:
 	var shirt := int(gone.shirt)
 	if shirt < 1 or shirt > 11:
 		return
 	var best := -1
-	var best_v := -1
+	var best_v := -2000000000
 	for k in sq.players.size():
 		var q: Dictionary = sq.players[k]
 		if int(q.shirt) >= 1 and int(q.shirt) <= 11:
 			continue
-		var v := value(q) + (1000000000 if int(q.position) == int(gone.position) else 0)
+		var v := value(q) + (1000000000 if int(q.position) == int(gone.position) else (-1000000000 if int(q.position) == 0 else 0))
 		if v > best_v:
 			best_v = v
 			best = k
 	if best >= 0:
 		sq.players[best].shirt = shirt
 		sq.players[best].role = int(gone.role)
+
+
+## The name he goes by at a club he joins: "... II" when it has a man of his name already (21 Dec, the long test: matches and goals
+## are kept by club and name, so two O.OMARSSONs shared theirs). C26Seconds.tell_apart does the same when a career starts.
+static func own_name(sq: Dictionary, name: String) -> String:
+	var taken := {}
+	for q in sq.players:
+		taken[String(q.name)] = true
+	var out := name
+	var n := 2
+	while taken.has(out):
+		out = "%s %s" % [name, "I".repeat(n)]
+		n += 1
+	return out
 
 
 static func _free_shirt(sq: Dictionary) -> int:

@@ -1,5 +1,27 @@
 # Notes
 
+## 21 December 2026: 1.3.15, the long test and full test matches (committed and built for a pre-release, the owner asking; 1.3.14 is skipped)
+The owner: "test for 1 hour across teams and leagues and international tournaments and custom leagues and cup", then "play some
+full matches and test play". About 90 careers (some 310 seasons, many countries), 380 leagues, 710 cups, 220 tournaments and
+1,780 matches in the match engine, some runs repeated after a fix; then whole matches with the real keys at 2*3, 2*10 and 2*20.
+Found and fixed, each with a check in run_tests.gd:
+- **A match left with Esc stayed in hand**: the next match played, a friendly even, was recorded as the career's (or the league's,
+  the cup's, the tournament's). OriginalAssets.leave_match() now does it for all three ways out, and goes back to its page.
+- **Shoot-outs after two legs** counted only the second leg's goals, so one side began ahead and it could end with nobody ahead
+  (MatchFlow.shootout_gap).
+- **A scorer who was later substituted** lost his goals to the substitute in the scorers' lines and the career's top scorers
+  (MatchFlow.scorer_name).
+- **Two men of one name**: in a list's team (Moldova, Guinea ...) or when a club signs a second one, they shared goals, cards and ratings;
+  the second is "... II" now (C26Teams._tell_apart, C26Market.own_name).
+- **Two or three keepers in the eleven** of a career squad short of players (C26Market._fill_gap).
+- **Change kits** the same colour as the home side's (Newcastle all white at Tottenham): the kit's colours the other way round then
+  (OriginalAssets.away_kit, v2's rule; 179 pairings in all the lists before, 23 now, whose colours both match).
+Tests kept: tests/soak_probe.gd (match, league, cup, intl, career; seed, seconds), tests/monkey.tscn (random presses) and
+tests/play_through.tscn (a whole match with the keys); the last two only run with APPDATA set to a copy in a folder with "goals-soak" in its name.
+Open: about one test run in ten crashes as Godot closes, after everything is done (cause not found; not seen in the match or the menus).
+A career lets you put an outfield player in goal without a word (the owner's save has R.BENTANCUR there): a warning would help.
+Not tested: a person playing, LAN, the original look's screens at random, a real Steam Deck.
+
 ## 21 December 2026: 1.3.14 (committed and built for a pre-release, the owner asking)
 The owner's feedback after playing: who starts and who's a sub, club and player figures, ratings, awards, crowds.
 - **Match ratings** (scripts/data/match_rating.gd, one rule for played matches and quick results; every figure is v2's): goals,

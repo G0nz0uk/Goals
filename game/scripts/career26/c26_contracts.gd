@@ -403,6 +403,7 @@ static func _join(c: C26Career, id: String, index: int, n: int) -> Dictionary:
 	p.until = c.year + mini(n, most_years(p))
 	p.shirt = C26Market._free_shirt(sq)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = C26Market.own_name(sq, String(p.name))
 	sq.players.append(p)
 	C26Market.add_budget(c, id, -fee)
 	C26Market._restrength(c, id)

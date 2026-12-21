@@ -334,6 +334,7 @@ static func _lend(c: C26Career, index: int, to: String, until: String, fee: int,
 	p.loan = {"from": c.club, "until": until, "share": share}
 	p.shirt = C26Market._free_shirt(theirs)
 	p.role = 1 if int(p.position) == 0 else 0
+	p.name = C26Market.own_name(theirs, String(p.name))
 	theirs.players.append(p)
 	c.budget += fee
 	C26Market.add_budget(c, to, -fee)

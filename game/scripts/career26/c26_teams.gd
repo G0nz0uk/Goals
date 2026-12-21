@@ -76,8 +76,23 @@ static func teams(file_name: String) -> Array[TeamFile.Team]:
 	_refresh()
 	var out: Array[TeamFile.Team] = []
 	for t in _cache.get(file_name, []):
-		out.append(_copy(t))   # callers may change them (edits are applied to the copies)
+		out.append(_tell_apart(_copy(t)))   # callers may change them (edits are applied to the copies)
 	return out
+
+
+## Two men of one name in a team ("V.BABOGLO" of Moldova): the second is "... II", as in the career (C26Seconds.tell_apart). A
+## match counts goals, cards and ratings by name, so the two were one (21 Dec).
+static func _tell_apart(t: TeamFile.Team) -> TeamFile.Team:
+	var seen := {}
+	for p in t.players:
+		var name := p.name
+		var n := 2
+		while seen.has(name.to_upper()):
+			name = "%s %s" % [p.name, "I".repeat(n)]
+			n += 1
+		p.name = name
+		seen[name.to_upper()] = true
+	return t
 
 
 ## The England squads' skills as the lists have them (ClubStrength.adjust): squad id -> each

@@ -1713,18 +1713,8 @@ func _match_screen() -> Control:
 		screen.state = screen.State.BREAK
 		screen.score = [0, 7]
 	screen.quit.connect(func():
-		if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the match stays to play
-			OriginalAssets.c26_match = {}
-			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
-			_show("c26")
-			return
-		var league_match := OriginalAssets.league_fixture >= 0
-		var career_match := OriginalAssets.career_match
-		OriginalAssets.cup_match = []
-		OriginalAssets.intl_match = -1
-		OriginalAssets.league_fixture = -1
-		OriginalAssets.career_match = false
-		_show("career" if career_match else ("league_table" if league_match else "single")))
+		var page := OriginalAssets.leave_match()   # a competition's match stays to play
+		_show("single" if page == "title" else page))
 	screen.start_match.connect(func():
 		OriginalAssets.toss_winner = screen.toss_winner
 		OriginalAssets.match_referee = screen.referee

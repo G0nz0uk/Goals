@@ -63,6 +63,30 @@ static var intl_swapped := false
 ## v2: a league, cup, tournament or career match (not a single match).
 static func competition() -> bool:
 	return league_fixture >= 0 or career_match or not cup_match.is_empty() or not c26_match.is_empty() or intl_match >= 0
+
+
+## v2: a match left before its end. A competition's stays to be played, and none is in hand any more: returns the page it came
+## from ("title" for a single match). 21 Dec: Esc in a match left it in hand, so the next match played, a friendly even, was
+## recorded as the career's (or the league's, the cup's, the tournament's).
+static func leave_match() -> String:
+	var page := "title"
+	if not c26_match.is_empty():
+		page = "c26"
+		select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
+	elif intl_match >= 0:
+		page = "intl_table"
+	elif not cup_match.is_empty():
+		page = "cup_table"
+	elif career_match:
+		page = "career"
+	elif league_fixture >= 0:
+		page = "league_table"
+	c26_match = {}
+	intl_match = -1
+	cup_match = []
+	career_match = false
+	league_fixture = -1
+	return page
 ## Each side's match speed (Single Match SPEED: 150/200/250/300/320 from master.dex).
 static var side_speed := [DEFAULT_SPEED, DEFAULT_SPEED]
 
@@ -287,10 +311,22 @@ static func side_kit(side: int) -> Dictionary:
 		return {}
 	if side == 0:
 		return home.kit_of(0)
-	var a := away.kit_of(0)
-	if pal[a.main & 15].group == pal[home.kit_of(0).main & 15].group:
-		a = away.kit_of(1)
-	return a
+	return away_kit(away.kit_of(0), away.kit_of(1), home.kit_of(0), pal)
+
+
+## v2 (21 Dec, the test matches: Newcastle, black and white, changed to all white at Tottenham): when the second kit's shirt is
+## the home side's colour too, the first of these that isn't: its first kit the other way round, its second the other way round.
+static func away_kit(first: Dictionary, second: Dictionary, home: Dictionary, pal: Array) -> Dictionary:
+	var theirs: int = pal[int(home.main) & 15].group
+	var other_way := func(k: Dictionary) -> Dictionary:
+		var out := k.duplicate()
+		out.main = k.second
+		out.second = k.main
+		return out
+	for k in [first, second, other_way.call(first), other_way.call(second)]:
+		if pal[int(k.main) & 15].group != theirs:
+			return k
+	return second
 
 
 static func image_for(v1_path: String) -> Image:

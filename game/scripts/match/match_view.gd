@@ -944,22 +944,7 @@ func _open_break_screen() -> void:
 		if full:
 			_leave(_record_result())
 			return
-		OriginalAssets.league_fixture = -1
-		OriginalAssets.career_match = false
-		if not OriginalAssets.cup_match.is_empty():  # left early: the cup match stays to play
-			OriginalAssets.cup_match = []
-			_leave("cup_table")
-			return
-		if OriginalAssets.intl_match >= 0:  # left early: the tournament match stays to play
-			OriginalAssets.intl_match = -1
-			_leave("intl_table")
-			return
-		if not OriginalAssets.c26_match.is_empty():  # left early: the career match stays to play
-			OriginalAssets.c26_match = {}
-			OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))
-			_leave("c26")
-			return
-		_leave("title"))
+		_leave(OriginalAssets.leave_match()))   # left early: a competition's match stays to play
 	screen.report.connect(func():
 		var report := MatchReport.new()
 		report.backdrop = _overlay_backdrop()
@@ -1060,7 +1045,7 @@ func _record_result() -> String:
 		var scorers := []
 		for g in flow.goals:
 			if not bool(g.get("shootout", false)) and int(g.scorer) >= 0 and int(g.scorer_side) == int(g.side):
-				scorers.append([int(g.side), flow._player_name(int(g.side), int(g.scorer))])
+				scorers.append([int(g.side), flow.scorer_name(g)])
 		m.scorers = scorers
 		# Every goal with its minute (own goals too, under the side they count for) and the man
 		# of the match (MatchFlow.player_ratings), for the results.
@@ -1338,7 +1323,7 @@ func _physics_step() -> void:
 		# match waits; fire leaves, Esc / Back or B carries on.
 		if fire and not _quit_last_fire:
 			_quit_ask = false
-			get_tree().change_scene_to_file("res://scenes/main.tscn")
+			_leave(OriginalAssets.leave_match())
 		_quit_last_fire = fire
 		return
 	if _sub_open:

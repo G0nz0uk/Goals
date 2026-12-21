@@ -515,6 +515,42 @@ func _init() -> void:
 		if pso.before_tick(pso_m):
 			pso_m.tick(Vector2.ZERO, false)
 			pso.after_tick(pso_m)
+	# 21 Dec (the long test): what it found. A second leg's shoot-out counts the first leg's goals; a match left with Esc is in
+	# hand no more; two men of one name in a team are told apart; a place in the eleven goes to a keeper only as a last resort.
+	var leg := MatchFlow.new()
+	leg.score = [0, 1]
+	leg.carried = [1, 0]
+	_check(leg.shootout_gap() == 0, "a second leg's shoot-out begins level")
+	leg.score = [2, 1]
+	_check(leg.shootout_gap() == 2, "a shoot-out's lead with the first leg")
+	var sub_on := MatchFlow.new()
+	sub_on.player_names = [["K", "SCORER"], []]
+	sub_on.goals.append({"side": 0, "scorer": 1, "scorer_side": 0, "name": "SCORER", "half": 1, "elapsed": 0})
+	sub_on.player_names[0][1] = "SUBSTITUTE"
+	_check(sub_on.scorers_text(0).begins_with("SCORER ("), "a goal stays its scorer's once he's off: %s" % sub_on.scorers_text(0))
+	var kit_pal := range(16).map(func(i): return {"group": i})
+	var stripes := {"main": 4, "second": 7, "style": 1}
+	_check(int(OriginalAssets.away_kit(stripes, {"main": 4, "second": 4, "style": 0}, {"main": 4, "second": 1, "style": 0}, kit_pal).main) == 7
+		and OriginalAssets.away_kit(stripes, {"main": 2, "second": 2, "style": 0}, {"main": 4, "second": 1, "style": 0}, kit_pal).main == 2
+		and OriginalAssets.away_kit(stripes, {"main": 2, "second": 2, "style": 0}, {"main": 9, "second": 1, "style": 0}, kit_pal) == stripes, "the away side's kit isn't the home side's colour")
+	var pages_left := []
+	for k in 4:
+		match k:
+			0: OriginalAssets.c26_match = {"home": "a", "away": "b"}
+			1: OriginalAssets.intl_match = 3
+			2: OriginalAssets.cup_match = [0, 0, 0]
+			3: OriginalAssets.league_fixture = 5
+		pages_left.append(OriginalAssets.leave_match())
+		_check(not OriginalAssets.competition(), "a match left is in hand no more (%s)" % pages_left[-1])
+	_check(pages_left == ["c26", "intl_table", "cup_table", "league_table"] and OriginalAssets.leave_match() == "title", "a match left goes back to its page: %s" % [pages_left])
+	var short_squad := {"players": [{"shirt": 12, "role": 1, "position": 0}, {"shirt": 13, "role": 0, "position": 1}]}
+	for p in short_squad.players:
+		for s in ["pace", "stamina", "resilience", "aerial", "passing", "shooting", "tackling", "keeping"]:
+			p[s] = 5
+	C26Market._fill_gap(short_squad, {"shirt": 9, "role": 9, "position": 3})
+	_check(int(short_squad.players[1].shirt) == 9 and int(short_squad.players[0].shirt) == 12, "a forward's place isn't a keeper's")
+	_check(C26Market.own_name({"players": [{"name": "A.MAN"}, {"name": "A.MAN II"}]}, "A.MAN") == "A.MAN III" and C26Market.own_name({"players": []}, "A.MAN") == "A.MAN", "two of one name at a club are told apart")
+	_check(Teams.find("c26_w_european_nations_2of2.tms:Moldova") == null or Teams.find("c26_w_european_nations_2of2.tms:Moldova").players.map(func(q): return q.name).count("V.BABOGLO") == 1, "two of one name in a list's team are told apart")
 	var so_rule := [MatchFlow.shootout_decided(3, 3, false), MatchFlow.shootout_decided(2, 3, false),
 		MatchFlow.shootout_decided(3, 3, true), MatchFlow.shootout_decided(4, 3, true),
 		MatchFlow.shootout_decided(1, 6, false), MatchFlow.shootout_decided(1, 6, true)]

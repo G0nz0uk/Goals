@@ -1214,6 +1214,13 @@ func sent_off(side: int) -> Array:
 	return discipline.sent_off[side] if not discipline.is_empty() else []
 
 
+## Who scored a goal: the name kept with it. 21 Dec (the full test matches): the scorers' lines and the career's top scorers took
+## whoever has the scorer's place now, so once he was substituted his goals were the substitute's.
+func scorer_name(g: Dictionary) -> String:
+	var kept := String(g.get("name", ""))
+	return kept if kept != "" else _player_name(int(g.get("scorer_side", g.side)), int(g.scorer))
+
+
 func _player_name(side: int, slot: int) -> String:
 	var names: Array = player_names[side]
 	return String(names[slot]) if slot >= 0 and slot < names.size() else names_fallback(side)
@@ -2142,7 +2149,7 @@ func scorers_text(side: int) -> String:
 		if int(g.side) != side or int(g.get("scorer", -1)) < 0 or bool(g.get("shootout", false)):
 			continue  # v2: shoot-out goals count on the score but aren't listed as scorers
 		var from := int(g.get("scorer_side", side))
-		var key := [from, _player_name(from, int(g.scorer))]
+		var key := [from, scorer_name(g)]
 		if not minutes.has(key):
 			order.append(key)
 			minutes[key] = []
@@ -3548,7 +3555,7 @@ func _shootout_tick(model: GoalSimulation) -> bool:
 		if not (model.opposing_keeper.holds_ball() or model.v2_keeper.holds_ball()):
 			model.v2_ball_only_tick()   # v2: on into the net (or out of play), not frozen on the line
 		return false
-	if shootout_decided(absi(int(score[0]) - int(score[1])), int(_shootout.round), int(_shootout.team) == 0):
+	if shootout_decided(shootout_gap(), int(_shootout.round), int(_shootout.team) == 0):
 		_shootout = {}
 		shootout_swap = false
 		model.keeper_attributes(model.opposing_keeper, 1)
@@ -3564,6 +3571,12 @@ func _shootout_tick(model: GoalSimulation) -> bool:
 	_shootout.team = 1 - int(_shootout.team)
 	_shootout_kick(model)
 	return false
+
+
+## The shoot-out's lead so far: with the first leg's goals, as it's level only with them (21 Dec: a second leg lost 0-1 after a
+## 1-0 began its shoot-out a goal apart, and could end with nobody ahead).
+func shootout_gap() -> int:
+	return absi(int(score[0]) + int(carried[0]) - int(score[1]) - int(carried[1]))
 
 
 ## $1e22e: over when the gap is at least the rounds left after this one, + 2 after the first
