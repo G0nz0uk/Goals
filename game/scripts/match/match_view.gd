@@ -1688,6 +1688,8 @@ func _process(delta: float) -> void:
 			shot_now = model.frame >= int(a.get_slice("=", 1)) and not flow.state in [MatchFlow.State.WALK_OUT, MatchFlow.State.HALF_TIME, MatchFlow.State.KICK_OFF]
 	if "--shot-on-walkout" in OS.get_cmdline_user_args():
 		shot_now = flow.state == MatchFlow.State.WALK_OUT and flow._walk.get("phase", "") == "lined_up" and int(flow._walk.timer) < 50
+	if "--shot-on-subs" in OS.get_cmdline_user_args():   # pictures: the substitution panel
+		shot_now = _sub_open and (not "--pick-injury-sub-panel" in OS.get_cmdline_user_args() or _sub_test_n >= 9)
 	if "--shot-on-quit" in OS.get_cmdline_user_args():
 		shot_now = _quit_ask and Engine.get_process_frames() % 30 == 0
 	if "--shot-in-second-half" in OS.get_cmdline_user_args():
@@ -3969,6 +3971,8 @@ const SUB_STATES := [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.Stat
 
 
 var _sub_wanted := false
+var _sub_rated := {}       # the match ratings so far, for the panel (_draw_sub_panel)
+var _sub_rated_at := -1
 
 
 func _toggle_sub_panel() -> void:
@@ -4096,20 +4100,49 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 		head = "INJURY - %d SUBSTITUTION%s LEFT" % [flow.subs_left(0), "" if flow.subs_left(0) == 1 else "S"]
 		ask = "%s IS INJURED: WHO COMES ON?" % flow._player_name(0, _sub_off)
 	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TeamFile.TACTICS[_tactic] if _sub_step == 0 else ""]
+	# v2 (owner, 21 Dec: "when your player gets injured and you need to choose a sub, you don't see their ratings"): each one's
+	# overall, and for those on the pitch how fit he is and his rating in this match so far, as the half-time page has them.
+	var cols := []   # per line: [fit, overall, match rating] ("" for none)
+	if not choices.is_empty():
+		lines.append("")
+		cols.resize(lines.size())
+		cols[-1] = ["FIT" if _sub_step == 0 else "", "OVR", "GAME" if _sub_step == 0 else ""]
+	if _sub_rated_at != model.frame:
+		_sub_rated_at = model.frame
+		_sub_rated = {}
+		for r in flow.player_ratings():
+			_sub_rated["%d|%s" % [int(r.side), String(r.name)]] = float(r.rating)
 	for i in choices.size():
 		var p = flow.on_pitch[0][choices[i]] if _sub_step == 0 else choices[i]
 		var note := ""
 		if _sub_step == 0 and not flow.discipline.is_empty() and int(flow.discipline.speeds[0][choices[i]]) >= 0:
 			note = "  (HURT)"
 		lines.append("%s%2d %s %s%s" % ["> " if i == _sub_cursor else "  ", BestLineup.number(p, OriginalAssets.side_team(0)), TeamFile.POSITIONS[clampi(int(p.position), 0, 3)], String(p.name).to_upper(), note])
+		var fit := ""
+		var rated := ""
+		if _sub_step == 0:
+			var con: Dictionary = flow.condition(0, choices[i])
+			fit = str(roundi(clampf((float(con.energy) - 0.6) / 0.4, 0.0, 1.0) * 100.0))
+			var v: float = _sub_rated.get("0|%s" % String(p.name).to_upper(), 0.0)
+			rated = "%.1f" % v if v > 0.0 else "-"
+		cols.resize(lines.size())
+		cols[-1] = [fit, str(PlayerRating.of(p)), rated]
 	lines.append("")
-	lines.append("STICK: CHOOSE   FIRE: PICK   " + ("B OR U: LET THE GAME PICK" if _sub_forced else "START, B OR U: CANCEL"))
+	lines.append("STICK: CHOOSE   FIRE: PICK   " + ("B OR U: THE GAME PICKS" if _sub_forced else "START, B OR U: CANCEL"))
 	var line_h := 10.0 * k
-	var box := Rect2(Vector2(size.x / 2.0 - 120.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(240.0 * k, lines.size() * line_h + 12.0 * k))
+	var box := Rect2(Vector2(size.x / 2.0 - 145.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(290.0 * k, lines.size() * line_h + 12.0 * k))
 	draw_rect(box, Color(0, 0, 0, 0.75))
 	for i in lines.size():
 		var colour := Color(1, 0.85, 0.45) if i < 3 else (Color.WHITE if String(lines[i]).begins_with(">") else Color(0.8, 0.8, 0.8))
-		draw_string(small, box.position + Vector2(8.0 * k, 6.0 * k + (i + 1) * line_h - 2.0 * k), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 16.0 * k, int(8 * k), colour)
+		var y := box.position.y + 6.0 * k + (i + 1) * line_h - 2.0 * k
+		var row: Array = cols[i] if i < cols.size() and cols[i] != null else []
+		draw_string(small, Vector2(box.position.x + 8.0 * k, y), lines[i], HORIZONTAL_ALIGNMENT_LEFT, (box.size.x - 16.0 * k) if row.is_empty() else 180.0 * k, int(8 * k), colour)
+		for c in row.size():   # right-aligned columns
+			var ink := Color(1, 0.85, 0.45) if i == 3 else colour   # the heading over the columns
+			if c == 2 and String(row[c]).is_valid_float():
+				var v := float(row[c])
+				ink = Color(0.5, 1.0, 0.5) if v >= 7.5 else (Color(1.0, 0.5, 0.45) if v < 5.5 else ink)
+			draw_string(small, Vector2(box.position.x + (186.0 + c * 32.0) * k, y), String(row[c]), HORIZONTAL_ALIGNMENT_RIGHT, 30.0 * k, int(8 * k), ink)
 
 
 ## v2's floating display (owner, 26 Nov, after the Mega Drive version): no bar; the controlled

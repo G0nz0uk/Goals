@@ -217,6 +217,10 @@ if ($deals -match 'SCRIPT ERROR' -or $deals -notmatch 'DEALS: (\d+ checks, 0 fai
 $share = & $Godot --headless --path $game --quit-after 900000 --script res://tests/replay_share_probe.gd 2>&1 | Out-String
 if ($share -match 'SCRIPT ERROR' -or $share -notmatch 'REPLAY SHARE: \d+ checks, 0 failures') { Write-Output "FAIL sharing saved goals:`n$share"; $code = 1 } else { Write-Output 'saved goals: the teams in the file, nothing from the disks, dropped and spoilt files OK' }
 
+# A throw-in or goal kick dead at its barred taker's feet (tests/taker_feet_probe.gd).
+$feet = & $Godot --headless --path $game --quit-after 900000 --script res://tests/taker_feet_probe.gd 2>&1 | Out-String
+if ($feet -match 'SCRIPT ERROR' -or $feet -notmatch 'FEET: (\d+ checks, 0 failures|no disks)') { Write-Output "FAIL ball at the taker's feet:`n$feet"; $code = 1 } else { Write-Output 'set pieces: a ball dead at the barred taker''s feet is his again, either side, keepers too OK' }
+
 # Finding hosted LAN friendlies, and the page (tests/lan_find_probe.gd).
 $lanfind = & $Godot --headless --path $game --quit-after 900000 --script res://tests/lan_find_probe.gd 2>&1 | Out-String
 if ($lanfind -match 'SCRIPT ERROR' -or $lanfind -notmatch 'LAN FIND: \d+ checks, 0 failures') { Write-Output "FAIL finding LAN games:`n$lanfind"; $code = 1 } else { Write-Output 'LAN games: found by broadcast and at a friend''s address, rubbish ignored, the page OK' }

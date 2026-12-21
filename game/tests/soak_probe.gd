@@ -138,7 +138,7 @@ func _random_match() -> void:
 	OriginalAssets.unavailable = [{}, {}]
 	OriginalAssets.select_teams(a.spec, b.spec)
 	OriginalAssets.side_team(0).default_tactic = r.randi() % 4
-	_play("%s v %s" % [a.spec, b.spec], [0, 0, 0, 1, 2][r.randi() % 5], r.randi() % 4, [r.randi() % 3, r.randi() % 3])
+	_play("%s v %s" % [a.spec, b.spec], [3, 4][r.randi() % 2] if "--long" in OS.get_cmdline_user_args() else [0, 0, 0, 1, 2][r.randi() % 5], r.randi() % 4, [r.randi() % 3, r.randi() % 3])
 
 
 func _some(n: int) -> Array:

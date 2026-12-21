@@ -3,6 +3,7 @@ extends Node
 ## the match screen, with the real keys, to full time and back, then checks the result went where it should. The player here runs
 ## at the ball, dribbles upfield, passes now and then and shoots near goal. APPDATA must be a copy of the player's folder.
 ##   godot --headless --fixed-fps 50 --audio-driver Dummy --path game res://tests/play_through.tscn -- <single|career|league|cup|intl> <length 0-4> <seed> [folder for pictures] --length=<the same>
+## --any-teams (single): two teams from any of the lists, by the seed. --slow-ok: no complaint when the computer is busy.
 ## Prints "PLAY <what>: n checks, m failures" and the match's figures.
 
 var checks := 0
@@ -142,6 +143,17 @@ func _process(_d: float) -> void:
 	elif step == 1 and n == 20:
 		_shot("1 menu")
 		if what == "single":
+			if "--any-teams" in OS.get_cmdline_user_args():
+				var pool := []
+				for list in Teams.all_files(Teams.DISK_FILES):
+					for t in Teams.original(list[0]):
+						pool.append("%s:%s" % [list[0], t.name])
+				var one: String = pool[r.randi() % pool.size()]
+				var two := one
+				while two == one:
+					two = pool[r.randi() % pool.size()]
+				OriginalAssets.select_teams(one, two)
+				print("teams: %s v %s" % [one, two])
 			now._replace(now._match_screen())
 		else:
 			now._screen.chosen.emit("play")
@@ -193,7 +205,7 @@ func _shot(name: String) -> void:
 func _play(now: Node) -> void:
 	var m = now.model
 	var f = now.flow
-	if n % 10 == 0 and now._cost_sim > 15.0:
+	if n % 10 == 0 and now._cost_sim > 15.0 and not "--slow-ok" in OS.get_cmdline_user_args():
 		slow += 1
 		if slow in [6, 50, 200]:
 			check(false, "updates take %.1f ms, the last 10 %d ms, in %s, half %d minute %d" % [now._cost_sim, Time.get_ticks_msec() - slow_from, MatchFlow.State.keys()[f.state], f.half, f.minute()])
@@ -252,7 +264,21 @@ func _play(now: Node) -> void:
 	if f.goals.size() > goals_seen:
 		goals_seen = f.goals.size()
 		due["6 goal %d" % goals_seen] = 60
+		_save_goal(now)
 	_keys(now, m, f)
+
+
+## The goal saved as S does, and opened again (ReplayStore): the same teams and score.
+func _save_goal(now: Node) -> void:
+	var path: String = now._save_replay()
+	var d := ReplayStore.load_file(path)
+	check(not d.is_empty() and d.score == now.flow.score and d.history.size() == now.history.size(), "a saved goal doesn't open again: %s" % path)
+	if not d.is_empty():
+		for k in 2:
+			var was := OriginalAssets.side_team(k)
+			var got := ReplayStore.team_from(d.teams[k]) if not d.teams[k].is_empty() else Teams.find([d.home, d.away][k])
+			check(got != null and got.name == was.name and got.kit == was.kit, "a saved goal with another team: %s" % was.name)
+	DirAccess.remove_absolute(path)
 
 
 ## What a person's hands do.

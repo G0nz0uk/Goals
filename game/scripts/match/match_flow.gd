@@ -2819,6 +2819,35 @@ func _taker_rule(model: GoalSimulation) -> void:
 		_hold_taker(model)
 	elif not _taken.is_empty() and model.frame > int(_taken.frame) and _another_touched(model, int(_taken.side), int(_taken.slot)):
 		_free_taker(model)
+	elif not _taken.is_empty() and _at_takers_feet(model):
+		_free_taker(model)
+
+
+## v2 (owner, 21 Dec: "sometimes throw ins drop at the feet and you can't get the ball", "just happened on a goal kick
+## too"): a throw or kick that drops at the taker's own feet, barred, with nobody else near, was nobody's ball. Once it
+## has lain loose and nearly still within AT_FEET px of him for AT_FEET_TICKS updates, he may play it again.
+const AT_FEET := 24
+const AT_FEET_TICKS := 40
+func _at_takers_feet(model: GoalSimulation) -> bool:
+	var side := int(_taken.side)
+	var slot := int(_taken.slot)
+	var at: Vector2i
+	if slot == 0:
+		var k = model.v2_keeper if side == 0 else model.opposing_keeper
+		at = Vector2i(k.movement.fixed_position.x >> 16, k.movement.fixed_position.y >> 16)
+	elif side == 0:
+		at = Vector2i((model.players[slot - 1] as OriginalLocomotion).position_pixels())
+	else:
+		var mv = model.opponents.actors[slot - 1].movement
+		at = Vector2i(mv.fixed_position.x >> 16, mv.fixed_position.y >> 16)
+	var b := model.ball_motion
+	var ball := Vector2i(b.position_fixed.x >> 16, b.position_fixed.y >> 16)
+	var still: bool = (b.height_fixed >> 16) <= 4 and Vector2(b.velocity_fixed).length() < 65536.0 * 0.6
+	if still and (ball - at).length_squared() <= AT_FEET * AT_FEET:
+		_taken.feet = int(_taken.get("feet", 0)) + 1
+	else:
+		_taken.feet = 0
+	return int(_taken.feet) >= AT_FEET_TICKS
 
 
 ## Someone other than that player touched the ball this update (a pass on its way to a team-mate is no

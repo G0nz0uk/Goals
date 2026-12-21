@@ -76,7 +76,47 @@ const ADS := [
 	{"name": "WOBBLY WHEEL", "line": "CIDER", "bg": [0xc84c14, 0xa0380c], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "pint"},
 	{"name": "MR EKE'S BARBERS", "line": "SHORT BACK AND SIDES", "bg": [0x0c3c9c, 0x082c78], "ink": 0xffffff, "ink2": 0xff6a60, "anim": "stripe"},
 	{"name": "ARTHERY'S BAKERY", "line": "BAKED THIS MORNING", "bg": [0xb4500c, 0x8c3c08], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "shine"},
-	{"name": "JETPACK JIM", "line": "GAME OF THE YEAR", "bg": [0x2038b0, 0x14288c], "ink": 0xffa030, "ink2": 0xffffff, "anim": "bolt"},
+	{"name": "JETPACK JIM", "line": "GAME OF THE YEAR", "bg": [0x2038b0, 0x14288c], "ink": 0xffa030, "ink2": 0xffffff, "anim": "bolt"},	# the owner, 21 Dec: "we need more advertisments, they always seem to be the same adverts".
+	{"name": "MOONBEAM MILK", "line": "FRESH EVERY DAY", "bg": [0x1c5cb8, 0x14468c], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "drop"},
+	{"name": "CLOUDHOPPER", "line": "AIRWAYS", "bg": [0x0c78b8, 0x095d8f], "ink": 0xffffff, "ink2": 0xffd23a, "anim": "plane"},
+	{"name": "TICKTOCK", "line": "WATCHES", "bg": [0x1a1a3c, 0x10102a], "ink": 0xf0d890, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "RUMBLETUM", "line": "PIES", "bg": [0xb4500c, 0x8c3c08], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "pizza"},
+	{"name": "BRIGHTSPARK", "line": "ENERGY", "bg": [0x00a050, 0x007a3c], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "bolt"},
+	{"name": "PEBBLEDASH", "line": "BUILDERS", "bg": [0xf4c21a, 0xe0a010], "ink": 0x1c1c5c, "ink2": 0xb01020, "anim": "stripe"},
+	{"name": "GIGGLEWORKS", "line": "TOYS", "bg": [0xe0307c, 0xae2560], "ink": 0xfff07a, "ink2": 0x60f0ff, "anim": "bubbles"},
+	{"name": "NIGHT OWL", "line": "FM RADIO", "bg": [0x2a1c6c, 0x201554], "ink": 0xffc040, "ink2": 0xffffff, "anim": "eq"},
+	{"name": "COMET KART", "line": "RACING GAME", "bg": [0xd82028, 0xa8141c], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "car"},
+	{"name": "FOXGLOVE", "line": "PERFUME", "bg": [0x8a1c8c, 0x6b156d], "ink": 0xffb0f0, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "SNAPPYCAM", "line": "PHONES", "bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "signal"},
+	{"name": "BIG KETTLE", "line": "TEA", "bg": [0x2e9c47, 0x1f7a34], "ink": 0xffffff, "ink2": 0xffe08a, "anim": "coffee"},
+	{"name": "HAPPY HADDOCK", "line": "FISH FINGERS", "bg": [0x0c5ca8, 0x094783], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "fish"},
+	{"name": "DRIZZLE", "line": "UMBRELLAS", "bg": [0x3a3a9c, 0x2a2a7c], "ink": 0xa0f0ff, "ink2": 0xffffff, "anim": "drop"},
+	{"name": "SUNNYSIDE", "line": "BREAKFAST CEREAL", "bg": [0xf26400, 0xd04c00], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "sun"},
+	{"name": "THUNDERCLAP", "line": "HEADPHONES", "bg": [0x111111, 0x222222], "ink": 0x38f2ff, "ink2": 0xffffff, "anim": "eq"},
+	{"name": "GOLDEN BOOT", "line": "FOOTBALL BOOTS", "bg": [0x14702c, 0x0e5820], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "ball"},
+	{"name": "STAR STRIKER", "line": "VIDEO GAME", "bg": [0x2038b0, 0x14288c], "ink": 0xffa030, "ink2": 0xffffff, "anim": "hero"},
+	{"name": "PADDLEFOOT", "line": "SWIM SCHOOL", "bg": [0x18a0c8, 0x0e7098], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "drop"},
+	{"name": "CRUMBLEWICK", "line": "CANDLES", "bg": [0x7c1c3c, 0x5c142c], "ink": 0xffd890, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "WHIZZPOP", "line": "LEMONADE", "bg": [0xf4e01a, 0xe0c010], "ink": 0x1c5c2c, "ink2": 0xd82028, "anim": "bubbles"},
+	{"name": "IRONCLAD", "line": "INSURANCE", "bg": [0x24508c, 0x183a6c], "ink": 0xffffff, "ink2": 0xf0d890, "anim": "shine"},
+	{"name": "ROVER ROADS", "line": "CAR HIRE", "bg": [0xe8481c, 0xc03410], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "car"},
+	{"name": "PIXIE DUST", "line": "GLITTER", "bg": [0x5a1a90, 0x40106c], "ink": 0xffb0f0, "ink2": 0xfff07a, "anim": "stars"},
+	{"name": "BLUE YONDER", "line": "CRUISES", "bg": [0x1d8fe0, 0x7fd4ff], "ink": 0xffffff, "ink2": 0xffd23a, "anim": "sun"},
+	{"name": "CHUCKLE CHANNEL", "line": "COMEDY ON TV", "bg": [0xff7a1a, 0xe05c08], "ink": 0xffffff, "ink2": 0x1c1c5c, "anim": "signal"},
+	{"name": "MIGHTY MUNCH", "line": "BURGERS", "bg": [0xc8202a, 0x8e121a], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "pizza"},
+	{"name": "TOPSPIN", "line": "TENNIS RACKETS", "bg": [0x6cc820, 0x4ea010], "ink": 0x14304c, "ink2": 0xffffff, "anim": "ball"},
+	{"name": "STARLIGHT STORES", "line": "OPEN LATE", "bg": [0x1c2c80, 0x141f60], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "stars"},
+	{"name": "WOOLLY WARMERS", "line": "KNITWEAR", "bg": [0xc8105c, 0x980a44], "ink": 0xffffff, "ink2": 0xffe45a, "anim": "stripe"},
+	{"name": "HOT ROCKET", "line": "CHILLI SAUCE", "bg": [0xb01824, 0x881018], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "bolt"},
+	{"name": "GREEN FINCH", "line": "SAVINGS", "bg": [0x0c5c34, 0x084426], "ink": 0xffffff, "ink2": 0xffc040, "anim": "shine"},
+	{"name": "HONEYPOT LANE", "line": "HONEY", "bg": [0xf0a020, 0xd88008], "ink": 0x5a1a0a, "ink2": 0xffffff, "anim": "shine"},
+	{"name": "SPEEDY SPANNER", "line": "CAR REPAIRS", "bg": [0x14309c, 0x0c2478], "ink": 0xffdc28, "ink2": 0xffffff, "anim": "car"},
+	{"name": "DOODLEBUG", "line": "CRAYONS", "bg": [0xff5ab0, 0xd83a90], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "book"},
+	{"name": "CANNONBALL", "line": "ROLLER COASTER", "bg": [0x8a1c6c, 0x6a1050], "ink": 0xffe04a, "ink2": 0x60f0ff, "anim": "sun"},
+	{"name": "PUDDLE JUMPER", "line": "WELLIES", "bg": [0x2ea83c, 0x1f8a2c], "ink": 0xfff07a, "ink2": 0xffffff, "anim": "drop"},
+	{"name": "ACE OF CLUBS", "line": "GOLF", "bg": [0x1e6a3c, 0x165030], "ink": 0xffffff, "ink2": 0xffd23a, "anim": "ball"},
+	{"name": "SILVER STREAK", "line": "TRAINS", "bg": [0x4c5466, 0x363e4e], "ink": 0xffffff, "ink2": 0x60f0ff, "anim": "stripe"},
+	{"name": "MAPLEWOOD", "line": "GUITARS", "bg": [0x6a3a1a, 0x522d14], "ink": 0xffe0a0, "ink2": 0xffffff, "anim": "eq"},
 ]
 
 ## The faces, in picture pixels: {rect: Rect2i, along_x: bool}.
@@ -101,8 +141,12 @@ var language := "en"
 
 
 ## p_seed: the match's, so the adverts come in another order each time (18 Dec).
+var _seed := 0
+
+
 func _init(p_language := "en", p_seed := 0) -> void:
 	language = p_language
+	_seed = p_seed
 	ads = ADS + Adverts.LOCAL.get(language, [])
 	# An advertiser with more slots comes round more often; one with 3 also has the boards to
 	# itself for a turn, its advert scrolling all the way round.
@@ -226,24 +270,27 @@ func print_boards(wear: int, seed: int) -> void:
 		pool = pool + Adverts.TOWN.slice(0, 2 if language == "en" else 4)
 	_printed.clear()
 	var n := 0
+	# v2 (21 Dec): about two boards in five are the ground's own sponsors, the same each time (seed, the club's); the rest are
+	# bought for the day and change from match to match (_seed).
 	for b in boards:
 		var length: int = b.rect.size.x if b.along_x else b.rect.size.y
 		var img := Image.create(length, H, false, Image.FORMAT_RGBA8)
 		var x := 0
 		var last := ""
 		while x < length:
-			var h := _mix_hash(seed, n)
+			var own := _mix_hash(seed, n)   # the ground's: its damp, and its sponsors
+			var h := own if own % 100 < 40 else _mix_hash(seed ^ _seed, n + 7919)
 			n += 1
 			var pick := h % pool.size()
 			while pool[pick].name == last:
 				pick = (pick + 1) % pool.size()
 			last = pool[pick].name
-			var r := (h >> 9) % 100
+			var r := (own >> 9) % 100
 			var ad: Dictionary = (pool[pick] as Dictionary).duplicate() if wear == 0 else Adverts.bold(pool[pick])
 			ad.anim = ""
 			var panel := _make_ad(ad, 0)
 			var worn := r < (45 if wear >= 2 else 20) and wear > 0
-			_paint_age(panel, 0.10 if wear == 0 else 0.0, h if worn else -1)
+			_paint_age(panel, 0.10 if wear == 0 else 0.0, own if worn else -1)
 			panel.fill_rect(Rect2i(0, 0, 1, H), Color8(0x50, 0x50, 0x58))   # the panel's join
 			img.blit_rect(panel, Rect2i(0, 0, mini(panel.get_width(), length - x), H), Vector2i(x, 0))
 			x += panel.get_width()

@@ -49,6 +49,11 @@ func _ready() -> void:
 	Settings.apply()
 	_hold = preload("res://scripts/ui/hold_repeat.gd").new()
 	add_child(_hold)   # up or down held keeps moving (20 Dec)
+	var motion := Timer.new()   # what moves on the menu pictures (StadiumMotion)
+	motion.wait_time = StadiumPage.TICK
+	motion.timeout.connect(StadiumPage.tick)
+	add_child(motion)
+	motion.start()
 	add_child(MenuMusic.new())   # v2: menu music from a file, when there is one (Options > Sound)
 	# Remembered choices become this session's defaults.
 	OriginalAssets.pitch_surface = Settings.get_value("match", "pitch")

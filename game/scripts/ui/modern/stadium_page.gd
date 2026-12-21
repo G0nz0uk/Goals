@@ -68,7 +68,24 @@ static func which(choice: String, now: float, hour: int) -> String:
 	return set_[turn % set_.size()]
 
 
+## The pages drawing a picture with things moving on it (StadiumMotion), to be drawn again (tick).
+static var _drawn := {}
+const TICK := 1.0 / 30.0   # 30 times a second is enough for the pixels
+
+
+## Called TICK apart while the menus are up (main.gd): the pages that drew a picture draw it again.
+static func tick() -> void:
+	var ids := _drawn.keys()
+	_drawn.clear()
+	for id in ids:
+		var ci := instance_from_id(id) as CanvasItem
+		if ci != null and ci.is_inside_tree():
+			ci.queue_redraw()
+
+
 static func draw(ci: CanvasItem, size: Vector2, choice: String) -> void:
+	if ModernStyle.animated():
+		_drawn[ci.get_instance_id()] = true
 	var now := ModernStyle.clock()
 	var hour := int(Time.get_datetime_dict_from_system().hour)
 	var name := which(choice, now, hour)
@@ -86,6 +103,14 @@ static func _picture(ci: CanvasItem, size: Vector2, name: String, alpha: float) 
 	var t := tex.get_size()
 	var part := size / maxf(size.x / t.x, size.y / t.y)
 	ci.draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), Rect2((t - part) / 2.0, part), Color(1, 1, 1, alpha))
+	if ModernStyle.animated():
+		var k := size.x / part.x
+		StadiumMotion.draw(ci, name, alpha * _toned(name), -(t - part) / 2.0 * k, SCALE * k)
+
+
+## How much a picture was toned down (_sharp), for what moves on it.
+static func _toned(name: String) -> float:
+	return 1.0 - (0.34 if name in PALE else 0.18)
 
 
 ## The picture toned down and enlarged; the last three used are kept (each is about 6 MB).

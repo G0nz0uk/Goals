@@ -1,5 +1,23 @@
 # Notes
 
+## 21 December 2026, late: 1.3.19 (committed, built and released as a pre-release, the owner asking)
+- Menu backgrounds a little animated (the owner: "make them a little anitmated in areas"): StadiumMotion (scripts/ui/modern/stadium_motion.gd)
+  draws over the picture in its own 480x270 pixels: stars found in the picture twinkle, shooting stars, the sun's glow, clouds, birds,
+  camera flashes in big grounds, and by scene aurora, fireworks, storm (rain, lightning), snow, sea glints, chimney smoke, city lights.
+  StadiumPage.tick redraws only what drew last tick, at 30 a second, from a Timer in main.gd. Off with Options > Menu animation (`--still`).
+- Substitution panel (the owner: "when your player gets injured and you need to choose a sub, you don't see their ratings"): OVR for
+  everyone, and FIT and GAME (this match's rating) for those on the pitch. `--shot-on-subs` takes a picture of it.
+- Adverts (the owner: "they always seem to be the same adverts"): 40 more in v2_led_boards ADS, 30 more in v2_adverts TOWN. Printed boards:
+  about 40% of each ground's panels stay its own (the club's hash); the rest change with the match's seed.
+- Throw-ins and goal kicks dropping at the taker's feet (the owner: "sometimes throw ins drop at the feet and you can't get the ball", "just
+  happened on a goal kick too"): with no_double_touch the barred taker couldn't play it, and nobody else was near. MatchFlow._at_takers_feet
+  frees him when the ball has lain loose and nearly still (height 4 px or less, under 0.6 px an update) within 24 px for 40 updates.
+  A v2 rule under the v2 option, nothing of the original's changed. tests/taker_feet_probe.gd. Not reproduced in a real match first: the
+  throw probes, computer and human, found nothing stuck, as a running player reaches the ball.
+- Tests: play_through and soak_probe `--any-teams` (random disk teams), `--long`, a saved goal checked at each goal.
+- Checked: the suite in parts, MENU FLOW 330/0, compile_all as usual (7 broken), 8 minutes of full matches of every kind (single, long,
+  career, league, cup, international, engine), all without errors. A test copy needs `--import` once for the new class name.
+
 ## 21 December 2026, evening: 1.3.18, sharing saved goals (committed, built and released as a pre-release, the owner asking)
 The owner: "how can we share goals saved between friends?", then ok to the teams in the file and dropping files on the window.
 - Fault found: a career goal's file had only the club's id, which no team list has, so it was watched with other teams (Aberdeen v Arsenal).
