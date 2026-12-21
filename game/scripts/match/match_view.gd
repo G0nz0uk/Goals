@@ -480,8 +480,7 @@ func _ready() -> void:
 		if arg.begins_with("--save-replay-at="):
 			save_replay_at = int(arg.get_slice("=", 1))
 	if not saved.is_empty():
-		OriginalAssets.select_teams(saved.home, saved.away)
-		OriginalAssets.pitch_surface = saved.pitch
+		ReplayStore.select(saved)
 	controls.load_settings()
 	if OriginalAssets.away_human or "--two-players" in OS.get_cmdline_user_args():
 		controls.fixed_pad = 0
@@ -873,7 +872,13 @@ func _ready() -> void:
 		viewing = true
 		history = saved.history
 		flow.score = saved.score
+		_ends_swapped = bool(saved.get("swapped", false))   # the way round it was seen
+		if _worn != null:
+			_worn.swapped = _ends_swapped
 		_start_replay(1.0)
+		if ReplayStore.offered != "":
+			replay_note = KEEP_NOTE
+		get_window().files_dropped.connect(_on_files_dropped)
 	# In play, half time and full time open the original's match screen (scripted runs don't).
 	flow.hold_for_screen = smoke_frames == 0 and not viewing
 	flow.scripted = smoke_frames > 0 and not "--human-set-pieces" in OS.get_cmdline_user_args()
@@ -1337,8 +1342,7 @@ func _physics_step() -> void:
 		return
 	if save_replay_at > 0 and model.frame == save_replay_at:
 		save_replay_at = 0
-		print("replay saved: ", ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1),
-			OriginalAssets.surface(), flow.score))
+		print("replay saved: ", _save_replay())
 	if flow.test_injury and flow.state == MatchFlow.State.FOUL and flow._foul_state.get("victim_mover") != null:
 		var vm: OriginalLocomotion = flow._foul_state.victim_mover
 		var va = flow._actor_of(model, vm)
@@ -1533,7 +1537,7 @@ func _physics_step() -> void:
 		# isn't traced. v2 takes it as the option's name says: each goal's replay is saved
 		# (to Replays, as F-key saving does) as well as shown.
 		if Settings.get_value("match", "replays") == "auto_save":
-			ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score)
+			_save_replay()
 			_toast = "REPLAY SAVED"
 			_toast_time = 2.0
 	_off_ticks = _off_ticks + 1 if flow.state in [MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME] else 0
@@ -2623,11 +2627,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3: replay_speed = 0.25
 		KEY_S:
 			if replaying and not viewing:
-				ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score)
+				_save_replay()
 				replay_note = "  SAVED"
+			elif viewing and ReplayStore.offered != "":
+				replay_note = "  KEPT" if ReplayStore.keep(ReplayStore.offered) != "" else "  COULD NOT BE KEPT"
+				ReplayStore.offered = ""
 		KEY_ESCAPE:
 			if viewing:
 				ReplayStore.return_screen = "replays"
+				ReplayStore.offered = ""
+				OriginalAssets.select_teams(Settings.get_value("match", "home"), Settings.get_value("match", "away"))   # not the replay's
 				get_tree().change_scene_to_file("res://scenes/main.tscn")
 			elif replaying:
 				if _hl_index >= 0:
@@ -3498,6 +3507,25 @@ func _start_goal_replay() -> void:
 	replay_end = last
 	if smoke_frames > 0:
 		print("goal replay: %d updates" % (last - first))
+
+
+const KEEP_NOTE := "  S OR X: KEEP IT"
+
+
+## The history as a replay file, with what a friend's game needs to draw it the same (ReplayStore).
+func _save_replay() -> String:
+	return ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score, {
+		"teams": [ReplayStore.team_data(OriginalAssets.side_spec(0), OriginalAssets.side_team(0)), ReplayStore.team_data(OriginalAssets.side_spec(1), OriginalAssets.side_team(1))],
+		"swapped": _ends_swapped, "home_side": OriginalAssets.home_side(), "country": OriginalAssets.c26_country})
+
+
+## Another saved goal dropped on the window while watching one.
+func _on_files_dropped(paths: PackedStringArray) -> void:
+	var said := ReplayStore.open_dropped(paths)
+	if said != "":
+		replay_note = "  " + said.to_upper()
+	elif not ReplayStore.pending.is_empty():
+		get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 
 func _stop_replay() -> void:

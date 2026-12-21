@@ -778,7 +778,7 @@ func _keys(event: InputEvent) -> void:
 		chosen.emit("exit")
 	else:
 		handled = false
-	if handled:
+	if handled and is_inside_tree():   # not when it left the page (WATCH, a match)
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 

@@ -265,6 +265,11 @@ arrow keys and Numpad 0 or /.
 Extras page: Options, LAN friendly, the asset browser and more. Options > Controls >
 Set fire button changes the fire button.
 
+**Sharing a saved goal:** save it while its replay is on (S, or X on a pad), then Replays > **Open folder** and send the
+`.replay` file any way you like. It's small and isn't a video: a friend needs Goals! and their own disks, and drops the
+file on their game's window (at the menus) to watch it. S or X keeps it on their Replays page. Your teams' names, kits and players
+go in the file, so a career goal looks the same there; the disks' own teams don't.
+
 **LAN friendly** (Extras): two computers on the same network, such as a PC and the Deck, one
 each. The host plays the home side with its Single Match teams and presses **Host a match**; on
 the other computer the game appears in the list by itself: choose it. Both need the same version.

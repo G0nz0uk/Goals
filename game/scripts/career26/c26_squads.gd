@@ -326,6 +326,7 @@ static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.T
 	var t := TeamFile.Team.new()
 	t.name = name.substr(0, 19)
 	t.index_name = t.name
+	t.stand_in = id
 	if pool.is_empty():
 		return t
 	var src: TeamFile.Team = pool[hash("stand-in:" + id) % pool.size()]

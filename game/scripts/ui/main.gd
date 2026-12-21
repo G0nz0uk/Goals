@@ -86,6 +86,7 @@ func _ready() -> void:
 			get_tree().change_scene_to_file.call_deferred("res://scenes/match.tscn")
 			return
 	_show(start)
+	get_window().files_dropped.connect(_on_files_dropped)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			for p in OS.get_cmdline_user_args():
@@ -105,6 +106,20 @@ func _ready() -> void:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(a.substr(7))
 			get_tree().quit()
+
+
+## v2 (owner, 21 Dec): a saved goal (.replay) dropped on the window is watched straight away; several are added to the Replays
+## page. Not over a page with unsaved work, a LAN game being set up, or the disks' page (it takes its own files).
+var _replay_said := ""
+func _on_files_dropped(paths: PackedStringArray) -> void:
+	if not GameData.ready_to_play() or _screen is ImportScreen or Lan.active() or _current.begins_with("edit:") or _current == "cup_design":
+		return
+	_replay_said = ReplayStore.open_dropped(paths)
+	if _replay_said != "":
+		_show("replays")
+		_replay_said = ""
+	elif not ReplayStore.pending.is_empty():
+		get_tree().change_scene_to_file("res://scenes/match.tscn")
 
 
 static var _bundled_read := false
@@ -456,7 +471,7 @@ func _replays() -> Control:
 	title.add_theme_font_size_override("font_size", 28)
 	page.add_child(title)
 	var hint := Label.new()
-	hint.text = "Save one during a match: Enter to replay, then S. Watching: 1/2/3 speed, Esc back."
+	hint.text = _replay_said if _replay_said != "" else "Save one during a match: Enter to replay, then S. Watching: 1/2/3 speed, Esc back. A friend's .replay file: drop it on this window."
 	# Wrapped, in the small note font: unwrapped, it made the page wider than the window and
 	# pushed the list and the hint off the right edge.
 	hint.theme_type_variation = "Note"
@@ -527,7 +542,7 @@ func _modern_replays() -> Control:
 	if files.is_empty():
 		list.rows.append({"text": "Save one during a match: Enter to watch the replay, then S"})
 	list.selectable = not files.is_empty()
-	list.footer = ["To share a goal: OPEN FOLDER and send its .replay file; a friend puts it in the same folder of theirs"]
+	list.footer = [_replay_said if _replay_said != "" else "To share a goal: OPEN FOLDER and send its .replay file. A friend drops the file on their game's window to watch it"]
 	list.top_buttons = [["watch", "WATCH"]] if not files.is_empty() else []
 	list.buttons = ([["delete", "DELETE"]] if not files.is_empty() else []) + [["folder", "OPEN FOLDER"], ["exit", "BACK"]]
 	var watch := func(i: int):

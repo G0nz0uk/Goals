@@ -890,8 +890,12 @@ func _cup_ties_won(c: C26Career) -> int:
 	return n
 
 
+func _two_updates() -> Array:   # the least a replay can be
+	return [{"list": {}, "camera": Vector2.ZERO, "frame": 0}, {"list": {}, "camera": Vector2.ZERO, "frame": 1}]
+
+
 func _replays() -> void:
-	var path := ReplayStore.save([{"tick": 0}], "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
+	var path := ReplayStore.save(_two_updates(), "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
 	_check(FileAccess.file_exists(path), "a replay is saved")
 	_check(ReplayStore.list().has(path), "the replay is listed")
 	var d := ReplayStore.load_file(path)
@@ -904,7 +908,7 @@ func _replays() -> void:
 	main._screen.chosen.emit("delete")
 	await _frames(2)
 	_check(ReplayStore.list().is_empty(), "DELETE removes it")
-	ReplayStore.save([{"tick": 0}], "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
+	ReplayStore.save(_two_updates(), "c26_premier_league.tms:Arsenal", "c26_premier_league.tms:Chelsea", "norm", [2, 1])
 
 
 func _options() -> void:

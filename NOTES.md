@@ -1,5 +1,17 @@
 # Notes
 
+## 21 December 2026, evening: 1.3.18, sharing saved goals (committed, built and released as a pre-release, the owner asking)
+The owner: "how can we share goals saved between friends?", then ok to the teams in the file and dropping files on the window.
+- Fault found: a career goal's file had only the club's id, which no team list has, so it was watched with other teams (Aberdeen v Arsenal).
+- A .replay now has both teams (name, kit, players, looks), which end was which (a second-half goal was turned round), who was at home and the
+  country. Still format 3: older files open here, and older versions open these as they did before (a career's with the wrong teams).
+- Never in the file: a disk team or a stand-in's players (original game data: the friend's disks give them), and the manager's name.
+- A .replay dropped on a menu page or on a goal being watched is played; S or X keeps it. Several dropped are all added. Not on the team
+  editor, the cup designer, the disks' page, or while a LAN game is being set up.
+- Files are checked before use (ReplayStore.valid). After watching, the player's own teams are chosen again (they were left as the replay's).
+- tests/replay_share_probe.gd. Not tested: a real file dragged with the mouse (the window's signal was sent by a test), Linux.
+- Known: a tournament goal is shown at the home side's own ground, and a career ground's new seats aren't in the file.
+
 ## 21 December 2026, 1.3.17, finding LAN games (committed, built and released as a pre-release, the owner asking)
 The owner: "Can the LAN game look up if a game is hosting automatically instead, like a broadcast on a certain port?", then yes to that and
 to saved friends.
