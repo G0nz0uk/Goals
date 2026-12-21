@@ -138,6 +138,11 @@ $board = & $Godot --headless --path $game --quit-after 900000 --script res://tes
 if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }
 else { Write-Output 'the board: money for players and the ground, sell first, who joins whom OK' }
 
+# Ratings, awards, the Ballon d'Or, clubs' and players' seasons, crowds (tests/awards_probe.gd).
+$awards = & $Godot --headless --path $game --quit-after 900000 --script res://tests/awards_probe.gd 2>&1 | Out-String
+if ($awards -match 'SCRIPT ERROR' -or $awards -notmatch 'AWARDS: (\d+ checks, 0 failures|no career pack)') { Write-Output "FAIL awards:`n$awards"; $code = 1 }
+else { Write-Output ([regex]::Match($awards, 'AWARDS: .*').Value.Trim()) }
+
 # Other countries' careers (tests/world_probe.gd; C26World): from the imported world file (skipped
 # without it): Spain, Scotland and Italy's divisions, a season, promotion and relegation, the cups.
 $world = & $Godot --headless --path $game --quit-after 900000 --script res://tests/world_probe.gd 2>&1 | Out-String

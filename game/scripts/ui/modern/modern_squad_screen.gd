@@ -112,11 +112,11 @@ func _lay_out() -> void:
 			var area := Rect2(m, top, size.x - 2 * m, bottom - top - 80 * u)
 			_rects.area = area
 			var cw := (area.size.x - 40 * u) / 2.0
-			var rh := (area.size.y - 52 * u) / PK_ROWS
-			for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
+			var rh := (area.size.y - 52 * u) / _pick_rows()
+			for i in _picks.size() if team else 0:
 				var id := "pk%d" % i
-				var col := i / PK_ROWS
-				_rects[id] = Rect2(area.position.x + 12 * u + col * (cw + 16 * u), area.position.y + 42 * u + (i % PK_ROWS) * rh, cw - 8 * u, rh - 3 * u)
+				var at := _pick_row(i)
+				_rects[id] = Rect2(area.position.x + 12 * u + at[0] * (cw + 16 * u), area.position.y + 42 * u + at[1] * rh, cw - 8 * u, rh - 3 * u)
 				_order.append(id)
 			_rects.pk_ok = Rect2(size.x - m - 220 * u, bottom - 60 * u, 220 * u, 52 * u)
 			_rects.chosen = Rect2(m, bottom - 60 * u, size.x - 2 * m - 240 * u, 52 * u)
@@ -126,6 +126,54 @@ func _lay_out() -> void:
 			_rects.card = Rect2(size.x / 2.0 - cw / 2.0, top, cw, bottom - top - 80 * u)
 			_rects.done = Rect2(size.x / 2.0 - 120 * u, bottom - 60 * u, 240 * u, 52 * u)
 			_order.append("done")
+
+
+## v2 (owner, 21 Dec: "when picking your team it's not easy to see who are the starting 11 and who are included as the
+## subs"): PICK PLAYERS has the starting eleven on the left, in the order they line up, and on the right those on the bench
+## (MatchFlow.BENCH), then the rest; swapped players change places. [starters, bench, the rest] sizes.
+var _parts := [0, 0, 0]
+
+
+func _refresh() -> void:
+	super._refresh()
+	if team == null:
+		return
+	var by_shirt := _squad.filter(func(p): return p.shirt <= 11)
+	var bench := _squad.filter(func(p): return p.shirt > 11)
+	bench.sort_custom(func(a, b): return a.shirt < b.shirt)
+	var on := bench.slice(0, MatchFlow.BENCH)
+	var rest := _picks.filter(func(p): return not by_shirt.has(p) and not on.has(p))
+	_picks = by_shirt + on + rest
+	_parts = [by_shirt.size(), on.size(), rest.size()]
+
+
+## A pick's row on its side of the page, headings counted: [column, row].
+func _pick_row(i: int) -> Array:
+	if i < _parts[0]:
+		return [0, i + 1]
+	return [1, i - _parts[0] + (1 if i < _parts[0] + _parts[1] else 2)]
+
+
+func _pick_rows() -> int:
+	return maxi(maxi(_parts[0] + 1, _parts[1] + _parts[2] + (2 if _parts[2] > 0 else 1)), 14)
+
+
+## Left and right on PICK PLAYERS: to the row alongside.
+func _move(action: String) -> void:
+	if view != View.PICK or not _hover.begins_with("pk") or _hover == "pk_ok" or not action in ["ui_left", "ui_right"]:
+		super._move(action)
+		return
+	_lay_out()
+	var from: Rect2 = _rects.get(_hover, Rect2())
+	var best := ""
+	for id in _order:
+		if String(id) == "pk_ok" or is_equal_approx((_rects[id] as Rect2).position.x, from.position.x):
+			continue
+		if best == "" or absf((_rects[id] as Rect2).position.y - from.position.y) < absf((_rects[best] as Rect2).position.y - from.position.y):
+			best = id
+	if best != "":
+		_hover = best
+	queue_redraw()
 
 
 func _on(id: String) -> bool:
@@ -174,13 +222,17 @@ func _draw_squad_modern() -> void:
 		var r: Rect2 = _rects[id]
 		var p: TeamFile.Player = _squad[i]
 		var bench := p.shirt > 11
+		if i == 11:   # the bench starts here
+			draw_rect(Rect2(r.position.x, r.position.y - 3 * u, r.size.x, 2 * u), ModernStyle.ZONES.playoff)
 		if _on(id):
 			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * u, ModernStyle.ACCENT, 1.5 * u)
 		elif i % 2 == 0:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
+		if i < 11 + MatchFlow.BENCH:
+			draw_rect(Rect2(r.position.x, r.position.y + 3 * u, 5 * u, r.size.y - 6 * u), ModernStyle.ZONES.playoff if bench else ModernStyle.ZONES.up)
 		var colour := ModernStyle.DIM if bench else ModernStyle.TEXT
 		var px := r.size.y * 0.62
-		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(BestLineup.number(p, team)), px, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(BestLineup.number(p, team)) if not bench else "SUB", px if not bench else px * 0.75, ModernStyle.ACCENT, 1)
 		if flags:
 			var fh := minf(r.size.y * 0.5, 16 * u)
 			Nations.draw_flag(self, Rect2(r.position.x + 60 * u, r.get_center().y - fh / 2.0, fh * 1.5, fh), Nations.name_of(p))
@@ -249,31 +301,37 @@ func _draw_pick_modern() -> void:
 		ModernStyle.text(self, Rect2(x + cw - 220 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Ovr", 15 * u, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(x + cw - 150 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(x + cw - 80 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Shirt", 15 * u, ModernStyle.DIM, 1)
-	for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
+	var rh := (area.size.y - 52 * u) / _pick_rows()
+	for h in [["STARTING ELEVEN", 0, 0, ModernStyle.ZONES.up], ["SUBSTITUTES: ON THE BENCH", 1, 0, ModernStyle.ZONES.playoff]] + ([["NOT IN THE SQUAD", 1, _parts[1] + 1, ModernStyle.DIM]] if _parts[2] > 0 else []):
+		var hr := Rect2(area.position.x + 12 * u + int(h[1]) * (cw + 16 * u), area.position.y + 42 * u + int(h[2]) * rh, cw - 8 * u, rh - 3 * u)
+		ModernStyle.box(self, hr, Color(h[3], 0.28), 6 * u)
+		ModernStyle.text(self, hr.grow_individual(-14 * u, 0, -14 * u, 0), String(h[0]), minf(rh * 0.55, 18 * u), ModernStyle.TEXT, 0)
+	for i in _picks.size() if team else 0:
 		var id := "pk%d" % i
 		var r: Rect2 = _rects[id]
+		var part := 0 if i < _parts[0] else (1 if i < _parts[0] + _parts[1] else 2)
 		var p: TeamFile.Player = _picks[i]
 		var chosen := p == _selected
 		if chosen:
 			ModernStyle.box(self, r, Color(ModernStyle.ACCENT, 0.3), 6 * u, ModernStyle.ACCENT, 2 * u)
 		elif _on(id):
 			ModernStyle.box(self, r, ModernStyle.ROW_HOVER, 6 * u, ModernStyle.ACCENT, 1.5 * u)
-		elif p.shirt >= 1 and p.shirt <= 11:
-			ModernStyle.box(self, r, ModernStyle.MINE, 6 * u)
 		elif i % 2 == 0:
 			ModernStyle.box(self, r, ModernStyle.ROW, 6 * u)
+		if part < 2:
+			draw_rect(Rect2(r.position.x, r.position.y + 3 * u, 5 * u, r.size.y - 6 * u), ModernStyle.ZONES.up if part == 0 else ModernStyle.ZONES.playoff)
 		var px := r.size.y * 0.6
-		_named(Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p, px, ModernStyle.TEXT)
+		_named(Rect2(r.position.x + 12 * u, r.position.y, r.size.x - 240 * u, r.size.y), p, px, ModernStyle.TEXT if part < 2 else ModernStyle.DIM)
 		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (owner, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
-		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), str(BestLineup.number(p, team)) if p.shirt > 0 else "-", px, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), (str(BestLineup.number(p, team)) if part == 0 else ("SUB" if part == 1 else "-")), px * (1.0 if part != 1 else 0.8), ModernStyle.ACCENT if part < 2 else ModernStyle.DIM, 1)
 		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
 		if out.has(p.name.to_upper()):   # a career match: suspended or injured, can't play
 			ModernStyle.tag(self, Rect2(r.end.x - 330 * u, r.position.y + 4 * u, 104 * u, r.size.y - 8 * u), String(out[p.name.to_upper()]), u, Color8(0xc8, 0x3a, 0x3a))
 	var c: Rect2 = _rects.chosen
 	ModernStyle.box(self, c, Color(1, 1, 1, 0.05), 10 * u)
 	ModernStyle.text(self, c.grow_individual(-16 * u, 0, -16 * u, 0),
-		("Swap %s with ..." % _selected.name.to_upper()) if _selected else (refused.capitalize() + ": he can't play" if refused != "" else "Shirts 1-11 start; 12 and up are on the bench"), 17 * u,
+		("Swap %s with ..." % _selected.name.to_upper()) if _selected else (refused.capitalize() + ": he can't play" if refused != "" else "Green: they start. Gold: on the bench. Choose two players to swap them"), 17 * u,
 		ModernStyle.ACCENT if _selected else (Color8(0xe0, 0x6f, 0x5f) if refused != "" else ModernStyle.DIM), 0)
 	ModernStyle.button(self, _rects.pk_ok, _t("SquadOptions", 11, "OK"), u, _on("pk_ok"), true)
 

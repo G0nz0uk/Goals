@@ -6,9 +6,10 @@ extends RefCounted
 ## sold, awards", and "on each player ... his history of clubs he has been sold to and his
 ## stats during his time and how much he got sold for".
 ##
-## Each result gives every player in both elevens a match rating (rating(): v2's own formula,
-## nothing like it in the original) kept in the season, season.s.pstats:
-##   "club|name" -> {a: appearances, g: goals, r: rating total in tenths, mo: men of the match,
+## Each result gives everyone who played a match rating (MatchRating: v2's own, nothing like it in the
+## original) kept in the season, season.s.pstats:
+##   "club|name" -> {a: appearances, g: goals, s: assists, t: tackles won, k: passes completed, c: clean sheets, r: rating
+##                   total in tenths, mo: men of the match, q: position, l: the last RECENT ratings,
 ##                   d: the club's division (or "" outside the divisions), m: {month: [a, r, g]}}
 ## A season's end (season_end) keeps the awards in the history entry, each player's season in
 ## C26Career.player_history (name -> [[season, club, apps, goals, average x10]]) and updates
@@ -21,85 +22,106 @@ const FORM_APPS := 3       # the form table: at least 3 matches
 const RECENT := 5          # "in form": the average of his last 5 matches
 
 
-## A match rating in tenths (30-100): 6.0, his quality, the result, his goals, man of the
-## match, a clean sheet for keepers and defenders, cards, and a little luck.
-static func rating(p: Dictionary, side: int, hg: int, ag: int, events: Array, cards: Array, motm: Array, r: RandomNumberGenerator) -> int:
-	var name := String(p.name)
-	var pos := int(p.position)
-	var x := 60.0 + (PlayerRating.of_dict(p) - 75) * 0.4
-	var gf := hg if side == 0 else ag
-	var ga := ag if side == 0 else hg
-	x += 5.0 if gf > ga else (-5.0 if gf < ga else 0.0)
-	for e in events:
-		if int(e[0]) == side and String(e[1]) == name and not bool(e[4]):
-			x += 10.0
-	if motm.size() == 2 and int(motm[0]) == side and String(motm[1]) == name:
-		x += 10.0
-	if pos <= 1:
-		x += (8.0 if pos == 0 else 5.0) if ga == 0 else (-5.0 if ga >= 3 else 0.0)
-	for e in cards:
-		if int(e[0]) == side and String(e[1]) == name:
-			x += -15.0 if bool(e[3]) else -3.0
-	x += r.randi_range(-6, 6)
-	return clampi(roundi(x), 30, 100)
-
-
 static func month_of(c: C26Career, day: int) -> int:
 	return clampi(posmod(int(C26Calendar.of(c.season.s, day).month) - 8, 12), 0, MONTHS.size() - 1)   # by the date (18 Dec)
 
 
-## One result (C26Career._on_result): every player in the two elevens.
-static func record(c: C26Career, m: Dictionary, elevens: Array, events: Array, cards: Array, motm: Array, hg: int, ag: int) -> void:
+## One result (C26Career._on_result): everyone who played in a match you played (m.ratings, the match's own), the two elevens of
+## a quick one (MatchRating.quick_match). Returns the man of the match, [side, name] or [].
+static func record(c: C26Career, m: Dictionary, elevens: Array, events: Array, cards: Array, motm: Array, hg: int, ag: int) -> Array:
 	var s: Dictionary = c.season.s
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(["ratings", str(c.rng.seed), String(s.label), m.ref, hg, ag])
 	var month := str(month_of(c, int(s.day)))
 	var table: Dictionary = s.get_or_add("pstats", {})
-	for side in 2:
+	var list := []
+	if m.has("ratings"):
+		for x in m.ratings:
+			var p := _named(c, String(m.home if int(x[0]) == 0 else m.away), String(x[1]))
+			if not p.is_empty():
+				list.append({"side": int(x[0]), "p": p, "rating": int(x[2]), "goals": int(x[3]), "assists": int(x[4]), "passes": int(x[5]), "won": int(x[6])})
+	else:
+		var made := MatchRating.assists(elevens, events, r)
+		for x in MatchRating.quick_match(elevens, hg, ag, events, made, cards, r):
+			for p in elevens[int(x.side)]:
+				if String(p.name) == String(x.name):
+					list.append({"side": int(x.side), "p": p, "rating": roundi(float(x.rating) * 10.0), "goals": int(x.goals), "assists": int(x.assists), "passes": int(x.passes), "won": int(x.won)})
+					break
+			if motm.is_empty() and bool(x.motm):
+				motm = [int(x.side), String(x.name)]
+	var divs := ["", ""]
+	for d in s.divisions:
+		for side in 2:
+			if d.teams.has(m.home if side == 0 else m.away):
+				divs[side] = String(d.name)
+	for x in list:
+		var side: int = x.side
+		var p: Dictionary = x.p
 		var id: String = m.home if side == 0 else m.away
-		var div := ""
-		for d in s.divisions:
-			if d.teams.has(id):
-				div = String(d.name)
-		for p in elevens[side]:
-			var key := "%s|%s" % [id, String(p.name)]
-			var e: Dictionary = table.get_or_add(key, {"a": 0, "g": 0, "r": 0, "mo": 0, "d": div, "m": {}})
-			var rt := clampi(rating(p, side, hg, ag, events, cards, motm, r) + C26Moves.mood(c, id, p), 30, 100)
-			var goals := events.filter(func(g): return int(g[0]) == side and String(g[1]) == String(p.name) and not bool(g[4])).size()
-			e.a = int(e.a) + 1
-			e.g = int(e.g) + goals
-			e.r = int(e.r) + rt
-			e.d = div
-			var last: Array = e.get_or_add("l", [])
-			last.append(rt)
-			if last.size() > RECENT:
-				last.pop_front()
-			if motm.size() == 2 and int(motm[0]) == side and String(motm[1]) == String(p.name):
-				e.mo = int(e.mo) + 1
-			if m.kind == "league":
-				var mm: Array = e.m.get_or_add(month, [0, 0, 0])
-				mm[0] = int(mm[0]) + 1
-				mm[1] = int(mm[1]) + rt
-				mm[2] = int(mm[2]) + goals
+		var e: Dictionary = table.get_or_add("%s|%s" % [id, String(p.name)], {"a": 0, "g": 0, "r": 0, "mo": 0, "d": divs[side], "m": {}})
+		var rt := clampi(int(x.rating) + C26Moves.mood(c, id, p), 30, 100)
+		var against := ag if side == 0 else hg
+		for k in [["a", 1], ["g", x.goals], ["r", rt], ["s", x.assists], ["t", x.won], ["k", x.passes], ["c", int(against == 0)],
+				["mo", int(motm.size() == 2 and int(motm[0]) == side and String(motm[1]).to_upper() == String(p.name).to_upper())]]:
+			e[k[0]] = int(e.get(k[0], 0)) + int(k[1])
+		e.d = divs[side]
+		e.q = int(p.position)
+		var last: Array = e.get_or_add("l", [])
+		last.append(rt)
+		if last.size() > RECENT:
+			last.pop_front()
+		if m.kind == "league":
+			var mm: Array = e.m.get_or_add(month, [0, 0, 0])
+			mm[0] = int(mm[0]) + 1
+			mm[1] = int(mm[1]) + rt
+			mm[2] = int(mm[2]) + int(x.goals)
+	m.erase("ratings")   # counted: the save needn't keep it
+	return motm
+
+
+## A club's player by the match's name for him (capitals), {} if he isn't there.
+static func _named(c: C26Career, id: String, name: String) -> Dictionary:
+	for p in C26Market.squad(c, id).get("players", []):
+		if String(p.name).to_upper() == name.to_upper():
+			return p
+	return {}
+
+
+## A season's figures for the lists: {club, name, pos (-1 unknown: before 1.3.14), apps, goals, assists, won, passes, clean, motm, avg, recent}.
+static func _item(key: String, e: Dictionary) -> Dictionary:
+	var last: Array = e.get("l", [])
+	var recent := 0
+	for x in last:
+		recent += int(x)
+	return {"club": key.get_slice("|", 0), "name": key.get_slice("|", 1), "pos": int(e.get("q", -1)), "apps": int(e.a), "goals": int(e.g), "assists": int(e.get("s", 0)),
+		"won": int(e.get("t", 0)), "passes": int(e.get("k", 0)), "clean": int(e.get("c", 0)), "motm": int(e.get("mo", 0)),
+		"avg": roundi(float(e.r) / maxf(float(e.a), 1.0)), "recent": roundi(float(recent) / last.size()) if not last.is_empty() else 0}
+
+
+## Everyone who has played for a club this season, the best average first.
+static func club_players(c: C26Career, id: String) -> Array:
+	var out := []
+	var table: Dictionary = c.season.s.get("pstats", {})
+	for key in table:
+		if String(key).begins_with(id + "|") and int(table[key].a) > 0:
+			out.append(_item(String(key), table[key]))
+	out.sort_custom(func(a, b): return a.avg > b.avg or (a.avg == b.avg and (a.apps > b.apps or (a.apps == b.apps and a.name < b.name))))
+	return out
 
 
 ## The form table: [{club, name, apps, goals, avg (tenths, the season), recent (tenths, the last
 ## RECENT matches), motm}], the best season's average first (by_recent: the best recent); div ""
-## for every club.
-static func form(c: C26Career, div: String, n := 30, min_apps := FORM_APPS, by_recent := false) -> Array:
+## for every club; pos: G D M F as 0 to 3, -1 everyone.
+static func form(c: C26Career, div: String, n := 30, min_apps := FORM_APPS, by_recent := false, pos := -1) -> Array:
 	var out := []
 	var table: Dictionary = c.season.s.get("pstats", {})
 	for key in table:
 		var e: Dictionary = table[key]
 		if (div != "" and String(e.d) != div) or int(e.a) < min_apps:
 			continue
-		var last: Array = e.get("l", [])
-		var recent := 0
-		for x in last:
-			recent += int(x)
-		var item := {"club": String(key).get_slice("|", 0), "name": String(key).get_slice("|", 1), "apps": int(e.a),
-			"goals": int(e.g), "avg": roundi(float(e.r) / float(e.a)), "motm": int(e.mo),
-			"recent": roundi(float(recent) / last.size()) if not last.is_empty() else 0}
+		if pos >= 0 and int(e.get("q", -1)) != pos:
+			continue
+		var item := _item(String(key), e)
 		item.key = int(item.recent) if by_recent else int(item.avg)
 		out.append(item)
 	out.sort_custom(func(a, b): return a.key > b.key or (a.key == b.key and (a.apps > b.apps or (a.apps == b.apps and a.name < b.name))))
@@ -164,6 +186,14 @@ static func manager_of_month(c: C26Career, di: int, month: int) -> Dictionary:
 	return best
 
 
+## The months whose awards are out: those over, the last one once its league matches are all played.
+static func months_awarded(c: C26Career) -> Array:
+	var out := months_played(c)
+	if not out.is_empty() and c.season.s.divisions[0].rounds.any(func(rd): return month_of(c, int(rd.day)) == int(out[-1]) and rd.matches.any(func(x): return not bool(x.get("played", false)))):
+		out.pop_back()
+	return out
+
+
 ## The months so far (each with a played league match in the top division).
 static func months_played(c: C26Career) -> Array:
 	var out := []
@@ -201,6 +231,25 @@ static func club_record(c: C26Career, id: String) -> Array:
 	return t
 
 
+## The manager of the season (21 Dec: until then always the champions'): how much higher than its strength says a club came, with
+## something for the title and the places behind it. {manager, place, expected} or {}. v2's figures.
+const PLACE_BONUS := [6.0, 3.5, 2.5, 1.0]
+static func manager_of_season(c: C26Career, di: int) -> Dictionary:
+	var tb := c.season.table(di)
+	if tb.is_empty():
+		return {}
+	var by := tb.map(func(x): return String(x.team))
+	by.sort_custom(func(a, b): return float(c.strength.get(a, 0.0)) > float(c.strength.get(b, 0.0)))
+	var best := {}
+	for i in ceili(tb.size() * 0.25):   # a season to remember, not only a better one than feared: the top of the table
+		var expected: int = by.find(String(tb[i].team))
+		var score := float(expected - i) * 20.0 / tb.size() + (float(PLACE_BONUS[i]) if i < PLACE_BONUS.size() else 0.0)
+		if best.is_empty() or score > float(best.score):
+			best = {"score": score, "manager": tb[i].team, "place": i + 1, "expected": expected + 1}
+	best.erase("score")
+	return best
+
+
 ## The season's end, before the next season starts (C26Career.next_season): the awards into the
 ## history entry, the players' seasons, the records.
 static func season_end(c: C26Career, entry: Dictionary) -> void:
@@ -214,9 +263,7 @@ static func season_end(c: C26Career, entry: Dictionary) -> void:
 		var best := form(c, name, 1, need)
 		if not best.is_empty():
 			a.player = best[0]
-		var order := c.season.table(di)
-		if not order.is_empty():
-			a.manager = order[0].team   # the champions' manager
+		a.merge(manager_of_season(c, di))
 		for mo in months_played(c):
 			a.months.append({"month": mo, "player": player_of_month(c, name, mo), "manager": manager_of_month(c, di, mo)})
 		awards[name] = a
@@ -225,13 +272,17 @@ static func season_end(c: C26Career, entry: Dictionary) -> void:
 		var rec := club_record(c, c.club)
 		entry.club_wdl = rec
 		entry.club_name = c.name_of(c.club)
+		var lg := C26ClubStats.league(c, c.club)
+		if not lg.is_empty():   # its place after each round, for the graph (C26ClubStats)
+			entry.club_line = {"line": C26ClubStats.positions(c, c.club), "size": lg.teams.size(), "matches": lg.rounds.size(), "up": lg.up, "playoff": lg.playoff, "down": lg.down}
 	# The players' seasons.
 	var table: Dictionary = s.get("pstats", {})
 	for key in table:
 		var e: Dictionary = table[key]
 		var who := String(key).get_slice("|", 1)
 		var list: Array = c.player_history.get_or_add(who, [])
-		list.append([String(s.label), String(key).get_slice("|", 0), int(e.a), int(e.g), roundi(float(e.r) / maxf(float(e.a), 1.0))])
+		list.append([String(s.label), String(key).get_slice("|", 0), int(e.a), int(e.g), roundi(float(e.r) / maxf(float(e.a), 1.0)),
+			int(e.get("s", 0)), int(e.get("t", 0)), int(e.get("c", 0)), int(e.get("mo", 0))])
 	records_into(c, c.records)
 
 
@@ -331,7 +382,7 @@ static func manager_rows(c: C26Career) -> Array:
 					won.append("%s %s MANAGER OF THE MONTH" % [h.season, MONTHS[int(mo.month)]])
 	var di := c.division_index()
 	if di >= 0:
-		for mo in months_played(c):
+		for mo in months_awarded(c):
 			if String(manager_of_month(c, di, mo).get("club", "")) == c.club:
 				won.append("%s %s MANAGER OF THE MONTH" % [c.season.s.label, MONTHS[mo]])
 	if won.is_empty():
@@ -341,26 +392,86 @@ static func manager_rows(c: C26Career) -> Array:
 	return rows
 
 
-## A player's career: this season so far, then each finished season, and his moves.
-static func player_rows(c: C26Career, club: String, name: String) -> Array:
-	var rows := []
-	rows.append({"text": "CAREER", "heading": true})
-	var e: Dictionary = c.season.s.get("pstats", {}).get("%s|%s" % [club, name], {})
-	if not e.is_empty():
-		rows.append({"text": "%s  %s  %d MATCHES, %d GOALS, AVERAGE %s%s" % [c.season.s.label, c.name_of(club), int(e.a), int(e.g),
-			avg_text(roundi(float(e.r) / maxf(float(e.a), 1.0))), (", MOTM %d" % int(e.mo)) if int(e.mo) > 0 else ""]})
+## A player's seasons, the latest first: [{season, club, apps, goals, assists, won, clean, motm, avg}] (assists, tackles, clean sheets and man
+## of the match -1 where a season was played before they were kept).
+static func seasons(c: C26Career, club: String, name: String) -> Array:
+	var out := []
+	# This season at his club and any he has moved from; not another man of the same name elsewhere.
+	var his := [club]
+	for t in c.transfers:
+		if String(t.player) == name and String(t.season) == String(c.season.s.label):
+			his.append(String(t.from))
+			his.append(String(t.to))
+	var table: Dictionary = c.season.s.get("pstats", {})
+	for key in table:
+		if String(key).get_slice("|", 1) == name and int(table[key].a) > 0 and String(key).get_slice("|", 0) in his:
+			var x := _item(String(key), table[key])
+			x.season = String(c.season.s.label)
+			out.append(x)
 	var past: Array = c.player_history.get(name, [])
 	for i in range(past.size() - 1, -1, -1):
 		var h: Array = past[i]
-		rows.append({"text": "%s  %s  %d MATCHES, %d GOALS, AVERAGE %s" % [h[0], c.name_of(String(h[1])), int(h[2]), int(h[3]), avg_text(int(h[4]))]})
+		var more := func(k): return int(h[k]) if h.size() > k else -1
+		out.append({"season": String(h[0]), "club": String(h[1]), "apps": int(h[2]), "goals": int(h[3]), "avg": int(h[4]),
+			"assists": more.call(5), "won": more.call(6), "clean": more.call(7), "motm": more.call(8)})
+	return out
+
+
+## What he has won: "2026/27 PREMIER LEAGUE PLAYER OF THE SEASON" ...
+static func honours(c: C26Career, name: String) -> Array:
+	var out := []
+	for y in C26Ballon.won_by(c, name):
+		out.append("%d BALLON D'OR" % y)
+	for h in c.history:
+		for dname in h.get("awards", {}):
+			var a: Dictionary = h.awards[dname]
+			if String(a.get("player", {}).get("name", "")) == name:
+				out.append("%s %s PLAYER OF THE SEASON" % [h.season, String(dname).to_upper()])
+			for mo in a.get("months", []):
+				if String(mo.get("player", {}).get("name", "")) == name:
+					out.append("%s %s PLAYER OF THE MONTH, %s" % [h.season, String(dname).to_upper(), MONTHS[int(mo.month)]])
+	var months := months_awarded(c)
+	for d in c.season.s.divisions:
+		if not c.season.s.get("pstats", {}).keys().any(func(k): return String(k).get_slice("|", 1) == name and String(c.season.s.pstats[k].d) == String(d.name)):
+			continue
+		for mo in months:
+			if String(player_of_month(c, String(d.name), mo).get("name", "")) == name:
+				out.append("%s %s PLAYER OF THE MONTH, %s" % [c.season.s.label, String(d.name).to_upper(), MONTHS[mo]])
+	return out
+
+
+static func season_text(c: C26Career, x: Dictionary) -> String:
+	return "%s  %s  %d MATCH%s, %d GOAL%s%s, AVERAGE %s%s" % [x.season, c.name_of(String(x.club)), int(x.apps), "" if int(x.apps) == 1 else "ES", int(x.goals), "" if int(x.goals) == 1 else "S",
+		(", %d ASSIST%s" % [int(x.assists), "" if int(x.assists) == 1 else "S"]) if int(x.assists) >= 0 else "", avg_text(int(x.avg)), (", MOTM %d" % int(x.motm)) if int(x.motm) > 0 else ""]
+
+
+## A player's career: this season so far, then each finished season, his awards and his moves.
+static func player_rows(c: C26Career, club: String, name: String) -> Array:
+	var rows := []
+	rows.append({"text": "CAREER", "heading": true})
+	var all := seasons(c, club, name)
+	for x in all:
+		rows.append({"text": season_text(c, x)})
+	if all.is_empty():
+		rows.append({"text": "NO MATCHES YET"})
+	rows.append_array(player_extras(c, name))
+	return rows
+
+
+## His awards and his moves.
+static func player_extras(c: C26Career, name: String) -> Array:
+	var rows := []
+	var won := honours(c, name)
+	if not won.is_empty():
+		rows.append({"text": "AWARDS", "heading": true})
+		for t in won:
+			rows.append({"text": t, "mine": true})
 	var moves := c.transfers.filter(func(t): return String(t.player) == name)
 	if not moves.is_empty():
 		rows.append({"text": "TRANSFERS", "heading": true})
 		for t in moves:
 			rows.append({"text": "%s %s  %s TO %s  %s%s" % [t.season, C26Calendar.season_text(String(t.season), int(t.day)), c.name_of(t.from) if String(t.from) != "" else "NO CLUB", c.name_of(t.to),
 				("ON LOAN %s, " % String(t.loan)) if t.has("loan") else "", "FREE" if t.get("free", false) else C26Market.money(int(t.fee))]})
-	if e.is_empty() and past.is_empty():
-		rows.append({"text": "NO MATCHES YET"})
 	return rows
 
 
@@ -387,12 +498,17 @@ static func season_award_rows(c: C26Career) -> Array:
 	for i in range(c.history.size() - 1, -1, -1):
 		var h: Dictionary = c.history[i]
 		rows.append({"text": String(h.season), "heading": true})
-		for dname in h.get("awards", {}):
+		for b in C26Ballon.shown(c).filter(func(b): return String(b.season) == String(h.season)):
+			rows.append({"text": "BALLON D'OR %d: %s (%s)" % [int(b.year), b.list[0].name, c.name_of(String(b.list[0].club))], "mine": String(b.list[0].club) == c.club})
+		var names: Array = h.get("awards", {}).keys()   # the top division first (a save's come back in ABC order)
+		var tops: Array = c.season.s.divisions.map(func(d): return String(d.name))
+		names.sort_custom(func(x, y): return posmod(tops.find(x), 100) < posmod(tops.find(y), 100))
+		for dname in names:
 			var a: Dictionary = h.awards[dname]
 			var p: Dictionary = a.get("player", {})
 			rows.append({"text": "%s  ·  PLAYER: %s  ·  MANAGER: %s" % [String(dname).to_upper(),
 				("%s (%s) %s" % [p.name, c.name_of(p.club), avg_text(int(p.avg))]) if not p.is_empty() else "-",
-				manager_name(c, String(a.get("manager", "")))], "mine": String(a.get("manager", "")) == c.club or String(p.get("club", "")) == c.club})
+				manager_name(c, String(a.get("manager", ""))) + ((", %s (EXPECTED %s)" % [C26View.ordinal(int(a.place)), C26View.ordinal(int(a.expected))]) if a.has("place") else "")], "mine": String(a.get("manager", "")) == c.club or String(p.get("club", "")) == c.club})
 	if rows.is_empty():
 		rows.append({"text": "THE AWARDS COME AT THE END OF EACH SEASON"})
 	return rows
@@ -405,20 +521,29 @@ static func manager_name(c: C26Career, club: String) -> String:
 	return "YOU (%s)" % n if club == c.club else "THE %s MANAGER" % n
 
 
-## This season's monthly awards in a division (index di).
+## The monthly awards in a division (index di): this season's, the month being played marked, then the seasons before.
 static func month_rows(c: C26Career, di: int) -> Array:
 	var rows := []
 	var name := String(c.season.s.divisions[di].name)
 	var months := months_played(c)
+	var out := months_awarded(c)
 	months.reverse()
 	for mo in months:
-		rows.append({"text": MONTHS[mo], "heading": true})
-		var p := player_of_month(c, name, mo)
-		rows.append({"text": "PLAYER OF THE MONTH: " + ("%s (%s), AVERAGE %s, %d MATCHES, %d GOAL%s" % [p.name, c.name_of(p.club), avg_text(int(p.avg)),
-			int(p.apps), int(p.goals), "" if int(p.goals) == 1 else "S"] if not p.is_empty() else "-"), "mine": String(p.get("club", "")) == c.club})
-		var m := manager_of_month(c, di, mo)
-		rows.append({"text": "MANAGER OF THE MONTH: " + ("%s, W%d D%d L%d" % [manager_name(c, String(m.club)), int(m.w), int(m.d), int(m.l)] if not m.is_empty() else "-"),
-			"mine": String(m.get("club", "")) == c.club})
+		rows.append({"text": MONTHS[mo] + ("" if mo in out else " SO FAR"), "heading": true})
+		_month(c, rows, player_of_month(c, name, mo), manager_of_month(c, di, mo), "" if mo in out else "LEADING: ")
+	for i in range(c.history.size() - 1, -1, -1):
+		var past: Array = c.history[i].get("awards", {}).get(name, {}).get("months", []).duplicate()
+		past.reverse()
+		for x in past:
+			rows.append({"text": "%s, %s" % [MONTHS[int(x.month)], String(c.history[i].season)], "heading": true})
+			_month(c, rows, x.get("player", {}), x.get("manager", {}))
 	if rows.is_empty():
 		rows.append({"text": "NO LEAGUE MATCHES PLAYED YET"})
 	return rows
+
+
+static func _month(c: C26Career, rows: Array, p: Dictionary, m: Dictionary, lead := "") -> void:
+	rows.append({"text": lead + "PLAYER OF THE MONTH: " + ("%s (%s), AVERAGE %s, %d MATCHES, %d GOAL%s" % [p.name, c.name_of(p.club), avg_text(int(p.avg)),
+		int(p.apps), int(p.goals), "" if int(p.goals) == 1 else "S"] if not p.is_empty() else "-"), "mine": String(p.get("club", "")) == c.club})
+	rows.append({"text": lead + "MANAGER OF THE MONTH: " + ("%s, W%d D%d L%d" % [manager_name(c, String(m.club)), int(m.w), int(m.d), int(m.l)] if not m.is_empty() else "-"),
+		"mine": String(m.get("club", "")) == c.club})

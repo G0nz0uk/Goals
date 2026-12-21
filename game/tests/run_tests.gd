@@ -2029,17 +2029,30 @@ func _test_career26_stats() -> void:
 	var lo := 100
 	var hi := 0
 	var ok := true
+	var goal_more := 0
+	var clean_more := 0
 	for k in 50:
 		r.seed = k
-		var a := C26Stats.rating(fwd, 0, 2, 0, goals, [], [0, "A"], r)
-		var b := C26Stats.rating(mate, 0, 2, 0, goals, [], [], r)
-		var clean := C26Stats.rating(gk, 0, 2, 0, goals, [], [], r)
-		var leaky := C26Stats.rating(gk, 1, 3, 0, [], [], [], r)
-		var sent := C26Stats.rating(mate, 1, 3, 0, [], [[1, "B", 60, true]], [], r)
-		ok = ok and a > b + 15 and clean > leaky and sent < 55
+		var mean := MatchRating.means([[fwd, mate, gk]])
+		var one := func(p, side, hg, goals_in, cards): return roundi(float(MatchRating.quick([p], side, hg, 0, goals_in, [], cards, mean, r)[0].rating) * 10.0)
+		var a: int = one.call(fwd, 0, 2, goals, [])
+		var b: int = one.call(mate, 0, 2, goals, [])
+		var clean: int = one.call(gk, 0, 2, goals, [])
+		var leaky: int = one.call(gk, 1, 3, [], [])
+		var sent: int = one.call(mate, 1, 3, [], [[1, "B", 60, true]])
+		ok = ok and sent < 65
+		clean_more += clean - leaky   # over the 50: one who lets in three may still have saved nine
+		goal_more += a - b
 		lo = mini(lo, mini(a, mini(b, mini(clean, mini(leaky, sent)))))
 		hi = maxi(hi, maxi(a, maxi(b, clean)))
-	_check(ok and lo >= 30 and hi <= 100 and C26Stats.avg_text(76) == "7.6",
+	# The same afternoon but for one thing: tackles, passes and assists count for those whose job they are.
+	var d := {"against": 1, "won": 6, "passes": 5}
+	_check(MatchRating.of(1, d) > MatchRating.of(3, {"against": 1}) + 1.0 and MatchRating.of(2, {"assists": 1}) > MatchRating.of(2, {}) + 0.5
+		and MatchRating.of(1, {"goals": 1, "against": 1}) > MatchRating.of(3, {"goals": 1, "against": 1})
+		and MatchRating.of(2, {"won": 40, "passes": 60}, 0.15) < 9.5, "ratings: tackles, passes and assists count, a long match doesn't make everyone 10")
+	_check(MatchRating.motm([{"side": 1, "rating": 8.5}, {"side": 0, "rating": 8.0}], 0) == 1 and MatchRating.motm([{"side": 1, "rating": 9.2}, {"side": 0, "rating": 8.0}], 0) == 0
+		and MatchRating.motm([], 0) == -1, "ratings: the man of the match is a winner, unless a loser was far better")
+	_check(ok and goal_more > 50 * 10 and clean_more > 50 * 5 and lo >= 30 and hi <= 100 and C26Stats.avg_text(76) == "7.6",
 		"career26 stats: match ratings (%s to %s)" % [C26Stats.avg_text(lo), C26Stats.avg_text(hi)])
 
 

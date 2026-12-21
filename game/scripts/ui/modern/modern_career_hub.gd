@@ -350,6 +350,8 @@ func _items() -> Array:
 		items.append([C26Contracts.news(c), ModernStyle.ACCENT])
 	for t in C26View.summer_lines(c):
 		items.append([t, ModernStyle.ACCENT])
+	if C26Ballon.news(c) != "":
+		items.append([C26Ballon.news(c), GOLD])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
 	var banned: Dictionary = c.suspensions.get(c.club, {})
@@ -367,7 +369,7 @@ func _items() -> Array:
 		items.append([C26View.deal_line(c, t), ModernStyle.ACCENT if t.from == c.club or t.to == c.club else ModernStyle.TEXT])
 	var di := c.division_index()
 	if di >= 0:
-		var months := C26Stats.months_played(c)
+		var months := C26Stats.months_awarded(c)
 		if not months.is_empty():
 			var mo: int = months[-1]
 			var p := C26Stats.player_of_month(c, String(s.divisions[di].name), mo)

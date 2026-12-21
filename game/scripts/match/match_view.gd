@@ -1068,6 +1068,8 @@ func _record_result() -> String:
 			func(g): return [int(g.side), String(g.name), flow.goal_minute(g), 0, int(g.scorer_side) != int(g.side), bool(g.get("penalty", false))])
 		var best := flow.man_of_the_match()
 		m.motm = [int(best.side), String(best.name)] if not best.is_empty() else []
+		# Everyone's rating and what he did, as the ratings page showed them (21 Dec; C26Stats.record).
+		m.ratings = flow.player_ratings().map(func(e): return [int(e.side), String(e.name), roundi(float(e.rating) * 10.0), int(e.goals), int(e.assists), int(e.passes_ok), int(e.won), int(e.position)])
 		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
 		m.cards = flow.card_log.map(func(e): return [int(e.side), String(e.name), int(e.minute), bool(e.red)])   # suspensions
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])

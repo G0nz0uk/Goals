@@ -1,5 +1,33 @@
 # Notes
 
+## 21 December 2026: 1.3.14 (committed and built for a pre-release, the owner asking)
+The owner's feedback after playing: who starts and who's a sub, club and player figures, ratings, awards, crowds.
+- **Match ratings** (scripts/data/match_rating.gd, one rule for played matches and quick results; every figure is v2's): goals,
+  assists (new), passes, tackles won, clean sheets, saves, cards (a yellow or red now costs). A goal is worth less to a forward than to
+  a defender. Before, in 16 played matches: keepers 7.40, defenders 6.52, midfielders 6.65, forwards 7.66, and a defender was never man
+  of the match. Now (16 matches) 6.85, 7.12, 7.06, 7.36; quick seasons 6.9 to 7.0, 7.1, 7.2, 7.2, with 4 or 5 forwards in the Premier
+  League's best 30. tests/positions_probe.gd measures played matches, tests/awards_probe.gd quick ones.
+  A long clearance by the keeper isn't an assist. The man of the match in a match you play is the ratings page's own.
+- **Player figures** (C26Stats): matches, goals, assists, tackles, passes, clean sheets, man of the match and average, each season kept.
+  SQUAD has matches, goals and average, and headings for the eleven, the bench and the reserves. STATS > YOUR PLAYERS lists them best
+  first (those with few matches after the rest); a player's HISTORY has a row a season. IN FORM and BEST THIS SEASON go by position.
+  Seasons before this have no assists or tackles ("-").
+- **Club's season** (C26ClubStats, ModernChart): STATS > YOUR SEASON, and SEASON on any club's page: home and away, runs, best players,
+  and a graph of its place after each match. Your own earlier seasons too. The original style lists the places instead.
+- **Awards**: the month's player and manager only once the month is over ("SO FAR" before), earlier seasons' months kept in view. The
+  manager of the season is now the one who did best against what his squad promised, from the top quarter of the table (it was always
+  the champions'). Managers have no names in the data: "THE EVERTON MANAGER".
+- **Ballon d'Or** (C26Ballon): worked out at the season's end and the summer's tournament, out in October; STATS > BALLON D'OR has the ten
+  best. Clubs abroad play only results, so their players' figures are made up from the real scores, for the six strongest leagues.
+  The first is in October of a career's second season.
+- **Crowds** (Stadiums.DRAW, BIG_VISIT): how full went only by the size of the ground (Brentford 74%). Now by how good the club is too, and
+  a big club's visit fills it more. Brentford v Tottenham 98%; averages: Premier League 98%, Championship 84%, League One 60%,
+  League Two 52%, non-league 32 to 51%. v2's figures. The gate money for added seats uses the same.
+- **Picking the team**: PICK PLAYERS has the starting eleven on the left (green) and the bench (gold), then the rest, on the right.
+- **Fixed:** right-click on PICK PLAYERS showed another player's statistics; in the original style a list's footer covered its last row.
+- Tried: two more seasons on a copy of the owner's career, and played matches at home and away kept with a substitute's figures. Only
+  by script: nobody has played it by hand yet.
+- Next: the owner to try it and say how the ratings feel.
 
 ## 20 December 2026: 1.3.8 (released as a pre-release for the owner to test)
 Agreed by the owner, 19 Dec. New careers only; a copy of the owner's saved career plays out the same as in 1.3.7, but for the fixtures fix.

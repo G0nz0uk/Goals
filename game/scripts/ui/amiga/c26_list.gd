@@ -73,7 +73,7 @@ func _first_y() -> float:
 
 
 func visible_rows() -> int:
-	var bottom := 180.0 if top_buttons.size() > 0 or footer.size() > 0 else 190.0
+	var bottom := 180.0 if top_buttons.size() > 0 else (171.0 if footer.size() > 0 else 190.0)   # the footer covered the last row (21 Dec)
 	return int((bottom - _first_y()) / 9.33) + 1
 
 

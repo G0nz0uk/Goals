@@ -56,7 +56,8 @@ var rusty := {}     # who has got worse at your club for want of games (C26Ages)
 var _bills := {}    # club id -> [division, wages a week] (C26Money.bill), not saved
 var squads := {}
 var transfers: Array = []
-var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10]] (C26Stats)
+var player_history: Dictionary = {}   # v2 (13 Dec): name -> [[season, club, apps, goals, average x10, assists, tackles, clean sheets, men of the match]] (C26Stats; the first five before 1.3.14)
+var ballon: Array = []                # v2 (21 Dec): each year's Ballon d'Or (C26Ballon)
 var records: Dictionary = {}          # v2 (13 Dec): the career's records (C26Stats)
 var loans: Array = []                 # v2 (13 Dec): C26Moves
 var wishlist: Array = []
@@ -415,7 +416,7 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 	if pens.size() == 2:
 		p = [int(pens[1]), int(pens[0])] if swapped else [int(pens[0]), int(pens[1])]
 	# Scorers and injuries come with the club as side 0: home first, as the results.
-	for key in ["scorers", "injuries", "goals", "cards"]:
+	for key in ["scorers", "injuries", "goals", "cards", "ratings"]:
 		if m.has(key) and swapped:
 			m[key] = m[key].map(func(e): var f: Array = e.duplicate(); f[0] = 1 - int(f[0]); return f)
 	if m.has("motm") and swapped and not m.motm.is_empty():
@@ -520,6 +521,7 @@ func next_season() -> Dictionary:
 		if not top.is_empty():
 			entry.scorers[comp] = top[0]
 	C26Stats.season_end(self, entry)   # v2: awards, players' seasons, records (13 Dec)
+	var golden := C26Ballon.season_end(self)
 	history.append(entry)
 	C26Moves.end_loans(self, true)   # every loan ends with the season
 	unhappy = {}
@@ -580,7 +582,7 @@ func next_season() -> Dictionary:
 	if club != "":
 		C26Board.allowance(self)
 		C26Jobs.look(self)
-	C26Summers.play(self)
+	C26Ballon.summer(self, golden, C26Summers.play(self), String(entry.season))
 	return entry
 
 
@@ -698,10 +700,8 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 		events = m.goals.duplicate(true)
 	events.sort_custom(func(a, b): return int(a[2]) < int(b[2]) or (int(a[2]) == int(b[2]) and int(a[3]) < int(b[3])))
 	var motm: Array = m.get("motm", [])
-	if motm.is_empty():
-		motm = pick_motm(elevens, events, hg, ag, r)
 	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
-	C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec)
+	motm = C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec); the best rated is man of the match (21 Dec)
 	C26Referees.record(self, referee, cards)
 	return {"goals": events, "motm": motm, "cards": cards}
 
@@ -857,34 +857,6 @@ static func goal_time(r: RandomNumberGenerator, extra_time: bool) -> Vector2i:
 	return Vector2i(r.randi_range(1, 90), 0)
 
 
-## v2: the man of the match for a made-up result, [side, name] (side 0 = home): weighted towards
-## the winners (all of a draw's players count), the scorers (goals count 3 each) and the better
-## players (overall rating); a keeper who kept a clean sheet counts double.
-static func pick_motm(elevens: Array, events: Array, hg: int, ag: int, r: RandomNumberGenerator) -> Array:
-	var pool := []
-	var total := 0.0
-	for side in 2:
-		var won := (hg > ag) if side == 0 else (ag > hg)
-		var lost := (hg < ag) if side == 0 else (ag < hg)
-		for p in elevens[side]:
-			var w := pow(float(PlayerRating.overall(p.skills, int(p.position))) / 70.0, 3) * (2.0 if won else (0.3 if lost else 1.0))
-			for e in events:
-				if int(e[0]) == side and String(e[1]) == String(p.name) and not bool(e[4]):
-					w += 3.0
-			if int(p.position) == 0 and (ag if side == 0 else hg) == 0:
-				w *= 2.0
-			pool.append([side, String(p.name), w])
-			total += w
-	if pool.is_empty() or total <= 0.0:
-		return []
-	var x := r.randf() * total
-	for e in pool:
-		x -= float(e[2])
-		if x <= 0.0:
-			return [int(e[0]), String(e[1])]
-	return [int(pool[-1][0]), String(pool[-1][1])]
-
-
 ## The competition a match counts for in the scorers' tables: its division's name or its cup's
 ## ("" for the play-offs and the Community Shield).
 func competition_of(m: Dictionary) -> String:
@@ -975,7 +947,7 @@ func _club_record(finals: Array) -> Dictionary:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
-		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records,
+		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused, "listed": listed, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
@@ -1016,6 +988,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.unhappy = d.get("unhappy", {})
 	c.player_history = d.get("player_history", {})
 	c.records = d.get("records", {})
+	c.ballon = d.get("ballon", [])
 	c.strength_base = d.get("strength_base", {})
 	c.scale = d.get("scale", [])
 	c.curve = d.get("curve", [])

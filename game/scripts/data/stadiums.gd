@@ -602,9 +602,9 @@ static func ground_level(home: TeamFile.Team, cap: int) -> int:
 	return level
 
 
-## How full a ground this size usually is: the middle of FULL's range.
-static func usual_share(cap: int) -> float:
-	var r := _range(cap)
+## How full a ground this size usually is: the middle of FULL's range (overall: the club's, see DRAW).
+static func usual_share(cap: int, overall := 0) -> float:
+	var r := _range(cap, overall)
 	return (r.x + r.y) / 2.0
 
 
@@ -615,17 +615,29 @@ static func usual_share(cap: int) -> float:
 ## general run of attendances, unverified for any one club.
 ## {capacity, attendance, share (attendance / capacity)}.
 const FULL := [[2000, 0.18, 0.40], [5000, 0.22, 0.50], [10000, 0.35, 0.70], [25000, 0.60, 0.90], [40000, 0.80, 1.0]]
-static func _range(cap: int) -> Vector2:
-	var lo: float = FULL[0][1]
-	var hi: float = FULL[0][2]
-	for i in FULL.size():
-		if cap >= int(FULL[i][0]):
-			lo = FULL[i][1]
-			hi = FULL[i][2]
-			if i + 1 < FULL.size() and cap < int(FULL[i + 1][0]):
-				var t := float(cap - int(FULL[i][0])) / float(int(FULL[i + 1][0]) - int(FULL[i][0]))
-				lo = lerpf(lo, FULL[i + 1][1], t)
-				hi = lerpf(hi, FULL[i + 1][2], t)
+## v2 (owner, 21 Dec: Brentford v Tottenham "about 70% full, in real life it would almost be a sell out"): and with how good
+## the club is, whatever the size of its ground: from an overall of 78, a usual Premier League club's, all but sold out. No
+## less than FULL gives. v2's figures again.
+const DRAW := [[64, 0.0, 0.0], [68, 0.55, 0.80], [71, 0.72, 0.92], [74, 0.88, 0.98], [78, 0.95, 1.0]]
+## A big club's visit fills up to this much more of the ground.
+const BIG_VISIT := 0.12
+static func _range(cap: int, overall := 0) -> Vector2:
+	var size := _between(FULL, cap)
+	var draw := _between(DRAW, overall)
+	return Vector2(maxf(size.x, draw.x), maxf(size.y, draw.y))
+
+
+static func _between(points: Array, at: int) -> Vector2:
+	var lo: float = points[0][1]
+	var hi: float = points[0][2]
+	for i in points.size():
+		if at >= int(points[i][0]):
+			lo = points[i][1]
+			hi = points[i][2]
+			if i + 1 < points.size() and at < int(points[i + 1][0]):
+				var t := float(at - int(points[i][0])) / float(int(points[i + 1][0]) - int(points[i][0]))
+				lo = lerpf(lo, points[i + 1][1], t)
+				hi = lerpf(hi, points[i + 1][2], t)
 	return Vector2(lo, hi)
 
 
@@ -637,11 +649,14 @@ static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 		if int(bonus[home.name][0]) > 0:
 			cap = int(bonus[home.name][0])
 		cap += int(bonus[home.name][1])
-	var full := _range(cap)
+	var overall := PlayerRating.team_overall(home)
+	var full := _range(cap, overall)
 	var lo := full.x
 	var hi := full.y
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([home.name, away.name if away else ""])
 	var share := r.randf_range(lo, hi)
+	if away != null:   # a big club in town
+		share = minf(share + BIG_VISIT * clampf((PlayerRating.team_overall(away) - overall - 2) / 8.0, 0.0, 1.0), maxf(hi, 0.99))
 	var people := int(round(cap * share / 10.0)) * 10
 	return {"capacity": cap, "attendance": people, "share": float(people) / float(cap)}

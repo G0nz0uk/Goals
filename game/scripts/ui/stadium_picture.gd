@@ -40,13 +40,13 @@ var work := {}                  # parts being built now
 
 ## The picture of a ground: name, its seats, the club's colour, the look (Stadiums.ground_level), the career's
 ## jobs done (ids, C26Stadium.PLANS) and the one under way ("").
-static func texture(club: String, seats: int, look: int, kit: Color, jobs := [], job := "", base := 0, village := "") -> Texture2D:
-	var key := "%s|%d|%d|%s|%s|%s|%d|%s" % [club, seats, look, kit.to_html(), jobs, job, base, village]
+static func texture(club: String, seats: int, look: int, kit: Color, jobs := [], job := "", base := 0, village := "", overall := 0) -> Texture2D:
+	var key := "%s|%d|%d|%s|%s|%s|%d|%s|%d" % [club, seats, look, kit.to_html(), jobs, job, base, village, overall]
 	if not _cache.has(key):
 		if _cache.size() > 12:
 			_cache.clear()
 		var p := StadiumPicture.new()
-		p.setup(club, seats, look, kit, jobs, job, base, village)
+		p.setup(club, seats, look, kit, jobs, job, base, village, overall)
 		_cache[key] = ImageTexture.create_from_image(p.draw())
 	return _cache[key]
 
@@ -56,14 +56,14 @@ static func for_team(team: TeamFile.Team, jobs := [], job := "", extra := 0, bas
 	if Stadiums.is_village(team):
 		return texture(team.name, Stadiums.seats_of(team), 3, ModernStyle.kit_colour(team), [], "", 0, String(Stadiums.village(team.name).ground))
 	var seats := (base if base > 0 else Stadiums.seats_of(team)) + extra
-	return texture(team.name, seats, Stadiums.ground_level(team, seats), ModernStyle.kit_colour(team), jobs, job, seats - extra)
+	return texture(team.name, seats, Stadiums.ground_level(team, seats), ModernStyle.kit_colour(team), jobs, job, seats - extra, "", PlayerRating.team_overall(team))
 
 
-func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: String, base := 0, village := "") -> void:
+func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: String, base := 0, village := "", overall := 0) -> void:
 	title = Led.clean((StadiumNames.of(club) if StadiumNames.of(club) != "" else club).to_upper()).left(24)
 	level = mini(look, 2) if "rebuild" in jobs else look
 	colour = kit
-	share = Stadiums.usual_share(seats)
+	share = Stadiums.usual_share(seats, overall)
 	ground = Ground.new()
 	ground.choose(club, look, kit, seats)
 	if "rebuild" in jobs:

@@ -122,10 +122,16 @@ static func _judge(c: C26Career, seats: int) -> String:
 	return "rebuild" if part >= 0.4 else ("stand" if part >= 0.18 else "corner")
 
 
+static func overall(c: C26Career) -> int:
+	return PlayerRating.team_overall(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)))
+
+
 ## What the new seats take at a home match, as full as a ground that size usually is.
 static func gate(c: C26Career) -> int:
 	var extra := int(c.stadium.get("extra", 0))
-	return int(extra * Stadiums.usual_share(capacity(c)) * TICKET / 100.0) * 100
+	if extra <= 0:
+		return 0
+	return int(extra * Stadiums.usual_share(capacity(c), overall(c)) * TICKET / 100.0) * 100
 
 
 static func home_match(c: C26Career) -> void:

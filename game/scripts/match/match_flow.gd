@@ -1414,10 +1414,11 @@ func after_tick(model: GoalSimulation) -> void:
 			if not attacker.is_empty():
 				scorer_side = side
 				scorer = int(attacker[1])
-		goals.append({"side": side, "half": half, "shootout": in_shootout(), "elapsed": period_length() - int(clock.elapsed_counter),
+		var pen: bool = not _penalty_kick.is_empty() and int(_penalty_kick.side) == side and scorer_side == side and scorer == int(_penalty_kick.slot)
+		goals.append({"side": side, "assist": assist_of(side, scorer) if scorer >= 0 and scorer_side == side and not pen and not in_shootout() else "", "half": half, "shootout": in_shootout(), "elapsed": period_length() - int(clock.elapsed_counter),
 			"scorer": scorer, "scorer_side": scorer_side if scorer >= 0 else side,
 			"name": _player_name(scorer_side, scorer) if scorer >= 0 else "", "trail": touch_trail.duplicate(true), "frame": model.frame,
-			"penalty": not _penalty_kick.is_empty() and int(_penalty_kick.side) == side and scorer_side == side and scorer == int(_penalty_kick.slot)})
+			"penalty": pen})
 		_penalty_kick = {}
 		sounds.append([2, 0])
 		sounds.append([3, 1])
@@ -1970,13 +1971,51 @@ func _track_stats(model: GoalSimulation) -> void:
 
 
 # ---- v2: player ratings and the man of the match (owner, 6 Dec) ----
-# Not in the original, which rates no one. v2's own measure, from what the match flow sees:
-# 6.0, +0.05 for each time the player came on the ball (up to 40), +1.0 a goal, -0.5 an own
-# goal, +0.5 on the winning side or -0.3 on the losing side (the keeper half that), and for the
-# keeper a clean sheet +0.2 and +0.15 a save (17 Dec; at most +1.0) or -0.25 for each goal let
-# in, and +0.2 for each save; 3.0 to 10.0, one decimal place.
+# Not in the original, which rates no one. MatchRating's rule, on what the match flow sees; 3.0 to
+# 10.0, one decimal place.
 var touch_counts := {}      # "side|NAME" -> times on the ball
 var _last_counted := [-1, -1]
+
+## A player's position (TeamFile G/D/M/F), -1 unknown.
+func position_of(side: int, name: String) -> int:
+	for p in squads[side]:
+		if String(p.name).to_upper() == name:
+			return int(p.position)
+	return -1
+
+
+## Goals he made (see assist_of).
+func assists_by(side: int, name: String) -> int:
+	return goals.filter(func(g): return not bool(g.get("shootout", false)) and int(g.side) == side and String(g.get("assist", "")) == name).size()
+
+
+## The match's length against the usual one (2*3), for MatchRating: a long match has more passes and tackles in it.
+func length_scale() -> float:
+	var d := durations()
+	return clampf(float(d[1]) / maxf(duration, 1.0), 0.05, 2.0) if d.size() == 5 else 1.0
+
+
+## Who made the goal just scored: the team-mate on the ball before the scorer, "" if nobody. Another player's touch between them
+## of up to DEFLECTION updates (a deflection, or a keeper's save he puts in) doesn't matter; the other side winning
+## the ball does. Nor does a keeper's own long kick make one (one goal in ten came from one). Penalties and own goals have none.
+const DEFLECTION := 6
+func assist_of(side: int, scorer: int) -> String:
+	var i := touch_trail.size() - 1
+	while i >= 0 and not (int(touch_trail[i][0]) == side and int(touch_trail[i][1]) == scorer):
+		i -= 1
+	var between := 0
+	while i > 0:
+		i -= 1
+		var t: Array = touch_trail[i]
+		if int(t[0]) == side and int(t[1]) == scorer:
+			continue
+		if int(t[0]) == side:
+			return _player_name(side, int(t[1])) if int(t[1]) > 0 else ""
+		if int(t[3]) - int(t[2]) > DEFLECTION or between > 0:
+			return ""
+		between += 1
+	return ""
+
 
 ## [{side, name, rating, goals}] for everyone who played, best first.
 func player_ratings() -> Array:
@@ -2006,40 +2045,29 @@ func player_ratings() -> Array:
 			else:
 				own += 1
 		var st: Dictionary = player_stats.get(key, {"on_ball": 0, "passes": 0, "passes_ok": 0, "shots": 0, "won": 0, "lost": 0})
-		var rating := 6.0 + minf(float(touch_counts.get(key, 0)), 40.0) * 0.02 + scored - own * 0.5
-		# 11 Dec: time on the ball (up to +0.6 for a minute of play), completed passes (+0.08
-		# each, up to +1.2) and misplaced ones (-0.08 each), shots (+0.1), the ball won (+0.1) and
-		# lost (-0.05). v2's weights.
-		rating += minf(float(st.on_ball) / 50.0, 60.0) * 0.01
-		rating += minf(float(st.passes_ok) * 0.08, 1.2) - float(int(st.passes) - int(st.passes_ok)) * 0.08
-		rating += float(st.shots) * 0.1 + float(st.won) * 0.1 - float(st.lost) * 0.05
+		# 21 Dec (owner: "defenders and midfields should get points for passing, tackling and assists"): MatchRating, by position.
 		var diff: int = goals90[side] - goals90[1 - side]
 		var names: Array = player_names[side]
 		var is_keeper := not names.is_empty() and String(names[0]) == name
-		# 17 Dec (owner: a keeper on 7.8 "has done nothing", one save): the keeper's share of the
-		# result is half, and a clean sheet is worth what he had to do for it: +0.2, and +0.15 a
-		# save on top of the save's own +0.2 (at most +1.0 in all for the clean sheet).
-		var result := 0.5 if diff > 0 else (-0.3 if diff < 0 else 0.0)
-		rating += result * (0.5 if is_keeper else 1.0)
-		if is_keeper:
-			var against: int = goals90[1 - side]
-			rating += minf(0.2 + 0.15 * int(saves[side]), 1.0) if against == 0 else -0.25 * against
-			rating += 0.2 * int(saves[side])
-		out.append({"side": side, "name": name, "rating": snappedf(clampf(rating, 3.0, 10.0), 0.1), "goals": scored,
+		var position := position_of(side, name)
+		var made := assists_by(side, name)
+		var yellow := card_log.filter(func(c): return int(c.side) == side and String(c.name) == name and not bool(c.red)).size()
+		var red := card_log.any(func(c): return int(c.side) == side and String(c.name) == name and bool(c.red))
+		var long := length_scale()
+		var rating := MatchRating.of(0 if is_keeper else (position if position > 0 else 2), {"goals": scored, "assists": made, "own": own,
+			"passes": int(st.passes_ok), "missed": int(st.passes) - int(st.passes_ok), "won": int(st.won), "lost": int(st.lost), "shots": int(st.shots),
+			"saves": int(saves[side]) if is_keeper else 0, "against": goals90[1 - side], "result": signi(diff), "yellow": yellow, "red": red,
+			"extra": minf(float(touch_counts.get(key, 0)) * long, 40.0) * 0.01 + minf(float(st.on_ball) / 50.0 * long, 60.0) * 0.005}, long)
+		out.append({"side": side, "name": name, "rating": snappedf(rating, 0.1), "goals": scored, "assists": made,
 			"own_goals": own, "penalties": pens,
-			"yellow": card_log.filter(func(c): return int(c.side) == side and String(c.name) == name and not bool(c.red)).size(),
-			"red": card_log.any(func(c): return int(c.side) == side and String(c.name) == name and bool(c.red)), "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball),
+			"yellow": yellow, "red": red, "touches": int(touch_counts.get(key, 0)), "on_ball": int(st.on_ball),
 			"on_ball_seconds": int(st.on_ball) * PERIOD_SECONDS[0] / maxi(duration, 1), "passes": int(st.passes),
 			"passes_ok": int(st.passes_ok), "shots": int(st.shots), "won": int(st.won), "lost": int(st.lost),
-			"keeper": not names.is_empty() and String(names[0]) == name, "saves": int(saves[side]) if not names.is_empty() and String(names[0]) == name else 0})
+			"keeper": is_keeper, "saves": int(saves[side]) if is_keeper else 0})
 	# 17 Dec (owner: "you should see who was subbed on or off ... add the players' positions"):
 	# each player's position (TeamFile G/D/M/F, -1 unknown) and the minute he came on or off.
 	for e in out:
-		e["position"] = -1
-		for p in squads[int(e.side)]:
-			if String(p.name).to_upper() == String(e.name):
-				e.position = int(p.position)
-				break
+		e["position"] = position_of(int(e.side), String(e.name))
 		for sub in subs_log:
 			if int(sub.side) != int(e.side):
 				continue
@@ -2083,9 +2111,7 @@ func _track_saves(model: GoalSimulation, events: Array) -> void:
 ## The man of the match, {side, name, rating}, or {} before anyone has played.
 ## v2 (owner, 12 Dec: "MOTM awards usually always go to a player on the winning team"): the best
 ## rated player on the winning side (a shoot-out's winners too), unless someone on the losing
-## side was rated MOTM_LOSER_MARGIN or more above him; a draw: the best rated. v2's own rule.
-const MOTM_LOSER_MARGIN := 1.0
-
+## side was rated MatchRating.LOSER_MARGIN or more above him; a draw: the best rated. v2's own rule.
 func man_of_the_match() -> Dictionary:
 	var r := player_ratings()
 	var i := _motm_index(r)
@@ -2094,15 +2120,7 @@ func man_of_the_match() -> Dictionary:
 
 ## The man of the match's place in player_ratings' list (best first), or -1.
 func _motm_index(r: Array) -> int:
-	if r.is_empty():
-		return -1
-	if int(score[0]) == int(score[1]):
-		return 0
-	var winners := 0 if int(score[0]) > int(score[1]) else 1
-	for i in r.size():
-		if int(r[i].side) == winners:
-			return 0 if float(r[0].rating) >= float(r[i].rating) + MOTM_LOSER_MARGIN else i
-	return 0
+	return MatchRating.motm(r, -1 if int(score[0]) == int(score[1]) else (0 if int(score[0]) > int(score[1]) else 1))
 
 
 ## The penalty just struck, {side, slot, frame}, or {}: a goal from it is marked "penalty" (owner, 19 Dec: "it

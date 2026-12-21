@@ -207,7 +207,7 @@ func _run() -> void:
 		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
 				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board",
-				"c26_history", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
+				"c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
 	Settings.set_value("display", "menu_style", "modern")
@@ -349,7 +349,21 @@ func _modern_match_screen() -> void:
 		s._press("pick")
 		var a = s._picks[0]
 		var b = s._picks[1]
-		_check(range(1, s._picks.size()).all(func(i): return s._picks[i].position >= s._picks[i - 1].position), "PICK PLAYERS lists keepers, defenders, midfielders, forwards")
+		_check(range(s._picks.size()).all(func(i): return (s._picks[i].shirt >= 1 and s._picks[i].shirt <= 11) == (i < 11)), "PICK PLAYERS: the starting eleven first, then the rest")
+		_check(range(1, 11).all(func(i): return s._picks[i].position >= s._picks[i - 1].position), "the eleven from the keeper to the forwards")
+		var sub = s._picks[12]
+		var out = s._picks[4]
+		s._pick(4)
+		s._pick(12)
+		_check(s._picks.slice(0, 11).has(sub) and not s._picks.slice(0, 11).has(out), "a substitute swapped in moves to the eleven, the other to the bench")
+		s._stats_for("pk3")
+		_check(s._stats_player == s._picks[3], "right-click shows the player under the pointer")
+		s._press("done")
+		s._hover = "pk2"
+		_action(s, "ui_right")
+		_check(int(String(s._hover).substr(2)) >= 11, "right goes over to the substitutes (%s)" % s._hover)
+		a = s._picks[0]
+		b = s._picks[1]
 		var shirts := [a.shirt, b.shirt]
 		s._pick(0)
 		s._pick(1)

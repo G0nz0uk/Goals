@@ -98,7 +98,9 @@ static func made_up(home_spec: String, away_spec: String, hg: int, ag: int, ft :
 			cards.append([side, String(p.name), r.randi_range(10, 90), false])
 		if reds[side] > 0:
 			cards.append([side, String(outfield[r.randi() % outfield.size()].name), reds[side], true])
-	var motm := C26Career.pick_motm(elevens, goals, hg, ag, r)
+	var rated := MatchRating.quick_match(elevens, hg, ag, goals, MatchRating.assists(elevens, goals, r), cards, r)
+	var best := rated.filter(func(x): return x.motm)
+	var motm := [int(best[0].side), String(best[0].name)] if not best.is_empty() else []
 	return _sorted({"goals": goals, "cards": cards, "motm": motm})
 
 

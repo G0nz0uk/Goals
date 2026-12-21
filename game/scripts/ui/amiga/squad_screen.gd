@@ -544,7 +544,7 @@ func _stats_for(id: String) -> void:
 	if id.begins_with("sq"):
 		_open_stats(_squad[int(id.substr(2))])
 	elif id.begins_with("pk") and id != "pk_ok":
-		_open_stats(team.players[int(id.substr(2))])
+		_open_stats(_picks[int(id.substr(2))])
 
 
 func _press(id: String) -> void:

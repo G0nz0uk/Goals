@@ -509,11 +509,11 @@ func _draw_detail() -> void:
 	else:
 		tiles.append(["GOALS", str(int(r.get("goals", 0)))])
 		tiles.append(["SHOTS", str(int(r.get("shots", 0)))])
+	tiles.append(["ASSISTS", str(int(r.get("assists", 0)))])
 	tiles.append(["MINUTES PLAYED", str(_minutes(r))])
 	tiles.append(["TIME ON THE BALL", "%d:%02d" % [on_ball / 60, on_ball % 60]])
 	tiles.append(["TIMES ON THE BALL", str(int(r.get("touches", 0)))])
 	tiles.append(["PASSES COMPLETED", "%d / %d" % [ok, passes]])
-	tiles.append(["PASSES, PER CENT", str(roundi(100.0 * ok / passes)) if passes > 0 else "-"])
 	tiles.append(["WON THE BALL", str(int(r.get("won", 0)))])
 	tiles.append(["LOST THE BALL", str(int(r.get("lost", 0)))])
 	if int(r.get("penalties", 0)) > 0 and not bool(r.get("keeper", false)):
@@ -531,7 +531,7 @@ func _draw_detail() -> void:
 	var figure := {"SAVES": func(o): return int(o.get("saves", 0)), "GOALS": func(o): return int(o.get("goals", 0)), "SHOTS": func(o): return int(o.get("shots", 0)),
 		"TIME ON THE BALL": func(o): return int(o.get("on_ball_seconds", int(o.get("on_ball", 0)) / 50)), "TIMES ON THE BALL": func(o): return int(o.get("touches", 0)),
 		"PASSES COMPLETED": func(o): return int(o.get("passes_ok", 0)), "WON THE BALL": func(o): return int(o.get("won", 0)),
-		"PASSES, PER CENT": func(o): return float(o.get("passes_ok", 0)) / int(o.passes) if int(o.get("passes", 0)) >= 5 else 0.0}
+		"ASSISTS": func(o): return int(o.get("assists", 0))}
 	var any_best := false
 	for i in tiles.size():
 		var best: bool = figure.has(tiles[i][0]) and _is_best(r, figure[tiles[i][0]])

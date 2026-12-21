@@ -17,9 +17,11 @@ static func kinds(year: int) -> Array:
 	return ["africa"] if year == 2027 else []
 
 
-static func play(c: C26Career) -> void:
+## Returns each one's players for the Ballon d'Or (C26Ballon.summer).
+static func play(c: C26Career) -> Array:
+	var players := []
 	if not bool(Settings.get_value("teams", "internationals")):
-		return
+		return players
 	for kind in kinds(c.year):
 		var t := Tournament.create(kind, "", maxi(hash([kind, str(c.rng.seed), c.year]) & 0x7fffffff, 1))
 		if t.teams.size() < int(Tournament.KINDS[kind].teams):
@@ -35,6 +37,23 @@ static func play(c: C26Career) -> void:
 		if t.champion() < 0:
 			continue
 		c.tournaments.append({"year": c.year, "kind": kind, "name": "%s %d" % [t.name, c.year], "winner": t.team_name(t.champion()), "final": _line(t, t.fixtures[-1]), "rows": _rows(t), "seen": false})
+		players.append(_players(t, kind))
+	return players
+
+
+static func _players(t: Tournament, kind: String) -> Dictionary:
+	var out := {"kind": kind, "name": t.name.to_upper(), "goals": {}, "motm": {}, "winners": [], "losers": []}
+	for f in t.fixtures:
+		for g in f.get("details", {}).get("goals", []):
+			if not bool(g[4]):
+				out.goals[String(g[1])] = int(out.goals.get(String(g[1]), 0)) + 1
+		var best: Array = f.get("details", {}).get("motm", [])
+		if best.size() == 2:
+			out.motm[String(best[1])] = int(out.motm.get(String(best[1]), 0)) + 1
+	var last: Dictionary = t.fixtures[-1]
+	for team in [int(last.home), int(last.away)]:
+		out["winners" if team == t.champion() else "losers"] = MatchDetails._eleven(String(t.teams[team].spec)).map(func(p): return String(p.name))
+	return out
 
 
 static func _line(t: Tournament, f: Dictionary) -> String:
