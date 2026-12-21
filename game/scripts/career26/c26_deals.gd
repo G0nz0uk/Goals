@@ -93,6 +93,8 @@ static func toggle_list(c: C26Career, index: int, loan: bool, price := -1, until
 		return {"ok": false, "text": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
 	if not loan and C26Market.settled(c, p):
 		return {"ok": false, "text": "HE ONLY JOINED %s: SELL HIM NEXT %s, OR LEND HIM OUT" % ["THIS SEASON" if String(p.get("moved", "")) == String(c.season.s.label) else "LAST JANUARY", "JANUARY" if bool(p.get("moved_jan", false)) else "SUMMER"]}
+	if C26Market.only_keeper(c, name):
+		return {"ok": false, "text": C26Market.ONLY_KEEPER}
 	if loan and int(p.shirt) >= 1 and int(p.shirt) <= 11:
 		return {"ok": false, "text": "TAKE HIM OUT OF THE FIRST ELEVEN FIRST"}
 	c.listed[name] = {"loan": loan, "price": 0 if loan else (price if price > 0 else first_price(p, c)), "rounds": {}}

@@ -274,7 +274,9 @@ static func history_rows(c: C26Career) -> Array:
 		var mine := String(h.get("club_id", c.club))
 		rows.append({"text": String(h.season), "heading": true, "mine": false})
 		var club: Dictionary = h.get("club", {})
-		if not club.is_empty():
+		if not club.is_empty() and not club.has("position"):   # gone down below the last league, with Non-league off (21 Dec)
+			rows.append({"text": "%s: OUT OF THE LEAGUES" % c.name_of(mine), "heading": false, "mine": true})
+		elif not club.is_empty():
 			var t := "%s: %s IN %s" % [c.name_of(mine), ordinal(int(club.position)), String(club.division).to_upper()]
 			if String(club.outcome) != "":
 				t += ", " + String(club.outcome).to_upper()

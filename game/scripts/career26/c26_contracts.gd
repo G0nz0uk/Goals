@@ -310,6 +310,8 @@ static func _youth(c: C26Career, sq: Dictionary, n: int, keepers: int, names: Di
 		var want := 0 if k < keepers else 1 + (k - maxi(keepers, 0)) % 3
 		var likes: Array = sq.players.filter(func(p): return int(p.position) == want)
 		if likes.is_empty():
+			likes = _elsewhere(c, want)   # the made-up player takes the position of the one he's like (21 Dec: a keeper came out an outfield player)
+		if likes.is_empty():
 			likes = sq.players
 		var p := C26Ages._made_up(likes[r.randi() % likes.size()], int(level) - r.randi_range(int(C26Ages.YOUTH_BELOW[0]), int(C26Ages.YOUTH_BELOW[1])), r.randi_range(17, 19), names, pool, r)
 		p.shirt = C26Market._free_shirt(sq)
@@ -317,6 +319,41 @@ static func _youth(c: C26Career, sq: Dictionary, n: int, keepers: int, names: Di
 		sq.players.append(p)
 		out.append(p)
 	return out
+
+
+## The players in this position at your division's other clubs, else at any of the career's.
+static func _elsewhere(c: C26Career, position: int) -> Array:
+	var out := []
+	var di := c.division_index()
+	var ids: Array = (c.season.s.divisions[di].teams as Array).duplicate() if di >= 0 else []
+	for list in [ids, C26Ages._clubs(c)]:
+		for id in list:
+			out.append_array(C26Market.squad(c, id).get("players", []).filter(func(p): return int(p.position) == position))
+		if not out.is_empty():
+			break
+	return out
+
+
+## A club of yours without a goalkeeper gets one from the youth team in the summer, in the eleven's goal (21 Dec).
+static func youth_keeper(c: C26Career) -> void:
+	if c.club == "":
+		return
+	var sq := C26Market._own(c, c.club)
+	if (sq.get("players", []) as Array).is_empty() or sq.players.any(func(p): return int(p.position) == 0):
+		return
+	var p: Dictionary = _youth(c, sq, 1, 1, C26Ages._names(c), C26Ages._name_pool(c), C26Ages._rng(c, "youth keeper"))[0]
+	if not has(c):
+		p.erase("until")
+	for q in sq.players:
+		if int(q.shirt) == 1:
+			q.shirt = p.shirt
+			q.role = 0
+			break
+	p.shirt = 1
+	p.role = 1
+	if c.summer.has("youth"):
+		c.summer.youth.append([String(p.name), C26Ages.age(p), PlayerRating.of_dict(p)])
+	C26Market._restrength(c, c.club)
 
 
 # ---- free players ----

@@ -2479,6 +2479,10 @@ func _c26_hub(c: C26Career) -> Control:
 			"quick":
 				c.quick_player(m)
 			"accept", "reject":
+				if id == "accept" and C26Market.only_keeper(c, String(offer.player)):
+					_c26_hub_note = C26Market.ONLY_KEEPER
+					_show("c26")
+					return
 				C26Market.answer_offer(c, id == "accept")
 				_c26_counter = 0
 			"ask_up":   # up a step; past twice his worth (and twice their bid) back to just over their bid

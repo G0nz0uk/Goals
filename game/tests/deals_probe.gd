@@ -132,6 +132,7 @@ func _init() -> void:
 		_loans(C26Career.start(pack, id_of.call("Brentford"), seed, squads))
 	check(loan_total.again >= 1, "a club asked for more came back paying more of his wages: %s" % [loan_total])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	_only_keeper(C26Career.start(pack, "wrexham", 77))
 	print("DEALS: %d checks, %d failures" % [checks, failures])
 	quit()
 
@@ -262,3 +263,22 @@ func _loans(c: C26Career) -> void:
 	check(shares.size() >= 1, "clubs offer different shares of his wages: %s" % [shares])
 	check(lent >= 1, "lent out")
 	check(split_ok, "your wage bill falls by the share they pay")
+
+
+## Your only goalkeeper can't be sold, listed or lent, nor a bid for him accepted; a club with none gets one in the summer (21 Dec).
+func _only_keeper(c: C26Career) -> void:
+	var sq := C26Market._own(c, c.club)
+	for p in sq.players.filter(func(q): return int(q.position) == 0).slice(1):
+		sq.players.erase(p)
+	var i: int = range(sq.players.size()).filter(func(k): return int(sq.players[k].position) == 0)[0]
+	var name := String(sq.players[i].name)
+	check(C26Market.sell(c, i).get("error", "") == C26Market.ONLY_KEEPER, "the only keeper isn't sold")
+	check(C26Deals.toggle_list(c, i, false).text == C26Market.ONLY_KEEPER and C26Deals.toggle_list(c, i, true).text == C26Market.ONLY_KEEPER, "nor listed")
+	check(not C26Moves.loan_out(c, i, "end").ok, "nor lent")
+	c.offers = [{"season": c.season.s.label, "day": 0, "club": "arsenal", "player": name, "fee": 100000, "replace": -1}]
+	check(C26Market.answer_offer(c, true).is_empty() and c.offers.size() == 1 and sq.players.any(func(q): return String(q.name) == name), "a bid for him isn't accepted")
+	check(C26Market.answer_offer(c, false).is_empty() and c.offers.is_empty(), "but can be turned down")
+	sq.players[i].position = 2   # a club without one
+	C26Contracts.youth_keeper(c)
+	var keepers: Array = C26Market.squad(c, c.club).players.filter(func(q): return int(q.position) == 0)
+	check(keepers.size() == 1 and int(keepers[0].shirt) == 1 and sq.players.filter(func(q): return int(q.shirt) == 1).size() == 1, "a club without a keeper gets one, in goal: %s" % [keepers.map(func(q): return [q.name, q.shirt])])

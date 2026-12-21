@@ -528,6 +528,7 @@ func next_season() -> Dictionary:
 	injuries = {}   # the summer heals everyone
 	C26Ages.summer(self)
 	C26Contracts.summer(self)
+	C26Contracts.youth_keeper(self)
 	C26Money.summer(self)
 	C26Abroad.summer(self)
 	wages = {"weeks": 0}

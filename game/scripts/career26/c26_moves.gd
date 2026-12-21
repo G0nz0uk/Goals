@@ -134,6 +134,8 @@ static func loan_out(c: C26Career, index: int, until: String) -> Dictionary:
 	var p: Dictionary = mine.players[index]
 	if on_loan(p):
 		return {"ok": false, "error": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
+	if C26Market.only_keeper(c, String(p.name)):
+		return {"ok": false, "error": C26Market.ONLY_KEEPER}
 	if int(p.shirt) >= 1 and int(p.shirt) <= 11:
 		return {"ok": false, "error": "TAKE HIM OUT OF THE FIRST ELEVEN FIRST"}
 	if mine.players.size() <= C26Market.MIN_SQUAD:

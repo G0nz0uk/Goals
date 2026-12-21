@@ -2,9 +2,11 @@ extends SceneTree
 ## A long test (the owner, 21 Dec: "test for 1 hour across teams and leagues and international tournaments and custom leagues and
 ## cup"): plays random teams, leagues, cups, tournaments and careers until the time is up, checking that what must always be true is.
 ## Every run is repeatable from its mode and seed. Saves go in a folder of its own.
-##   godot --headless --path game --script res://tests/soak_probe.gd -- <match|league|cup|intl|career> <seed> <seconds> [country]
+##   godot --headless --path game --script res://tests/soak_probe.gd -- <match|league|cup|intl|career|manager> <seed> <seconds> [country]
+## manager: a career of up to 15 seasons with random settings, in which he buys, sells, lends, signs, builds and changes clubs.
 ## Prints "SOAK <mode> <seed>: n checks, m failures" and what was played.
 
+const Shuffle := preload("res://tests/shuffle_settings.gd")
 var checks := 0
 var failures := 0
 var said := {}
@@ -64,6 +66,11 @@ func _init() -> void:
 		"career":
 			while more():
 				_career(a[3] if a.size() > 3 else "")
+		"manager":
+			while more():
+				Settings.reread()
+				print("settings: ", Shuffle.shuffle(r))
+				_career(a[3] if a.size() > 3 else "")
 	for f in DirAccess.get_files_at(C26Career.DIR) if DirAccess.dir_exists_absolute(C26Career.DIR) else PackedStringArray():
 		DirAccess.remove_absolute(C26Career.DIR + "/" + f)
 	DirAccess.remove_absolute(C26Career.DIR)
@@ -122,6 +129,11 @@ func _random_match() -> void:
 	var b: Dictionary = pool[r.randi() % pool.size()]
 	if a.spec == b.spec:
 		return
+	if r.randf() < 0.5:   # other options half the time
+		Shuffle.shuffle(r)
+	else:
+		DirAccess.remove_absolute(Settings.PATH)
+		Settings.reread()
 	OriginalAssets.match_team = [null, null]
 	OriginalAssets.unavailable = [{}, {}]
 	OriginalAssets.select_teams(a.spec, b.spec)
@@ -327,16 +339,24 @@ func _career(country: String) -> void:
 	print("career: ", tag)
 	add("careers")
 	C26Career.slot = "soak"
-	for year in 4:
+	for year in (15 if mode == "manager" else 4):
 		if not more() and year > 0:
 			break
 		var t0 := Time.get_ticks_msec()
 		var real := 3
 		var guard := 0
 		var each := r.randi_range(6, 20)
-		while not c.season.finished() and guard < 600:
+		while not c.season.finished() and guard < 1500:
 			guard += 1
 			_offers(c)
+			if mode == "manager":
+				_manage(c, tag)
+				if c.club == "":   # out of work until somebody asks
+					C26Jobs.wait(c)
+					add("days out of work")
+					continue
+				if r.randf() < 0.02:
+					c = _again(c, tag)
 			var m := c.pending()
 			if m.is_empty():
 				c.advance()
@@ -351,6 +371,9 @@ func _career(country: String) -> void:
 		_season(c, "%s %s" % [tag, c.season.s.label])
 		_pages(c)
 		var label := String(c.season.s.label)
+		if mode == "manager" and c.club == "":
+			C26Jobs.wait(c)
+			continue
 		var before := {}
 		for d in c.season.s.divisions:
 			for id in d.teams:
@@ -367,7 +390,106 @@ func _career(country: String) -> void:
 		check(Time.get_ticks_msec() - t0 < 240000, "a slow season: %s, %d s" % [tag, (Time.get_ticks_msec() - t0) / 1000])
 		if c.club == "" or String(c.jobs.get("sack", "")) != "":
 			add("sacked")
-			break
+			if mode != "manager":
+				break
+			if c.club != "":
+				C26Jobs.sacked(c)
+
+
+func _again(c: C26Career, tag: String) -> C26Career:
+	c.save("soak")
+	var a := JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string(C26Career.DIR + "/soak.json")))
+	var back := C26Career.load_slot("soak")
+	if not check(back != null, "a career that won't load: %s" % tag):
+		return c
+	back.save("soak")
+	var b := JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string(C26Career.DIR + "/soak.json")))
+	check(a == b, "a career saved, loaded and saved again differs: %s" % tag)
+	add("saved and loaded")
+	return back
+
+
+## A busy manager's day: a few random things from the menus' own calls, then what must hold of his squad and money.
+func _manage(c: C26Career, tag: String) -> void:
+	if c.jobs.get("offers", []).size() > 0 and (c.club == "" or r.randf() < 0.15):
+		var to := String(c.jobs.offers[0].club)
+		if C26Jobs.take(c, to):
+			add("jobs taken")
+	if c.club == "":
+		return
+	var what := "%s %s day %s at %s" % [tag, c.season.s.label, c.season.s.day, c.club]
+	var did := []
+	for k in r.randi_range(0, 3):
+		var ps: Array = C26Market.squad(c, c.club).players
+		var i := r.randi() % ps.size()
+		var name := String(ps[i].name)
+		var got := {}
+		var act := r.randi() % 12
+		match act:
+			0, 1:
+				var list := C26Market.for_sale(c, r.randi() % 4, -1, "", {"max_price": "budget", "joins": r.randf() < 0.7, "sort": C26Market.SORTS[r.randi() % 6]})
+				if not list.is_empty():
+					var e: Dictionary = list[r.randi() % mini(list.size(), 30)]
+					var fee := int(float(e.asking) * r.randf_range(0.8, 1.2))
+					got = C26Deals.send(c, e.club, e.index, fee, r.randi_range(1, 5)) if C26Deals.on() else C26Market.bid(c, e.club, e.index, fee)
+			2:
+				got = C26Deals.toggle_list(c, i, false) if C26Deals.on() else C26Market.sell(c, i)
+			3:
+				got = C26Deals.toggle_list(c, i, true, -1, ["", "jan", "end"][r.randi() % 3]) if C26Deals.on() else C26Moves.loan_out(c, i, ["jan", "end"][r.randi() % 2])
+			4:
+				var list := C26Market.for_sale(c, -1, -1, "", {"max_price": -1})
+				if not list.is_empty():
+					var e: Dictionary = list[r.randi() % list.size()]
+					got = C26Moves.loan_in(c, e.club, e.index, ["jan", "end"][r.randi() % 2])
+			5:
+				if not c.offers.is_empty():
+					if c.offers[0].has("loan"):
+						C26Deals.ask_more_loan(c)
+					else:
+						C26Deals.ask_more(c, int(int(c.offers[0].fee) * 1.15))
+			6:
+				if not c.free.is_empty():
+					got = C26Contracts.sign_free(c, r.randi() % c.free.size())
+			7:
+				if C26Contracts.has(c):
+					got = C26Contracts.offer(c, i, c.year + r.randi_range(1, 5))
+			8:
+				if C26Contracts.has(c) and r.randf() < 0.3:
+					got = C26Contracts.release(c, i)
+			9:
+				var plans := C26Stadium.plans(c)
+				if not plans.is_empty():
+					got = {"ok": C26Stadium.build(c, plans[r.randi() % plans.size()].id)}
+			10:
+				var j := r.randi() % ps.size()
+				if (int(ps[i].position) == 0) == (int(ps[j].position) == 0):
+					C26Market.swap(c, i, j)
+					got = {"ok": true}
+			11:
+				if not c.replies.is_empty():
+					got = C26Deals.pay_their_price(c, String(c.replies[r.randi() % c.replies.size()].player))
+				else:
+					C26Contracts.offer_all(c)
+		if bool(got.get("ok", false)):
+			add("deals of kind %d" % act)
+			did.append([act, name])
+	var sq: Array = C26Market.squad(c, c.club).players
+	var shirts := {}
+	var names := {}
+	for p in sq:
+		shirts[int(p.shirt)] = int(shirts.get(int(p.shirt), 0)) + 1
+		names[String(p.name)] = int(names.get(String(p.name), 0)) + 1
+	check(range(1, 12).all(func(s): return int(shirts.get(s, 0)) == 1), "the eleven's shirts after %s: %s, %s" % [did, what, shirts])
+	check(names.values().all(func(n): return n == 1), "one man twice in the squad after %s: %s" % [did, what])
+	check(sq.size() >= 11 and sq.size() <= 60, "a squad of %d after %s: %s" % [sq.size(), did, what])
+	check(sq.any(func(p): return int(p.position) == 0), "no keeper at the club after %s: %s" % [did, what])
+	check(c.budget > -50000000, "deep in debt after %s: %s, %s" % [did, what, C26Market.money(c.budget)])
+	if r.randf() < 0.05:   # his pages
+		C26Jobs.rows(c)
+		C26Board.rows(c)
+		C26Deals.news(c)
+		C26Contracts.news(c)
+		C26Deals.watch_news(c)
 
 
 ## What a player does now and then: answers the offers for his players.

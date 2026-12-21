@@ -20,6 +20,8 @@ static var role := ""            # "host", "client" or "" (no network game)
 static var linked := false       # the other computer has said hello
 static var other_version := ""
 static var left := false         # the other computer has gone
+static var views := ["vertical", "vertical"]   # how the host and the other computer show the pitch, for the scorers' runs to their fans
+static var _other_view := "vertical"
 static var setup := {}           # at the client: the host's set-up, once it has come
 static var inputs := {}          # update -> [direction, fire, ready] from the other computer
 static var checks := {}          # update -> the other computer's fingerprint
@@ -93,7 +95,7 @@ static func poll() -> void:
 	peer.poll()
 	if role == "client" and not linked and other_version == "" and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		other_version = "?"
-		send({"t": "hello", "version": version()})
+		send(_hello())
 	while peer != null and peer.get_available_packet_count() > 0:
 		_receive(bytes_to_var(peer.get_packet()))
 
@@ -109,13 +111,18 @@ static func _receive(m: Variant) -> void:
 	match String(m.get("t", "")):
 		"hello":
 			other_version = String(m.get("version", ""))
+			_other_view = String(m.get("view", "vertical"))
 			if role == "host" and not linked:
-				send({"t": "hello", "version": version()})
+				send(_hello())
 			linked = true
 		"setup":
 			setup = m
 		"bye":
 			left = true
+
+
+static func _hello() -> Dictionary:
+	return {"t": "hello", "version": version(), "view": str(Settings.get_value("match", "view"))}
 
 
 static func version() -> String:
@@ -142,7 +149,7 @@ static func make_setup(toss: int) -> Dictionary:
 		var t := OriginalAssets.side_team(side)
 		var list: Array[TeamFile.Team] = [t]
 		teams.append(TeamFile.encode(list))
-	return {"t": "setup", "settings": settings, "teams": teams, "specs": [OriginalAssets.side_spec(0), OriginalAssets.side_spec(1)],
+	return {"t": "setup", "views": [str(Settings.get_value("match", "view")), _other_view], "settings": settings, "teams": teams, "specs": [OriginalAssets.side_spec(0), OriginalAssets.side_spec(1)],
 		"pitch": OriginalAssets.pitch_surface, "wind": [OriginalAssets.match_wind.x, OriginalAssets.match_wind.y],
 		"referee": OriginalAssets.match_referee, "toss": toss, "speed": OriginalAssets.side_speed.duplicate(),
 		"length": OriginalAssets.match_length_option}
@@ -157,6 +164,7 @@ static func apply_setup(s: Dictionary) -> void:
 		var decoded := TeamFile.decode(s.teams[side])
 		teams.append(decoded[0] if not decoded.is_empty() else null)
 	OriginalAssets.match_team = teams
+	views = (s.get("views", ["vertical", "vertical"]) as Array).duplicate()
 	_saved_settings = {}
 	for k in s.settings:
 		_saved_settings[k] = Settings.get_value("match", k)

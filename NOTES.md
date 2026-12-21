@@ -1,5 +1,26 @@
 # Notes
 
+## 21 December 2026: 1.3.16, the second long test, two hours (committed and built for a pre-release, the owner asking; 1.3.14 and 1.3.15 are skipped)
+The owner: "do another 2 hour long test". Aimed at what the first missed: a busy manager (buying, selling, lending, new contracts, building,
+changing clubs, the sack; saved and loaded as it goes), Options set at random, the original menu style, and LAN between two copies on one PC.
+58 careers (638 seasons, 11,800 deals tried), 356 leagues, 813 cups, 546 tournaments, 3,000 matches in the engine, 686 more by random presses.
+Found and fixed:
+- **LAN went out of step at the first goal** (normal settings): the scorer's run to his fans was worked out from each computer's own picture,
+  and the joining one sees the ends the other way round. Both now use the scoring side's own view (_fan_spot, fan_spot_seen, Lan.views).
+- **LAN: a long look at the team sheet** (or a replay) stopped the game listening, and the other computer said "THE OTHER PLAYER HAS LEFT"
+  (seen at 60 seconds; 75 is fine now). Lan.poll() goes on while waiting.
+- **A match at about 6 pictures a second** with Best eleven off, no team sheet and no line-up saved: side_team() read the team files again
+  some 20 times an update (160 ms). match_view keeps the match's own copies.
+- **A career club with no goalkeeper**: your only one could be sold, listed or lent. He can't be now (C26Market.only_keeper), and a club that
+  has none gets one from the youth team in the summer (C26Contracts.youth_keeper). A made-up youth keeper there came out an outfield player.
+- **Crowd sound off**: script errors in the crowd's reactions (nothing seen or heard).
+- **Non-league off, relegated from the last division**: the Manager and History pages failed for that season ("OUT OF THE LEAGUES" now).
+- The match page called your side HOME in away matches, and at full time said "see how the match is going".
+Tests kept: soak_probe.gd has a mode "manager"; monkey and play_through take --shuffle (random options: shuffle_settings.gd, shuffle_file.gd) and
+play_through --set=name=value,...; it fails if updates are too slow. --lan-play plays a LAN match as people would (--lan-slow=SECONDS on the team sheet).
+Open: the crash as Godot closes, still about one test run in ten; also seen with the 1.3.15 exe in tests, 2 of 14 test matches that closed themselves after 200 updates.
+Not tested: a person playing, LAN between two real computers, a real Steam Deck.
+
 ## 21 December 2026: 1.3.15, the long test and full test matches (committed and built for a pre-release, the owner asking; 1.3.14 is skipped)
 The owner: "test for 1 hour across teams and leagues and international tournaments and custom leagues and cup", then "play some
 full matches and test play". About 90 careers (some 310 seasons, many countries), 380 leagues, 710 cups, 220 tournaments and

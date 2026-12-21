@@ -551,6 +551,19 @@ func _init() -> void:
 	_check(int(short_squad.players[1].shirt) == 9 and int(short_squad.players[0].shirt) == 12, "a forward's place isn't a keeper's")
 	_check(C26Market.own_name({"players": [{"name": "A.MAN"}, {"name": "A.MAN II"}]}, "A.MAN") == "A.MAN III" and C26Market.own_name({"players": []}, "A.MAN") == "A.MAN", "two of one name at a club are told apart")
 	_check(Teams.find("c26_w_european_nations_2of2.tms:Moldova") == null or Teams.find("c26_w_european_nations_2of2.tms:Moldova").players.map(func(q): return q.name).count("V.BABOGLO") == 1, "two of one name in a list's team are told apart")
+	# LAN (21 Dec, the second long test): the scorer's run to his fans is part of the match, so it mustn't depend on this computer's
+	# picture. At a goal by either side the host and the other computer work out the same place, each view's as it was before.
+	var seen_view = load("res://scripts/match/match_view.gd")
+	var at_goal := Vector2i(400, 300)
+	_check(seen_view.fan_spot_seen(at_goal, true, false, true, Vector2.ZERO) == Vector2i(888, 300) and seen_view.fan_spot_seen(at_goal, true, false, false, Vector2.ZERO) == Vector2i(24, 207)
+		and seen_view.fan_spot_seen(at_goal, true, true, true, Vector2.ZERO) == Vector2i(24, 300) and seen_view.fan_spot_seen(at_goal, true, true, false, Vector2.ZERO) == Vector2i(888, 1185),
+		"a scorer's run to his fans, across the screen and with the ends turned: as before")
+	var lan_teams := OriginalAssets.match_team.duplicate()
+	var lan_setup := Lan.make_setup(0)
+	_check(lan_setup.has("views") and lan_setup.views.size() == 2 and Lan._hello().has("view"), "LAN: the set-up says how each computer shows the pitch")
+	OriginalAssets.match_team = lan_teams
+	# A season out of the leagues (Non-league off, gone down from the last one): the Manager and History pages still open.
+	_check(C26View.history_rows(_out_of_leagues()).any(func(row): return String(row.text).ends_with("OUT OF THE LEAGUES")), "history: a season out of the leagues")
 	var so_rule := [MatchFlow.shootout_decided(3, 3, false), MatchFlow.shootout_decided(2, 3, false),
 		MatchFlow.shootout_decided(3, 3, true), MatchFlow.shootout_decided(4, 3, true),
 		MatchFlow.shootout_decided(1, 6, false), MatchFlow.shootout_decided(1, 6, true)]
@@ -2176,3 +2189,11 @@ func _test_career26_market(pack: Dictionary) -> void:
 	var w2 := C26Market.wage({"overall": 84, "born": 2000, "position": 2, "value_set": 77000000, "tier": 2})
 	_check(wk < w84 and w2 < w84 and wk == 110000 and w2 == 86000,
 		"career26 wages: keeper 84 %d, second-division 84 %d (top-division outfield %d)" % [wk, w2, w84])
+
+
+func _out_of_leagues() -> C26Career:
+	var c := C26Career.new()
+	c.clubs = {"x": {"name": "X"}}
+	c.club = "x"
+	c.history = [{"season": "2026/27", "club_id": "x", "club": {"cup_prize": 0}, "divisions": [], "cups": {}}]
+	return c

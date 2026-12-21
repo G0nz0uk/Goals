@@ -944,7 +944,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 		var best_score := 0.0
 		var watched := C26Deals.watched_by(c, id, players)   # 20 Dec: only the one it's been watching (C26Deals.watch_list)
 		for p in players:
-			if String(p.name) != watched or ("%s>%s" % [id, p.name]) in refused or not C26Deals.listing(c, String(p.name)).is_empty():
+			if String(p.name) != watched or ("%s>%s" % [id, p.name]) in refused or not C26Deals.listing(c, String(p.name)).is_empty() or only_keeper(c, String(p.name)):
 				continue
 			var pr := PlayerRating.of_dict(p)
 			if pr < weak_r + BUY_GAIN:
@@ -976,7 +976,7 @@ static func window_of(day: int) -> int:
 ## The player's answer to the standing offer: accepted, the deal (or {} if it can't be done now);
 ## turned down, {}.
 static func answer_offer(c: C26Career, accept: bool) -> Dictionary:
-	if c.offers.is_empty():
+	if c.offers.is_empty() or (accept and only_keeper(c, String(c.offers[0].player))):
 		return {}
 	var o: Dictionary = c.offers.pop_front()
 	if o.get("listed", false):
@@ -988,6 +988,14 @@ static func answer_offer(c: C26Career, accept: bool) -> Dictionary:
 		c.refused[key] = list
 		return {}
 	return _computer_move(c, c.club, String(o.player), String(o.club), int(o.fee), int(o.replace))
+
+
+## Whether he's your only goalkeeper: he can't be sold, listed or lent, as he can't be released (C26Contracts.release). 21 Dec,
+## the second long test: a club had none for six seasons.
+const ONLY_KEEPER := "HE'S YOUR ONLY GOALKEEPER"
+static func only_keeper(c: C26Career, name: String) -> bool:
+	var keepers: Array = squad(c, c.club).get("players", []).filter(func(p): return int(p.position) == 0 and not C26Moves.on_loan(p))
+	return keepers.size() == 1 and String(keepers[0].name) == name
 
 
 ## Moves the named player from seller to buyer for fee. replace: the buyer's first-eleven player
@@ -1238,6 +1246,8 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	if settled(c, p):
 		return {"ok": false, "error": "HE ONLY JOINED %s: SELL HIM NEXT %s, OR LEND HIM OUT" % ["THIS SEASON" if String(p.get("moved", "")) == String(c.season.s.label) else "LAST JANUARY", "SUMMER" if not bool(p.get("moved_jan", false)) else "JANUARY"]}
 	c.unhappy.erase(String(p.name))
+	if only_keeper(c, String(p.name)):
+		return {"ok": false, "error": ONLY_KEEPER}
 	var fee := int(value(p) * 0.9 * C26Contracts.factor(c, c.club, p) / 1000) * 1000
 	# The buyer: a club in the same division with room and the money (the lowest squad value),
 	# else the same from the other divisions.

@@ -663,8 +663,10 @@ func _ready() -> void:
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 4)
 	layer.add_child(hud)
-	home = OriginalAssets.side_team(0)
-	away = OriginalAssets.side_team(1)
+	# The match's own copies, kept: with Best eleven off side_team() read the team files again each time it was asked,
+	# some 20 times an update (160 ms; 21 Dec, the second long test).
+	home = OriginalAssets.match_team_copy(0)
+	away = OriginalAssets.match_team_copy(1)
 	scoreboard = Label.new()
 	scoreboard.add_theme_font_override("font", GoalFont.get_font(GoalFont.Style.BIG_SILVER))
 	scoreboard.add_theme_font_size_override("font_size", 30)  # 3x the original 10-px font
@@ -1186,6 +1188,8 @@ func _physics_step() -> void:
 	if _rain_sound:
 		_rain_sound.pause(replaying or _sheet_layer != null)
 	if replaying or _sheet_layer != null:
+		Lan.poll()   # still listening, or the other computer thinks this one has gone (21 Dec)
+		_lan_bot_waits()
 		return
 	var test_hl := flow.state == MatchFlow.State.FULL_TIME and not _hl_done and "--test-highlights" in OS.get_cmdline_user_args()
 	if _break_layer == null and (flow.screen_due() or test_hl) and not _lan_ready:
@@ -1223,12 +1227,13 @@ func _physics_step() -> void:
 		var d := _demo_input()
 		direction = d[0]
 		fire = d[1]
-	elif smoke_frames > 0 and Lan.active():
+	elif (smoke_frames > 0 or _lan_bot) and Lan.active():
 		# LAN tests: each side's own made-up stick, changing every half second, and taps of fire.
-		var r := hash([model.frame / 25, Lan.role])
+		var hand := _lan_n if _lan_bot else model.frame   # the match's own count stands still at a set piece
+		var r := hash([hand / 25, Lan.role])
 		var k := posmod(r, 9)
 		direction = Vector2.ZERO if k == 8 else Vector2(roundf(sin(k * PI / 4.0)), roundf(-cos(k * PI / 4.0)))
-		fire = posmod(r >> 4, 7) == 0 and model.frame % 25 < 3
+		fire = posmod(r >> 4, 7) == 0 and hand % 25 < 3
 		if flow.state == MatchFlow.State.KICK_OFF and flow.kicking_team == 0 and Lan.role == "host":
 			var ko_to := model.ball - model.movement.position_pixels()
 			direction = Vector2(signf(roundf(ko_to.x / 4.0)), signf(roundf(ko_to.y / 4.0)))
@@ -1594,7 +1599,9 @@ func _physics_step() -> void:
 			var q: Vector2 = a.movement.position_pixels()
 			rows.append("%d,%d" % [q.x, q.y])
 		print("opp t=%d state=%d ball=%s %s" % [model.frame, flow.state, model.ball.round(), " ".join(rows)])
-	if smoke_frames > 0 and (model.frame >= smoke_frames or flow.finished) and not ("--test-highlights" in OS.get_cmdline_user_args() and not (_hl_done and _hl_index < 0)):
+	if _lan_bot and _break_layer != null and flow.state == MatchFlow.State.HALF_TIME:
+		_break_layer.get_child(0).resume.emit()
+	if (smoke_frames > 0 and (model.frame >= smoke_frames or flow.finished) or _lan_bot and (flow.finished or flow.state == MatchFlow.State.FULL_TIME)) and not ("--test-highlights" in OS.get_cmdline_user_args() and not (_hl_done and _hl_index < 0)):
 		if Lan.active():   # tests: both computers print the same line if they stayed in step
 			print("LAN END %s update %d frame %d score %s ball %s out_of_step %s checks %d" % [Lan.role, _lan_n, model.frame, flow.score, model.ball_motion.position_fixed, lan_out_of_step, lan_checked])
 		if motion_log_path != "":
@@ -2891,21 +2898,35 @@ func _away_section() -> Vector2:
 	var was := 1600.0 if horizontal else 1616.0
 	return (AWAY_SECTION * was + Vector2.ONE * STANDS_MORE) / (was + 2.0 * STANDS_MORE)
 func _fan_spot(side: int, at: Vector2i) -> Vector2i:
-	var drawn := _world(Vector2(at))
-	var length := 1391.0 if horizontal else 1392.0          # the touchlines' length as drawn
-	var width := 912.0
-	var along := drawn.x if horizontal else drawn.y
-	var across := drawn.y if horizontal else drawn.x
+	if Lan.active():
+		# The run is part of the match, so both computers must work out the same one: as the scoring side's own player sees the
+		# ground (side 0 the host's, 1 the other computer's, who has the ends the other way round), whatever this one shows. Before
+		# 21 Dec each used its own picture and they went out of step at the first goal.
+		var turned := (flow.swap_ends and flow.half % 2 == 0) != (side == 1)
+		return fan_spot_seen(at, String(Lan.views[side]) == "horizontal", turned, side == _home_side(), Vector2.ZERO)
 	var size: Vector2 = tex["pitch"].get_size() if tex.get("pitch") else Vector2(1360, 1616)
 	var offset := _pitch_offset()
 	# The away section along the first stand, in drawn pixels along the touchline.
 	var pic_len := size.x if horizontal else size.y
 	var pic_off := offset.x if horizontal else offset.y
-	var away := Vector2(pic_off + _away_section().x * pic_len, pic_off + _away_section().y * pic_len)
+	return fan_spot_seen(at, horizontal, _ends_swapped, side == _home_side(), Vector2(pic_off + _away_section().x * pic_len, pic_off + _away_section().y * pic_len))
+
+
+## _fan_spot on a pitch shown across (or up) the screen, the ends turned or not. away: the away section, drawn pixels along the
+## first stand; ZERO: a ground picture's as made (1600 px long across the screen, 1616 up it).
+static func fan_spot_seen(at: Vector2i, horizontal: bool, turned: bool, home_fans: bool, away: Vector2) -> Vector2i:
+	if away == Vector2.ZERO:
+		away = Vector2.ONE * (H_PITCH_OFFSET.x if horizontal else PITCH_OFFSET.y) + AWAY_SECTION * (1600.0 if horizontal else 1616.0)
+	var p := Vector2(FIELD_W - at.x, FIELD_H - at.y) if turned else Vector2(at)
+	var drawn := Vector2(1391.0 - p.y, p.x) if horizontal else p
+	var length := 1391.0 if horizontal else 1392.0          # the touchlines' length as drawn
+	var width := 912.0
+	var along := drawn.x if horizontal else drawn.y
+	var across := drawn.y if horizontal else drawn.x
 	var first_stand := 0.0                                   # the first stand's touchline (drawn across)
 	var spot_along: float
 	var spot_across: float
-	if side != _home_side():
+	if not home_fans:
 		spot_along = clampf((away.x + away.y) / 2.0, FAN_END, length - FAN_END)
 		spot_across = first_stand + FAN_IN
 	else:
@@ -2915,7 +2936,10 @@ func _fan_spot(side: int, at: Vector2i) -> Vector2i:
 			near_first = false
 		spot_across = FAN_IN if near_first else width - FAN_IN
 	var d := Vector2(spot_along, spot_across) if horizontal else Vector2(spot_across, spot_along)
-	return Vector2i(_unworld(d).round())
+	p = Vector2(d.y, 1391.0 - d.x) if horizontal else d
+	if turned:
+		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)
+	return Vector2i(p.round())
 
 
 ## First-half simulation pixels to drawn pixels, the same place on the screen in every half (the
@@ -2924,14 +2948,6 @@ func _world_fixed(p: Vector2) -> Vector2:
 	if _ends_swapped:
 		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)   # _world turns it back
 	return _world(p)
-
-
-## _world turned back: drawn pixels to simulation pixels.
-func _unworld(d: Vector2) -> Vector2:
-	var p := Vector2(d.y, 1391.0 - d.x) if horizontal else d
-	if _ends_swapped:
-		p = Vector2(FIELD_W - p.x, FIELD_H - p.y)
-	return p
 
 
 ## Change of ends at half time. The original's teams change ends (session 5 frames 480 and
@@ -2982,6 +2998,27 @@ func _view_pose(raw: int, save_kind := "") -> Array:
 
 
 # ---- v2 LAN friendly (Lan): lockstep ----
+## Tests (--lan-play): a LAN match as it's really played (walk-out, team sheet, goal replays, half time), a made-up hand on each
+## computer's stick; the joining one is slow to leave the team sheet (--lan-slow=SECONDS). Ends at full time with the LAN END line.
+var _lan_bot := "--lan-play" in OS.get_cmdline_user_args()
+var _lan_bot_wait := 0
+
+
+func _lan_bot_waits() -> void:
+	if not _lan_bot or not Lan.active():
+		return
+	_lan_bot_wait += 1
+	var slow := 2.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lan-slow=") and Lan.role == "client":
+			slow = float(a.get_slice("=", 1))
+	if _sheet_layer != null and _lan_bot_wait > slow * 50.0:
+		_sheet_layer.get_child(0).done.emit()
+	elif Lan.left:
+		print("LAN LEFT %s while waiting, after %d" % [Lan.role, _lan_bot_wait])
+		get_tree().quit()
+
+
 var _lan_n := 0                 # the update both computers are on
 var _lan_sent := Lan.DELAY - 1  # the last update this computer has sent its input for
 var _lan_local := {}            # update -> [direction, fire, ready] sent
@@ -2998,7 +3035,8 @@ func _lan_step(direction: Vector2, fire: bool, lob := 0) -> Dictionary:
 	if Lan.left:
 		_lan_gone += 1
 		flow.message = "THE OTHER PLAYER HAS LEFT"
-		if smoke_frames > 0:
+		if smoke_frames > 0 or _lan_bot:
+			print("LAN LEFT %s at update %d, score %s, half %d" % [Lan.role, _lan_n, flow.score, flow.half])
 			get_tree().quit()   # tests
 		elif _lan_gone > 150:
 			_leave("title")

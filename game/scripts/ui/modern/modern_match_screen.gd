@@ -143,7 +143,7 @@ func _draw() -> void:
 	var sub := "Referee, pitch and wind, then continue"
 	if state == State.BREAK:
 		title = break_text.capitalize()
-		sub = "Continue, or see how the match is going" if not can_change else "Continue, see how the match is going, or make changes to your team"
+		sub = "Continue, or see how the match went" if full_time else "Continue, or see how the match is going" if not can_change else "Continue, see how the match is going, or make changes to your team"
 	elif state == State.FIRE:
 		sub = _t("InGameMessages", 34, "Press Fire To Start")
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
@@ -175,7 +175,7 @@ func _draw_card(side: int) -> void:
 	ModernStyle.box(self, r, ModernStyle.CARD, 16 * u, ModernStyle.ACCENT if lit else ModernStyle.CARD_EDGE, (2.0 if lit else 1.0) * u)
 	draw_rect(Rect2(r.position.x + 16 * u, r.position.y, r.size.x - 32 * u, 6 * u), _kit_colour[side])
 	ModernStyle.text(self, Rect2(r.position.x + 20 * u, r.position.y + 18 * u, r.size.x - 40 * u, 22 * u),
-		"HOME" if side == 0 else "AWAY", 15 * u, ModernStyle.DIM, 0)
+		"HOME" if side == OriginalAssets.home_side() else "AWAY", 15 * u, ModernStyle.DIM, 0)
 	var human := side == 0 and not OriginalAssets.home_computer
 	ModernStyle.tag(self, Rect2(r.end.x - 20 * u - 130 * u, r.position.y + 16 * u, 130 * u, 26 * u), names[side], u,
 		ModernStyle.ACCENT if human else Color(1, 1, 1, 0.12), ModernStyle.DARK_TEXT if human else ModernStyle.TEXT)

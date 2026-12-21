@@ -490,7 +490,7 @@ func _clap_off(state: int, score: Array) -> void:
 
 
 func tick(ball: Vector2, state: int, score: Array, home_attacks_top: bool, saves: Array = [0, 0], events: Array = [], kicker_side := -1) -> void:
-	if empty:
+	if empty or not _on:   # Crowd sound off: nothing to play it with (21 Dec)
 		return
 	_nearclap_fade(1.0 / TICKS)
 	_leaving(score)
@@ -919,7 +919,7 @@ func _tick_original(ball: Vector2, state: int, score: Array, events: Array, kick
 ## Two effects together, each on a free player of the pool (nothing playing is cut off; if all
 ## are busy, the one that started first).
 func _react(a: int, b: int) -> void:
-	if bank == null:
+	if bank == null or _pool.is_empty():   # no voices with Crowd sound off (21 Dec, the second long test)
 		return
 	for fx in [a, b]:
 		if fx < 0:

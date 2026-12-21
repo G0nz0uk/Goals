@@ -47,6 +47,12 @@ func _ready() -> void:
 		print("PLAY: refused, not in a copy")
 		get_tree().quit()
 		return
+	if "--shuffle" in a:
+		print("settings: ", preload("res://tests/shuffle_settings.gd").shuffle(r))
+	for sa in OS.get_cmdline_user_args():   # --set=name=value,name=value: these options of the match, for finding one at fault
+		if sa.begins_with("--set="):
+			for kv in sa.trim_prefix("--set=").split(","):
+				Settings.set_value(["match", "teams", "display"].filter(func(x): return Settings.DEFAULTS[x].has(kv.get_slice("=", 0)))[0], kv.get_slice("=", 0), str_to_var(kv.get_slice("=", 1)) if kv.get_slice("=", 1) in ["true", "false"] or kv.get_slice("=", 1).is_valid_int() else kv.get_slice("=", 1))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_begin.call_deferred()
 
@@ -112,6 +118,10 @@ func _result() -> String:
 			var t := Tournament.load_from()
 			return str(t.fixtures.filter(func(f): return bool(f.get("played", false))).map(func(f): return [f.home, f.away, f.hg, f.ag]))
 	return ""
+
+
+var slow := 0        # times the updates were found too slow (a picture has 20 ms)
+var slow_from := 0
 
 
 func _process(_d: float) -> void:
@@ -183,6 +193,12 @@ func _shot(name: String) -> void:
 func _play(now: Node) -> void:
 	var m = now.model
 	var f = now.flow
+	if n % 10 == 0 and now._cost_sim > 15.0:
+		slow += 1
+		if slow in [6, 50, 200]:
+			check(false, "updates take %.1f ms, the last 10 %d ms, in %s, half %d minute %d" % [now._cost_sim, Time.get_ticks_msec() - slow_from, MatchFlow.State.keys()[f.state], f.half, f.minute()])
+	if n % 10 == 0:
+		slow_from = Time.get_ticks_msec()
 	if now._break_layer != null:
 		_hands_off()
 		if state != 100 + f.half + int(f.state) * 10:

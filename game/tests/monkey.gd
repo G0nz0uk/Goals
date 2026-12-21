@@ -29,6 +29,8 @@ func _ready() -> void:
 		print("MONKEY: refused, not in a copy")
 		get_tree().quit()
 		return
+	if "--shuffle" in a:
+		print("settings: ", preload("res://tests/shuffle_settings.gd").shuffle(r))
 	Settings.set_value("match", "length", 0)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_begin.call_deferred()
@@ -55,7 +57,7 @@ func _process(_d: float) -> void:
 			ended += 1
 			if OriginalAssets.competition():
 				print("FAIL back from a match with a competition's still in hand, on %s" % now._current)
-			for k in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE]:
+			for k in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE, KEY_KP_0, KEY_W, KEY_A, KEY_S, KEY_D]:
 				_key(k, false)
 		var at := String(now._current)
 		seen[at] = int(seen.get(at, 0)) + 1
@@ -67,6 +69,7 @@ func _process(_d: float) -> void:
 			now._screen.chosen.emit("play")
 			return
 		if at in AWAY or r.randf() < (0.2 if at == "title" else 0.01):
+			OriginalAssets.leave_match()   # as the match page's Back does: this jump goes round it
 			now._show(START[r.randi() % START.size()] if only == "" or r.randf() < 0.3 else only)
 			return
 		if Engine.get_process_frames() % 2 == 0:
@@ -80,9 +83,12 @@ func _process(_d: float) -> void:
 			print("MATCH %s v %s" % [OriginalAssets.side_team(0).name if OriginalAssets.side_team(0) else "?", OriginalAssets.side_team(1).name if OriginalAssets.side_team(1) else "?"])
 		in_match += 1
 		_play(now)
-		if in_match % 15000 == 0:
+		if in_match % 5000 == 0:
 			var f = now.get("flow")
 			print("  %d frames: state %s half %s clock %s score %s quit asked %s break %s" % [in_match, f.state, f.half, f.minute(), f.score, now._quit_ask, now._break_layer != null])
+			if f.state == MatchFlow.State.KICK_OFF and f._ko_actor != null:
+				var ko = f._ko_actor
+				print("  kick-off: team %d %s wants %d faces %d speed %d controlled %s sub panel %s replaying %s paused %s input %s %s, man %s ball %s, updates %d" % [f.kicking_team, ko.mode, ko.desired_direction, f._kicker.direction, f._kicker.speed_fixed, ko.controlled, now._sub_open, now.replaying, get_tree().paused, f.input_direction, f.input_fire, f._kicker.position_pixels(), now.model.ball, now.model.frame])
 		if in_match > 120000:   # a match that never ends
 			print("FAIL a match still going after %d frames" % in_match)
 			in_match = 1
@@ -119,6 +125,9 @@ func _play(now: Node) -> void:
 			_key(k, r.randf() < 0.35)
 	if in_match % 9 == 0:
 		_key(KEY_SPACE, r.randf() < 0.4)
+	if in_match % 11 == 0:   # and player 2, when the match page was left with two
+		_key(KEY_KP_0, r.randf() < 0.4)
+		_key([KEY_W, KEY_A, KEY_S, KEY_D][r.randi() % 4], r.randf() < 0.3)
 	if r.randf() < 0.001:
 		var k: int = [KEY_ESCAPE, KEY_L, KEY_U, KEY_H, KEY_P, KEY_1, KEY_2, KEY_3, KEY_TAB][r.randi() % 9]
 		_key(k, true)

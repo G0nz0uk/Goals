@@ -360,7 +360,7 @@ static func manager_rows(c: C26Career) -> Array:
 		var w: Array = e[2]
 		var n: int = w[0] + w[1] + w[2]
 		var where := ""
-		if not (e[3] as Dictionary).is_empty():
+		if (e[3] as Dictionary).has("position"):   # not in a season out of the leagues (Non-league off; 21 Dec)
 			where = "  ·  %s %s%s" % [String(e[3].division).to_upper(), C26View.ordinal(int(e[3].position)), (", " + String(e[3].outcome).to_upper()) if String(e[3].get("outcome", "")) != "" else ""]
 		rows.append({"text": "%s  %s  W%d D%d L%d  %d%%%s" % [e[0], e[1], w[0], w[1], w[2], roundi(100.0 * w[0] / maxf(n, 1)), where], "mine": true})
 	rows.append({"text": "AWARDS", "heading": true})
