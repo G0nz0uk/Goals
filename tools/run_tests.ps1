@@ -231,6 +231,14 @@ if ($kept -match 'SCRIPT ERROR' -or $kept -notmatch 'NOT FOR SALE: (\d+ checks, 
 $youth = & $Godot --headless --path $game --quit-after 900000 --script res://tests/youth_assistant_probe.gd 2>&1 | Out-String
 if ($youth -match 'SCRIPT ERROR' -or $youth -notmatch 'YOUTH AND ASSISTANT: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL youth and assistant:`n$youth"; $code = 1 } else { Write-Output 'under 21s, the assistant, own goals and the home side first' }
 
+# No outfield player in goal by mistake, three men's hair, the board behind the top goal on every pitch (tests/keeper_goal_probe.gd).
+$inGoal = & $Godot --headless --path $game --quit-after 900000 --script res://tests/keeper_goal_probe.gd 2>&1 | Out-String
+if ($inGoal -match 'SCRIPT ERROR' -or $inGoal -notmatch 'KEEPER: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL the goalkeeper's place:`n$inGoal"; $code = 1 } else { Write-Output 'a goalkeeper in goal, the board behind the goal found on every pitch' }
+
+# The career's other matches at half time, the same at full time (tests/latest_scores_probe.gd).
+$latest = & $Godot --headless --path $game --quit-after 900000 --script res://tests/latest_scores_probe.gd 2>&1 | Out-String
+if ($latest -match 'SCRIPT ERROR' -or $latest -notmatch 'LATEST SCORES: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL the latest scores:`n$latest"; $code = 1 } else { Write-Output 'the other matches at half time: full time agrees with them' }
+
 # Finding hosted LAN friendlies, and the page (tests/lan_find_probe.gd).
 $lanfind = & $Godot --headless --path $game --quit-after 900000 --script res://tests/lan_find_probe.gd 2>&1 | Out-String
 if ($lanfind -match 'SCRIPT ERROR' -or $lanfind -notmatch 'LAN FIND: \d+ checks, 0 failures') { Write-Output "FAIL finding LAN games:`n$lanfind"; $code = 1 } else { Write-Output 'LAN games: found by broadcast and at a friend''s address, rubbish ignored, the page OK' }

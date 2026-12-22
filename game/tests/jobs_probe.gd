@@ -30,7 +30,16 @@ func _init() -> void:
 	var club: String = probe.season.s.divisions[2].teams[3]
 	var c := C26Career.start(pack, club, 5, squads)
 	var rep := C26Jobs.reputation(c)
-	check(rep == C26Jobs.size_of(c, club) and rep > 0 and rep < 75, "it begins as the club's size (%d, %s)" % [rep, C26Jobs.word(rep)])
+	check(rep == roundi(C26Jobs.size_of(c, club) * C26Jobs.START) and rep > 0 and rep < 45, "it begins below the club's size (%d, %s)" % [rep, C26Jobs.word(rep)])
+	var big := C26Career.start(pack, String(C26Jobs._clubs(c)[0]), 5, squads)
+	check(C26Jobs.reputation(big) == 60, "60 at the strongest club, no more")
+	var waits := []
+	for r in [0, 40, 93]:
+		big.jobs.rep = r
+		waits.append(C26Jobs.grace(big))
+	check(waits == [3, 5, 8], "the board wait longer for a manager of repute: %s matches" % [waits])
+	var old := C26Career.from_dict(JSON.parse_string(JSON.stringify(big.to_dict())))
+	check(C26Jobs.reputation(old) == 93, "a career already going keeps its reputation")
 	# A good season.
 	var entry := {"club": {"outcome": "promoted", "division": "League One"}, "divisions": [{"champions": club}], "cups": {"FA": club}}
 	C26Board.expected(c)
@@ -71,18 +80,33 @@ func _init() -> void:
 	for k in 9:
 		C26Jobs.result(c, {"kind": "league", "home": to, "away": "x"}, 0, 1)
 	check(int(c.jobs.warned) < 0, "nine defeats: no warning yet")
+	check(C26Jobs.rumours(c).is_empty(), "the board content: no talk of your job")
 	c.board["last"] = "poor"
+	var talk := C26Jobs.rumours(c)
+	check(talk.size() == 1 and String(talk[0]).contains("LINKED WITH"), "a poor run: %s" % [talk])
 	C26Jobs.result(c, {"kind": "league", "home": to, "away": "x"}, 0, 1)
 	check(int(c.jobs.warned) == 0 and C26Jobs.news(c).contains("WARN") and String(c.jobs.sack) == "", "ten: the board warn you")
+	talk = C26Jobs.rumours(c)
+	var linked: Array = c.jobs.linked
+	check(talk.size() == 2 and linked.size() == 3 and not to in linked and linked.all(func(id): return absi(C26Jobs.size_of(c, id) - C26Jobs.size_of(c, to)) <= C26Jobs.SMALLER), "%s" % [talk])
+	check(C26Jobs.rumours(C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))) == talk and C26Jobs.rows(c).any(func(x): return x.text == talk[0]), "the same men after loading, and on the JOBS page")
+	var kept: Array = c.jobs.recent.duplicate()
+	c.jobs.recent = [3, 3, 3, 3, 3]
+	c.jobs.warned = -1
+	check(C26Jobs.rumours(c).is_empty() and not c.jobs.has("linked"), "a good run ends the talk")
+	c.jobs.recent = kept
+	c.jobs.warned = 0
 	var more := 0
+	var patience := C26Jobs.grace(c)
 	while String(c.jobs.sack) == "" and more < 40:
 		more += 1
 		c.season.s.day = 5 + more % 15
 		C26Jobs.result(c, {"kind": "league", "home": to, "away": "x"}, 0, 1)
-	check(more >= C26Jobs.GRACE and more < 40, "then the sack, %d matches later (%s)" % [more, c.jobs.sack])
+	check(more >= patience and more < 40, "then the sack, %d matches later (%s)" % [more, c.jobs.sack])
 	c.season.s.day = 0
 	var before := C26Jobs.reputation(c)
 	C26Jobs.sacked(c)
+	check(C26Jobs.rumours(c).is_empty(), "and no more of it once you have gone")
 	check(c.club == "" and C26Jobs.reputation(c) < before and C26Jobs.rows(c).size() > 5, "out of work")
 	var days := 0
 	while c.jobs.offers.is_empty() and days < 30:

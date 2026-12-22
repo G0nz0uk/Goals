@@ -1301,6 +1301,40 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	return {"ok": true, "error": "", "buyer": buyer, "fee": fee, "name": p.name}
 
 
+## Why these two can't change places, "" if they can: an outfield player doesn't go in goal while the squad has a fit goalkeeper
+## (22 Dec: the owner played Newcastle with Bentancur in goal; choosing one player and then another on SQUAD swaps them).
+static func swap_refused(c: C26Career, i: int, j: int) -> String:
+	var players: Array = squad(c, c.club).players
+	for k in [[players[i], players[j]], [players[j], players[i]]]:
+		if int(k[0].shirt) == 1 and int(k[1].position) != 0 and _fit_keeper(c) >= 0:
+			return "%s ISN'T A GOALKEEPER" % String(k[1].name)
+	return ""
+
+
+## The best goalkeeper of yours who can play today, -1 for none.
+static func _fit_keeper(c: C26Career) -> int:
+	var players: Array = squad(c, c.club).get("players", [])
+	var out := c.unavailable(c.club)
+	var best := -1
+	for i in players.size():
+		if int(players[i].position) == 0 and not out.has(String(players[i].name)) and (best < 0 or PlayerRating.of_dict(players[i]) > PlayerRating.of_dict(players[best])):
+			best = i
+	return best
+
+
+## A career saved with an outfield player in goal gets its best fit goalkeeper back there (as it's loaded). His name, "" if all was well.
+static func mend_keeper(c: C26Career) -> String:
+	if c.club == "":
+		return ""
+	var players: Array = squad(c, c.club).get("players", [])
+	var keeper := _fit_keeper(c)
+	for i in players.size():
+		if int(players[i].shirt) == 1 and int(players[i].position) != 0 and keeper >= 0:
+			swap(c, i, keeper)
+			return String(squad(c, c.club).players[keeper].name)
+	return ""
+
+
 ## Swaps two of the club's players' shirts and roles (the first eleven is shirts 1-11).
 static func swap(c: C26Career, i: int, j: int) -> void:
 	var mine := _own(c, c.club)

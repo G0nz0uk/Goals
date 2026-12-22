@@ -330,6 +330,13 @@ func _pick(i: int) -> void:
 			_selected = null
 			queue_redraw()
 			return
+		# Nor an outfield player in goal while a career's squad has a goalkeeper who can play (22 Dec).
+		var goes: TeamFile.Player = _selected if p.shirt == 1 else (p if _selected.shirt == 1 else null)
+		if goes != null and goes.position != 0 and not OriginalAssets.c26_match.is_empty() and team.players.any(func(q): return q.position == 0 and not out.has(q.name.to_upper())):
+			refused = "%s ISN'T A GOALKEEPER" % goes.name.to_upper()
+			_selected = null
+			queue_redraw()
+			return
 		refused = ""
 		var shirt := p.shirt
 		var role := p.role

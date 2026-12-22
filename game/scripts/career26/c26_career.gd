@@ -410,6 +410,49 @@ static func match_extra(m: Dictionary, swapped: bool) -> Dictionary:
 static var slot := "slot1"
 
 
+## The day's other matches as they stand at half time in the player's (owner, 22 Dec: "at half time can we view the league's other
+## results being played"): [{kind, comp, home, away, hg, ag, goals (the first half's)}]. They are settled now, on random numbers of
+## their own, and kept with the career, so full time (C26Season.advance) has the same goals at the same minutes. v2's.
+func latest_scores() -> Array:
+	var today := int(season.s.day)
+	var all := season.matches_on(today).filter(func(m): return m.home != club and m.away != club)
+	if int(season.s.get("latest", {}).get("day", -1)) != today:
+		season.s.latest = {"day": today, "matches": {}}
+	var kept: Dictionary = season.s.latest.matches
+	var open := all.filter(func(m): return not kept.has("%s|%s" % [m.home, m.away]))   # all, or cup ties drawn since (a second match of yours today)
+	if not open.is_empty():
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([str(rng.seed), str(rng.state), String(season.s.label), today, "half time"])
+		var figures := figures_for(open)
+		var power := match_strength()
+		for m in open:
+			var q := season.result(m, power, r, figures)
+			q.scorers = []
+			q.goals = []
+			q.half = [0, 0]
+			if m.has("ft"):
+				q.ft = m.ft
+			for side in 2:
+				var xi := _eleven(m.home if side == 0 else m.away)
+				for g in int(q.hg if side == 0 else q.ag):
+					var t := goal_time(r, g >= int(m.ft[side]) if m.has("ft") else false)
+					var name := _pick_scorer(xi, r) if not xi.is_empty() else ""
+					q.half[side] += int(t.x <= 45)
+					if name != "":
+						q.scorers.append([side, name])
+						q.goals.append([side, name, t.x, t.y, false])
+			kept["%s|%s" % [m.home, m.away]] = q
+	var out := []
+	for m in all:
+		var q: Dictionary = season.s.latest.matches.get("%s|%s" % [m.home, m.away], {})
+		if not q.is_empty():
+			var goals: Array = q.goals.filter(func(g): return int(g[2]) <= 45)
+			goals.sort_custom(func(a, b): return int(a[2]) * 100 + int(a[3]) < int(b[2]) * 100 + int(b[3]))
+			out.append({"kind": m.kind, "comp": String(m.ref[0]) if m.kind == "playoff" else competition_of(m), "home": m.home, "away": m.away,
+				"hg": int(q.half[0]), "ag": int(q.half[1]), "goals": goals})
+	return out
+
+
 ## Full time in the player's match (sides: the club is side 0): the result goes in, the rest of
 ## the day is played and the career saved.
 static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, pens: Array) -> void:
@@ -1110,4 +1153,7 @@ static func load_slot(slot := "slot1") -> C26Career:
 	if not FileAccess.file_exists(p):
 		return null
 	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
-	return from_dict(d) if d is Dictionary else null
+	var c := from_dict(d) if d is Dictionary else null
+	if c != null:
+		C26Market.mend_keeper(c)
+	return c

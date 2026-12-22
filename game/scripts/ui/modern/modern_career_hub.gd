@@ -345,6 +345,8 @@ func _items() -> Array:
 		items.append([t, ModernStyle.TEXT])
 	if C26Jobs.news(c) != "":
 		items.append([C26Jobs.news(c), ModernStyle.ACCENT])
+	for t in C26Jobs.rumours(c):
+		items.append([t, ModernStyle.TEXT])
 	var board := C26Board.news(c)
 	if board != "":
 		items.append([board, ModernStyle.ACCENT if C26Market.window_open(int(c.season.s.day)) else ModernStyle.TEXT])

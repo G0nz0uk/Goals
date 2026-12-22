@@ -4,24 +4,34 @@ extends RefCounted
 ## ... if you have a really bad run of games for a long time or get relegated you might get sacked and wait for a new job
 ## to come up"). Options "Job offers and the sack" (Settings teams/jobs). Every figure here is v2's own.
 ##
-##  - Reputation, 0 to 100: it begins as your first club's size (size_of: where its strength puts it among all the career's
+##  - Reputation, 0 to 100: it begins as START of your first club's size (owner, 22 Dec; until then all of it, so Tottenham's manager
+##    was World Class before a match) (size_of: where its strength puts it among all the career's
 ##    clubs). Each season's end moves it by the places above or below what the board expected, and by titles, promotion,
 ##    relegation and cups (season_end()).
 ##  - Offers: after a good season, and as January's window opens when the board are delighted, bigger clubs within REACH of
 ##    your reputation may want you. You can turn them down; they stand until the window shuts.
 ##  - The sack: relegation (RELEGATED), or a bad run: RUN league matches with at most RUN_POINTS from them while the board
-##    are unhappy. First a warning; then, if the next GRACE matches are no better, it's likely (SACK) after each match.
+##    are unhappy. First a warning; then, if the next few (grace(): more for a manager of repute) are no better, it's likely (SACK) after each match.
 ##    It is only marked here (c.jobs.sack): main.gd shows it and calls leave(), so a match never ends without its club.
+##  - The papers (owner, 22 Dec: "when your job is unsafe maybe mention other managers that are in the news that could take your
+##    job"): from a poor run (SHAKY_POINTS from the last SHAKY league matches, the board unhappy) until it's over, they link other
+##    clubs' managers with it (rumours()). Only talk: it doesn't change whether you're sacked.
 ##  - Out of work you have no club: wait() plays the other clubs' matches a day at a time until somebody asks.
 ##  - Only clubs in the career's own country: another country is a career of its own.
 ##
 ## C26Career.jobs: {rep, spells: [{club, from: [season, day], to: [season, day], why}], recent: your last league points,
-## warned: matches since the warning (-1 none), offers: [{club, season, window, why}], sack: why, idle: days out of work}.
+## warned: matches since the warning (-1 none), linked: the clubs whose managers the papers name, offers: [{club, season, window, why}], sack: why, idle: days out of work}.
 
 const REACH := 8
 const RUN := 10
 const RUN_POINTS := 6
-const GRACE := 5
+const START := 0.6
+const GRACE := [3, 8]              # matches after the warning, at reputation 0 and 100 (owner, 22 Dec; 5 for all before)
+const SHAKY := 5
+const SHAKY_POINTS := 4
+const LINKED := 3                  # managers named, at clubs from SMALLER below yours in size to BIGGER above
+const SMALLER := 30
+const BIGGER := 3
 const SACK := 0.5
 const RELEGATED := 0.5
 const RELEGATED_EXPECTED := 0.15   # the board expected to go down
@@ -56,7 +66,7 @@ static func size_of(c: C26Career, id: String) -> int:
 
 static func _begin(c: C26Career) -> void:
 	if not c.jobs.has("rep"):
-		c.jobs = {"rep": size_of(c, c.club), "spells": [], "recent": [], "warned": -1, "offers": [], "sack": "", "idle": 0}
+		c.jobs = {"rep": roundi(size_of(c, c.club) * START), "spells": [], "recent": [], "warned": -1, "offers": [], "sack": "", "idle": 0}
 		if c.club != "":
 			c.jobs.spells.append({"club": c.club, "from": ["", -1]})
 
@@ -72,6 +82,11 @@ static func word(rep: int) -> String:
 
 static func _add(c: C26Career, points: float) -> void:
 	c.jobs.rep = clampi(roundi(float(c.jobs.rep) + points), 0, 100)
+
+
+## How many matches the board wait after their warning.
+static func grace(c: C26Career) -> int:
+	return roundi(lerpf(GRACE[0], GRACE[1], reputation(c) / 100.0))
 
 
 ## Your club's league result (C26Career._on_result).
@@ -94,7 +109,7 @@ static func result(c: C26Career, m: Dictionary, hg: int, ag: int) -> void:
 		c.jobs.warned = 0
 	else:
 		c.jobs.warned = int(c.jobs.warned) + 1
-		if int(c.jobs.warned) >= GRACE and String(c.jobs.sack) == "" and _rng(c, "sack").randf() < SACK:
+		if int(c.jobs.warned) >= grace(c) and String(c.jobs.sack) == "" and _rng(c, "sack").randf() < SACK:
 			c.jobs.sack = "%d POINTS FROM THE LAST %d LEAGUE MATCHES" % [points, RUN]
 
 
@@ -178,6 +193,7 @@ static func leave(c: C26Career, why: String) -> void:
 		c.jobs.spells[-1].why = why
 	c.jobs.recent = []
 	c.jobs.warned = -1
+	c.jobs.erase("linked")
 	c.jobs.offers = []
 	c.jobs.sack = ""
 	c.jobs.idle = 0
@@ -227,13 +243,7 @@ static func wait(c: C26Career) -> void:
 		could = _clubs(c).slice(-6)
 	# The biggest dozen within reach, the one furthest below its place first.
 	could = could.slice(0, 12)
-	var below := {}
-	for d in c.season.s.divisions:
-		var order: Array = c.season.table(c.season.s.divisions.find(d)).map(func(x): return x.team)
-		var strong: Array = d.teams.duplicate()
-		strong.sort_custom(func(a, b): return float(c.strength.get(a, 0.0)) > float(c.strength.get(b, 0.0)))
-		for id in d.teams:
-			below[id] = order.find(id) - strong.find(id)
+	var below := _places_below(c)
 	could.sort_custom(func(a, b): return int(below.get(a, 0)) > int(below.get(b, 0)))
 	var id: String = could[r.randi() % mini(could.size(), 4)]
 	c.jobs.offers = [{"club": id, "season": c.season.s.label, "window": -2, "why": "THEY NEED A MANAGER"}]
@@ -251,6 +261,53 @@ static func was_mine(c: C26Career, id: String, season: String, day := 0) -> bool
 		if after and before:
 			return true
 	return false
+
+
+## Whether your job is in doubt: warned, or a poor run with the board unhappy.
+static func shaky(c: C26Career) -> bool:
+	if not on() or c.club == "":
+		return false
+	_begin(c)
+	if int(c.jobs.warned) >= 0:
+		return true
+	var last: Array = c.jobs.recent.slice(-SHAKY)
+	return last.size() == SHAKY and last.reduce(func(a, b): return int(a) + int(b), 0) <= SHAKY_POINTS and C26Board.mood(c) == "poor"
+
+
+## How many places each club is below where its strength puts it (less than 0: above).
+static func _places_below(c: C26Career) -> Dictionary:
+	var below := {}
+	for d in c.season.s.divisions:
+		var order: Array = c.season.table(c.season.s.divisions.find(d)).map(func(x): return x.team)
+		var strong: Array = d.teams.duplicate()
+		strong.sort_custom(func(a, b): return float(c.strength.get(a, 0.0)) > float(c.strength.get(b, 0.0)))
+		for id in d.teams:
+			below[id] = order.find(id) - strong.find(id)
+	return below
+
+
+## The papers' lines while your job is in doubt, [] when it isn't: one man at first, all LINKED once the board have warned you. The
+## same men until the run is over: those doing best for their clubs' size.
+static func rumours(c: C26Career) -> Array:
+	if not shaky(c):
+		c.jobs.erase("linked")
+		return []
+	if not c.jobs.has("linked"):
+		var mine := size_of(c, c.club)
+		var below := _places_below(c)
+		var could := _clubs(c).filter(func(id): return id != c.club and size_of(c, id) >= mine - SMALLER and size_of(c, id) <= mine + BIGGER \
+			and String(C26Market.squad(c, id).get("manager", "")).strip_edges() != "")
+		could.sort_custom(func(a, b): return int(below[a]) < int(below[b]) or (int(below[a]) == int(below[b]) and String(a) < String(b)))
+		c.jobs.linked = could.slice(0, LINKED)
+	var out := []
+	for id in c.jobs.linked.slice(0, LINKED if int(c.jobs.warned) >= 0 else 1):
+		out.append([String(C26Market.squad(c, id).get("manager", "")).to_upper(), c.name_of(id)])
+	if out.is_empty():
+		return []
+	var lines := ["THE PAPERS: %s (%s) %s YOUR JOB" % [out[0][0], out[0][1], "IS THE FAVOURITE FOR" if int(c.jobs.warned) >= 0 else "IS LINKED WITH"]]
+	if out.size() > 1:
+		lines.append("ALSO IN THE RUNNING: " + ", ".join(out.slice(1).map(func(x): return "%s (%s)" % x)))
+	return lines
 
 
 ## For the hub: what is said about your job, "" for nothing.
@@ -281,6 +338,11 @@ static func rows(c: C26Career) -> Array:
 	out.append({"text": "%s: %d OF 100" % [word(int(c.jobs.rep)), int(c.jobs.rep)]})
 	if c.club != "" and int(c.jobs.warned) >= 0:
 		out.append({"text": "THE BOARD WARN YOU: RESULTS MUST IMPROVE SOON", "mine": true})
+	var talk := rumours(c)
+	if not talk.is_empty():
+		out.append({"text": "WHO COULD TAKE YOUR JOB", "heading": true})
+		for t in talk:
+			out.append({"text": t})
 	if String(c.jobs.sack) == "":
 		out.append({"text": "OFFERS", "heading": true})
 		if c.jobs.offers.is_empty():

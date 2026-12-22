@@ -1,5 +1,30 @@
 # Notes
 
+## 22 December 2026: 1.3.22 (committed, built and released as a pre-release, the owner asking)
+- **An outfield player in goal** (the owner's Tottenham, R.BENTANCUR): he and Kinsky had each other's shirts (1 and 21), as after SQUAD's swap of two
+  players; the save had it on 21 Dec already. No tactic moves the keeper (all of them tried). C26Market.swap_refused stops it while a goalkeeper can play, so does
+  the match's PICK PLAYERS in a career, and C26Market.mend_keeper puts a saved one right on loading.
+- **IN AND OUT** (main.gd _c26_ins_outs; the owner: "show players in and out easily"): a season's moves at your club, from SQUAD and TRANSFERS.
+- **The board behind the top goal** (the owner at Bayern, a dry pitch): the wet, muddy and Wembley pictures have it 16 px further back than the normal
+  one, under v2's stand, with lettering in #444455. MatchView.end_board_forward moves it; V2LedBoards.FACE knows the colour.
+- Hair: Looks.HAIR_OF (Senesi black, as dark brown looks red on so small a head; Bergvall and Kinsky blond), read as the squads are, so careers already going have it.
+- **LATEST SCORES at half time** (the owner: "can we view the league's other results being played"): C26Career.latest_scores settles the day's other
+  matches when the page is opened, on random numbers of their own, with every goal's scorer and minute; kept in season.s.latest and saved, and
+  C26Season.advance uses them after the match. Days whose page isn't opened go as before. 2026/27 career only, not LAN. The break screen has a
+  seventh button (SCORES in the original style). About 0.2 s.
+- Tests: tests/keeper_goal_probe.gd, tests/latest_scores_probe.gd.
+- play_through.tscn's length is 0-4 (4 is 2x20), not minutes: 20 gives an error from the test itself.
+- **The papers name who could take your job** (the owner's idea; C26Jobs.rumours): from 4 points or fewer in 5 league matches with the board
+  unhappy, one manager; after the board's warning, a favourite and two more. They're the managers in the squad data, at clubs from 30 below yours
+  in size to 3 above, those furthest above their expected place. On the career page and JOBS. Talk only: it changes nothing about the sack.
+- The release notes of 1.3.20 and 1.3.21 on GitHub cut down to their own version (the owner asking).
+- **Reputation** (the owner agreeing): new careers start at 0.6 of the first club's size (60 at the strongest; Tottenham about 56, it was 93). The board
+  wait 3 matches after their warning at reputation 0, 8 at 100 (C26Jobs.grace; 5 for everyone before). Careers already going keep theirs.
+- **Pace with the ball** (the owner asked if a man on the ball should be a couple of points slower): the original has no such thing. The man on the
+  ball is asked for his full maximum speed, yours and the computer's; in 6 computer matches the men on the ball ran at 0.98 of their maximum at best, the same
+  as those without it. Two men of equal pace stay as far apart as they began. By the movement code alone, 4 seconds with the man on the ball
+  2 points slower gains the chaser 6 to 9 px, 5 points about 20, 10 points about 40. Not changed: it needs the owner's agreement and an option.
+
 ## 22 December 2026, later: more leagues, local adverts, the tactic's picture, 1.3.21 (committed, built and released as a pre-release, the owner asking)
 - **More leagues for transfers** (the owner: "yes ... remove russia and add Switzerland"): beside the eight strongest, C26Abroad.ALSO (Austria, Belgium,
   Croatia, Czechia, Greece, Norway, Poland, Scotland, Sweden, Switzerland) and the second divisions of Spain, Germany, Italy and France (SECOND). Never

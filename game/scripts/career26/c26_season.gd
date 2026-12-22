@@ -432,11 +432,28 @@ func advance(club: String, strength: Dictionary, rng: RandomNumberGenerator, fig
 	for m in matches_on(int(s.day)):
 		if club != "" and (m.home == club or m.away == club):
 			return false
-		var r := result(m, strength, rng, figures)
+		var r := settled(m)
+		if r.is_empty():
+			r = result(m, strength, rng, figures)
 		record(m, int(r.hg), int(r.ag), r.et, r.pens)
+	s.erase("latest")
 	play_abroad(int(s.day))
 	s.day = int(s.day) + 1
 	return true
+
+
+## A match of today already settled at half time in the player's (C26Career.latest_scores), {} if not: m gets its goals.
+func settled(m: Dictionary) -> Dictionary:
+	var latest: Dictionary = s.get("latest", {})
+	if int(latest.get("day", -1)) != int(s.day):
+		return {}
+	var r: Dictionary = latest.matches.get("%s|%s" % [m.home, m.away], {})
+	if not r.is_empty():
+		m.scorers = r.scorers
+		m.goals = r.goals
+		if r.has("ft"):
+			m.ft = r.ft
+	return r
 
 
 ## The other countries' leagues' matches today (C26Europe.add_leagues), quick results on their

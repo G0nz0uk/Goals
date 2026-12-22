@@ -937,6 +937,8 @@ func _open_break_screen() -> void:
 	screen.changes.connect(func(): _open_break_page("changes", screen))
 	screen.can_advise = screen.can_change and bool(Settings.get_value("match", "assistant")) and controls2 == null
 	screen.assistant.connect(func(): _open_assistant(screen))
+	screen.can_score = not full and _scores_on()
+	screen.scores.connect(func(): _open_scores(screen))
 	screen.resume.connect(func():
 		if full:
 			_leave(_record_result())
@@ -978,6 +980,40 @@ func _open_break_screen() -> void:
 			report.queue_free()
 			screen.visible = true
 			screen.grab_focus()))
+
+
+## The career's other matches as they stand (owner, 22 Dec: "at half time can we view the league's other results being played").
+func _scores_on() -> bool:
+	if OriginalAssets.c26_match.is_empty() or Lan.active():
+		return false
+	var c := C26Career.load_slot(C26Career.slot)
+	return c != null and c.season.matches_on(int(c.season.s.day)).size() > 1
+
+
+func _open_scores(screen: Control) -> void:
+	var c := C26Career.load_slot(C26Career.slot)
+	if c == null:
+		return
+	var known: int = c.season.s.get("latest", {}).get("matches", {}).size()
+	var all := c.latest_scores()
+	if c.season.s.latest.matches.size() != known:
+		c.save(C26Career.slot)   # full time has these results
+	var modern := AmigaScreen.modern()
+	var list = load("res://scripts/ui/%s.gd" % ("modern/modern_list" if modern else "amiga/c26_list")).new()
+	list.title = "LATEST SCORES"
+	var m: Dictionary = OriginalAssets.c26_match
+	var sw := OriginalAssets.c26_swapped
+	list.rows = C26View.latest_rows(c, all, m, [int(flow.score[1 if sw else 0]), int(flow.score[0 if sw else 1])], modern)
+	if modern:
+		list.columns = [{"title": "HOME", "w": 1.5, "align": 2}, {"title": "", "px": 80, "align": 1}, {"title": "AWAY", "w": 1.5}, {"title": "SCORERS", "w": 3.2}]
+	list.footer = ["HALF TIME"]
+	list.buttons = [["exit", "BACK"]]
+	screen.visible = false
+	_break_layer.add_child(list)
+	list.chosen.connect(func(_id: String):
+		list.queue_free()
+		screen.visible = true
+		screen.grab_focus())
 
 
 ## The assistant's advice at half time (owner, 22 Dec).
@@ -2451,6 +2487,23 @@ func _load_pitch() -> void:
 
 ## The stands behind the goals, or the whole of a non-league ground, and the pitch's worn patches, on the
 ## picture (v2_stands.gd). About a second's work the first time, so kept for the session, like v2_ground.gd's.
+## The board behind the top goal, in the upright view: the wet, muddy and Wembley pictures (and dry, made from Wembley's) have it 16 px
+## further back than the normal one, where v2's stand covered half of it (22 Dec, the owner at Bayern on a dry pitch: "the top
+## advertising is not led and looks odd"). Changes places with the grass in front of it, so it's where the normal pitch has it.
+const END_BOARD := Rect2i(194, 18, 972, 16)
+static func end_board_forward(img: Image) -> void:
+	var lit := 0
+	for x in range(END_BOARD.position.x, END_BOARD.end.x, 4):
+		var c := img.get_pixel(x, END_BOARD.position.y + 2)
+		lit += int(c.r8 == 0xcc and c.g8 == 0xcc and c.b8 == 0xee)
+	if lit * 4 < END_BOARD.size.x / 2:
+		return
+	var front := Rect2i(END_BOARD.position + Vector2i(0, END_BOARD.size.y), END_BOARD.size)
+	var grass := img.get_region(front)
+	img.blit_rect(img.get_region(END_BOARD), Rect2i(Vector2i.ZERO, END_BOARD.size), front.position)
+	img.blit_rect(grass, Rect2i(Vector2i.ZERO, END_BOARD.size), END_BOARD.position)
+
+
 func _make_stands() -> void:
 	_stands = null
 	_weather.clip = PackedVector2Array()
@@ -2459,6 +2512,8 @@ func _make_stands() -> void:
 		return
 	var t0 := Time.get_ticks_msec()
 	var img: Image = tex["pitch"].get_image()
+	if not horizontal and _village.is_empty():
+		end_board_forward(img)
 	var home_team := OriginalAssets.side_team(OriginalAssets.home_side())
 	var club: String = home_team.name if home_team else "ground"
 	var parts := {"corners": {}, "fresh": {}}

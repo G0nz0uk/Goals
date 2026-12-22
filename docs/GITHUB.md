@@ -318,6 +318,17 @@ gh release list --limit 100
 - Each `gh release delete` takes one release's page and its two downloads off GitHub for good. The tags stay, so each can be built again.
 - The one before the newest is kept so there is something to go back to if the newest has a fault.
 
+**Changing a release's notes** (22 Dec, the owner asking: the notes were long, and about versions that aren't there any more):
+
+```
+gh release edit v1.3.21 --notes-file docs/release-notes-v1.3.21.md
+gh release edit v1.3.20 --notes-file docs/release-notes-v1.3.20.md
+```
+
+- `gh release edit` changes the page of a release that is already out; `--notes-file` puts the text of that file in place of the old
+  notes. The downloads and the tag stay as they are.
+- From now on a release's notes have only what is new in that version, with Downloads, Known issues and Credits.
+
 ### Adding the player file to a release
 
 To put your player ratings spreadsheet on a release page as a download (the README's "Player
@@ -348,6 +359,20 @@ gh release list
 ```
 
 Claude did these steps itself for 1.3.20, the owner asking.
+
+### Making the v1.3.22 release
+
+```
+git add -A
+git commit
+git push
+git tag -a v1.3.22 -m "Goals! 1.3.22"
+git push origin v1.3.22
+gh release create v1.3.22 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.22" --notes-file docs/release-notes-v1.3.22.md --prerelease
+gh release list
+```
+
+The same steps as for 1.3.21; Claude did them, the owner asking.
 
 ### Making the v1.3.21 release
 

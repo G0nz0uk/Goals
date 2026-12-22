@@ -140,6 +140,25 @@ static func day_rows(c: C26Career, day: int) -> Array:
 	return rows
 
 
+## The half-time scores (C26Career.latest_scores) as rows: the competition of the player's match (m, his score so far, home first) before
+## the others. cells: the modern list's columns.
+static func latest_rows(c: C26Career, all: Array, m: Dictionary, score: Array, cells: bool) -> Array:
+	var mine: String = String(m.ref[0]) if m.kind == "playoff" else c.competition_of(m)
+	var groups := {mine: [{"home": m.home, "away": m.away, "hg": score[0], "ag": score[1], "goals": [], "mine": true}]}
+	for x in all:
+		groups.get_or_add(x.comp, []).append(x)
+	var rows := []
+	for comp in groups:
+		rows.append({"text": String(comp).to_upper() if comp != "" else "OTHER MATCHES", "heading": true})
+		for x in groups[comp]:
+			var said := "YOUR MATCH" if x.has("mine") else details_line({"goals": x.goals}).strip_edges()
+			if cells:
+				rows.append({"mine": x.has("mine"), "cells": [c.name_of(x.home), {"text": "%d - %d" % [x.hg, x.ag], "bold": true}, c.name_of(x.away), {"text": said, "dim": true}]})
+			else:
+				rows.append({"mine": x.has("mine"), "text": "%s  %d - %d  %s" % [c.name_of(x.home), x.hg, x.ag, c.name_of(x.away)]})
+	return rows
+
+
 ## v2 (owner, 6 Dec): a played match's scorers with their minutes, home then away, and the man of
 ## the match: "  Kane(24, 67) Saka(45+2)  -  Watkins(12)   MOTM Saka". "" when there's nothing.
 static func details_line(f: Dictionary) -> String:

@@ -30,6 +30,7 @@ signal report          # BREAK: MATCH REPORT
 signal resume          # BREAK: CONTINUE
 signal heatmap         # BREAK, v2 (owner, 19 Dec): where both teams have played
 signal assistant       # BREAK, v2 (owner, 22 Dec): the assistant's advice
+signal scores          # BREAK, v2 (owner, 22 Dec): the career's other matches at half time
 signal changes         # BREAK, v2: substitutions and the tactic at half time
 
 const GREY := Color8(0x55, 0x55, 0x55)       # $555 panel and fields
@@ -59,8 +60,9 @@ const CONTINUE_B := Rect2(116, 203, 84, 11)
 const FIRE_B := [Rect2(59, 192, 92, 14), Rect2(172, 192, 92, 14)]
 const FIRE_LINE := Rect2(56, 213, 97, 5)
 ## BREAK buttons (session 4 frame 10800): $458 faces, $78C top and $ADD left, 3 pixels each.
-const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20), Rect2(26, 224, 79, 14), Rect2(122, 224, 80, 14), Rect2(219, 224, 79, 14)]
-const BREAK_IDS := ["resume", "report", "quit", "heatmap", "changes", "assistant"]   # the last three v2's, under the others
+const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20), Rect2(26, 224, 79, 14), Rect2(122, 224, 80, 14), Rect2(219, 224, 79, 14), Rect2(122, 243, 80, 11)]
+const BREAK_IDS := ["resume", "report", "quit", "heatmap", "changes", "assistant", "scores"]   # the last four v2's, under the others
+var can_score := false             # BREAK: LATEST SCORES is there (half time in a career's match with others on the day)
 var can_change := false             # BREAK: TEAM CHANGES is there (half time, not in LAN or computer games)
 var can_heat := false
 var can_advise := false            # the assistant's advice: at half time, and before the match (ADVICE_B)
@@ -220,7 +222,7 @@ func _surface_name() -> String:
 
 func _draw_break() -> void:
 	var words := [_t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
-	words += ["Heatmap", "Team changes", "Assistant"]
+	words += ["Heatmap", "Team changes", "Assistant", "Scores"]
 	for i in _break_count():
 		var face: Rect2 = BREAK_B[BREAK_IDS.find(_break_ids()[i])]
 		var o := face.grow(3)
@@ -239,7 +241,7 @@ func _break_count() -> int:
 
 ## The break's buttons, in order along the row.
 func _break_ids() -> Array:
-	return ["resume", "report"] + (["heatmap"] if can_heat else []) + (["changes"] if can_change and not full_time else []) + (["assistant"] if can_advise and not full_time else []) + ([] if full_time else ["quit"])
+	return ["resume", "report"] + (["heatmap"] if can_heat else []) + (["changes"] if can_change and not full_time else []) + (["assistant"] if can_advise and not full_time else []) + (["scores"] if can_score and not full_time else []) + ([] if full_time else ["quit"])
 
 
 func _draw_toss() -> void:
@@ -547,6 +549,7 @@ func _press(id: String, step: int) -> void:
 			"heatmap": heatmap.emit()
 			"changes": changes.emit()
 			"assistant": assistant.emit()
+			"scores": scores.emit()
 			"quit":
 				if not full_time:
 					quit.emit()
