@@ -76,6 +76,9 @@ const DEFAULTS := {
 		"tap_buffer": true,   # v2 (owner, 8 Dec): a fire tap just before the ball is in reach still kicks (GoalSimulation.v2_tap_wait)
 		"crowd_style": "stadium", "crowd_recordings": "mixed",   # v2 (owner, 8 Dec): "original" (the original's traced crowd, crowd_atmosphere.gd), "v2" (v2's own crowd before 8 Dec) or "stadium" (10 Dec, the default: the original's with singing and cheering over it)
 		"lob": "hold",   # v2 (owner, 8 Dec): "hold" (hold the chip button for a higher lob, GoalSimulation.v2_lob) or "original" (the original's chip gesture)
+		"injuries": "fewer",   # v2 (owner, 22 Dec): "fewer" (MatchFlow.FEWER_INJURIES) or "original"
+		"new_tactics": true,   # v2 (owner, 22 Dec): v2's own tactics offered beside the original's four (TacticList)
+		"assistant": true,   # v2 (owner, 22 Dec): the assistant's advice on tactics before the match and at half time (Assistant)
 		"cards": "fewer",   # v2 (owner, 7 Dec): "fewer" (MatchFlow.FEWER_CARDS) or "original"
 		"choose_in_competitions": false,   # v2 (owner, 7 Dec): referee, pitch and wind can be changed in league, cup and career matches
 		"corner_walk": true,    # v2 (7 Dec): players walk to their corner places (MatchFlow.corner_walk)

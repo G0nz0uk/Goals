@@ -221,6 +221,16 @@ if ($share -match 'SCRIPT ERROR' -or $share -notmatch 'REPLAY SHARE: \d+ checks,
 $feet = & $Godot --headless --path $game --quit-after 900000 --script res://tests/taker_feet_probe.gd 2>&1 | Out-String
 if ($feet -match 'SCRIPT ERROR' -or $feet -notmatch 'FEET: (\d+ checks, 0 failures|no disks)') { Write-Output "FAIL ball at the taker's feet:`n$feet"; $code = 1 } else { Write-Output 'set pieces: a ball dead at the barred taker''s feet is his again, either side, keepers too OK' }
 
+# Player 2's taps kick the ball (tests/player2_kick_probe.gd; LAN too), and players not for sale (tests/not_for_sale_probe.gd).
+$p2kick = & $Godot --headless --path $game --quit-after 900000 --script res://tests/player2_kick_probe.gd 2>&1 | Out-String
+if ($p2kick -match 'SCRIPT ERROR' -or $p2kick -notmatch 'PLAYER 2 KICKS: \d+ checks, 0 failures') { Write-Output "FAIL player 2 kicks:`n$p2kick"; $code = 1 } else { Write-Output 'player 2: a tap with the ball at his feet kicks it' }
+$kept = & $Godot --headless --path $game --quit-after 900000 --script res://tests/not_for_sale_probe.gd 2>&1 | Out-String
+if ($kept -match 'SCRIPT ERROR' -or $kept -notmatch 'NOT FOR SALE: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL not for sale:`n$kept"; $code = 1 } else { Write-Output 'transfers: no bids for players not for sale' }
+
+# The owner's list of 22 Dec: own goals, ratings in a thrashing, the home team first, under 21s, the assistant (tests/youth_assistant_probe.gd).
+$youth = & $Godot --headless --path $game --quit-after 900000 --script res://tests/youth_assistant_probe.gd 2>&1 | Out-String
+if ($youth -match 'SCRIPT ERROR' -or $youth -notmatch 'YOUTH AND ASSISTANT: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL youth and assistant:`n$youth"; $code = 1 } else { Write-Output 'under 21s, the assistant, own goals and the home side first' }
+
 # Finding hosted LAN friendlies, and the page (tests/lan_find_probe.gd).
 $lanfind = & $Godot --headless --path $game --quit-after 900000 --script res://tests/lan_find_probe.gd 2>&1 | Out-String
 if ($lanfind -match 'SCRIPT ERROR' -or $lanfind -notmatch 'LAN FIND: \d+ checks, 0 failures') { Write-Output "FAIL finding LAN games:`n$lanfind"; $code = 1 } else { Write-Output 'LAN games: found by broadcast and at a friend''s address, rubbish ignored, the page OK' }

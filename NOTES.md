@@ -1,5 +1,72 @@
 # Notes
 
+## 22 December 2026, evening: the owner's list after losing 5-0 at Brentford, 1.3.20 (committed, built and released as a pre-release, the owner asking)
+- **The wrong own goal**: `aerial.last_contact` stayed true after a slide's first touch, so any later slide of his counted as the last touch, even
+  one that missed. Now only a slide on the ball that update (MatchFlow._slid_on_ball); the computer's slides on the ball count as touches too.
+- **Injuries**: about 1 foul in 4 hurt somebody (181 in 762 fouls between computer teams, most in short matches: the original's odds).
+  Option Injuries from fouls (match/injuries): FEWER, a third of that (v2's figure), is the default; ORIGINAL is the old way.
+- **The home team first** everywhere when player 1 is away: the match screens, the score in play, the walk-out, report, team sheets, heatmaps and a
+  saved goal's file name (OriginalAssets.first_side). Side 0 is still player 1's inside the game.
+- **Ratings**: losing by 3 takes 0.5 off everyone, by 4 or more 1 (MatchRating.THRASHED), in quick results too.
+- **Own goals** in the career's player stats (pstats "o"). This season's earlier ones are counted once from the results; past seasons show "-".
+- **The season graph** was only in STATS; now YOUR SEASON GRAPH on TABLES too.
+- **Under 21s** (scripts/career26/c26_youth.gd): with fewer than 14 fit, or no fit goalkeeper, before your match, they come up. Names and figures
+  are made up. PLAYER has KEEP IN THE SQUAD or BACK TO THE UNDER 21s; those not kept go at the season's end. Not for sale or loan until kept.
+- **A change of tactic during a match never did anything**: MatchView._set_tactic wanted 11 roles from a file of 10 and gave up. It works now, and
+  each man keeps to his own line where he can (Assistant.seated).
+- **The assistant** (scripts/match/assistant.gd, ui/modern/assistant_page.gd; option Assistant): before a match and at half time, a tactic and
+  substitutions, each to agree to. Not in LAN, two-player or computer matches.
+  tests/tactics_probe.gd, 768 computer matches (each figure about 0.05 either way): goals for and against 4-2-4 0.80-0.85, 4-3-3 0.71-0.79, 4-4-2 0.80-0.67,
+  5-3-2 0.72-0.72. So 4-4-2 is a little better. It also has the most men near the ball in the middle of your
+  half (5.0; the others 3.5 to 4.0): Assistant.cover first counted the other half by mistake (your goal is at y 1392 in the .tac files).
+  Whether taking his advice wins more matches hasn't been measured.
+- **New tactics** (the owner: "an extra player moved into the center of defense like a sweeper ... wingers are out wider or further up"):
+  scripts/data/tactic_list.gd (TacticList), worked out at runtime from the player's own .tac files; option New tactics (match/new_tactics).
+  Computer v computer against the original's four, goals for and against a match, each about 0.06 either way: 5-3-2 SWEEPER 0.84-0.74 (160
+  matches), 4-4-2 WIDE 0.90-0.86 (160), 4-2-4 WINGS 0.83-0.80 (240). For comparison 4-4-2 is 0.80-0.67. Left out as they did worse: 5-4-1 (0.82-0.89, rebuilt 0.65-0.92),
+  4-3-3 with wide forwards (0.63-0.91), 3-4-3 (0.74-0.97, rebuilt 0.78-0.87). Computer teams still use only the original's four. Not measured
+  with a person playing. The tactic is a number in saves and LAN set-ups: only add at the end of the list.
+- **LAN**: "LAN n MS" always top right (ENet's round trip; green under 40, gold under 90, red over).
+Tests: youth_assistant_probe.gd (new, in run_tests.ps1); play_through uses the assistant at half time. Five whole matches
+  at 2*20 with the real keys (career, league, cup, World Cup, random teams and options) and a whole LAN match over the poor link: no failures.
+  Still failing: market_probe's bid check (since 1.3.19). Not seen: the LAN n MS text on a real screen.
+  With the new tactics: a cup match (2*20), a career and a league match and a single match (2*10) with the second half in one of them, and a LAN match: fine.
+  Career soak (soak_probe manager, now with injury crises, under 21s kept or sent back, not for sale and random tactics): seven careers, 48 seasons, no failures.
+
+## 22 December 2026, later: 1.3.20, LAN lag and the stuck ball, transfers (released in 1.3.20)
+The owner: "LAN testing was laggy at home on the same network PC vs Steam Deck also for some reason the ball stuck to the players feet on
+the steam deck", and on transfers: "remove the abroad on the dropdown", no other club's budget, "how do I see who is interested", "block
+any bids on my players and set to not for sale at any price". Then yes to the three fixes in the entry below.
+- **The stuck ball** was player 2's fire (the joining computer, and two players on one computer): it counted only on the update his foot was
+  on the ball, 43 of 154 taps. Kept now as player 1's is (OutfieldTeam.TAP_KEPT, option match/tap_buffer), and kicks from as far: 85 of 86.
+  tests/player2_kick_probe.gd. cvc_probe's "player 2 plays the away side: kicks 0" had been failing for the same reason; it passes now.
+- **LAN lag** (scripts/net/lan.gd): inputs were sent in order and guaranteed, so one lost packet held up all after it, and each left an update
+  late. Now sent at once and unguaranteed, each packet with every input not yet acknowledged, and 3 to 8 updates ahead as the link needs (it was
+  always 4). A press during a wait is no longer lost, and the picture stands still in a wait instead of shaking.
+  tools/lan_wifi.py makes a poor Wi-Fi link on one PC: 195 waits in 3,395 updates before, 13 in 5,027 after.
+  F4 (frames per second) shows "LAN: n AHEAD, WAITED n". The version is 1.3.20 as 1.3.19 can't play LAN with it: both need the new one.
+- **Not for sale** (C26Deals.keep, C26Career.kept): button on SQUAD and on a player's page. No bids, loan requests or watchers; clubs look at your
+  others. Listing him undoes it. Choosing a player on SQUAD says who's watching him. tests/not_for_sale_probe.gd.
+- **Transfers:** the drop-downs say SPAIN, not ABROAD: SPAIN (the leagues are still there). Other clubs' budgets are gone from the clubs' list, a
+  club's page and a player's page; a job offer still tells you the budget you'd have.
+- **The three fixes:** tired players' injuries in the report, the set piece's taker named at the top (MatchFlow.set_piece_taker; on the joining
+  computer your own man is named in play too, it was the host's), OG at each own goal's minute.
+Open: market_probe's "a club bids for one of the player's players" fails, on 1.3.19 too (not looked into). Player 2 has no lob in play (B or L).
+Not tested: the real PC and Steam Deck, which only the owner can.
+
+## 22 December 2026: long test matches
+The owner: "do some more testing, play a long match", then "play a few more and see what you find". Ten whole matches with the real keys,
+eight at 2*20 and two at 2*10 (one on screen; single, career, league, cup, World Cup, five with random teams and options), and seven
+minutes each of soak_probe match `--long` (two seeds), manager and intl: 127 engine matches. All without failures or script errors.
+Found (all three fixed later the same day, above):
+- **The match report misses injuries from tiredness**: match_flow.gd's tired strain adds to injury_log but not to discipline.minor, which
+  report_stats() counts (report 0-0, the log had one). Fouls' injuries are counted.
+- **The name at the top** is your controlled player while the other side takes a free kick, corner or throw-in (_controlled_name: nobody
+  has the ball then), so he looks like the taker.
+- **Own goals in the scorers' line**: "(5, 22 OG)" is two own goals, but reads as one; penalties have PEN at each minute.
+Not faults: the scripted player loses heavily (it gives away 40 to 75 fouls); many own goals only with keeper_touch_scorer off (the original's rule).
+Not tested: a person playing, two real computers on a LAN, a real Steam Deck.
+
 ## 21 December 2026, late: 1.3.19 (committed, built and released as a pre-release, the owner asking)
 - Menu backgrounds a little animated (the owner: "make them a little anitmated in areas"): StadiumMotion (scripts/ui/modern/stadium_motion.gd)
   draws over the picture in its own 480x270 pixels: stars found in the picture twinkle, shooting stars, the sun's glow, clouds, birds,

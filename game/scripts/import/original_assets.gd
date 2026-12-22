@@ -148,6 +148,12 @@ static func home_side() -> int:
 	return 0
 
 
+## The side shown first (left) wherever both teams are named or scored: the home team, as fixtures are written (owner, 22 Dec: "the
+## home team is always first so it should be Brentford vs Tottenham"). Side 0 is player 1's, home or away.
+static func first_side() -> int:
+	return 1 if home_side() == 1 or (intl_swapped and intl_match >= 0) else 0
+
+
 ## Drops every decoded image (a different graphics pack was chosen).
 static func clear_images() -> void:
 	_cache.clear()
@@ -253,7 +259,7 @@ static func _remembered(spec: String, t: TeamFile.Team) -> TeamFile.Team:
 		if not rows[i] is Array or (rows[i] as Array).size() < 3 or String(rows[i][0]) != t.players[i].name:
 			return null
 	var c := _copy_team(t)
-	c.default_tactic = clampi(int(saved.get("tactic", t.default_tactic)), 0, 3)
+	c.default_tactic = TacticList.valid(int(saved.get("tactic", t.default_tactic)))
 	for i in rows.size():
 		c.players[i].shirt = int(rows[i][1])
 		c.players[i].role = int(rows[i][2])
@@ -401,14 +407,8 @@ static func json(v1_path: String) -> Variant:
 		if stem == "home-tactic" or stem == "away-tactic":
 			# Each side's default tactic from its team record (record +40; $164f0).
 			var t := side_team(0 if stem == "home-tactic" else 1)
-			tactic = TeamFile.TACTICS[t.default_tactic] if t else "4-4-2"
-		var roles := []
-		for r in TacticFile.decode(OriginalBinary.file(tactic + ".tac")):
-			var pts := []
-			for p in r:
-				pts.append([int(p.x), int(p.y)])
-			roles.append(pts)
-		out = {"roles": roles}
+			tactic = TacticList.name_of(t.default_tactic) if t else "4-4-2"
+		out = {"roles": TacticList.role_lists(TacticList.names().find(tactic))}
 	elif v1_path.ends_with("keeper/animation.json"):
 		out = keeper_animation()
 	else:

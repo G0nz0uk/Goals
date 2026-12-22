@@ -61,6 +61,34 @@ static func listing(c: C26Career, name: String) -> Dictionary:
 	return c.listed.get(name, {})
 
 
+## Not for sale at any price (owner, 22 Dec: "I should have the option to block any bids on my players and set to not for sale at any
+## price"): no club bids for him or asks to borrow him, and those watching him look elsewhere, until you say otherwise.
+static func is_kept(c: C26Career, name: String) -> bool:
+	return name in c.kept
+
+
+const YOUTH_FIRST := "HE'S FROM THE UNDER 21s: KEEP HIM IN THE SQUAD FIRST"
+static func _is_youth(c: C26Career, name: String) -> bool:
+	var i := _mine(c, name)
+	return i >= 0 and C26Youth.is_youth(C26Market.squad(c, c.club).players[i])
+
+
+## Blocks bids for him, or lets them come again. Blocked, he comes off the lists and any offer for him is turned down. {ok, text}.
+static func keep(c: C26Career, name: String) -> Dictionary:
+	if _is_youth(c, name):
+		return {"ok": false, "text": YOUTH_FIRST}
+	if is_kept(c, name):
+		c.kept.erase(name)
+		return {"ok": true, "text": "CLUBS MAY BID FOR %s AGAIN" % name}
+	var i := _mine(c, name)
+	if i < 0 or C26Moves.on_loan(C26Market.squad(c, c.club).players[i]):
+		return {"ok": false, "text": "HE ISN'T YOURS TO SELL"}
+	c.kept.append(name)
+	c.listed.erase(name)
+	c.offers = c.offers.filter(func(o): return String(o.player) != name)
+	return {"ok": true, "text": "%s IS NOT FOR SALE AT ANY PRICE: NO CLUB WILL BID" % name}
+
+
 ## What he'd fetch: his value, less for a contract near its end (C26Contracts.factor).
 static func worth(c: C26Career, p: Dictionary) -> int:
 	return _round(C26Market.value(p) * C26Contracts.factor(c, c.club, p))
@@ -89,6 +117,8 @@ static func toggle_list(c: C26Career, index: int, loan: bool, price := -1, until
 		c.listed.erase(name)
 		c.offers = c.offers.filter(func(o): return String(o.player) != name or not o.get("listed", false))
 		return {"ok": true, "text": "%s IS OFF THE %s LIST" % [name, "LOAN" if loan else "TRANSFER"]}
+	if C26Youth.is_youth(p):
+		return {"ok": false, "text": YOUTH_FIRST}
 	if C26Moves.on_loan(p):
 		return {"ok": false, "text": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
 	if not loan and C26Market.settled(c, p):
@@ -97,6 +127,7 @@ static func toggle_list(c: C26Career, index: int, loan: bool, price := -1, until
 		return {"ok": false, "text": C26Market.ONLY_KEEPER}
 	if loan and int(p.shirt) >= 1 and int(p.shirt) <= 11:
 		return {"ok": false, "text": "TAKE HIM OUT OF THE FIRST ELEVEN FIRST"}
+	c.kept.erase(name)   # listed: for sale after all
 	c.listed[name] = {"loan": loan, "price": 0 if loan else (price if price > 0 else first_price(p, c)), "rounds": {}}
 	if loan and until != "":
 		c.listed[name].until = until
@@ -358,7 +389,7 @@ static func watch_list(c: C26Career) -> Dictionary:
 	if c.club == "" or c.season == null:
 		return {}
 	var mine: Array = C26Market.squad(c, c.club).get("players", [])
-	var key := "%s|%s|%d|%d|%d|%d|%s" % [str(c.rng.seed), c.season.s.label, int(c.season.s.day), c.transfers.size(), mine.size(), c.budget, C26Europe._loaded]
+	var key := "%s|%s|%d|%d|%d|%d|%s|%s" % [str(c.rng.seed), c.season.s.label, int(c.season.s.day), c.transfers.size(), mine.size(), c.budget, C26Europe._loaded, c.kept]
 	if key == _watch_key:
 		return _watch
 	_watch_key = key
@@ -399,7 +430,7 @@ static func watched_by(c: C26Career, id: String, mine: Array) -> String:
 	var best := ""
 	var best_score := 0.0
 	for p in mine:
-		if int(p.position) != pos or C26Moves.on_loan(p) or C26Market.settled(c, p):
+		if int(p.position) != pos or C26Moves.on_loan(p) or C26Market.settled(c, p) or is_kept(c, String(p.name)):
 			continue
 		var pr := PlayerRating.of_dict(p)
 		if pr < weak_r + C26Market.BUY_GAIN:
@@ -431,6 +462,8 @@ static func _order(c: C26Career, ids: Array) -> void:
 
 
 static func watch_text(c: C26Career, name: String) -> String:
+	if is_kept(c, name):
+		return "NOT FOR SALE AT ANY PRICE: NO CLUB WILL BID FOR HIM"
 	var w := watchers(c, name)
 	if w.is_empty():
 		return "NO CLUB IS WATCHING HIM"

@@ -154,6 +154,7 @@ static func leave(c: C26Career, why: String) -> void:
 	var old := c.club
 	if old == "":
 		return
+	C26Youth.season_end(c)
 	c.jobs.grounds = c.jobs.get("grounds", {})
 	c.jobs.grounds[old] = c.stadium
 	c.club = ""
@@ -165,6 +166,7 @@ static func leave(c: C26Career, why: String) -> void:
 	c.stadium = {}
 	c.board = {}
 	c.offers = []
+	c.kept = []
 	c.refused = {}
 	c.talks = {}
 	c.unhappy = {}

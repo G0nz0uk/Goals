@@ -72,7 +72,7 @@ func _init() -> void:
 	var stick := func(n: int) -> Dictionary: return {"dir": 4 if (n / 60) % 4 != 3 else 3, "fire": (n % 45) < 2}
 	var p2 := MatchRunner.play(1, 0, 0, [0, 0], 1, stick)
 	# Three matches (19 Dec): he runs blindly, so one match gives him anything from no touches to two hundred.
-	for s in [2, 3]:
+	for s in [2, 3, 4, 5]:   # (22 Dec: five, as three gave 93 touches once)
 		var more := MatchRunner.play(s, 0, 0, [0, 0], 1, stick)
 		p2.touches[1] += more.touches[1]
 		p2.kicks[1] += more.kicks[1]

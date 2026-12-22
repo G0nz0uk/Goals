@@ -48,6 +48,16 @@ var collisions: Array = []
 ## else the one nearest it (the computer's own pick), as player 1's side switches; the others and
 ## the keeper stay the computer's. Set pieces stay the computer's.
 var human: Dictionary = {}
+## v2 (owner, 22 Dec, LAN: "the ball stuck to the players feet on the steam deck"): player 2's fire counted only on the update his
+## foot was on the ball, a few in every dozen as he dribbles. Kept now, as player 1's tap is (GoalSimulation.v2_tap_buffer_on,
+## option match/tap_buffer), until the ball is in reach or he loses it; with a pass on its way to him, FIRST_TIME updates, from
+## FIRST_REACH px or nearer (player 1's own figures, V2_FIRST_TIME_WAIT and _REACH). TAP_KEPT is v2's.
+const TAP_KEPT := 14
+const FIRST_TIME := GoalSimulation.V2_FIRST_TIME_WAIT
+const FIRST_REACH := GoalSimulation.V2_FIRST_TIME_REACH
+var keep_tap := false
+var _tap_left := 0
+var _tap_by := -1
 var controlled := -1
 var _fire_was := false
 ## v2 option match/no_double_touch (GoalSimulation.v2_barred): the player (1-10) who may not play the
@@ -154,6 +164,15 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 		controlled = owner if owner > 0 else nearest
 		fire_edge = bool(human.get("fire",false)) and not _fire_was
 		_fire_was = bool(human.get("fire",false))
+		if fire_edge:
+			_tap_left = TAP_KEPT if keep_tap and owner > 0 else 0
+			if _tap_left > 0 and actors[owner-1].receive_countdown > 0:   # a pass to him: a first-time kick
+				_tap_left = FIRST_TIME if int(own[owner].distance_squared) <= FIRST_REACH * FIRST_REACH else 0
+			_tap_by = owner
+		elif _tap_left > 0:
+			_tap_left = _tap_left - 1 if owner == _tap_by else 0
+	else:
+		_tap_left = 0
 	closer = -1
 	if close_down and bool(context.opponent_owner):
 		closer = _goal_side(own, ball_xy)
@@ -175,7 +194,7 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 		actor.owner = owner
 		actor.events.clear()
 		var p2 := index == controlled
-		actor.human = {"dir":int(human.get("dir",-1)),"fire_edge":fire_edge} if p2 else {}
+		actor.human = {"dir":int(human.get("dir",-1)),"fire_edge":fire_edge or (_tap_left > 0 and index == _tap_by and owner == index),"kept":keep_tap} if p2 else {}
 		var skip_action := false
 		if actor.mode == "normal" and actor.interruption.mode == "normal" and not actor.header.active:
 			var selected := Decision.dispatch(own,index,ball_xy,ball.height_fixed>>16,owner,bool(context.opponent_owner),nearest,int(context.clock)%25,int(metrics.direction),int(metrics.speed_word),0)

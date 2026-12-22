@@ -27,6 +27,8 @@ var _saved := {}
 var _victims := {}
 const BallControl = preload("res://scripts/original_ball_control.gd")
 var _sim
+var hit := 0            # who touched the ball last with a slide (match slot), and when (MatchFlow._track_toucher)
+var hit_frame := -9
 
 
 func _team(sim):   # OutfieldTeam (untyped: the class refers back to this script)
@@ -197,6 +199,8 @@ func _step(sim, i: int) -> void:
 				sim.trapped = false
 	if "contact" in aerial.events:
 		sim.last_touch_side = 0 if team_side == 1 else 1   # 1: the home side touched last
+		hit = i + 1
+		hit_frame = sim.frame
 	if "strike" in aerial.events:
 		sim.last_kick_frame = sim.frame
 	if aerial.active:

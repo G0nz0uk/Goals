@@ -125,7 +125,7 @@ static func find(spec: String) -> TeamFile.Team:
 static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 	if e.has("name"): t.name = str(e.name)
 	if e.has("manager"): t.manager = str(e.manager)
-	if e.has("default_tactic"): t.default_tactic = clampi(int(e.default_tactic), 0, 3)
+	if e.has("default_tactic"): t.default_tactic = TacticList.valid(int(e.default_tactic))
 	if e.has("kit") and e.kit.size() == 6:
 		var k := PackedByteArray()
 		for i in 6:

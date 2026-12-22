@@ -9,6 +9,8 @@ const W := 19
 const H := 29
 const EVERY := 5
 const BALL := 8.0
+## Where each side has had the ball in the other's half: [left, middle, right] thirds of the pitch's width, updates (Assistant).
+var attacks := [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
 var squares := [PackedFloat32Array(), PackedFloat32Array()]
 
 

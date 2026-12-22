@@ -39,7 +39,7 @@ static func record(c: C26Career, m: Dictionary, elevens: Array, events: Array, c
 		for x in m.ratings:
 			var p := _named(c, String(m.home if int(x[0]) == 0 else m.away), String(x[1]))
 			if not p.is_empty():
-				list.append({"side": int(x[0]), "p": p, "rating": int(x[2]), "goals": int(x[3]), "assists": int(x[4]), "passes": int(x[5]), "won": int(x[6])})
+				list.append({"side": int(x[0]), "p": p, "rating": int(x[2]), "goals": int(x[3]), "assists": int(x[4]), "passes": int(x[5]), "won": int(x[6]), "own": int(x[8]) if x.size() > 8 else 0})
 	else:
 		var made := MatchRating.assists(elevens, events, r)
 		for x in MatchRating.quick_match(elevens, hg, ag, events, made, cards, r):
@@ -61,7 +61,7 @@ static func record(c: C26Career, m: Dictionary, elevens: Array, events: Array, c
 		var e: Dictionary = table.get_or_add("%s|%s" % [id, String(p.name)], {"a": 0, "g": 0, "r": 0, "mo": 0, "d": divs[side], "m": {}})
 		var rt := clampi(int(x.rating) + C26Moves.mood(c, id, p), 30, 100)
 		var against := ag if side == 0 else hg
-		for k in [["a", 1], ["g", x.goals], ["r", rt], ["s", x.assists], ["t", x.won], ["k", x.passes], ["c", int(against == 0)],
+		for k in [["a", 1], ["g", x.goals], ["r", rt], ["s", x.assists], ["o", int(x.get("own", 0))], ["t", x.won], ["k", x.passes], ["c", int(against == 0)],
 				["mo", int(motm.size() == 2 and int(motm[0]) == side and String(motm[1]).to_upper() == String(p.name).to_upper())]]:
 			e[k[0]] = int(e.get(k[0], 0)) + int(k[1])
 		e.d = divs[side]
@@ -93,7 +93,7 @@ static func _item(key: String, e: Dictionary) -> Dictionary:
 	var recent := 0
 	for x in last:
 		recent += int(x)
-	return {"club": key.get_slice("|", 0), "name": key.get_slice("|", 1), "pos": int(e.get("q", -1)), "apps": int(e.a), "goals": int(e.g), "assists": int(e.get("s", 0)),
+	return {"club": key.get_slice("|", 0), "name": key.get_slice("|", 1), "pos": int(e.get("q", -1)), "apps": int(e.a), "goals": int(e.g), "assists": int(e.get("s", 0)), "own": int(e.get("o", 0)),
 		"won": int(e.get("t", 0)), "passes": int(e.get("k", 0)), "clean": int(e.get("c", 0)), "motm": int(e.get("mo", 0)),
 		"avg": roundi(float(e.r) / maxf(float(e.a), 1.0)), "recent": roundi(float(recent) / last.size()) if not last.is_empty() else 0}
 
@@ -282,7 +282,7 @@ static func season_end(c: C26Career, entry: Dictionary) -> void:
 		var who := String(key).get_slice("|", 1)
 		var list: Array = c.player_history.get_or_add(who, [])
 		list.append([String(s.label), String(key).get_slice("|", 0), int(e.a), int(e.g), roundi(float(e.r) / maxf(float(e.a), 1.0)),
-			int(e.get("s", 0)), int(e.get("t", 0)), int(e.get("c", 0)), int(e.get("mo", 0))])
+			int(e.get("s", 0)), int(e.get("t", 0)), int(e.get("c", 0)), int(e.get("mo", 0)), int(e.get("o", 0))])
 	records_into(c, c.records)
 
 
@@ -413,7 +413,7 @@ static func seasons(c: C26Career, club: String, name: String) -> Array:
 		var h: Array = past[i]
 		var more := func(k): return int(h[k]) if h.size() > k else -1
 		out.append({"season": String(h[0]), "club": String(h[1]), "apps": int(h[2]), "goals": int(h[3]), "avg": int(h[4]),
-			"assists": more.call(5), "won": more.call(6), "clean": more.call(7), "motm": more.call(8)})
+			"assists": more.call(5), "won": more.call(6), "clean": more.call(7), "motm": more.call(8), "own": more.call(9)})
 	return out
 
 
@@ -442,7 +442,7 @@ static func honours(c: C26Career, name: String) -> Array:
 
 static func season_text(c: C26Career, x: Dictionary) -> String:
 	return "%s  %s  %d MATCH%s, %d GOAL%s%s, AVERAGE %s%s" % [x.season, c.name_of(String(x.club)), int(x.apps), "" if int(x.apps) == 1 else "ES", int(x.goals), "" if int(x.goals) == 1 else "S",
-		(", %d ASSIST%s" % [int(x.assists), "" if int(x.assists) == 1 else "S"]) if int(x.assists) >= 0 else "", avg_text(int(x.avg)), (", MOTM %d" % int(x.motm)) if int(x.motm) > 0 else ""]
+		(", %d ASSIST%s" % [int(x.assists), "" if int(x.assists) == 1 else "S"]) if int(x.assists) >= 0 else "", avg_text(int(x.avg)), ((", %d OWN GOAL%s" % [int(x.own), "" if int(x.own) == 1 else "S"]) if int(x.get("own", 0)) > 0 else "") + ((", MOTM %d" % int(x.motm)) if int(x.motm) > 0 else "")]
 
 
 ## A player's career: this season so far, then each finished season, his awards and his moves.

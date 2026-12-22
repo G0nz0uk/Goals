@@ -329,6 +329,13 @@ var shooter_credit := true
 ## Injuries keep the original's chance. v2 figures (worked out over the 16 referees).
 const FEWER_CARDS := [20, 3, 3]
 var card_scale: Array = [1, 1, 1]
+## v2 (owner, 22 Dec: "every foul resulted in an injured player"): in matches of up to 5 minutes a half the original's draw ($18bae)
+## hurts the man fouled 13 to 37 times in 100, by the side he's hit from and the fouler's aggression. FEWER_INJURIES (Options
+## match/injuries "fewer") divides that; 1 is the original's. v2 figure.
+const FEWER_INJURIES := 3
+var injury_scale := 1
+## The side named and scored first (OriginalAssets.first_side: the home team), for the messages.
+var first := 0
 var _before_keeper := [-1, -1]
 var touch_trail: Array = []
 ## v2 (owner, 7 Dec: "lots of own goals ... sometimes the defender gets in the way too and
@@ -750,6 +757,7 @@ func _foul(model: GoalSimulation) -> void:
 	var multipliers: Array = [int(referee[1]), int(referee[2]), int(referee[3])] if referee.size() == 4 else [0, 0, 0]
 	var ev := FoulEvent.new()
 	ev.force_injury = test_injury
+	ev.injury_scale = injury_scale
 	ev.ball = model.ball_motion
 	ev.random = model.shooting
 	ev.victim_side = 0 if team == 1 else 1   # v1 sides: 0 = away (top), 1 = home
@@ -1259,11 +1267,11 @@ func report_stats() -> Dictionary:
 	# No foul yet: no cards or injuries (7 Dec: they showed "-" until the first foul).
 	out["yellow_cards"] = [0, 0]
 	out["red_cards"] = [0, 0]
-	out["injuries"] = [0, 0]
+	# All of them: discipline has the fouls' only, not a tired player's (22 Dec: the report left those out).
+	out["injuries"] = [0, 1].map(func(k): return injury_log.filter(func(e): return int(e.side) == k).size())
 	if not discipline.is_empty():
 		out["yellow_cards"] = discipline.yellow.duplicate()
 		out["red_cards"] = discipline.dismissals.duplicate()
-		out["injuries"] = [int(discipline.minor[0]) + int(discipline.serious[0]), int(discipline.minor[1]) + int(discipline.serious[1])]
 	out["saves"] = saves.duplicate()
 	var shots := [saves[1], saves[0]]
 	for g in goals:
@@ -1294,7 +1302,7 @@ func aggregate_text() -> String:
 	if not second_leg:
 		return ""
 	var a := aggregate()
-	return "AGGREGATE %d-%d" % [a[0], a[1]]
+	return "AGGREGATE %d-%d" % [a[first], a[1 - first]]
 
 
 ## Call after model.tick(): reacts to the boundary events of this tick.
@@ -1548,7 +1556,7 @@ func _return_to_places(model: GoalSimulation, after_goal := false) -> void:
 
 func _start_walk_out(model: GoalSimulation) -> void:
 	state = State.WALK_OUT
-	message = "%s V %s" % names
+	message = "%s V %s" % [names[first], names[1 - first]]
 	if occasion != "":
 		message = occasion   # the names come after (_walk_out_tick)
 	_dead_ball(model, Vector2(456, 696))
@@ -1586,7 +1594,7 @@ var _walk_targets := {}
 func _walk_out_tick(model: GoalSimulation) -> void:
 	_walk.ticks += 1
 	if occasion != "" and int(_walk.ticks) == OCCASION_TICKS and _walk.phase == "in" and not _walk.get("after_goal", false):
-		message = "%s V %s" % names
+		message = "%s V %s" % [names[first], names[1 - first]]
 	if _walk.get("after_goal", false):
 		model.ball_motion.tick()  # the dropped ball bounces on the centre spot
 	var settled := true
@@ -1792,6 +1800,13 @@ func camera_focus() -> Variant:
 
 ## Who touched the ball last this update: the human side's player on the ball, a computer
 ## player's touch, kick, pass or header, or either keeper.
+## Your sliding, heading or overhead-kicking player touched the ball this update. (22 Dec, owner: "my defender somehow got an own
+## goal for it, he was near but didn't score it": aerial.last_contact stays set after a first touch, so every later slide counted
+## as one, missed or not.)
+static func _slid_on_ball(model: GoalSimulation) -> bool:
+	return (model.v2_slide.aerial.active and "contact" in model.v2_slide.aerial.events) or model.v2_slide.touched
+
+
 func _track_toucher(model: GoalSimulation) -> void:
 	if model.has_ball or model.trapped:
 		last_toucher = [0, model.controlled_index + 1]
@@ -1809,8 +1824,12 @@ func _track_toucher(model: GoalSimulation) -> void:
 		last_toucher = [1, 0]
 	if model.v2_keeper.holds_ball():
 		last_toucher = [0, 0]
-	if (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched:
+	if _slid_on_ball(model):
 		last_toucher = [0, model.players.find(model.v2_slide.movement) + 1]
+	for slide in [model.v2_home_slide, model.v2_ai_slide]:   # the computer's slides
+		if slide.enabled and slide.hit > 0 and model.frame - int(slide.hit_frame) <= 1:
+			last_toucher = [0 if slide == model.v2_home_slide else 1, int(slide.hit)]
+			slide.hit = 0
 	if int(last_toucher[1]) == 0 and int(_last_counted[1]) != 0:
 		_before_keeper = _last_counted.duplicate()
 	# Who touched it in turn (tests and own-goal credit): [side, slot, first frame, last frame, how].
@@ -1892,6 +1911,9 @@ var heat = preload("res://scripts/match/v2_heatmap.gd").new()
 func _track_heat(model: GoalSimulation) -> void:
 	if state != State.PLAY or model.frame % heat.EVERY != 0:
 		return
+	var who := int(last_toucher[0])
+	if who >= 0 and int(last_toucher[1]) > 0 and (model.ball.y < 696.0) == (who == 0):
+		heat.attacks[who][clampi(int(model.ball.x) / 304, 0, 2)] += 1.0
 	for side in 2:
 		var movers := _side_movers(model, side)
 		var off := sent_off(side)
@@ -1924,7 +1946,7 @@ func _track_stats(model: GoalSimulation) -> void:
 		touches.append([[1, 0], ""])
 	if "contact" in model.v2_home_keeper_events or "clearance" in model.v2_home_keeper_events or "caught" in model.v2_home_keeper_events:
 		touches.append([[0, 0], ""])
-	if (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched:
+	if _slid_on_ball(model):
 		touches.append([[0, model.players.find(model.v2_slide.movement) + 1], ""])
 	for side in 2:
 		for e in (model.home_events if side == 0 else model.opponent_events):
@@ -2063,7 +2085,7 @@ func player_ratings() -> Array:
 		var long := length_scale()
 		var rating := MatchRating.of(0 if is_keeper else (position if position > 0 else 2), {"goals": scored, "assists": made, "own": own,
 			"passes": int(st.passes_ok), "missed": int(st.passes) - int(st.passes_ok), "won": int(st.won), "lost": int(st.lost), "shots": int(st.shots),
-			"saves": int(saves[side]) if is_keeper else 0, "against": goals90[1 - side], "result": signi(diff), "yellow": yellow, "red": red,
+			"saves": int(saves[side]) if is_keeper else 0, "against": goals90[1 - side], "result": signi(diff), "margin": diff, "yellow": yellow, "red": red,
 			"extra": minf(float(touch_counts.get(key, 0)) * long, 40.0) * 0.01 + minf(float(st.on_ball) / 50.0 * long, 60.0) * 0.005}, long)
 		out.append({"side": side, "name": name, "rating": snappedf(rating, 0.1), "goals": scored, "assists": made,
 			"own_goals": own, "penalties": pens,
@@ -2153,8 +2175,9 @@ func scorers_text(side: int) -> String:
 		if not minutes.has(key):
 			order.append(key)
 			minutes[key] = []
-		minutes[key].append(str(goal_minute(g)) + (" PEN" if bool(g.get("penalty", false)) else ""))
-	var entries := order.map(func(k): return "%s (%s%s)" % [k[1], ", ".join(minutes[k]), "" if k[0] == side else " OG"])
+		# OG at each minute, as PEN (22 Dec: "(5, 22 OG)" was two own goals and read as one).
+		minutes[key].append(str(goal_minute(g)) + (" PEN" if bool(g.get("penalty", false)) else "") + ("" if from == side else " OG"))
+	var entries := order.map(func(k): return "%s (%s)" % [k[1], ", ".join(minutes[k])])
 	if entries.size() <= 2:
 		return "\n".join(entries)
 	var lines := []
@@ -2595,6 +2618,16 @@ func free_kick_shot(side := -1):
 	return _set_piece.shot if side < 0 or int(_set_piece.team) == side else null
 
 
+## Who takes the set piece being taken, [side, slot] (slot -1: not chosen yet); [] in play. For the name at the top (22 Dec: it was
+## your own player's while the other side took a free kick, a corner or a throw-in, as if he were the taker).
+func set_piece_taker() -> Array:
+	if state == State.CORNER and _corner.has("index"):
+		return [int(_corner.team), int(_corner.index) + 1]
+	if state in [State.THROW_IN, State.FREE_KICK, State.PENALTY, State.GOAL_KICK] and _set_piece.has("team"):
+		return [int(_set_piece.team), 0 if String(_set_piece.get("kind", "")) == "goal_kick" else int(_set_piece.get("index", -2)) + 1]
+	return []
+
+
 ## True when the taker can change between shooting and the original's aim.
 func free_kick_switch() -> bool:
 	return state == State.FREE_KICK and _set_piece.get("shot") != null
@@ -2861,7 +2894,7 @@ func _another_touched(model: GoalSimulation, side: int, slot: int) -> bool:
 	if side == 0 and model.home_cpu == null:
 		if (model.has_ball or model.trapped) and model.controlled_index + 1 != slot:
 			return true
-		var sliding: bool = (model.v2_slide.active() and model.v2_slide.aerial.last_contact) or model.v2_slide.touched
+		var sliding: bool = _slid_on_ball(model)
 		return sliding and model.players.find(model.v2_slide.movement) + 1 != slot
 	for e in (model.home_events if side == 0 else model.opponent_events):
 		if e.kind in ["contact", "acquired", "kick", "pass", "header"] and int(e.get("player", 0)) != slot:

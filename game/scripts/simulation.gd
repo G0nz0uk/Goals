@@ -764,6 +764,7 @@ func _update_opponents_v_computer() -> void:
 	var own_owner := home_cpu.owner if home_cpu.owner > 0 else -1
 	v2_ai_slide.before(self)
 	opponents.human = player2
+	opponents.keep_tap = v2_tap_buffer_on
 	opponents.close_down = v2_close_down
 	opponents.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": opposing_keeper.holds_ball(),
 		"keeper_position": Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16),
@@ -931,6 +932,7 @@ func update_opponents() -> void:
 	var own_owner := controlled_index+1 if has_ball else passing_target+1 if passing_target >= 0 else -1
 	v2_ai_slide.before(self)
 	opponents.human = player2
+	opponents.keep_tap = v2_tap_buffer_on
 	opponents.close_down = v2_close_down
 	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
 		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),

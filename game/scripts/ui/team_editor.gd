@@ -68,9 +68,9 @@ func _ready() -> void:
 	tl.text = "Default tactic"
 	top.add_child(tl)
 	_tactic = OptionButton.new()
-	for t in TeamFile.TACTICS:
+	for t in TacticList.names():
 		_tactic.add_item(t)
-	_tactic.select(_team.default_tactic)
+	_tactic.select(TacticList.valid(_team.default_tactic))
 	_tactic.item_selected.connect(func(i): _team.default_tactic = i; _changed())
 	top.add_child(_tactic)
 
@@ -444,7 +444,7 @@ func _revert() -> void:
 	Teams.save_team(file_name, _orig, _team)
 	_name.text = _team.name
 	_manager.text = _team.manager
-	_tactic.select(_team.default_tactic)
+	_tactic.select(TacticList.valid(_team.default_tactic))
 	for k in 2:
 		for part in 3:
 			_kit_controls[k][part].select(_team.kit[k * 3 + part])

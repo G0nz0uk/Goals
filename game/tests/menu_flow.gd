@@ -687,6 +687,22 @@ func _career_2026() -> void:
 ## v2 (20 Dec): clubs looked through by division and abroad, players found by any skill, free players' pages, and up or
 ## down held.
 func _transfer_search() -> void:
+	# 22 Dec: who's watching the player chosen, and not for sale at any price, on the squad page and his own.
+	await _show("c26_squad")
+	var squad_c = C26Career.load_slot(C26Career.slot)
+	var free_man: int = C26Market.squad(squad_c, squad_c.club).players.find_custom(func(p): return not C26Moves.on_loan(p))
+	main._c26_sel = free_man
+	await _show("c26_squad")
+	_check(String(main._screen.footer[1]).contains("WATCH"), "the squad page says who's watching him: %s" % main._screen.footer[1])
+	main._screen.chosen.emit("keep")
+	await _frames(1)
+	_check(String(main._screen.footer[1]).contains("NOT FOR SALE") and main._screen.buttons.any(func(b): return b[1] == "LET CLUBS BID") and main._screen.rows.any(func(r): return String(r.text).contains("NOT FOR SALE")), "NOT FOR SALE marks him, and the button undoes it")
+	main._screen.chosen.emit("info")
+	await _frames(1)
+	_check(main._current == "c26_player" and main._screen.top_buttons.any(func(b): return b[1] == "LET CLUBS BID"), "his own page has it too")
+	main._screen.chosen.emit("keep")
+	await _frames(1)
+	_check(main._screen.top_buttons.any(func(b): return b[1] == "NOT FOR SALE"), "clubs may bid again")
 	main._c26_search = ""
 	main._c26_typing = false
 	var t := await _show("c26_transfers")
@@ -696,7 +712,7 @@ func _transfer_search() -> void:
 	_check(main._current == "c26_clubs" and first >= 18 and first <= 24, "VIEW CLUBS shows a division's clubs (%d)" % first)
 	main._screen.chosen.emit("division:%d" % (main._screen.drops.division.options.size() - 1))
 	await _frames(1)
-	_check(String(main._screen.title).begins_with("CLUBS: ABROAD") and main._screen.rows.size() > 5, "and a league abroad's (%s, %d)" % [main._screen.title, main._screen.rows.size()])
+	_check(String(main._screen.title).begins_with("CLUBS: NETHERLANDS") and main._screen.rows.size() > 5, "and a league abroad's (%s, %d)" % [main._screen.title, main._screen.rows.size()])
 	main._screen.row_chosen.emit(0)
 	await _frames(1)
 	_check(main._current == "c26_clubview" and main._screen.rows.size() > 11, "its squad opens")

@@ -202,6 +202,33 @@ func _shot(name: String) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [shots, what, name.replace(" ", "_")])
 
 
+## Half time (22 Dec): the assistant's page, all of it agreed to, and a change of tactic that reaches the players.
+func _advice(now: Node) -> void:
+	var screen: Control = now._break_layer.get_child(0)
+	if not screen.can_advise:
+		return
+	screen.assistant.emit()
+	var page: Control = now._break_layer.get_child(now._break_layer.get_child_count() - 1)
+	check(page is AssistantPage, "the assistant's page opens")
+	if not page is AssistantPage:
+		return
+	print("assistant: ", " / ".join(page.advice.lines), "  subs: ", page.advice.subs.map(func(s): return "%s for %s, %s" % [s.on.name, s.off.name, s.why]))
+	var used: int = now.flow.subs_used[0]
+	page.press(page._ids()[0] if page._ids()[0] != "done" else "tactic")
+	check(now.flow.subs_used[0] == used + page.advice.subs.size(), "his substitutions are made")
+	var roles = now.model.formation.roles
+	page.set_tactic.call((int(page.advice.tactic) + 1) % TacticList.count())
+	check(now.model.formation.roles != roles and now.model.formation.roles.size() == 10, "the tactic changes on the pitch")
+	var second := int(page.advice.tactic)   # --tactic=n: the second half in that one (TacticList)
+	for sa in OS.get_cmdline_user_args():
+		if sa.begins_with("--tactic="):
+			second = int(sa.trim_prefix("--tactic="))
+	page.set_tactic.call(second)
+	print("second half: ", TacticList.name_of(second))
+	page.press("done")
+	check(screen.visible, "back at half time")
+
+
 func _play(now: Node) -> void:
 	var m = now.model
 	var f = now.flow
@@ -221,6 +248,8 @@ func _play(now: Node) -> void:
 			_shot("5 break %d" % f.half if f.state != MatchFlow.State.FULL_TIME else "8 full time")
 			if f.state == MatchFlow.State.FULL_TIME:
 				_figures(f)
+		if state_for == 70 and f.state != MatchFlow.State.FULL_TIME:
+			_advice(now)
 		if state_for > 100:
 			state_for = 0
 			now._break_layer.get_child(0).resume.emit()

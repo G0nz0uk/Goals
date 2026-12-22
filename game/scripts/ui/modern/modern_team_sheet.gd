@@ -18,7 +18,7 @@ func _draw() -> void:
 	var top := 40 * u
 	var h := size.y - top - 100 * u
 	for side in 2:
-		var r := Rect2(cx - 40 * u - cw if side == 0 else cx + 40 * u, top, cw, h)
+		var r := Rect2(cx - 40 * u - cw if side == OriginalAssets.first_side() else cx + 40 * u, top, cw, h)
 		_card(r, side, u)
 	draw_circle(Vector2(cx, top + 50 * u), 28 * u, ModernStyle.ACCENT)
 	ModernStyle.text(self, Rect2(cx - 28 * u, top + 22 * u, 56 * u, 56 * u), "V", 26 * u, ModernStyle.DARK_TEXT, 1)

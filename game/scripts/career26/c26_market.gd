@@ -944,7 +944,7 @@ static func make_offer(c: C26Career) -> Dictionary:
 		var best_score := 0.0
 		var watched := C26Deals.watched_by(c, id, players)   # 20 Dec: only the one it's been watching (C26Deals.watch_list)
 		for p in players:
-			if String(p.name) != watched or ("%s>%s" % [id, p.name]) in refused or not C26Deals.listing(c, String(p.name)).is_empty() or only_keeper(c, String(p.name)):
+			if String(p.name) != watched or ("%s>%s" % [id, p.name]) in refused or not C26Deals.listing(c, String(p.name)).is_empty() or only_keeper(c, String(p.name)) or C26Deals.is_kept(c, String(p.name)):
 				continue
 			var pr := PlayerRating.of_dict(p)
 			if pr < weak_r + BUY_GAIN:
@@ -1241,6 +1241,8 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 		return {"ok": false, "error": "NO SUCH PLAYER"}
 	var di := c.division_index()
 	var p: Dictionary = mine.players[index]
+	if C26Youth.is_youth(p):
+		return {"ok": false, "error": C26Deals.YOUTH_FIRST}
 	if C26Moves.on_loan(p):
 		return {"ok": false, "error": "HE'S ON LOAN FROM %s" % c.name_of(String(p.loan.from))}
 	if settled(c, p):

@@ -57,7 +57,6 @@ const TACTIC_R := Rect2(280, 172, 21, 11)
 const PICK_B := Rect2(182, 196, 53, 14)
 const OK_B := Rect2(245, 196, 53, 14)
 ## v2's cycle for ◄ ►, as the footage steps: 4-4-2, 4-3-3, 4-2-4, then 5-3-2.
-const TACTIC_ORDER := [2, 1, 0, 3]
 
 ## PICK view (frame 1146).
 const PK_ROWS := 14
@@ -141,7 +140,7 @@ func _refresh() -> void:
 			return ra > rb if ra != rb else a.name < b.name)
 	_formation.clear()
 	_roles.clear()
-	var roles := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] + ".tac"))
+	var roles := TacticList.roles(team.default_tactic)
 	for r in roles:
 		_formation.append(r[FORMATION_CELL])
 		_roles.append(r)
@@ -202,7 +201,7 @@ func _draw_squad() -> void:
 		_raised(b[0], GREY6.lightened(0.12) if _hover == b[1] else GREY6, GREYA, DARK)
 		_arrow(b[0].get_center(), b[2])
 	_inset(TACTIC_NAME, DARK)
-	label(TACTIC_NAME, TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] if team else "?", GoalFont.Style.BIG_SILVER)
+	label(TACTIC_NAME, TacticList.short_name(team.default_tactic) if team else "?", GoalFont.Style.BIG_SILVER)
 	_big_button(PICK_B, _t("SquadOptions", 25, "PICK PLAYERS"), "pick")
 	_big_button(OK_B, _t("SquadOptions", 11, "OK"), "ok")
 
@@ -564,9 +563,7 @@ func _press(id: String) -> void:
 			view = _stats_from
 			_hover = ""
 		"tactic_l", "tactic_r":
-			var i := TACTIC_ORDER.find(team.default_tactic)
-			i = posmod(i + (1 if id == "tactic_r" else -1), TACTIC_ORDER.size())
-			team.default_tactic = TACTIC_ORDER[i]
+			team.default_tactic = TacticList.next(team.default_tactic, 1 if id == "tactic_r" else -1)
 			if Settings.get_value("match", "best_eleven"):
 				BestLineup.reseat(team)   # v2 (18 Dec): the eleven keep to their own lines
 			OriginalAssets.match_team_changed(side)

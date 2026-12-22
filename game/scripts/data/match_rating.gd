@@ -15,6 +15,9 @@ const PASS := 0.13                         # a completed pass, up to PASS_MOST
 const PASS_MOST := 1.0
 const TACKLE := [0.05, 0.23, 0.21, 0.07]    # the ball won, up to TACKLE_MOST
 const TACKLE_MOST := 1.2
+## v2 (owner, 22 Dec, a best rating of 7.1 in a 5-0 defeat: "if you get thrashed like that I think every player should get deducted 1
+## extra point"): off everyone's rating for losing by 0, 1, 2, 3, 4 or more.
+const THRASHED := [0.0, 0.0, 0.0, 0.5, 1.0]
 
 
 ## f: {goals, assists, passes, missed, won, lost, shots, saves, against, result (1, 0, -1), own, yellow, red, extra}, any of
@@ -30,6 +33,7 @@ static func of(position: int, f: Dictionary, scale := 1.0) -> float:
 	x += minf(float(f.get("shots", 0)) * 0.05 * scale, 0.3)
 	var result := int(f.get("result", 0))
 	x += (0.4 if result > 0 else (-0.3 if result < 0 else 0.0)) * (0.5 if pos == 0 else 1.0)
+	x -= float(THRASHED[clampi(-int(f.get("margin", 0)), 0, THRASHED.size() - 1)])
 	var against := int(f.get("against", 0))
 	if pos == 0:
 		# 17 Dec (owner: a keeper on 7.8 "has done nothing"): a clean sheet is worth what he did for it (no saves, nothing).
@@ -129,7 +133,7 @@ static func quick(xi: Array, side: int, hg: int, ag: int, goals: Array, made: Ar
 		var name := String(p.name)
 		var pos := clampi(int(p.position), 0, 3)
 		var mine := func(e): return int(e[0]) == side and String(e[1]) == name
-		var f := {"result": signi(gf - ga), "against": ga,
+		var f := {"result": signi(gf - ga), "margin": gf - ga, "against": ga,
 			"goals": goals.filter(func(e): return mine.call(e) and not bool(e[4])).size(),
 			"assists": made.filter(mine).size(),
 			"passes": _some(float(PASSES[pos]) * pow(float(p.skills[PASSING]) / maxf(float(mean.passing), 1.0), SKILL_POWER), r),

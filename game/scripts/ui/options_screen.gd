@@ -241,6 +241,12 @@ func _ready() -> void:
 	_check(keepers, "Keepers tip shots away: hard shots are sometimes tipped round the post, over the bar or onto the woodwork. Off: caught or knocked back out, as in the original", "match", "keeper_tips")
 	_check(rules, "Defenders close you down: they step out to meet the man on the ball. Off: only the player nearest the ball chases it, as in the original", "match", "close_down")
 	_check(rules, "Injured players hobble off and are replaced, hurt ones too, while there are substitutes (the original replaces only the badly injured, where he lies)", "match", "injury_subs")
+	var hurt_styles := ["fewer", "original"]
+	_choice(rules, "Injuries from fouls (Fewer: a third of the original's, which hurts up to one man in three in short matches)", PackedStringArray(["Fewer", "Original"]),
+		maxi(0, hurt_styles.find(str(Settings.get_value("match", "injuries")))),
+		func(i): Settings.set_value("match", "injuries", hurt_styles[i]))
+	_check(rules, "New tactics: a sweeper, wide wingers, and wingers up with the forwards, beside the original's four. Off: only the original's", "match", "new_tactics")
+	_check(rules, "Assistant: he advises on tactics before the match and at half time", "match", "assistant")
 	_check(set_pieces, "Kick-off aim stays put: it stays where you last pointed. Off: it goes back to a long ball forward when you let go, as in the original", "match", "kickoff_aim_held")
 	_check(laws, "Added time on the clock: the clock runs through stoppages and the time comes back as 45+1, 45+2. The half lasts as long either way. Off: the clock stops, as in the original", "match", "added_time")
 	_check(set_pieces, "Short kick-off finds a team-mate: it is passed to the man beside you. Off: tapped square and loose, as in the original", "match", "kickoff_pass")

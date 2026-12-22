@@ -23,7 +23,7 @@ func _ready() -> void:
 		_teams[side] = OriginalAssets.match_team_copy(side)
 		var t: TeamFile.Team = _teams[side]
 		if t != null:
-			_tactics[side] = TeamFile.TACTICS[clampi(t.default_tactic, 0, 3)]
+			_tactics[side] = TacticList.name_of(t.default_tactic)
 		_shirts[side] = PlayerFaces.side_shirt(side)
 		var kit := OriginalAssets.side_kit(side)
 		if kit.is_empty() or pal.size() != Kits.COLOURS:
@@ -72,7 +72,7 @@ func _input(event: InputEvent) -> void:
 func draw_screen() -> void:
 	var cols := [Rect2(8, 8, 148, 214), Rect2(164, 8, 148, 214)]
 	for side in 2:
-		var r: Rect2 = cols[side]
+		var r: Rect2 = cols[absi(side - OriginalAssets.first_side())]   # the home team on the left
 		panel(r, PANEL)
 		var t: TeamFile.Team = _teams[side]
 		# Kit and name across the top of the column, the tactic under the name.

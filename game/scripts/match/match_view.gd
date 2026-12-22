@@ -791,6 +791,8 @@ func _ready() -> void:
 	flow.rough_play = Settings.get_value("match", "rough_play") != false
 	flow.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	flow.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
+	flow.injury_scale = MatchFlow.FEWER_INJURIES if Settings.get_value("match", "injuries") == "fewer" else 1
+	flow.first = OriginalAssets.first_side()
 	_condition_on = bool(Settings.get_value("match", "condition_marks"))
 	_lob_on = Settings.get_value("match", "lob") != "original"
 	# Options SINGLE MATCH: normal, extra time, or extra time then penalties (MatchFlow.extra).
@@ -933,6 +935,8 @@ func _open_break_screen() -> void:
 	_break_layer.add_child(screen)
 	screen.heatmap.connect(func(): _open_break_page("heatmap", screen))
 	screen.changes.connect(func(): _open_break_page("changes", screen))
+	screen.can_advise = screen.can_change and bool(Settings.get_value("match", "assistant")) and controls2 == null
+	screen.assistant.connect(func(): _open_assistant(screen))
 	screen.resume.connect(func():
 		if full:
 			_leave(_record_result())
@@ -976,6 +980,23 @@ func _open_break_screen() -> void:
 			screen.grab_focus()))
 
 
+## The assistant's advice at half time (owner, 22 Dec).
+func _open_assistant(screen: Control) -> void:
+	var page := AssistantPage.new()
+	var t := OriginalAssets.side_team(0)
+	page.advice = Assistant.half_time(flow, 0, _tactic if _tactic >= 0 else (TacticList.valid(t.default_tactic) if t else 2))
+	page.title = "Assistant: half time"
+	page.backdrop = _overlay_backdrop()
+	page.set_tactic = func(i: int): _set_tactic(i, 0)
+	page.make_sub = func(s: Dictionary) -> bool: return flow.substitute(model, 0, int(s.slot), s.on)
+	screen.visible = false
+	_break_layer.add_child(page)
+	page.done.connect(func():
+		page.queue_free()
+		screen.visible = true
+		screen.grab_focus())
+
+
 func _open_break_page(mode: String, screen: Control) -> void:
 	var page := BreakPage.new()
 	page.mode = mode
@@ -985,7 +1006,7 @@ func _open_break_page(mode: String, screen: Control) -> void:
 	page.sides = [0, 1] if controls2 != null else [0]
 	for s in 2:
 		var t := OriginalAssets.side_team(s)
-		page.tactics[s] = clampi(t.default_tactic, 0, TeamFile.TACTICS.size() - 1) if t else 2
+		page.tactics[s] = TacticList.valid(t.default_tactic) if t else 2
 	if _tactic >= 0:
 		page.tactics[0] = _tactic
 	page.set_tactic = func(s: int, i: int): _set_tactic(i, s)
@@ -1061,7 +1082,7 @@ func _record_result() -> String:
 		var best := flow.man_of_the_match()
 		m.motm = [int(best.side), String(best.name)] if not best.is_empty() else []
 		# Everyone's rating and what he did, as the ratings page showed them (21 Dec; C26Stats.record).
-		m.ratings = flow.player_ratings().map(func(e): return [int(e.side), String(e.name), roundi(float(e.rating) * 10.0), int(e.goals), int(e.assists), int(e.passes_ok), int(e.won), int(e.position)])
+		m.ratings = flow.player_ratings().map(func(e): return [int(e.side), String(e.name), roundi(float(e.rating) * 10.0), int(e.goals), int(e.assists), int(e.passes_ok), int(e.won), int(e.position), int(e.own_goals)])
 		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
 		m.cards = flow.card_log.map(func(e): return [int(e.side), String(e.name), int(e.minute), bool(e.red)])   # suspensions
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
@@ -1189,11 +1210,12 @@ func _lap(name: String) -> void:
 
 
 func _physics_step() -> void:
+	if Lan.active():
+		Lan.keep_up()   # always, or the other computer waits, or thinks this one has gone (21 and 22 Dec)
 	crowd_sound.pause(replaying or _sheet_layer != null)
 	if _rain_sound:
 		_rain_sound.pause(replaying or _sheet_layer != null)
 	if replaying or _sheet_layer != null:
-		Lan.poll()   # still listening, or the other computer thinks this one has gone (21 Dec)
 		_lan_bot_waits()
 		return
 	var test_hl := flow.state == MatchFlow.State.FULL_TIME and not _hl_done and "--test-highlights" in OS.get_cmdline_user_args()
@@ -1608,6 +1630,7 @@ func _physics_step() -> void:
 	if (smoke_frames > 0 and (model.frame >= smoke_frames or flow.finished) or _lan_bot and (flow.finished or flow.state == MatchFlow.State.FULL_TIME)) and not ("--test-highlights" in OS.get_cmdline_user_args() and not (_hl_done and _hl_index < 0)):
 		if Lan.active():   # tests: both computers print the same line if they stayed in step
 			print("LAN END %s update %d frame %d score %s ball %s out_of_step %s checks %d" % [Lan.role, _lan_n, model.frame, flow.score, model.ball_motion.position_fixed, lan_out_of_step, lan_checked])
+			print("LAN WAITS %s: %d of %d updates, longest %d, sending %d ahead" % [Lan.role, _lan_stalls, _lan_n, _lan_longest, Lan.delay])
 		if motion_log_path != "":
 			var f := FileAccess.open(motion_log_path, FileAccess.WRITE)
 			f.store_string(JSON.stringify(motion_log))
@@ -2528,10 +2551,20 @@ func _controlled_name() -> String:
 	# opponents' man on the ball, or their keeper holding it, instead of your controlled player.
 	var opp := -1
 	_name_side = 0
+	# 22 Dec: at a set piece, the man taking it.
+	var taker: Array = flow.set_piece_taker() if flow else []
+	if not taker.is_empty():
+		_name_side = int(taker[0])
+		var side_xi := _xi(_name_side)
+		if int(taker[1]) < 0 or int(taker[1]) >= side_xi.size():
+			return ""
+		return "%d  %s" % [BestLineup.number(side_xi[int(taker[1])], OriginalAssets.side_team(_name_side)), side_xi[int(taker[1])].name]
 	if model.opponents and model.opponents.owner > 0:
 		opp = model.opponents.owner
 	elif model.opposition_keeper_holds():
 		opp = 0
+	elif Lan.role == "client" and model.opponents and not model.has_ball:
+		opp = model.opponents.controlled if model.opponents.controlled > 0 else model.opponents.nearest   # your own man, on the computer that joined
 	if opp >= 0:
 		var their := _xi(1)
 		if opp < their.size():
@@ -3034,7 +3067,11 @@ var _lan_n := 0                 # the update both computers are on
 var _lan_sent := Lan.DELAY - 1  # the last update this computer has sent its input for
 var _lan_local := {}            # update -> [direction, fire, ready] sent
 var _lan_ready := false         # CONTINUE pressed at half time
+var _lan_fire := false          # fire and the lob pressed since the last input sent
+var _lan_lob := 0
 var _lan_wait := 0
+var _lan_stalls := 0             # updates spent waiting, and the longest wait (LAN END, F4's readout)
+var _lan_longest := 0
 var _lan_mine := {}             # update -> this computer's fingerprint
 var _lan_gone := 0
 
@@ -3053,12 +3090,17 @@ func _lan_step(direction: Vector2, fire: bool, lob := 0) -> Dictionary:
 			_leave("title")
 		return {}
 	var d := -1 if direction == Vector2.ZERO else posmod(roundi(atan2(direction.x, -direction.y) / (PI / 4.0)), 8)
-	while _lan_sent < _lan_n + Lan.DELAY:
+	# A press while waiting for the other computer goes with the next input (22 Dec: quick taps in a wait were lost).
+	_lan_fire = _lan_fire or fire
+	_lan_lob = maxi(_lan_lob, lob)
+	while _lan_sent < _lan_n + Lan.delay:
 		_lan_sent += 1
 		# The lob goes with the first update sent after the button was let go.
-		_lan_local[_lan_sent] = [d, fire, _lan_ready, lob]
-		Lan.send(["i", _lan_sent, d, fire, _lan_ready, lob])
-		lob = 0
+		_lan_local[_lan_sent] = [d, _lan_fire, _lan_ready, _lan_lob]
+		Lan.put_input(_lan_sent, _lan_local[_lan_sent])
+		_lan_fire = fire
+		_lan_lob = 0
+	Lan.send_inputs()
 	if "--lan-debug" in OS.get_cmdline_user_args() and Engine.get_physics_frames() % 100 == 0:
 		print("LANDBG %s n=%d sent=%d have=%s keys=%d state=%d frame=%d linked=%s status=%d ko=%s ctl=%s kick=%d" % [Lan.role, _lan_n, _lan_sent, Lan.inputs.has(_lan_n), Lan.inputs.size(), flow.state, model.frame, Lan.linked, Lan.peer.get_connection_status(), flow._ko_actor.mode if flow._ko_actor else "-", flow._ko_actor.controlled if flow._ko_actor else false, flow.kicking_team])
 	var none := [-1, false, false, 0]
@@ -3066,11 +3108,19 @@ func _lan_step(direction: Vector2, fire: bool, lob := 0) -> Dictionary:
 	if _lan_n >= Lan.DELAY:
 		if not Lan.inputs.has(_lan_n):
 			_lan_wait += 1
+			if _lan_n > Lan.DELAY:   # not while the other computer is still loading the match
+				_lan_stalls += 1
+				_lan_longest = maxi(_lan_longest, _lan_wait)
+				Lan.needed(_lan_n, _lan_wait)
+			# Standing still: between the same two pictures again, everything would jump back and forth (22 Dec).
+			prev = curr
+			prev_camera = curr_camera
 			if _lan_wait > 100:
 				_toast = "WAITING FOR THE OTHER PLAYER"
 				_toast_time = 0.5
 			return {}
 		theirs = Lan.inputs[_lan_n]
+		Lan.needed(_lan_n, 0)
 	_lan_wait = 0
 	var mine: Array = _lan_local.get(_lan_n, none)
 	_lan_local.erase(_lan_n)
@@ -3885,8 +3935,14 @@ func _draw_hud() -> void:
 	if _toast_time > 0.0:
 		draw_string(small, Vector2(0, corner_y + 8.0 * k), _toast, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 1, 1, minf(_toast_time * 2.0, 1.0)))
 		corner_y += 10.0 * k
+	if Lan.active():   # always in a LAN match (owner, 22 Dec): the time to the other computer and back
+		var ping := Lan.ping()
+		if ping >= 0:
+			draw_string(small, Vector2(0, corner_y + 8.0 * k), "LAN %d MS" % ping, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k),
+				Color(0.5, 1.0, 0.5) if ping < 40 else (Color(1, 0.85, 0.45) if ping < 90 else Color(1.0, 0.45, 0.4)))
+			corner_y += 10.0 * k
 	if Settings.get_value("match", "show_fps"):
-		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)], HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
+		draw_string(small, Vector2(0, corner_y + 8.0 * k), "%d FPS  %d MS" % [roundi(_fps), ceili(_shown_worst)] + ("  LAN: %d AHEAD, WAITED %d" % [Lan.delay, _lan_stalls] if Lan.active() else ""), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
 		_cost_draw = lerpf(_cost_draw, (Time.get_ticks_usec() - _draw_t0) / 1000.0, 0.1)
 		var costs := "PLAY %.1f  DRAW %.1f  CROWD %.1f MS" % [_cost_sim, _cost_draw, (preload("res://scripts/audio/crowd_noise.gd").cost_ms as float)]
 		draw_string(small, Vector2(0, corner_y + 18.0 * k), costs, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 13.0 * k, int(8 * k), Color(1, 0.85, 0.45))
@@ -4021,17 +4077,14 @@ func _can_sub() -> bool:
 ## v2: side 0's tactic changed at a stoppage or half time: the new tactic file's roles for the
 ## human side (and the remembered choice for the team, as PICK/VIEW TEAMS keeps it).
 func _set_tactic(i: int, side := 0) -> void:
-	i = posmod(i, TeamFile.TACTICS.size())
+	i = TacticList.valid(i)
 	if side == 0:
 		_tactic = i
-	var roles := []
-	for r in TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[i] + ".tac")):
-		var pts := []
-		for q in r:
-			pts.append([int(q.x), int(q.y)])
-		roles.append(pts)
-	if roles.size() < 11:
+	var roles := TacticList.role_lists(i)
+	if roles.size() < 10:   # ten roles (22 Dec: this said 11, so a change of tactic during a match did nothing)
 		return
+	# Everyone keeps to his own line where he can (22 Dec): a slot can be a midfielder's in one tactic, a defender's in another.
+	roles = Assistant.seated(roles, i, range(1, 11).map(func(k): return int(flow.on_pitch[side][k].position) if k < flow.on_pitch[side].size() else 2))
 	if side == 1:
 		model.opponents.roles = roles
 	else:
@@ -4041,7 +4094,7 @@ func _set_tactic(i: int, side := 0) -> void:
 	var t := OriginalAssets.side_team(side)
 	if t:
 		t.default_tactic = i
-	_toast = "TACTIC " + TeamFile.TACTICS[i]
+	_toast = "TACTIC " + TacticList.name_of(i)
 	_toast_time = 1.5
 
 
@@ -4069,7 +4122,7 @@ func _sub_input(direction: Vector2, fire: bool) -> void:
 		if _tactic < 0:
 			var t := OriginalAssets.side_team(0)
 			_tactic = t.default_tactic if t else 2
-		_set_tactic(_tactic + x)
+		_set_tactic(TacticList.next(_tactic, x))
 	_sub_last_x = x
 	if fire and not _sub_last_fire and choices.is_empty():
 		_sub_open = false   # tactics only: fire closes it
@@ -4099,7 +4152,7 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 	if _sub_forced:
 		head = "INJURY - %d SUBSTITUTION%s LEFT" % [flow.subs_left(0), "" if flow.subs_left(0) == 1 else "S"]
 		ask = "%s IS INJURED: WHO COMES ON?" % flow._player_name(0, _sub_off)
-	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TeamFile.TACTICS[_tactic] if _sub_step == 0 else ""]
+	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TacticList.name_of(_tactic) if _sub_step == 0 else ""]
 	# v2 (owner, 21 Dec: "when your player gets injured and you need to choose a sub, you don't see their ratings"): each one's
 	# overall, and for those on the pitch how fit he is and his rating in this match so far, as the half-time page has them.
 	var cols := []   # per line: [fit, overall, match rating] ("" for none)
@@ -4165,12 +4218,14 @@ func _draw_floating_hud(size: Vector2, k_bar: float) -> void:
 		_shadow_string(orange, Vector2(0, size.y - 17.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color.WHITE, k)
 	var cx := size.x / 2.0
 	var y := size.y - 5.0 * k
-	_shadow_string(big, Vector2(cx - 70.0 * k, y), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[0], k)
+	var a := flow.first   # the home team on the left (22 Dec)
+	var b := 1 - a
+	_shadow_string(big, Vector2(cx - 70.0 * k, y), _arrow(a) + str(flow.score[a]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[a], k)
 	_shadow_string(big, Vector2(cx - 30.0 * k, y), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_CENTER, 60.0 * k, fs, Color(1, 0.85, 0.45), k)
-	_shadow_string(big, Vector2(cx + 48.0 * k, y), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[1], k)
+	_shadow_string(big, Vector2(cx + 48.0 * k, y), _arrow(b) + str(flow.score[b]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colours[b], k)
 	if flow.second_leg:   # v2 (17 Dec): a second leg's aggregate beside the score
 		var agg := flow.aggregate()
-		_shadow_string(GoalFont.get_font(GoalFont.Style.SMALL_SILVER), Vector2(cx + 78.0 * k, y - 1.0 * k), "AGG %d-%d" % [agg[0], agg[1]],
+		_shadow_string(GoalFont.get_font(GoalFont.Style.SMALL_SILVER), Vector2(cx + 78.0 * k, y - 1.0 * k), "AGG %d-%d" % [agg[a], agg[b]],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45), k)
 
 
@@ -4199,12 +4254,14 @@ func _draw_bar_hud(size: Vector2, k: float, origin: Vector2) -> void:
 		draw_string(small, Vector2(origin.x + 4.0 * k, bar_top + 9.0 * k), name_text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), colours[_name_side])
 	# Scores with direction arrows: the font has arrows at '#' (up) and '$' (down).
 	var cx := size.x / 2.0
-	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), _arrow(0) + str(flow.score[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[0])
+	var a := flow.first
+	var b := 1 - a
+	draw_string(big, Vector2(cx - 44.0 * k, bar_top + 11.0 * k), _arrow(a) + str(flow.score[a]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[a])
 	draw_string(small, Vector2(cx - 14.0 * k, bar_top + 10.0 * k), flow.clock_text(Settings.get_value("match", "clock")), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
-	draw_string(big, Vector2(cx + 18.0 * k, bar_top + 11.0 * k), _arrow(1) + str(flow.score[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[1])
+	draw_string(big, Vector2(cx + 18.0 * k, bar_top + 11.0 * k), _arrow(b) + str(flow.score[b]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(10 * k), colours[b])
 	if flow.second_leg:
 		var agg := flow.aggregate()
-		draw_string(small, Vector2(cx + 44.0 * k, bar_top + 10.0 * k), "AGG %d-%d" % [agg[0], agg[1]], HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
+		draw_string(small, Vector2(cx + 44.0 * k, bar_top + 10.0 * k), "AGG %d-%d" % [agg[a], agg[b]], HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), Color(1, 0.85, 0.45))
 	var msg := "REPLAY" if replaying else flow.message
 	if msg != "":
 		draw_string(orange, Vector2(0, bar_top + 26.0 * k), msg, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(10 * k))

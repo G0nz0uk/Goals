@@ -73,6 +73,8 @@ var offers: Array = []
 var refused := {}
 ## v2 (owner, 20 Dec): C26Deals. Your players on the lists (name -> {loan, price, rounds, back}), your bids waiting, the clubs' answers.
 var listed := {}
+var kept: Array = []            # v2 (owner, 22 Dec): your players no club may bid for (C26Deals.keep)
+var youth: Array = []           # v2 (owner, 22 Dec): your under 21s who've been up and gone back (C26Youth)
 var bids: Array = []
 var replies: Array = []
 ## v2 (owner, 7 Dec: "2 yellows in the same game and you get a red and miss the next match, a
@@ -312,7 +314,10 @@ func pending() -> Dictionary:
 ## Plays out the day (all but the player's match). False while the player's match waits.
 func advance() -> bool:
 	_market_day()
-	return season.advance(club, match_strength(), rng, figures_for(season.matches_on(int(season.s.day))))
+	var on: bool = season.advance(club, match_strength(), rng, figures_for(season.matches_on(int(season.s.day))))
+	if not pending().is_empty():
+		C26Youth.call_up(self)   # too few fit players for your match
+	return on
 
 
 ## The computer clubs' transfers, once on each window day (C26Market.computer_deals).
@@ -376,6 +381,7 @@ func record_player(m: Dictionary, hg: int, ag: int, et := false, pens := []) -> 
 ## then penalties, 3 penalties) and "carried" (goals each side brings from the tie's earlier leg,
 ## home first) for a deciding cup or play-off match.
 func match_setup(m: Dictionary) -> Dictionary:
+	C26Youth.call_up(self)
 	m.extra = {"": 0, "extra_time": 1, "penalties": 3}.get(String(m.settle), 2)
 	m.carried = [0, 0]
 	m.second_leg = false
@@ -428,6 +434,7 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 
 ## The player's match today with a quick result (the hub's QUICK), then the rest of the day.
 func quick_player(m: Dictionary) -> void:
+	C26Youth.call_up(self)
 	var r := season.result(m, match_strength(), rng, figures_for([m]))
 	record_player(m, int(r.hg), int(r.ag), r.et, r.pens)
 	advance()
@@ -523,6 +530,7 @@ func next_season() -> Dictionary:
 	C26Stats.season_end(self, entry)   # v2: awards, players' seasons, records (13 Dec)
 	var golden := C26Ballon.season_end(self)
 	history.append(entry)
+	C26Youth.season_end(self)
 	C26Moves.end_loans(self, true)   # every loan ends with the season
 	unhappy = {}
 	injuries = {}   # the summer heals everyone
@@ -943,6 +951,32 @@ func _club_record(finals: Array) -> Dictionary:
 	return {}
 
 
+## Own goals weren't counted for the players before 1.3.20: this season's from its results, once.
+func _count_own_goals() -> void:
+	if season == null or season.s.is_empty():
+		return
+	var table: Dictionary = season.s.get("pstats", {})
+	if table.is_empty() or table.values().any(func(e): return e.has("o")):
+		return
+	for key in table:
+		table[key].o = 0
+	var matches := []
+	for d in season.s.get("divisions", []):
+		for rd in d.rounds:
+			matches.append_array(rd.matches)
+	for id in season.s.get("cups", {}):
+		for rd in season.s.cups[id].get("rounds", []):
+			for t in rd.get("ties", []):
+				matches.append_array(t.get("legs", []))
+	for m in matches:
+		for g in m.get("goals", []):
+			if g is Array and g.size() > 4 and bool(g[4]):
+				var id := String(m.away if int(g[0]) == 0 else m.home)
+				for key in table:
+					if String(key).get_slice("|", 0) == id and String(key).get_slice("|", 1).to_upper() == String(g[1]).to_upper():
+						table[key].o = int(table[key].get("o", 0)) + 1
+
+
 # ---- saving ----
 
 func to_dict() -> Dictionary:
@@ -950,7 +984,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "listed": listed, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
+		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -976,6 +1010,8 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.offers = d.get("offers", [])
 	c.refused = d.get("refused", {})
 	c.listed = d.get("listed", {})
+	c.kept = d.get("kept", [])
+	c.youth = d.get("youth", [])
 	c.bids = d.get("bids", [])
 	c.replies = d.get("replies", [])
 	c.rng.seed = String(d.get("rng_seed", "0")).to_int()
@@ -1003,6 +1039,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	if not c.seated and c.club != "" and not C26Market.squad(c, c.club).is_empty() and Settings.get_value("match", "best_eleven"):
 		C26Market.seat(C26Market._own(c, c.club))
 		c.seated = true
+	c._count_own_goals()
 	c.wages = d.get("wages", {"weeks": 0})
 	c.sponsors = d.get("sponsors", {})
 	c.summer = d.get("summer", {})

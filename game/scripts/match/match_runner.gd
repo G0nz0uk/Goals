@@ -26,6 +26,7 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	m.v2_home_keeper = true
 	m.v2_ai_slide.enabled = true
 	m.v2_dribble = true
+	m.v2_tap_buffer_on = player2.is_valid() and Settings.get_value("match", "tap_buffer") != false   # player 2's taps, as MatchView (22 Dec)
 	m.v2_close_down = bool(Settings.get_value("match", "close_down"))
 	m.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
@@ -52,6 +53,8 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	f.practice = practice   # tests: the keeper-only practice
 	f.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
 	f.card_scale = MatchFlow.FEWER_CARDS if Settings.get_value("match", "cards") == "fewer" else [1, 1, 1]
+	f.injury_scale = MatchFlow.FEWER_INJURIES if Settings.get_value("match", "injuries") == "fewer" else 1
+	f.first = OriginalAssets.first_side()
 	f.carried = carried
 	f.throw_retake = bool(Settings.get_value("match", "throw_retake"))
 	f.no_double_touch = bool(Settings.get_value("match", "no_double_touch"))

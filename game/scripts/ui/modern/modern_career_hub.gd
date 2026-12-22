@@ -339,6 +339,8 @@ func _items() -> Array:
 		items.append(["OFFER: " + C26Deals.offer_text(c, o), ModernStyle.ACCENT])
 	for b in c.replies.filter(func(b): return int(b.day) >= int(c.season.s.day) - 1):
 		items.append([String(b.text), ModernStyle.ACCENT])
+	for p in C26Youth.called(c):   # one short line each: the panel is narrow
+		items.append(["UNDER 21s: %s (%s, %d) IS UP" % [p.name, TeamFile.POSITIONS[clampi(int(p.position), 0, 3)], PlayerRating.of_dict(p)], ModernStyle.ACCENT])
 	for t in C26Deals.watch_news(c):
 		items.append([t, ModernStyle.TEXT])
 	if C26Jobs.news(c) != "":

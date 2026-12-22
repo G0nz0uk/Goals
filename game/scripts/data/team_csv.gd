@@ -68,7 +68,7 @@ static func export_all(files: Array, path := "") -> Dictionary:
 
 static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: int) -> Array:
 	var p := t.players[k]
-	var row := [list, file, key, t.name, t.manager, TeamFile.TACTICS[clampi(t.default_tactic, 0, TeamFile.TACTICS.size() - 1)]]
+	var row := [list, file, key, t.name, t.manager, TacticList.name_of(t.default_tactic)]
 	for v in t.kit:
 		row.append(str(v))
 	row += [str(k), p.name, POSITIONS[clampi(p.position, 0, 3)], str(p.shirt), str(p.role)]
@@ -180,11 +180,11 @@ static func _apply_row(t: TeamFile.Team, field: Callable, has: Callable, line: i
 		t.manager = String(field.call("manager")).left(19)
 	var tactic: String = field.call("tactic")
 	if tactic != "":
-		var i := Array(TeamFile.TACTICS).find(tactic)
+		var i := TacticList.names().find(tactic)
 		if i < 0 and tactic.is_valid_int():
 			i = int(tactic)
-		if i < 0 or i >= TeamFile.TACTICS.size():
-			errs.append("line %d: tactic '%s' isn't one of %s" % [line, tactic, ", ".join(TeamFile.TACTICS)])
+		if i < 0 or i >= TacticList.count():
+			errs.append("line %d: tactic '%s' isn't one of %s" % [line, tactic, ", ".join(PackedStringArray(TacticList.names()))])
 		else:
 			t.default_tactic = i
 	var kit_cols := ["kit1_main", "kit1_second", "kit1_style", "kit2_main", "kit2_second", "kit2_style"]

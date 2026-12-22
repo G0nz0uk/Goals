@@ -39,7 +39,10 @@ static func save(history: Array, home: String, away: String, pitch: String, scor
 	var safe := func(spec: String) -> String: return spec.get_slice(":", 1).validate_filename().replace(" ", "_")
 	var teams: Array = more.get("teams", [{}, {}])
 	var title := func(k: int, spec: String) -> String: return safe.call("x:" + String(teams[k].name).capitalize()) if spec.begins_with("c26:") and teams[k].has("name") else safe.call(spec)
-	var path := DIR.path_join("%s_%s_v_%s.replay" % [stamp, title.call(0, home), title.call(1, away)])
+	var named := [title.call(0, home), title.call(1, away)]
+	if int(more.get("home_side", 0)) == 1:   # the home team first (22 Dec)
+		named.reverse()
+	var path := DIR.path_join("%s_%s_v_%s.replay" % [stamp, named[0], named[1]])
 	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	f.store_var({"format": FORMAT, "home": home, "away": away, "pitch": pitch, "score": score,
 		"saved": Time.get_datetime_string_from_system(), "history": history}.merged(more))
@@ -97,7 +100,7 @@ static func team_from(d: Dictionary) -> TeamFile.Team:
 	t.name = name
 	t.index_name = name
 	t.small_club = String(d.small_club).left(60) if d.get("small_club") is String else ""
-	t.default_tactic = clampi(int(d.tactic), 0, 3) if d.get("tactic") is int else 2
+	t.default_tactic = TacticList.valid(int(d.tactic)) if d.get("tactic") is int else 2
 	for i in 6:
 		t.kit.append(clampi(d.kit[i], 0, 5 if i % 3 == 2 else 15))
 	for r in d.players:

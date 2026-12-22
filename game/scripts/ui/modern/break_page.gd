@@ -72,7 +72,8 @@ func _lay_out() -> void:
 	for i in bench.size():
 		_areas.append([Rect2(cx + 20 * u, top + i * row, wide, row - 4 * u), "in%d" % i])
 	var ty := size.y - 136 * u
-	_areas.append([Rect2(cx - 290 * u, ty, 580 * u, 46 * u), "tactic"])
+	var tw := 290 * u if TacticList.choices().size() < 6 else minf(570 * u, size.x / 2.0 - 40 * u)   # nine with v2's own (22 Dec)
+	_areas.append([Rect2(cx - tw, ty, tw * 2.0, 46 * u), "tactic"])
 	if sides.size() > 1:
 		_areas.append([Rect2(size.x - 330 * u, 34 * u, 290 * u, 46 * u), "side"])
 
@@ -115,19 +116,20 @@ func _draw_team() -> void:
 	var bench := flow.bench(side)
 	if bench.is_empty() or not flow.substitutions:
 		ModernStyle.text(self, Rect2(size.x / 2.0 + 20 * u, a.position.y, a.size.x, 30 * u), "Nobody left on the bench" if flow.substitutions else "Substitutions are off in Options", 17 * u, ModernStyle.DIM, 0)
-	for i in bench.size():
+	for i in (bench.size() if flow.substitutions else 0):
 		_player(_rect("in%d" % i), bench[i], "in%d" % i, -1)
 	var r := _rect("tactic")
 	var lit := _at == "tactic"
 	ModernStyle.box(self, r, ModernStyle.BUTTON_HOVER if lit else ModernStyle.BUTTON, 10 * u, ModernStyle.ACCENT if lit else Color(0, 0, 0, 0), 1.5 * u if lit else 0.0)
 	ModernStyle.text(self, Rect2(r.position.x + 20 * u, r.position.y, 120 * u, r.size.y), "Tactic", 19 * u, ModernStyle.TEXT, 0)
-	var n := TeamFile.TACTICS.size()
+	var list := TacticList.choices()
+	var n := list.size()
 	var w := (r.size.x - 150 * u) / n
 	for i in n:
 		var c := Rect2(r.position.x + 140 * u + i * w, r.position.y + 7 * u, w - 8 * u, r.size.y - 14 * u)
-		var on: bool = i == int(tactics[side])
+		var on: bool = int(list[i]) == int(tactics[side])
 		ModernStyle.box(self, c, ModernStyle.ACCENT if on else Color(1, 1, 1, 0.05), 7 * u)
-		ModernStyle.text(self, c, TeamFile.TACTICS[i], 17 * u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
+		ModernStyle.text(self, c, TacticList.short_name(int(list[i])), (17 if n < 6 else 16) * u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
 	if sides.size() > 1:
 		ModernStyle.button(self, _rect("side"), "PLAYER %d'S TEAM" % (2 - side), u, _at == "side")
 
@@ -169,7 +171,7 @@ func _draw_maps() -> void:
 	var high := size.y - 260 * u
 	var wide := high * 912.0 / 1392.0
 	for s in 2:
-		var r := Rect2(size.x / 2.0 + (-wide - 120 * u if s == 0 else 120 * u), 142 * u, wide, high)
+		var r := Rect2(size.x / 2.0 + (-wide - 120 * u if s == OriginalAssets.first_side() else 120 * u), 142 * u, wide, high)
 		var t := OriginalAssets.side_team(s)
 		ModernStyle.text(self, Rect2(r.position.x - 60 * u, r.position.y - 32 * u, r.size.x + 120 * u, 26 * u), (t.name if t else flow.names[s]).to_upper(), 20 * u, ModernStyle.TEXT, 1)
 		_pitch(r)
@@ -218,10 +220,10 @@ func _gui_input(event: InputEvent) -> void:
 				_at = a[1]
 				if a[1] == "tactic":
 					var r: Rect2 = a[0]
-					var w := (r.size.x - 150 * _u) / TeamFile.TACTICS.size()
+					var w := (r.size.x - 150 * _u) / TacticList.choices().size()
 					var i := int(floorf((event.position.x - r.position.x - 140 * _u) / w))
-					if i >= 0 and i < TeamFile.TACTICS.size():
-						_tactic(i)
+					if i >= 0 and i < TacticList.choices().size():
+						_tactic(int(TacticList.choices()[i]))
 				else:
 					press(a[1])
 				accept_event()
@@ -261,7 +263,7 @@ func _input(event: InputEvent) -> void:
 func move(way: Vector2) -> void:
 	_lay_out()
 	if _at == "tactic" and way.x != 0.0:
-		_tactic(posmod(int(tactics[side]) + int(way.x), TeamFile.TACTICS.size()))
+		_tactic(TacticList.next(int(tactics[side]), int(way.x)))
 		return
 	var from := _rect(_at).get_center()
 	var best := INF
@@ -287,7 +289,7 @@ func press(id: String) -> void:
 		_off = -1
 		_said = ""
 	elif id == "tactic":
-		_tactic(posmod(int(tactics[side]) + 1, TeamFile.TACTICS.size()))
+		_tactic(TacticList.next(int(tactics[side]), 1))
 	elif id.begins_with("on"):
 		var slot := int(id.substr(2))
 		if _can_go(slot):
@@ -317,5 +319,5 @@ func _tactic(i: int) -> void:
 	tactics[side] = i
 	if set_tactic.is_valid():
 		set_tactic.call(side, i)
-	_said = "Tactic: " + TeamFile.TACTICS[i]
+	_said = "Tactic: " + TacticList.name_of(i) + (": " + TacticList.says(i).to_lower() if TacticList.is_new(i) else "")
 	queue_redraw()

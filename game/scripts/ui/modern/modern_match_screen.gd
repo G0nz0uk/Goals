@@ -54,7 +54,9 @@ func _areas() -> Array:
 	elif state == State.BREAK:
 		ids = _break_ids()
 	else:
-		ids = ["side0", "pick", "side1", "continue"] if locked else ["side0", "pick", "side1", "referee", "pitch_left", "pitch", "pitch_right", "wind", "continue"]
+		ids = ["side%d" % _place(0), "pick", "side%d" % _place(1), "continue"] if locked else ["side%d" % _place(0), "pick", "side%d" % _place(1), "referee", "pitch_left", "pitch", "pitch_right", "wind", "continue"]
+	if state == State.TOSS and not picking and can_advise:
+		ids.insert(ids.size() - 1, "assistant")
 	var out := []
 	for id in ids:
 		if _rects.has(id):
@@ -87,8 +89,8 @@ func _lay_out() -> void:
 	var cx := size.x / 2.0
 	var cw := minf((size.x - 2 * m - 300 * u) / 2.0, 440 * u)
 	var top := 130 * u
-	_rects.card0 = Rect2(cx - 150 * u - cw, top, cw, 200 * u)
-	_rects.card1 = Rect2(cx + 150 * u, top, cw, 200 * u)
+	_rects["card%d" % _place(0)] = Rect2(cx - 150 * u - cw, top, cw, 200 * u)
+	_rects["card%d" % _place(1)] = Rect2(cx + 150 * u, top, cw, 200 * u)
 	_rects.side0 = _rects.card0
 	_rects.side1 = _rects.card1
 	_rects.middle = Rect2(cx - 130 * u, top, 260 * u, 200 * u)
@@ -112,6 +114,8 @@ func _lay_out() -> void:
 	var bx := cx - (n * bw + (n - 1) * gap) / 2.0
 	for i in n:
 		_rects[_break_ids()[i]] = Rect2(bx + i * (bw + gap), by, bw, 52 * u)
+	if state != State.BREAK:   # at half time it's one of the row
+		_rects.assistant = Rect2(cx + 150 * u, by, 240 * u, 52 * u)
 	# SELECT REFEREE: two columns of eight, RANDOM below.
 	var pw := minf(size.x - 2 * m, 760 * u)
 	var px := cx - pw / 2.0
@@ -160,10 +164,12 @@ func _draw() -> void:
 		State.TOSS:
 			_draw_toss_line()
 			ModernStyle.button(self, _rects.continue, _t("MatchState", 0, "Continue").to_upper(), u, _on("continue"), true)
+			if can_advise:
+				ModernStyle.button(self, _rects.assistant, "ASSISTANT", u, _on("assistant"))
 		State.FIRE:
 			_draw_fire_buttons()
 		State.BREAK:
-			var words := {"resume": _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "changes": "Team changes"}
+			var words := {"resume": _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "assistant": "Assistant", "changes": "Team changes"}
 			for id in _break_ids():
 				ModernStyle.button(self, _rects[id], String(words[id]).to_upper(), u, _on(id), id == "resume")
 
@@ -171,6 +177,7 @@ func _draw() -> void:
 func _draw_card(side: int) -> void:
 	var u := _u
 	var r: Rect2 = _rects["card%d" % side]
+	var left := _place(side) == 0
 	var lit := state == State.TOSS and _on("side%d" % side)
 	ModernStyle.box(self, r, ModernStyle.CARD, 16 * u, ModernStyle.ACCENT if lit else ModernStyle.CARD_EDGE, (2.0 if lit else 1.0) * u)
 	draw_rect(Rect2(r.position.x + 16 * u, r.position.y, r.size.x - 32 * u, 6 * u), _kit_colour[side])
@@ -180,18 +187,18 @@ func _draw_card(side: int) -> void:
 	ModernStyle.tag(self, Rect2(r.end.x - 20 * u - 130 * u, r.position.y + 16 * u, 130 * u, 26 * u), names[side], u,
 		ModernStyle.ACCENT if human else Color(1, 1, 1, 0.12), ModernStyle.DARK_TEXT if human else ModernStyle.TEXT)
 	var kit_size := 72 * u
-	var kit_at := Vector2(r.position.x + 24 * u if side == 0 else r.end.x - 24 * u - kit_size, r.position.y + 56 * u)
+	var kit_at := Vector2(r.position.x + 24 * u if left else r.end.x - 24 * u - kit_size, r.position.y + 56 * u)
 	if _kits[side]:
 		draw_texture_rect(_kits[side], Rect2(kit_at, Vector2(kit_size, kit_size)), false)
-	var text_x := kit_at.x + kit_size + 16 * u if side == 0 else r.position.x + 24 * u
+	var text_x := kit_at.x + kit_size + 16 * u if left else r.position.x + 24 * u
 	var text_w := r.size.x - kit_size - 64 * u
-	ModernStyle.text(self, Rect2(text_x, r.position.y + 60 * u, text_w, 34 * u), _team_name(side), 28 * u, ModernStyle.TEXT, 0 if side == 0 else 2)
+	ModernStyle.text(self, Rect2(text_x, r.position.y + 60 * u, text_w, 34 * u), _team_name(side), 28 * u, ModernStyle.TEXT, 0 if left else 2)
 	# The manager (owner, 18 Dec: "no manager listed"), giving way to the hint on the lit card.
 	var t := OriginalAssets.side_team(side)
 	if t and t.manager.strip_edges() != "" and not lit:
-		ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u), "Manager: " + t.manager.capitalize(), 15 * u, ModernStyle.DIM, 0 if side == 0 else 2)
+		ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u), "Manager: " + t.manager.capitalize(), 15 * u, ModernStyle.DIM, 0 if left else 2)
 	ModernStyle.text(self, Rect2(text_x, r.position.y + 96 * u, text_w, 22 * u),
-		"Click to view the team" if state == State.TOSS else "", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0 if side == 0 else 2)
+		"Click to view the team" if state == State.TOSS else "", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0 if left else 2)
 	ModernStyle.text(self, Rect2(r.position.x, r.position.y + 128 * u, r.size.x, 64 * u), str(score[side]), 56 * u, ModernStyle.TEXT, 1)
 
 
@@ -201,7 +208,7 @@ func _draw_middle() -> void:
 	match state:
 		State.BREAK:
 			ModernStyle.text(self, Rect2(r.position.x, r.position.y + 40 * u, r.size.x, 40 * u), break_text, 30 * u, ModernStyle.ACCENT, 1)
-			ModernStyle.text(self, Rect2(r.position.x, r.position.y + 100 * u, r.size.x, 60 * u), "%d - %d" % [score[0], score[1]], 44 * u, ModernStyle.TEXT, 1)
+			ModernStyle.text(self, Rect2(r.position.x, r.position.y + 100 * u, r.size.x, 60 * u), "%d - %d" % [score[_place(0)], score[_place(1)]], 44 * u, ModernStyle.TEXT, 1)
 			if aggregate != "":   # v2 (17 Dec): a second leg's aggregate under the score
 				ModernStyle.text(self, Rect2(r.position.x, r.position.y + 160 * u, r.size.x, 30 * u), aggregate, 20 * u, ModernStyle.ACCENT, 1)
 			if motm != "":

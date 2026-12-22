@@ -176,7 +176,7 @@ func _selected_name(side: int) -> String:
 	if sel.is_empty():
 		return ""
 	var t: TeamFile.Team = col.teams[sel[0]]
-	return "%s (%s)" % [t.name, TeamFile.TACTICS[t.default_tactic]]
+	return "%s (%s)" % [t.name, TacticList.name_of(t.default_tactic)]
 
 
 const TeamEditor := preload("res://scripts/ui/team_editor.gd")

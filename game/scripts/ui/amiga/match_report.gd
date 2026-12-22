@@ -78,6 +78,11 @@ func _ready() -> void:
 			_kits[side] = ImageTexture.create_from_image(img)
 
 
+## Where a side goes, 0 left or 1 right: the home team first (OriginalAssets.first_side).
+static func _place(side: int) -> int:
+	return absi(side - OriginalAssets.first_side())
+
+
 func _word(i: int, fallback: String) -> String:
 	return _words[i].strip_edges().to_upper() if i < _words.size() and _words[i].strip_edges() != "" else fallback
 
@@ -97,13 +102,13 @@ func draw_screen() -> void:
 		label(TITLE, "ATTENDANCE %s" % _thousands(attendance), GoalFont.Style.SMALL_SILVER)
 	for side in 2:
 		if _kits[side]:
-			draw_texture(_kits[side], KIT_AT[side])
-		_inset(NAME_BOX[side], BLACK)
-		label(NAME_BOX[side], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
-		_inset(SCORE_BOX[side], BEST_BOX if int(score[side]) > int(score[1 - side]) else BLACK)
-		label(SCORE_BOX[side], str(score[side]), GoalFont.Style.SMALL_ORANGE)
-		_inset(SCORERS[side], BLACK)
-		label(SCORERS[side].grow(-3), scorers[side], GoalFont.Style.SMALL_SILVER)
+			draw_texture(_kits[side], KIT_AT[_place(side)])
+		_inset(NAME_BOX[_place(side)], BLACK)
+		label(NAME_BOX[_place(side)], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
+		_inset(SCORE_BOX[_place(side)], BEST_BOX if int(score[side]) > int(score[1 - side]) else BLACK)
+		label(SCORE_BOX[_place(side)], str(score[side]), GoalFont.Style.SMALL_ORANGE)
+		_inset(SCORERS[_place(side)], BLACK)
+		label(SCORERS[_place(side)].grow(-3), scorers[side], GoalFont.Style.SMALL_SILVER)
 	for g in GROUPS:
 		_raised(g, GREY)
 	for r in ROWS.size():
@@ -112,7 +117,7 @@ func draw_screen() -> void:
 		var values: Array = stats.get(key, ["-", "-"])
 		var better := better_side(key, values)
 		for side in 2:
-			var box := Rect2(34, y, 43, 7) if side == 0 else Rect2(258, y, 42, 7)
+			var box := Rect2(34, y, 43, 7) if _place(side) == 0 else Rect2(258, y, 42, 7)
 			_inset(box, BEST_BOX if better == side else BLACK)
 			label(Rect2(box.position, Vector2(box.size.x, 8)), str(values[side]), GoalFont.Style.SMALL_ORANGE if better == side and modern() else GoalFont.Style.SMALL_SILVER, BEST_TEXT if better == side else Color.WHITE)
 		if r != 0 and r != 7:
@@ -277,7 +282,7 @@ func _move_sel(step: Vector2i) -> void:
 		sides[int(_row_hits[i][1].side)].append(i)
 	if _sel < 0:
 		if step.y < 0 or step.x != 0:
-			var side := 1 if step.x > 0 else 0
+			var side := _place(1 if step.x > 0 else 0)
 			if not sides[side].is_empty():
 				_sel = sides[side][-1] if step.y < 0 else sides[side][0]
 	else:
@@ -285,7 +290,7 @@ func _move_sel(step: Vector2i) -> void:
 		var at: int = sides[side].find(_sel)
 		if step.x != 0:
 			var other: Array = sides[1 - side]
-			if not other.is_empty() and (step.x > 0) == (side == 0):
+			if not other.is_empty() and (step.x > 0) == (_place(side) == 0):
 				_sel = other[mini(at, other.size() - 1)]
 		elif at + step.y < 0 or at + step.y >= sides[side].size():
 			_sel = -1
@@ -316,8 +321,8 @@ func _draw_ratings() -> void:
 	_row_hits.clear()
 	for side in 2:
 		if _kits[side]:
-			draw_texture(_kits[side], KIT_AT[side])
-		var x := 34.0 if side == 0 else 300.0 - ROW_WIDE
+			draw_texture(_kits[side], KIT_AT[_place(side)])
+		var x := 34.0 if _place(side) == 0 else 300.0 - ROW_WIDE
 		_inset(Rect2(x, 60, ROW_WIDE, 8), BLACK)
 		label(Rect2(x, 60, ROW_WIDE, 8), names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
 		var rows := ratings.filter(func(r): return int(r.side) == side)

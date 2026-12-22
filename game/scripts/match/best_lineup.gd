@@ -26,7 +26,15 @@ static var _lines := {}     # tactic index -> [line of slot 1..10 (0 D, 1 M, 2 F
 static func lines_of(ti: int) -> Array:
 	if _lines.has(ti):
 		return _lines[ti]
-	var roles := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[ti] + ".tac"))
+	if TacticList.is_new(ti):   # v2's own: the base tactic's, but for the men moved to another line
+		var own := lines_of(int(TacticList.EXTRA[ti - 4].base)).duplicate()
+		var moved: Dictionary = TacticList.MOVED.get(ti, {})
+		for k in moved:
+			if own.size() == 10:
+				own[int(k)] = int(moved[k])
+		_lines[ti] = own
+		return own
+	var roles := TacticList.roles(ti)
 	var out := []
 	if roles.size() >= 10:   # one role per outfield shirt, 2-11 (TacticFile.ROLES)
 		var depth := []
@@ -75,12 +83,12 @@ static var _numbers := {}
 static func number_of(shirt: int, ti: int) -> int:
 	if shirt < 2 or shirt > 11 or not Settings.get_value("match", "position_numbers"):
 		return shirt
-	ti = clampi(ti, 0, TeamFile.TACTICS.size() - 1)
+	ti = TacticList.valid(ti)
 	if not _numbers.has(ti):
 		var lines := lines_of(ti)
 		var by := {}
 		if lines.size() == 10:
-			var roles := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[ti] + ".tac"))
+			var roles := TacticList.roles(ti)
 			var slots := range(10)
 			var x := func(r: int) -> float:
 				var total := 0.0
@@ -109,7 +117,7 @@ static func by_number(team: TeamFile.Team) -> Array:
 ## changed): after another tactic is chosen, where each shirt may be in another line (18 Dec: that
 ## is how a defender ended up front). The keeper and the bench stay.
 static func reseat(team: TeamFile.Team) -> void:
-	var lines := lines_of(clampi(team.default_tactic, 0, 3))
+	var lines := lines_of(TacticList.valid(team.default_tactic))
 	var xi := team.players.filter(func(p): return p.shirt >= 2 and p.shirt <= 11)
 	if lines.size() != 10 or xi.size() != 10:
 		return

@@ -189,7 +189,7 @@ func _draw() -> void:
 	var u := _u
 	var m := 40 * u
 	var title: String = {View.SQUAD: "Pick/View Teams", View.PICK: "Pick Players", View.STATS: "Player Statistics"}[view]
-	var sub: String = {View.SQUAD: "%s: the squad, the formation and the tactic for this match" % (team.name if team else side_name),
+	var sub: String = {View.SQUAD: (TacticList.name_of(team.default_tactic) + ": " + TacticList.says(team.default_tactic).to_lower()) if team and TacticList.is_new(team.default_tactic) else "%s: the squad, the formation and the tactic for this match" % (team.name if team else side_name),
 		View.PICK: "Choose a player, then another to swap their places (right-click: his statistics)",
 		View.STATS: "Skills from 0 to 200"}[view]
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
@@ -254,7 +254,7 @@ func _draw_squad_modern() -> void:
 		ModernStyle.box(self, ar, ModernStyle.BUTTON_HOVER if _on(a[0]) else ModernStyle.BUTTON, ar.size.x / 2.0,
 			ModernStyle.ACCENT if _on(a[0]) else Color(0, 0, 0, 0), 1.5 * u if _on(a[0]) else 0.0)
 		ModernStyle._triangle(self, ar.get_center(), 7 * u, a[1], ModernStyle.TEXT)
-	ModernStyle.text(self, _rects.tactic, TeamFile.TACTICS[clampi(team.default_tactic, 0, 3)] if team else "?", 24 * u, ModernStyle.TEXT, 1)
+	ModernStyle.text(self, _rects.tactic, TacticList.name_of(team.default_tactic) if team else "?", 24 * u, ModernStyle.TEXT, 1)
 	ModernStyle.button(self, _rects.pick, _t("SquadOptions", 25, "PICK PLAYERS"), u, _on("pick"))
 	ModernStyle.button(self, _rects.ok, _t("SquadOptions", 11, "OK"), u, _on("ok"), true)
 

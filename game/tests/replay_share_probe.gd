@@ -61,7 +61,7 @@ func _init() -> void:
 	check(not "SECRET NAME" in str(teams), "the manager's name stays out")
 	var path := ReplayStore.save(_history(), "c26:my_club", "c26:little_town", "wet", [2, 1],
 		{"teams": teams, "swapped": true, "home_side": 1, "country": "England"})
-	check("My_Career_Club_v_Little_Town" in path, "the file has the clubs' names: %s" % path.get_file())
+	check("Little_Town_v_My_Career_Club" in path, "the file has the clubs' names, the home side first: %s" % path.get_file())
 	var raw := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var text := str(raw.get_var())
 	raw.close()

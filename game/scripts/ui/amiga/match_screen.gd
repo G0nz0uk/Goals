@@ -29,6 +29,7 @@ signal quit
 signal report          # BREAK: MATCH REPORT
 signal resume          # BREAK: CONTINUE
 signal heatmap         # BREAK, v2 (owner, 19 Dec): where both teams have played
+signal assistant       # BREAK, v2 (owner, 22 Dec): the assistant's advice
 signal changes         # BREAK, v2: substitutions and the tactic at half time
 
 const GREY := Color8(0x55, 0x55, 0x55)       # $555 panel and fields
@@ -58,10 +59,12 @@ const CONTINUE_B := Rect2(116, 203, 84, 11)
 const FIRE_B := [Rect2(59, 192, 92, 14), Rect2(172, 192, 92, 14)]
 const FIRE_LINE := Rect2(56, 213, 97, 5)
 ## BREAK buttons (session 4 frame 10800): $458 faces, $78C top and $ADD left, 3 pixels each.
-const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20), Rect2(26, 224, 79, 14), Rect2(122, 224, 80, 14)]
-const BREAK_IDS := ["resume", "report", "quit", "heatmap", "changes"]   # the last two v2's, under the others
+const BREAK_B := [Rect2(26, 193, 79, 20), Rect2(122, 193, 80, 20), Rect2(219, 193, 79, 20), Rect2(26, 224, 79, 14), Rect2(122, 224, 80, 14), Rect2(219, 224, 79, 14)]
+const BREAK_IDS := ["resume", "report", "quit", "heatmap", "changes", "assistant"]   # the last three v2's, under the others
 var can_change := false             # BREAK: TEAM CHANGES is there (half time, not in LAN or computer games)
 var can_heat := false
+var can_advise := false            # the assistant's advice: at half time, and before the match (ADVICE_B)
+const ADVICE_B := Rect2(214, 203, 84, 11)
 
 ## SELECT REFEREE, measured from session 4 frame 944.
 const BLUE := Color8(0x11, 0x55, 0x99)       # $159
@@ -132,6 +135,11 @@ func _ready() -> void:
 			_kits[side] = ImageTexture.create_from_image(img)
 
 
+## Where a side goes: 0 the left, 1 the right (the home team first, OriginalAssets.first_side; its own opposite too).
+static func _place(side: int) -> int:
+	return absi(side - OriginalAssets.first_side())
+
+
 func _t(section: String, i: int, fallback: String) -> String:
 	var s: PackedStringArray = _text.get(section, PackedStringArray())
 	return s[i].strip_edges() if i < s.size() and s[i].strip_edges() != "" else fallback
@@ -162,18 +170,18 @@ func draw_screen() -> void:
 		label(TITLE, _t("SingleMatch", 0, "Single Match").to_upper(), GoalFont.Style.SMALL_SILVER)
 	for side in 2:
 		if _kits[side]:
-			draw_texture(_kits[side], KIT_AT[side])
-		_inset(NAME_BOX[side], BLACK)
+			draw_texture(_kits[side], KIT_AT[_place(side)])
+		_inset(NAME_BOX[_place(side)], BLACK)
 		# The original draws the name flat in the kit colour; the silver font is shaded, so lift it.
-		label(NAME_BOX[side], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
-		_inset(SCORE_BOX[side], BLACK)
-		label(SCORE_BOX[side], str(score[side]), GoalFont.Style.BIG_SILVER)
+		label(NAME_BOX[_place(side)], names[side], GoalFont.Style.SMALL_SILVER, _kit_colour[side] * 1.3)
+		_inset(SCORE_BOX[_place(side)], BLACK)
+		label(SCORE_BOX[_place(side)], str(score[side]), GoalFont.Style.BIG_SILVER)
 	_inset(MIDDLE, GREY)
 	if state == State.BREAK:
 		label(MIDDLE, break_text)
 	elif state == State.TOSS:
 		for side in 2:
-			_raised(SIDE_B[side], _lit(GREY, "side%d" % side))
+			_raised(SIDE_B[side], _lit(GREY, "side%d" % _place(side)))
 			var b: Rect2 = SIDE_B[side]
 			draw_colored_polygon([b.position, Vector2(b.end.x, b.position.y), Vector2(b.position.x, b.end.y)], LIGHT)
 			draw_colored_polygon([Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)], FIELD_HI)
@@ -212,7 +220,7 @@ func _surface_name() -> String:
 
 func _draw_break() -> void:
 	var words := [_t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
-	words += ["Heatmap", "Team changes"]
+	words += ["Heatmap", "Team changes", "Assistant"]
 	for i in _break_count():
 		var face: Rect2 = BREAK_B[BREAK_IDS.find(_break_ids()[i])]
 		var o := face.grow(3)
@@ -231,7 +239,7 @@ func _break_count() -> int:
 
 ## The break's buttons, in order along the row.
 func _break_ids() -> Array:
-	return ["resume", "report"] + (["heatmap"] if can_heat else []) + (["changes"] if can_change and not full_time else []) + ([] if full_time else ["quit"])
+	return ["resume", "report"] + (["heatmap"] if can_heat else []) + (["changes"] if can_change and not full_time else []) + (["assistant"] if can_advise and not full_time else []) + ([] if full_time else ["quit"])
 
 
 func _draw_toss() -> void:
@@ -249,6 +257,9 @@ func _draw_toss() -> void:
 		fill_rect(Rect2(c.x - 2, c.y + (0.0 if up else -3.0), 4, 3), ORANGE)
 	_button(CONTINUE_B, "continue")
 	label(CONTINUE_B, _t("MatchState", 0, "Continue").to_upper(), GoalFont.Style.SMALL_ORANGE)
+	if can_advise:
+		_button(ADVICE_B, "assistant")
+		label(ADVICE_B, "ASSISTANT", GoalFont.Style.SMALL_ORANGE)
 
 
 func _draw_fire() -> void:
@@ -394,9 +405,9 @@ func _areas() -> Array:
 			out.append([BREAK_B[BREAK_IDS.find(_break_ids()[i])], _break_ids()[i]])
 		return out
 	if locked:
-		return [[SIDE_B[0], "side0"], [PICK_B, "pick"], [SIDE_B[1], "side1"], [CONTINUE_B, "continue"]]
-	return [[SIDE_B[0], "side0"], [PICK_B, "pick"], [SIDE_B[1], "side1"], [REFEREE_F, "referee"], [PITCH_ARROWS, "pitch"], [PITCH_F, "pitch"],
-		[WIND_F, "wind"], [CONTINUE_B, "continue"]]
+		return [[SIDE_B[0], "side%d" % _place(0)], [PICK_B, "pick"], [SIDE_B[1], "side%d" % _place(1)], [CONTINUE_B, "continue"]] + ([[ADVICE_B, "assistant"]] if can_advise else [])
+	return [[SIDE_B[0], "side%d" % _place(0)], [PICK_B, "pick"], [SIDE_B[1], "side%d" % _place(1)], [REFEREE_F, "referee"], [PITCH_ARROWS, "pitch"], [PITCH_F, "pitch"],
+		[WIND_F, "wind"], [CONTINUE_B, "continue"]] + ([[ADVICE_B, "assistant"]] if can_advise else [])
 
 
 func _hit(p: Vector2) -> String:
@@ -462,7 +473,7 @@ func _move(action: String) -> void:
 	if action in ["ui_left", "ui_right"] and _hover in ["pitch", "wind"] and not locked:
 		_press(_hover, -1 if action == "ui_left" else 1)
 		return
-	var order := ["side0", "pick", "side1", "continue"] if locked else ["side0", "pick", "side1", "referee", "pitch", "wind", "continue"]
+	var order := ["side%d" % _place(0), "pick", "side%d" % _place(1)] + ([] if locked else ["referee", "pitch", "wind"]) + (["assistant"] if can_advise else []) + ["continue"]
 	var i := order.find(_hover)
 	i = i + 1 if action in ["ui_down", "ui_right"] else (i - 1 if i >= 0 else order.size() - 1)
 	_hover = order[posmod(i, order.size())]
@@ -497,6 +508,28 @@ func _open_squad(side: int) -> void:
 		grab_focus())
 
 
+## The assistant before the match, for side 0 (player 1's).
+func _open_advice() -> void:
+	var mine := OriginalAssets.match_team_copy(0)
+	var theirs := OriginalAssets.side_team(1)
+	if mine == null or theirs == null:
+		return
+	var page := AssistantPage.new()
+	page.advice = Assistant.before(mine, theirs)
+	page.title = "Assistant: before the match"
+	page.backdrop = Color(0.02, 0.05, 0.07, 1.0)
+	page.set_tactic = func(i: int):   # as PICK/VIEW TEAMS changes it
+		mine.default_tactic = i
+		if Settings.get_value("match", "best_eleven"):
+			BestLineup.reseat(mine)
+		OriginalAssets.match_team_changed(0)
+	add_child(page)
+	page.done.connect(func():
+		page.queue_free()
+		grab_focus()
+		queue_redraw())
+
+
 func _press(id: String, step: int) -> void:
 	if picking and id.begins_with("ref"):
 		if id == "ref_random":
@@ -513,6 +546,7 @@ func _press(id: String, step: int) -> void:
 			"report": report.emit()
 			"heatmap": heatmap.emit()
 			"changes": changes.emit()
+			"assistant": assistant.emit()
 			"quit":
 				if not full_time:
 					quit.emit()
@@ -537,6 +571,8 @@ func _press(id: String, step: int) -> void:
 			_open_squad(0)
 		"side1":
 			_open_squad(1)
+		"assistant":
+			_open_advice()
 	queue_redraw()
 
 

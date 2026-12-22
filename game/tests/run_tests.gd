@@ -1153,6 +1153,25 @@ func _init() -> void:
 	want_scorers = "D.FOUR (%d, %d)  B.TWO (%d)\nG.FERGUSON (%d OG)" % [gmin[0], gmin[2], gmin[1], gmin[3]]
 	_check(sf.message == "SCORER - G.FERGUSON" and sf.scorers_text(0) == want_scorers and sf.scorers_text(1) == "",
 		"own goal: bar %s, report %s" % [sf.message, sf.scorers_text(0).replace("\n", " / ")])
+	# 22 Dec: OG at each minute; a tired player's injury counted (it's in the log, not in discipline); the taker of a set piece.
+	sf.goals.append(sf.goals[-1].duplicate())
+	_check(sf.scorers_text(0).ends_with("G.FERGUSON (%d OG, %d OG)" % [gmin[3], gmin[3]]), "two own goals by one man: %s" % sf.scorers_text(0).replace("\n", " / "))
+	sf.goals.pop_back()
+	var hurt_before: Array = sf.report_stats().injuries
+	sf.injury_log.append({"side": 1, "name": "TIRED", "serious": false})
+	_check(sf.report_stats().injuries == [hurt_before[0], hurt_before[1] + 1], "a tired player's injury is in the report")
+	sf.injury_log.pop_back()
+	var sf_state: int = sf.state
+	var sf_piece: Dictionary = sf._set_piece
+	sf.state = MatchFlow.State.FREE_KICK
+	sf._set_piece = {"kind": "free_kick", "team": 1, "index": 6}
+	_check(sf.set_piece_taker() == [1, 7], "the other side's free kick: their taker is named")
+	sf._set_piece = {"kind": "free_kick_wait", "team": 1}
+	_check(sf.set_piece_taker() == [1, -1], "nobody named before he's chosen")
+	sf.state = MatchFlow.State.PLAY
+	_check(sf.set_piece_taker().is_empty(), "nor in play")
+	sf.state = sf_state
+	sf._set_piece = sf_piece
 	# After a goal (original goal event $18ec0): the ball goes to the centre, everyone runs back
 	# to his kick-off cell (no jump), then KICK_OFF_READY updates still before the kick-off.
 	var rf := MatchFlow.new(0)

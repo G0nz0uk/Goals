@@ -135,6 +135,10 @@ func _owner(ball: OriginalBallMotion, context: Dictionary) -> void:
 		possession_action = false
 		mode = "normal"
 		return
+	# v2: player 2's kept tap kicks from as far as player 1's does (GoalSimulation.v2_tap_kick; 22 Dec).
+	if distance > 81 and distance <= 400 and height <= 10 and cooldown <= 0 and bool(human.get("fire_edge",false)) and bool(human.get("kept",false)):
+		_human_ground(ball,context)
+		return
 	if distance > (81 if height <= 17 else 64):
 		if distance < 144: speed_cap = movement.maximum_speed
 		_pursue(ball)

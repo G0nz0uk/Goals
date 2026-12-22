@@ -419,12 +419,36 @@ func _manage(c: C26Career, tag: String) -> void:
 		return
 	var what := "%s %s day %s at %s" % [tag, c.season.s.label, c.season.s.day, c.club]
 	var did := []
+	if r.randf() < 0.01:   # an injury crisis (22 Dec): the under 21s
+		var out := {}
+		for p in C26Market.squad(c, c.club).players:
+			if r.randf() < 0.75:
+				out[String(p.name)] = r.randi_range(1, 4)
+		c.injuries[c.club] = out
+		C26Youth.call_up(c)
+		add("under 21s up", C26Youth.called(c).size())
+	var mine: Dictionary = C26Market.squad(c, c.club)
+	if r.randf() < 0.02:
+		mine.tactic = r.randi() % TacticList.count()
+	for p in C26Youth.called(c):
+		if r.randf() < 0.02:
+			var at: int = mine.players.find(p)
+			var res: Dictionary = C26Youth.keep(c, at) if r.randf() < 0.5 else C26Youth.send_back(c, at)
+			add("under 21s kept or sent back" if res.ok else "under 21s: refused")
+			break
+	if r.randf() < 0.05:
+		var one := String(mine.players[r.randi() % mine.players.size()].name)
+		if bool(C26Deals.keep(c, one).ok):
+			add("not for sale or for sale again")
+	check(not c.offers.any(func(o): return c.kept.has(String(o.get("player", "")))), "a bid for a man not for sale: %s" % what)
 	for k in r.randi_range(0, 3):
 		var ps: Array = C26Market.squad(c, c.club).players
 		var i := r.randi() % ps.size()
 		var name := String(ps[i].name)
 		var got := {}
 		var act := r.randi() % 12
+		if C26Youth.is_youth(ps[i]) and act in [7, 8]:   # no contract page for them
+			continue
 		match act:
 			0, 1:
 				var list := C26Market.for_sale(c, r.randi() % 4, -1, "", {"max_price": "budget", "joins": r.randf() < 0.7, "sort": C26Market.SORTS[r.randi() % 6]})
