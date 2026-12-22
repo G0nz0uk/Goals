@@ -382,7 +382,7 @@ func _draw_stats() -> void:
 			0: label(Rect2(172, y, 123, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE)
 			1: label(Rect2(172, y, 123, 8), str(BestLineup.number(p, team)) if p.shirt > 0 else "", GoalFont.Style.SMALL_ORANGE)
 			2: label(Rect2(172, y, 123, 8), _t("SquadOptions", 21 + clampi(p.position, 0, 3), "?"), GoalFont.Style.SMALL_ORANGE)
-			_: _bar(y, int(p.skills[ST_SKILLS[i - 3]]) if p.skills.size() == 8 else 0)
+			_: _bar(y, (DefenderPace.in_match(p, OriginalAssets.side_spec(side)) if i == 3 else int(p.skills[ST_SKILLS[i - 3]])) if p.skills.size() == 8 else 0)
 	fill_rect(Rect2(24, 196, 283, 22), BLACK)
 	fill_rect(Rect2(25, 197, 281, 20), STAT_BG)
 	_inset(Rect2(33, 200, 70, 12), STAT_BG)

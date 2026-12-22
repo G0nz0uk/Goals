@@ -1,5 +1,46 @@
 # Notes
 
+## 22 December 2026: 1.3.24 (committed, built and released as a pre-release, the owner asking)
+- **Tired computer teams** (the owner's Bayern v Aveley): they changed only at throw-ins and plain restarts, one man each. MatchFlow now also changes at corners,
+  goal kicks, free kicks, goals (_quiet_subs) and half time, from TIRED_SUB 0.76. Before: 0, 1 and 2 changes at the three shortest lengths; now 3 in each match tried.
+- **Energy after the match**: a bar for each player on the ratings page, and a legend for CAME ON and WENT OFF.
+- **Tired for the next career match** (C26Fitness, option career_tiredness, Options > Rules; on by default): the top division recovers in about 3 days,
+  0.9 more for each division below. In the save as "tired". The hub and SQUAD say who is still tired. v2's figures.
+- **Free kicks after a foul or injury** (owner: "there is no pause ... I should be able to pass the ball"): the taker is the man nearest the ball, often the one fouled and still down;
+  he could not play it, so it was loose at once. He is up now (MatchFlow._on_his_feet), at every free kick and plain restart. tests/injury_kick_probe.gd.
+- **First-time shots** (owner: "if i hit fire as i'm just about to meet the ball it will be a sliding tackle"): the slide came before the kept tap (option tap_buffer),
+  so a tap from over about 20 px slid. A tap at a loose low ball he will meet within 24 updates now shoots, player 2's too (GoalSimulation.first_time_ball). tests/first_time_probe.gd.
+- **The computer's shots** (owner: "how the computer player can shoot so quickly"): in the original touch, choice and shot are one update. Option computer_shot_delay (on):
+  10 updates on the ball before a shot along the ground (OutfieldTeam.SHOT_WAIT). Headers and volleys as they were.
+- **Keepers gather loose balls** (option keeper_gathers, on): 45 to 70 % by skill to hold a slow ball in his box before the original's roll (OriginalKeeperActor._gathers).
+  Both, Arsenal v Chelsea, 24 computer matches: shots within 8 updates 722 -> 4, loose balls held 49 -> 78 %, goals 83 -> 60 (3.5 -> 2.5 a match). tests/shot_keeper_probe.gd.
+- **Loose balls pushed wide** (option keeper_wide, on; the owner agreed): one he comes out for and can't hold goes up and to the side of the goal (OriginalKeeperActor._push_wide; pushed short along the ground it gave MORE shots). tests/keeper_wide_probe.gd.
+- **Zoom on a goal** (option goal_zoom, on): in on the scorer and his fans once the camera follows him (MatchView._goal_zoom, _goal_centre). Presentation only.
+- **Team-mates go for loose balls** (option mates_loose_ball, on; the owner agreed): nobody can be controlled during a slide (about 13 updates) and nobody went for a loose ball then.
+  The nearest now does, until he is the player's (GoalSimulation._loose_in_slide, _mate_takes). 120 made-up loose balls near goal: the person's side first 32 -> 88, goals against 24 -> 10. tests/mates_loose_probe.gd.
+- **Long shots**: a computer shot from 334 px went in 1 time in 60 against a keeper in place (the owner's match, Chelsea's second goal; not changed).
+- **Pass back to the keeper** (option pass_to_keeper, on; owner): facing him with no team-mate nearer that way; he meets it and kicks it up the pitch (GoalSimulation._pass_to_keeper, OriginalKeeperActor.back_pass).
+  Player 2 too; the computer's players don't. tests/keeper_pass_probe.gd.
+- **The stand's shadow bends round the corners** the stand goes round, round or cut (v2_weather.gd _band, _bend; v2_stands.gd shadow_bends); an open end keeps its slant.
+- **Fans' faces**: eyes and mouths dot for dot (crowd.gdshader face_front, face_side); the open mouth's outline used to cover the face.
+- **Dugouts clap** at a goal, staff and substitutes, instead of jumping and waving (V2Cheer.clap).
+- **Scarves with the team's name** in the stands (V2Crowd.scarves, crowd.gdshader name_scarf): seven picture dots high, moved as one piece. Side on they run along the stand, over the fans in front (name_scarf_side; the owner: "flags are the wrong way").
+- **RANDOM and EVENING** on a single match's pitch choice (AmigaMatchScreen.pitches, pitch_of): RANDOM is any of the seven, one in four in the evening;
+  EVENING is the normal pitch. EVENING isn't offered with the original look.
+- **Career level** is now under Match length at the top of Options > Match.
+- **"My defenders were so slow"** (the owner's Tottenham 3-3 Chelsea, SEMI-PRO, v2 levels): both sides run at the career level's speed. Senesi (pace 140) and Van Hecke (142)
+  make 210 and 212; Pedro Neto (197) 251, Joao Pedro (176) 236. Also match/close_down works only for computer-run sides: a person's other defenders
+  hold their places (GoalSimulation.update_teammates), as the original. Both changed, the owner agreeing:
+  - match/mates_close_down: the nearest goal-side team-mate runs to meet the man on the ball (GoalSimulation._mate_closing); he only runs, the tackle is
+    the player's. Player 2's side goes by the same option. A scripted person (Tottenham v Chelsea, 12 matches) let in 23, not 41.
+  - match/quicker_defenders (DefenderPace): up to 30 more pace for slow 2026/27 defenders, 85% of the way to 93 + his rating; whole to the age of 29, gone by 35
+    (the owner: "older players will be slower"). Stored skills, ratings, values and quick results as they were; pages show the pace he runs with.
+    Before: Premier League defenders' median 171, forwards' 174, the slowest tenth of defenders 110-144. 224 computer matches: 256 goals with it, 275 without.
+- **Players put right by the owner** (PlayerFixes): Kulusevski pace 179 (161); Maddison pace 173 (155), shooting 179. Clubs, countries and first-season careers.
+- **PICK PLAYERS, modern style**: the substitutes are under the starting eleven, those not in the squad on the right (the owner).
+- tests/season_play.gd plays a whole Premier League season, World Cup or Euros in the match engine and prints the results (not in run_tests.ps1: about 20 s a match with twelve at once).
+- Tests: tests/tired_probe.gd, tests/defenders_probe.gd.
+
 ## 22 December 2026: 1.3.23 (committed, built and released as a pre-release, the owner asking)
 - **"The other team is not kicking off"** (the owner, Bayern v Aveley, single match): the saved settings had both sides as people (match/controllers
   J, J), so the game waited for player 2. Not a fault in the kick-off, but nothing said so: after the KICK-OFF message it now says

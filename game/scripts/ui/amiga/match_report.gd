@@ -353,6 +353,17 @@ func _draw_ratings() -> void:
 				label(Rect2(x + ROW_WIDE - 35.0, y, 16, 8), sub, GoalFont.Style.SMALL_ORANGE, _sub_colour(r), true)
 			var v := float(r.rating)
 			label(Rect2(x + ROW_WIDE - 17.0, y, 16, 8), "%.1f" % v, GoalFont.Style.SMALL_ORANGE, _rating_tint(v), true)
+			# How much energy he had left (owner, 22 Dec), a bar along the foot of the row; full from MatchFlow.TIRED_FLOOR up.
+			if r.has("energy"):
+				var left := clampf((float(r.energy) - MatchFlow.TIRED_FLOOR) / (1.0 - MatchFlow.TIRED_FLOOR), 0.0, 1.0)
+				draw_rect(Rect2(x + 19, y + 6.9, ENERGY_WIDE, 0.7), Color(0.25, 0.25, 0.25))
+				draw_rect(Rect2(x + 19, y + 6.9, ENERGY_WIDE * left, 0.7), _energy_colour(left))
+	if ratings.any(func(r): return r.has("energy")):
+		draw_rect(Rect2(196, 198.5, 12, 1.2), _energy_colour(1.0))
+		label(Rect2(210, 195, 60, 8), "ENERGY LEFT", GoalFont.Style.SMALL_SILVER, Color.WHITE, false, true)
+	if ratings.any(func(r): return r.has("sub_on") or r.has("sub_off")):
+		label(Rect2(38, 195, 34, 8), "# CAME ON", GoalFont.Style.SMALL_ORANGE, Color(0.5, 1.0, 0.5), false, true)
+		label(Rect2(82, 195, 44, 8), "$ WENT OFF", GoalFont.Style.SMALL_ORANGE, Color(1.0, 0.5, 0.45), false, true)
 	if ratings.any(func(r): return int(r.get("goals", 0)) + int(r.get("own_goals", 0)) + int(r.get("yellow", 0)) > 0 or bool(r.get("red", false))):
 		# What the marks mean.
 		_ball(Vector2(38, 206))
@@ -366,6 +377,7 @@ func _draw_ratings() -> void:
 
 
 const ROW_WIDE := 128.0     # the ratings' rows (111 before 19 Dec: room for the goals and cards)
+const ENERGY_WIDE := 40.0
 const YELLOW := Color8(0xff, 0xdc, 0x20)
 const RED := Color8(0xf0, 0x28, 0x28)
 const MARK_BALLS := 3       # up to this many goals are drawn as balls, more as a ball and a number
@@ -398,6 +410,10 @@ func _marks(r: Dictionary, right: float, y: float) -> float:
 			at -= 6.0
 			_ball(Vector2(at, y + 1))
 	return right - at
+
+
+static func _energy_colour(left: float) -> Color:
+	return Color(0.3, 0.85, 0.3) if left > 0.6 else (Color(0.95, 0.8, 0.2) if left > 0.3 else Color(0.95, 0.3, 0.25))
 
 
 func _ball(at: Vector2) -> void:

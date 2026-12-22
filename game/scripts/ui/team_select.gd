@@ -299,6 +299,7 @@ func _play() -> void:
 	OriginalAssets.pitch_surface = PITCHES[_pitch.selected][0]
 	OriginalAssets.match_length_option = _length.selected
 	Settings.set_value("match", "pitch", OriginalAssets.pitch_surface)
+	Settings.set_value("match", "pitch_evening", false)
 	Settings.set_value("match", "length", _length.selected)
 	Settings.set_value("match", "home", _spec(0))
 	Settings.set_value("match", "away", _spec(1))

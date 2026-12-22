@@ -78,8 +78,10 @@ func _draw() -> void:
 	# Match settings in a line, then the buttons.
 	var li := clampi(int(Settings.get_value("match", "length")), 0, MatchFlow.LENGTH_NAMES.size() - 1)
 	var pitch := str(Settings.get_value("match", "pitch"))
+	if pitch == "norm" and Settings.get_value("match", "pitch_evening"):
+		pitch = "evening"
 	var note := "Match length %s  ·  pitch %s  ·  change these in Options" % [MatchFlow.LENGTH_NAMES[li].replace("*", " x "),
-		{"norm": "normal", "wet": "wet", "muddy": "muddy", "wembl": "Wembley", "random": "random", "plastic": "artificial"}.get(pitch, pitch)]
+		{"norm": "normal", "wet": "wet", "muddy": "muddy", "wembl": "Wembley", "random": "random", "snow": "snow", "dry": "dry", "plastic": "artificial"}.get(pitch, pitch)]
 	ModernStyle.text(self, Rect2(m, size.y - 130 * u, size.x - 2 * m, 24 * u), note, 16 * u, ModernStyle.DIM, 1)
 	var bw := 240 * u
 	var bh := 54 * u

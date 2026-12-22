@@ -617,6 +617,12 @@ func sunny_gap() -> bool:
 	return not corner_parts.has(Stadiums.Part.SE if hz else Stadiums.Part.SW)
 
 
+## The curve's radius at the two ends of the stand that casts the shadow, the sunny (bottom left) one first; 0: an open corner.
+func shadow_bends() -> Array:
+	var P := Stadiums.Part
+	return ([P.SE, P.NE] if hz else [P.SW, P.NW]).map(func(p): return corner_r if corner_parts.has(p) else 0.0)
+
+
 ## g: the ground (v2_ground.gd, after apply()); parts: what stands where (Stadiums.parts).
 func league(img: Image, horizontal: bool, g, parts: Dictionary, p_style := "round") -> void:
 	ground = g

@@ -56,6 +56,10 @@ uniform bool home_national = false;
 uniform bool away_national = false;
 uniform sampler2D home_flag : filter_nearest;   // the countries' flags at an international
 uniform sampler2D away_flag : filter_nearest;
+uniform bool scarf_names = false;   // scarves with the team's name held up (v2_crowd.gd scarf_picture), a dot of it a dot of the crowd's
+uniform sampler2D home_scarf : filter_nearest;
+uniform sampler2D away_scarf : filter_nearest;
+const float SCARF_REACH = 9.2;      // half the widest, as far as the loops below look
 uniform vec2 leave = vec2(0.0);   // v2: the share of the home / away fans gone home (CrowdAtmosphere.leave)
 // Stairs (owner, 28 Nov: "stairs in between sections and the odd person walking up and down
 // them with refreshments"): a gangway every aisle_period along the stand, aisle_width wide,
@@ -92,7 +96,8 @@ const vec3 TERRACE = vec3(0.165, 0.165, 0.19);
 const vec3 NOSING = vec3(0.27, 0.27, 0.31);
 const vec3 OUTLINE = vec3(0.06, 0.05, 0.07);
 const vec3 POLE = vec3(0.55, 0.55, 0.55);
-const vec3 MOUTH = vec3(0.35, 0.05, 0.05);
+const vec3 MOUTH = vec3(0.55, 0.08, 0.08);
+const vec3 TEETH = vec3(0.95, 0.93, 0.88);
 const vec3 SHOES = vec3(0.1, 0.08, 0.07);
 const vec3 STEP_TOP = vec3(0.4, 0.4, 0.44);
 const vec3 STEP_EDGE = vec3(0.44, 0.44, 0.48);   // owner: "stairs should be more flat"
@@ -130,6 +135,23 @@ vec3 tone(vec3 c, float t) {
 void paint(inout vec3 col, float d, vec3 c) {
 	if (d < 0.0) col = c;
 	else if (d < px) col = OUTLINE;
+}
+
+// A fan's eyes and mouth, dot for dot like the players' (owner, 22 Dec: "I can't see their faces, I was hoping i could see their
+// little eyes and mouths"): the open mouth had an outline that covered the face, eyes and all. rel: from the head's centre.
+void face_front(inout vec3 col, vec2 rel, vec3 skin, bool open) {
+	vec2 g = floor(rel * fan_scale / px + 0.5);
+	if (abs(g.x) == 2.0 && (g.y == -1.0 || g.y == 0.0)) col = OUTLINE;
+	if (open) {
+		if (abs(g.x) <= 1.0 && (g.y == 2.0 || g.y == 3.0)) col = g.y == 2.0 ? TEETH : MOUTH;
+	} else if (abs(g.x) <= 1.0 && g.y == 3.0) col = skin * 0.5;
+}
+
+void face_side(inout vec3 col, vec2 rel, vec3 skin, bool open) {
+	vec2 g = floor(rel * fan_scale / px + 0.5);
+	if (g.x == 2.0 && (g.y == 0.0 || g.y == 1.0)) col = OUTLINE;
+	if (g.x >= 2.0 && g.x <= 3.0 && g.y == 3.0) col = open ? MOUTH : skin * 0.5;
+	if (open && g.x == 3.0 && g.y == 2.0) col = MOUTH;
 }
 
 // A round part's tone from where q is on it.
@@ -248,6 +270,38 @@ void held_scarf(inout vec3 col, vec2 f, vec2 from, vec2 to, float ph, vec3 a, ve
 	paint(col, length(f - c) - 0.75, tone(fract(s * 3.0) < 0.5 ? a : b, w));
 }
 
+// A scarf with the team's name, stretched out overhead, dot for dot on the crowd's own (or letters break up). q: from the fan's slot,
+// which is at seat_at; at: the scarf's middle, as q.
+void name_scarf(inout vec3 col, vec2 q, vec2 seat_at, vec2 at, float ph, int section) {
+	vec2 size = vec2(section == 1 ? textureSize(away_scarf, 0) : textureSize(home_scarf, 0));
+	vec2 t = floor((seat_at + q * fan_scale) / px + 0.01) - floor((seat_at + at * fan_scale) / px + 0.5) + floor(size * 0.5);
+	float w = sin((t.x / size.x) * 6.0 - time * 3.5 + ph);
+	t.y -= (t.x < 3.0 || t.x > size.x - 4.0 ? 1.0 : 0.0) + (sin(time * 2.6 + ph) > 0.5 ? 1.0 : 0.0);   // up and down in one piece (a wave broke up the letters), the ends drooping
+	if (t.x < -1.0 || t.y < -1.0 || t.x > size.x || t.y > size.y) return;
+	if (t.x < 0.0 || t.y < 0.0 || t.x >= size.x || t.y >= size.y) {
+		col = OUTLINE;
+		return;
+	}
+	col = (section == 1 ? texelFetch(away_scarf, ivec2(t), 0).rgb : texelFetch(home_scarf, ivec2(t), 0).rgb) * (w < -0.6 ? 0.85 : 1.0);
+}
+
+// The same side on (owner, 22 Dec: "flags are the wrong way"): the fans face the pitch, so it runs along the stand, as the
+// advertising boards do, to be read from the pitch: up the screen in the left stand, down it in the right (the mirrored one).
+void name_scarf_side(inout vec3 col, vec2 q, vec2 seat_at, vec2 at, float ph, int section) {
+	vec2 size = vec2(section == 1 ? textureSize(away_scarf, 0) : textureSize(home_scarf, 0));
+	vec2 d = floor((seat_at + q * fan_scale) / px + 0.01) - floor((seat_at + at * fan_scale) / px + 0.5);
+	float along = d.y + floor(size.x * 0.5);
+	vec2 t = vec2(mirror ? along : size.x - 1.0 - along, d.x + floor(size.y * 0.5));
+	t.y -= sin(time * 2.6 + ph) > 0.5 ? 1.0 : 0.0;
+	if (t.x < -1.0 || t.y < -1.0 || t.x > size.x || t.y > size.y) return;
+	if (t.x < 0.0 || t.y < 0.0 || t.x >= size.x || t.y >= size.y) {
+		col = OUTLINE;
+		return;
+	}
+	float w = sin((t.x / size.x) * 6.0 - time * 3.5 + ph);
+	col = (section == 1 ? texelFetch(away_scarf, ivec2(t), 0).rgb : texelFetch(home_scarf, ivec2(t), 0).rgb) * (w < -0.6 ? 0.85 : 1.0);
+}
+
 // A jump, -1 to 1: down at the knees, up and over, and a bent landing. beat: 0-1 through it.
 float hop(float beat) {
 	if (beat < 0.22) return -0.55 * sin(beat / 0.22 * 3.1416);
@@ -283,23 +337,26 @@ void hot_cup(inout vec3 col, vec2 f, vec2 at, float ph) {
 }
 
 // One fan (or empty seat) in its slot; q from the slot's origin (x its middle, y its top).
-void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
+// scarf_only: just his named scarf, side on (over the fans in front of him: they are drawn after).
+void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at, bool scarf_only) {
 	if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) return;
 	vec4 a = texelFetch(fans_a, id, 0);
 	int bits = int(round(a.a * 255.0));
 	int state = bits & 3;
 	if (state == 0) return;
 	bool has_flag = (bits & 8) != 0;
-	if (q.y > 11.5 || q.y < (has_flag ? -12.0 : -6.0) || q.x < -4.8 || q.x > (has_flag ? 10.4 : 4.8)) return;
+	bool wide = scarf_names && (bits & 16) != 0;
+	bool across = wide && view != 2;
+	if (q.y > 11.5 || q.y < (has_flag || wide ? -12.0 : -6.0) || q.x < (across ? -SCARF_REACH : -4.8) || q.x > (has_flag ? 10.4 : (across ? SCARF_REACH : 4.8))) return;
 	if (state == 1) {
-		seat(col, q);
+		if (!scarf_only) seat(col, q);
 		return;
 	}
 	vec4 b = texelFetch(fans_b, id, 0);
 	// Fans leaving a lost match: each fan's own random byte (b.a) against his end's share gone.
 	float gone = ((bits >> 2) & 1) == 1 ? leave.y : leave.x;
 	if (b.a < gone) {
-		seat(col, q);
+		if (!scarf_only) seat(col, q);
 		return;
 	}
 	int rb = int(round(b.r * 255.0));
@@ -330,6 +387,8 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 	float ch = section == 1 ? 0.0 : chant;
 	bool scarf = (bits & 16) != 0;
 	float warm = fract(b.a * 97.3 + ph * 1.7);
+	bool named = wide && who != 2 && fract(kind * 31.7 + ph * 0.9) < 0.5;
+	float held = named && fract(time / 40.0 + ph * 0.159 + kind * 3.1) < 0.35 ? 1.0 : 0.0;   // 14 s in every 40, each at his own time
 	bool wrapped = winter && !scarf && warm < 0.55;          // a scarf round the neck
 	vec3 wrap_a = warm < 0.4 ? ta : vec3(0.75, 0.72, 0.66);   // the club's, or a plain one
 	vec3 wrap_b = warm < 0.4 ? tb : vec3(0.55, 0.5, 0.45);
@@ -359,7 +418,9 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 	float bend = max(-leap, 0.0);
 	float jump = leap * (1.5 + 0.9 * surge) * (has_flag ? 0.5 : 1.0);
 	float up = j * step(kind, 0.8);
-	float scarf_up = scarf ? max(ch, j) : 0.0;
+	held *= 1.0 - down;
+	stand = max(stand, held);
+	float scarf_up = scarf ? max(max(ch, j), held) : 0.0;
 	float wave = (kind > 0.8 && kind < 0.9) ? max(j, smoothstep(0.6, 0.8, level)) : 0.0;
 	float clap = 0.0;
 	float osc = abs(sin(time * 9.0 + ph));
@@ -391,13 +452,17 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 	bool cheer = j > 0.3 || ch > 0.5 || shout > 0.5;
 	float jab = sin(time * 11.0 + ph) * 0.35;   // the pointing arm jabs as he shouts
 
+	if (scarf_only) {
+		if (named && scarf_up > 0.5) name_scarf_side(col, q, at, vec2(3.0, -0.6) - (f - q), ph, section);
+		return;
+	}
 	if (view != 1) seat(col, q);
 
 	// Clapping with the new arms: two drawings, hands apart and together.
 	float open = osc > 0.45 ? 1.0 : 0.0;
 	bool clapping = arm_style > 0 && clap > 0.5 && !has_flag && !scarf && on_head < 0.5 && shout < 0.5;
 	bool over = ovation > 0.5 && mine < 0.45;   // some clap above their heads
-	bool flying = scarf && mine < 0.4 && j > 0.3;   // whirls his scarf round his head
+	bool flying = scarf && !named && mine < 0.4 && j > 0.3;   // whirls his scarf round his head
 	vec2 whirl = vec2(cos(time * 9.0 + ph) * 3.0, sin(time * 9.0 + ph) * 1.3 - 0.4);
 
 	// A cold day: about one in nine has a hot drink, held at his chest and sipped now and then.
@@ -454,8 +519,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 			if (dh < 0.0 && rel.y < -0.45) col = tone(cap_colour, lit(f, nc, 1.7));
 			paint(col, sd_box(f, nc + vec2(1.7, -0.55), vec2(0.9, 0.22), 0.1), cap_colour * 0.75);
 		}
-		if (dh < 0.0 && length(rel - vec2(0.75, -0.1)) < 0.25) col = OUTLINE;
-		if (cheer) paint(col, sd_circle(f, nc + vec2(1.05, 0.9), 0.3), MOUTH);
+		if (dh < 0.0) face_side(col, rel, skin, cheer);
 		if (jointed) {
 			arm(col, f, vec2(0.0, 4.5), hand, 1.0, sleeve, skin, grain);
 		} else {
@@ -464,7 +528,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 		}
 		if (drinks) hot_cup(col, f, hand + vec2(0.5, -0.9), ph);
 		breath(col, f, nc + vec2(1.7, 0.9), 1.0, ph, kind);
-		if (scarf && scarf_up > 0.5) held_scarf(col, f, hand, hand + (flying ? whirl : vec2(-3.2, 0.5)), ph, ta, tb);
+		if (scarf && !named && scarf_up > 0.5) held_scarf(col, f, hand, hand + (flying ? whirl : vec2(-3.2, 0.5)), ph, ta, tb);
 		if (has_flag) flag(col, f, hand, ta, tb, ph, fract(sin(dot(vec2(id), vec2(12.9898, 78.233))) * 43758.5453), section);
 		return;
 	}
@@ -519,7 +583,9 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 		paint(col, sd_capsule(f, vec2(-2.0, 4.4), hl, 0.72), tone(sleeve, 0.5));
 		paint(col, sd_capsule(f, vec2(2.0, 4.4), hr, 0.72), tone(sleeve, -0.5));
 	}
-	if (scarf && ups > 0.5) {
+	if (named && ups > 0.5) {
+		name_scarf(col, q, at, vec2(sc.x, hl.y - 2.5) - (f - q), ph, section);
+	} else if (scarf && ups > 0.5) {
 		held_scarf(col, f, flying ? hr : hl, flying ? hr + whirl : hr, ph, ta, tb);
 	}
 	float dh = sd_circle(f, nc, 1.75);
@@ -538,8 +604,7 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at) {
 			if (dh < 0.0 && rel.y < -0.35) col = tone(cap_colour, lit(f, nc, 1.75));
 			paint(col, sd_box(f, nc + vec2(0.0, -0.3), vec2(1.95, 0.28), 0.12), cap_colour * 0.75);
 		}
-		if (dh < 0.0 && abs(rel.y - 0.15) < 0.2 && abs(abs(rel.x) - 0.6) < 0.2) col = OUTLINE;
-		if (cheer) paint(col, sd_circle(f, nc + vec2(0.0, 0.9), 0.38), MOUTH);
+		if (dh < 0.0) face_front(col, rel, skin, cheer);
 	} else {
 		paint(col, dh, rel.y > 1.0 ? skin : tone(hc, lit(f, nc, 1.75)));
 		if (woman) paint(col, sd_box(f, nc + vec2(0.0, 1.6), vec2(1.65, 1.6), 0.8), tone(hair, lit(f, nc, 1.75)));
@@ -665,14 +730,15 @@ bool on_seat(vec2 q) {
 // The figures are the widest of slot()'s parts; tests/crowd_shader_probe.gd checks the picture is the same without this.
 uniform bool quick = true;
 bool reaches(vec2 q, ivec2 id) {
-	if (q.y > 11.5 || q.y < -12.0 || q.x < -4.8 || q.x > 10.4) return false;
+	if (q.y > 11.5 || q.y < -12.0 || q.x < (scarf_names ? -SCARF_REACH : -4.8) || q.x > 10.4) return false;
 	if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) return false;
 	int bits = int(round(texelFetch(fans_a, id, 0).a * 255.0));
 	if ((bits & 3) == 0) return false;
 	if (!quick) return true;
 	if ((bits & 3) == 1) return on_seat(q);
 	if ((bits & 8) != 0) return true;
-	if (q.y < -6.0 || q.x > 4.8) return false;
+	if (scarf_names && (bits & 16) != 0) return q.x <= (view == 2 ? 4.8 : SCARF_REACH);
+	if (q.y < -6.0 || q.x > 4.8 || q.x < -4.8) return false;
 	if (winter || joy.x + joy.y > 0.0 || arm_style != 2) return true;
 	vec4 b = texelFetch(fans_b, id, 0);
 	bool away = (bits & 4) != 0;
@@ -725,6 +791,25 @@ void fragment() {
 			// Snow's breath and steam are seen through: back to front, all of them.
 			int all = (k1 - k0 + 1) * 3;
 			int i = 0;
+			// The named scarves first, for they go over everyone; few dots are in the narrow strip one can be in.
+			for (int s = 0; scarf_names && s < all; s++) {
+				int k = k1 - s / 3;
+				int c = int(floor(curve_flat(p.x, float(k) * hy) / cell.x)) + 1 - s % 3;
+				if ((c & 1) != (k & 1)) continue;
+				vec2 o = vec2(curve_row(float(c) * cell.x + cell.x * 0.5, float(k) * hy), float(k) * hy);
+				vec2 q = (p - o) / fan_scale;
+				if (q.x < 1.0 || q.x > 4.8 || q.y > 11.5 || q.y < -12.0) continue;
+				ivec2 id = ivec2(c, (k - (c & 1)) / 2);
+				if (id.x < 0 || id.y < 0 || id.x >= grid.x || id.y >= grid.y) continue;
+				if ((int(round(texelFetch(fans_a, id, 0).a * 255.0)) & 19) != 18) continue;   // a fan with a scarf
+				vec3 got = vec3(-1.0);
+				slot(got, q, id, o, true);
+				if (got.r >= 0.0) {
+					col = got;
+					i = all;   // nothing else to see here
+					break;
+				}
+			}
 			for (int turn = 0; turn < 48; turn++) {
 				vec2 q = vec2(0.0);
 				vec2 o = vec2(0.0);
@@ -741,7 +826,7 @@ void fragment() {
 				}
 				if (!found) break;
 				vec3 got = winter ? col : vec3(-1.0);
-				slot(got, q, id, o);
+				slot(got, q, id, o, false);
 				if (got.r >= 0.0) {
 					col = got;
 					if (!winter) break;
@@ -779,7 +864,7 @@ void fragment() {
 				}
 				if (!found) break;
 				vec3 got = winter ? col : vec3(-1.0);
-				slot(got, q, id, o);
+				slot(got, q, id, o, false);
 				if (got.r >= 0.0) {
 					col = got;
 					if (!winter) break;

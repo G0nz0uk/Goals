@@ -339,7 +339,7 @@ func _modern_match_screen() -> void:
 	_action(ms, "ui_right")
 	_action(ms, "ui_right")
 	_action(ms, "ui_left")
-	_check(ms.surface == posmod(before + 1, ms.SURFACES.size()), "left and right step the pitch")
+	_check(ms.surface == posmod(before + 1, ms.pitches.size()), "left and right step the pitch")
 	ms._press("side0", 1)
 	var sq = ms.get_children().filter(func(n): return n.get_script() != null and String(n.get_script().resource_path).ends_with("modern_squad_screen.gd"))
 	_check(sq.size() == 1, "PICK/VIEW TEAMS opens the modern squad screen")

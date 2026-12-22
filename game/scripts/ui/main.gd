@@ -1710,7 +1710,7 @@ func _match_screen() -> Control:
 						var xi := t.lineup()
 						for i in xi.size():
 							var e := {"side": side, "name": String(xi[i].name).to_upper(), "rating": 8.4 - i * 0.2 - side * 0.7,
-								"position": int(xi[i].position), "goals": 1 if i == 0 and side == 0 else 0, "touches": 30 - i,
+								"position": int(xi[i].position), "energy": 1.0 - i * 0.04, "goals": 1 if i == 0 and side == 0 else 0, "touches": 30 - i,
 								"on_ball": 1500 - i * 60, "on_ball_seconds": 810 - i * 30, "passes": 22 - i, "passes_ok": 18 - i,
 								"shots": 3, "won": 4, "lost": 2, "keeper": i == 0, "saves": 3 if i == 0 else 0, "motm": i == 0 and side == 0}
 							if i == 9:
@@ -1740,8 +1740,14 @@ func _match_screen() -> Control:
 		OriginalAssets.toss_winner = screen.toss_winner
 		OriginalAssets.match_referee = screen.referee
 		OriginalAssets.match_wind = screen.wind
-		OriginalAssets.pitch_surface = AmigaMatchScreen.SURFACES[screen.surface]
-		if Settings.get_value("match", "pitch") != "random":
+		var choice: String = screen.pitches[screen.surface]
+		var on: Array = AmigaMatchScreen.pitch_of(choice)
+		OriginalAssets.pitch_surface = on[0]
+		OriginalAssets.evening = on[1]
+		if "random" in screen.pitches:   # a single match: what was chosen, RANDOM and EVENING too, is there next time
+			Settings.set_value("match", "pitch", "norm" if choice == "evening" else choice)
+			Settings.set_value("match", "pitch_evening", choice == "evening")
+		elif Settings.get_value("match", "pitch") != "random":
 			Settings.set_value("match", "pitch", OriginalAssets.pitch_surface)
 		get_tree().change_scene_to_file("res://scenes/match.tscn"))
 	return screen
@@ -2442,6 +2448,9 @@ func _c26_hub(c: C26Career) -> Control:
 	var hurt: Dictionary = c.injuries.get(c.club, {})
 	for name in hurt:
 		hub.rows.append({"text": "INJURED: %s, OUT FOR %d MATCH%s" % [name, int(hurt[name]), "" if int(hurt[name]) == 1 else "ES"]})
+	var weary: Array = C26Market.squad(c, c.club).get("players", []).filter(func(p): return int(p.shirt) >= 1 and int(p.shirt) <= 11 and C26Fitness.energy(c, c.club, p, c.pending()) < 0.85) if not c.pending().is_empty() else []
+	if not weary.is_empty():
+		hub.rows.append({"text": "STILL TIRED FROM THE LAST MATCH: %s%s" % [", ".join(weary.slice(0, 4).map(func(p): return String(p.name).to_upper())), " AND %d MORE" % (weary.size() - 4) if weary.size() > 4 else ""]})
 	var finished := c.season.finished()
 	if finished:
 		hub.rows.append({"text": "THE SEASON IS OVER", "heading": true})
@@ -2840,6 +2849,7 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 			var ban := c.suspended_for(id, String(name))
 			why[String(name).to_upper()] = ("SUSPENDED %d" % ban) if ban > 0 else ("INJURED %d" % c.injured_for(id, String(name)))
 		OriginalAssets.unavailable[k] = why
+	OriginalAssets.start_energy = C26Fitness.for_match(c, m, other)
 	var referee := C26Referees.of(c, m)   # the career's referee for this match (13 Dec)
 	if referee >= 0:
 		OriginalAssets.match_referee = referee
@@ -2952,7 +2962,7 @@ func _c26_squad(c: C26Career) -> Control:
 			map.append(-1)
 		var out := c.injured_for(c.club, String(players[i].name))
 		var ban := c.suspended_for(c.club, String(players[i].name))
-		var tags := (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else "")
+		var tags := (("  INJURED %d" % out) if out > 0 else "") + (("  SUSPENDED %d" % ban) if ban > 0 else "") + C26Fitness.tag(c, players[i], c.pending())
 		if C26Moves.on_loan(players[i]):
 			tags += "  ON LOAN"
 		var young := C26Youth.is_youth(players[i])
@@ -3305,10 +3315,10 @@ func _c26_transfers(c: C26Career) -> Control:
 			shirts[club_id] = _c26_shirt(C26Market.squad(c, club_id))
 		var p: Dictionary = e.player
 		_c26_shown = C26Market.squad(c, String(e.club))
-		list.rows.append({"text": _c26_player_line(e.player, "  %s%s  ASKING %s" % [c.name_of(e.club), "".join(shown.map(func(k): return "  %s %d" % [_C26_SKILLS[k], int(p.skills[k])] if k < (p.get("skills", []) as Array).size() else "")), C26Market.money(e.asking)]),
+		list.rows.append({"text": _c26_player_line(e.player, "  %s%s  ASKING %s" % [c.name_of(e.club), "".join(shown.map(func(k): return "  %s %d" % [_C26_SKILLS[k], C26Market.skill(p, k)] if k < (p.get("skills", []) as Array).size() else "")), C26Market.money(e.asking)]),
 			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)}, {"text": str(C26Ages.age(p)) if C26Ages.age(p) > 0 else "", "dim": true},
 				{"icon": shirts[club_id], "text": c.club_name(club_id), "dim": true}] + ([{"text": str(c.year + C26Contracts.years(c, p)), "dim": true}] if signed else [])
-				+ shown.map(func(k): return {"text": str(int(p.skills[k])) if k < (p.get("skills", []) as Array).size() else "", "bold": true})
+				+ shown.map(func(k): return {"text": str(C26Market.skill(p, k)) if k < (p.get("skills", []) as Array).size() else "", "bold": true})
 				+ ([{"text": C26Market.money(C26Market.value(p)), "dim": true}] if shown.is_empty() else []) + [{"text": C26Market.money(e.asking), "colour": ModernStyle.ACCENT if int(e.asking) <= may else ModernStyle.TEXT}]})
 	if sale.is_empty() and clubs.is_empty():
 		list.rows.append({"text": "NOBODY FOUND"})
@@ -3704,10 +3714,10 @@ func _c26_skill_rows(list, p: Dictionary) -> void:
 	for k in mini(sk.size(), _C26_SKILLS.size()):
 		if bars:
 			var r: Array = C26Squads.RANGE.get(C26Market.SKILLS[k], [0, 255])
-			var f := clampf((float(sk[k]) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
-			list.rows.append({"cells": [{"text": _C26_SKILLS[k], "dim": true}, {"bar": f, "text": str(int(sk[k])), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
+			var f := clampf((float(C26Market.skill(p, k)) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
+			list.rows.append({"cells": [{"text": _C26_SKILLS[k], "dim": true}, {"bar": f, "text": str(C26Market.skill(p, k)), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
 		else:
-			list.rows.append({"text": "%s  %d" % [_C26_SKILLS[k], int(sk[k])]})
+			list.rows.append({"text": "%s  %d" % [_C26_SKILLS[k], C26Market.skill(p, k)]})
 
 
 func _c26_open_player(c: C26Career, club: String, index: int, back: String) -> void:

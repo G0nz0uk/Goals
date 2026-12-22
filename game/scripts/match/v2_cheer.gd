@@ -1,12 +1,10 @@
 extends RefCounted
-## v2 cheering figures (owner, 19 Dec: "the dugout celebration animation needs to be better, their arms just stay
-## straight, it needs to all be random arms being thrust into the air and random jumps"): the substitutes and staff
-## in the dugouts (not the players). Everyone keeps his own time: beat after beat he
-## punches one arm or both, sweeps them up, pumps his fists, claps over his head or whirls an arm, with or without a
-## jump. Worked out from his number and the update, so it needs no memory. Presentation only; v2's figures.
+## v2: the dugouts at their side's goal: the substitutes, the managers and the coaches clap, feet on the ground (owner, 22 Dec: "remove
+## this coaching staff and manager celebrating as it looks really bad, maybe replace with clapping"; before that they jumped and threw
+## their arms up). Everyone keeps his own time, worked out from his number and the update. Presentation only; v2's figures.
 
 const SHOULDER := Vector2(3, -13)   # from the feet, to his right
-const UPPER := 5.0                   # px of arm above and below the elbow
+const ELBOW := Vector2(1.5, 5)       # from the shoulder, outwards and down
 
 
 static func _mix(a: int, b: int) -> int:
@@ -15,67 +13,28 @@ static func _mix(a: int, b: int) -> int:
 	return h ^ (h >> 15)
 
 
-## {lift (px off the ground), left, right (hands, from the shoulders; x outwards), shout}.
-static func pose(who: int, frame: int) -> Dictionary:
-	var beat := 15 + _mix(who, 1) % 10
+## How far apart his hands are (px from the middle of his chest), or -1 as he rests, his arms the sprite's own. They meet about
+## three times a second for a few seconds, then he stops a moment.
+static func clap(who: int, frame: int) -> float:
+	var beat := 15 + _mix(who, 1) % 5
+	var claps := 9 + _mix(who, 3) % 5
 	var now := frame + _mix(who, 2) % 200
-	var n := now / beat
-	var u := float(now % beat) / beat
-	var r := _mix(who * 31 + 7, n)
-	var out := smoothstep(0.0, 0.28, u) * (1.0 - 0.75 * smoothstep(0.62, 1.0, u))   # thrust, hold, half back
-	var ready := Vector2(1.0, -1.0)     # fists at his chest, elbows out
-	var high := Vector2(1.0 + float((r >> 12) % 3), -9.0)
-	var l := ready
-	var t := ready
-	match r % 8:
-		0, 1:
-			l = ready.lerp(high, out)
-			t = ready.lerp(Vector2(high.x + 1.0, -8.5), out)
-		2:
-			l = ready.lerp(high, out)
-			t = Vector2(2.0, 3.0)
-		3:
-			t = ready.lerp(high, out)
-			l = Vector2(2.0, 3.0)
-		4:                                # both swept out and up
-			var a := lerpf(0.2, -1.4, smoothstep(0.0, 0.6, u))
-			l = Vector2(cos(a), sin(a)) * 8.5
-			t = l
-		5:                                # fists pumped, twice a beat
-			var p := absf(sin(u * TAU))
-			l = Vector2(2.0, -1.0 - 6.0 * p)
-			t = Vector2(2.0, -7.0 + 6.0 * p)
-		6:                                # claps overhead
-			var c := 0.5 + 0.5 * sin(u * TAU * 2.0)
-			l = Vector2(-2.0 + 4.0 * c, -8.0)
-			t = l
-		7:                                # an arm whirled round
-			var w := u * TAU * 1.5
-			t = Vector2(2.0 + 3.5 * cos(w), -6.0 + 3.0 * sin(w))
-			l = ready.lerp(Vector2(3.0, -6.0), out)
-	var lift := 0.0
-	if (r >> 4) % 10 < 7:
-		var j := clampf((u - 0.12) / 0.6, 0.0, 1.0)
-		lift = (3.0 + float((r >> 8) % 5)) * 4.0 * j * (1.0 - j)
-	elif (r >> 4) % 10 == 7:              # two little hops
-		lift = 3.0 * absf(sin(u * TAU))
-	return {"lift": lift, "left": l, "right": t, "shout": (r >> 16) % 4 == 0}
+	if now / beat % (claps + 3) >= claps:
+		return -1.0
+	return [3.0, 2.0, 0.0, 0.0, 1.0][now % beat * 5 / beat]
 
 
-## The arms over a standing sprite. feet: where he is drawn (his jump taken off already). bare: short sleeves.
-static func draw(ci: CanvasItem, feet: Vector2, p: Dictionary, sleeve: Color, skin: Color, bare: bool) -> void:
+## The arms over a standing or sitting sprite, elbows down and hands up in front of his chest. feet: where he is drawn. bare: short sleeves.
+static func draw(ci: CanvasItem, feet: Vector2, apart: float, sleeve: Color, skin: Color, bare: bool) -> void:
+	if apart < 0.0:
+		return
 	var f := feet.floor()
 	for side in [-1.0, 1.0]:
-		var d: Vector2 = p.left if side < 0.0 else p.right
 		var from := f + Vector2(SHOULDER.x * side - 1.0, SHOULDER.y)
-		var to := from + Vector2(d.x * side, d.y)
-		var reach := maxf(from.distance_to(to), 0.5)
-		var across := Vector2(-(to - from).y, (to - from).x) / reach
-		if across.x * side < 0.0:
-			across = -across             # elbows out
-		var elbow := (from + to) * 0.5 + across * sqrt(maxf(UPPER * UPPER - reach * reach * 0.25, 0.0)) * 0.6
+		var elbow := from + Vector2(ELBOW.x * side, ELBOW.y)
+		var to := f + Vector2(-1.0 + side * (1.0 + apart), SHOULDER.y + 2.0)
 		_limb(ci, from, elbow, sleeve)
-		_limb(ci, elbow, to, skin if bare else sleeve.darkened(0.1))
+		_limb(ci, elbow, to, skin if bare else sleeve.lightened(0.12))
 		ci.draw_rect(Rect2(to.round(), Vector2(2, 2)), skin)
 
 

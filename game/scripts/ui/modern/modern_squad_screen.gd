@@ -129,8 +129,8 @@ func _lay_out() -> void:
 
 
 ## v2 (owner, 21 Dec: "when picking your team it's not easy to see who are the starting 11 and who are included as the
-## subs"): PICK PLAYERS has the starting eleven on the left, in the order they line up, and on the right those on the bench
-## (MatchFlow.BENCH), then the rest; swapped players change places. [starters, bench, the rest] sizes.
+## subs"): PICK PLAYERS has the starting eleven on the left, in the order they line up, with those on the bench
+## (MatchFlow.BENCH) under them (22 Dec, the owner: "put the subs under the starting 11"), and on the right the rest; swapped players change places. [starters, bench, the rest] sizes.
 var _parts := [0, 0, 0]
 
 
@@ -151,11 +151,13 @@ func _refresh() -> void:
 func _pick_row(i: int) -> Array:
 	if i < _parts[0]:
 		return [0, i + 1]
-	return [1, i - _parts[0] + (1 if i < _parts[0] + _parts[1] else 2)]
+	if i < _parts[0] + _parts[1]:
+		return [0, i + 2]
+	return [1, i - _parts[0] - _parts[1] + 1]
 
 
 func _pick_rows() -> int:
-	return maxi(maxi(_parts[0] + 1, _parts[1] + _parts[2] + (2 if _parts[2] > 0 else 1)), 14)
+	return maxi(maxi(_parts[0] + _parts[1] + 2, _parts[2] + 1), 14)
 
 
 ## Left and right on PICK PLAYERS: to the row alongside.
@@ -302,7 +304,7 @@ func _draw_pick_modern() -> void:
 		ModernStyle.text(self, Rect2(x + cw - 150 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(x + cw - 80 * u, area.position.y + 10 * u, 60 * u, 24 * u), "Shirt", 15 * u, ModernStyle.DIM, 1)
 	var rh := (area.size.y - 52 * u) / _pick_rows()
-	for h in [["STARTING ELEVEN", 0, 0, ModernStyle.ZONES.up], ["SUBSTITUTES: ON THE BENCH", 1, 0, ModernStyle.ZONES.playoff]] + ([["NOT IN THE SQUAD", 1, _parts[1] + 1, ModernStyle.DIM]] if _parts[2] > 0 else []):
+	for h in [["STARTING ELEVEN", 0, 0, ModernStyle.ZONES.up], ["SUBSTITUTES: ON THE BENCH", 0, _parts[0] + 1, ModernStyle.ZONES.playoff]] + ([["NOT IN THE SQUAD", 1, 0, ModernStyle.DIM]] if _parts[2] > 0 else []):
 		var hr := Rect2(area.position.x + 12 * u + int(h[1]) * (cw + 16 * u), area.position.y + 42 * u + int(h[2]) * rh, cw - 8 * u, rh - 3 * u)
 		ModernStyle.box(self, hr, Color(h[3], 0.28), 6 * u)
 		ModernStyle.text(self, hr.grow_individual(-14 * u, 0, -14 * u, 0), String(h[0]), minf(rh * 0.55, 18 * u), ModernStyle.TEXT, 0)

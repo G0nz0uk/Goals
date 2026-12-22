@@ -21,6 +21,7 @@ func _initialize() -> void:
 			for snow in [false, true]:
 				if snow and style != 1: continue
 				V2Crowd.winter = snow
+				V2Crowd.scarves = ["Wolverhampton Wanderers", "Middlesbrough"]   # a long name and a short one
 				V2Crowd.flags = 6
 				var side: bool = view >= 2
 				var size := Vector2i(110, 300) if side else Vector2i(300, 110)

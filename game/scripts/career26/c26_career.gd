@@ -82,6 +82,7 @@ var replies: Array = []
 ## miss}. Sent off after two yellow cards in one match: SECOND_YELLOW_BAN matches; a straight red:
 ## STRAIGHT_RED_BAN. Served in the club's next matches, any competition, as injuries are
 ## (C26Market.match_squad leaves him out); the summer doesn't wipe them.
+var tired := {}                 # v2 (22 Dec): C26Fitness
 var suspensions := {}
 var referees := {}             # v2 (13 Dec): referee name -> [matches, yellows, reds] (C26Referees)
 const SECOND_YELLOW_BAN := 1
@@ -465,7 +466,7 @@ static func record_played(m: Dictionary, swapped: bool, goals: Array, et: bool, 
 	if pens.size() == 2:
 		p = [int(pens[1]), int(pens[0])] if swapped else [int(pens[0]), int(pens[1])]
 	# Scorers and injuries come with the club as side 0: home first, as the results.
-	for key in ["scorers", "injuries", "goals", "cards", "ratings"]:
+	for key in ["scorers", "injuries", "goals", "cards", "ratings", "energy"]:
 		if m.has(key) and swapped:
 			m[key] = m[key].map(func(e): var f: Array = e.duplicate(); f[0] = 1 - int(f[0]); return f)
 	if m.has("motm") and swapped and not m.motm.is_empty():
@@ -754,6 +755,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	var motm: Array = m.get("motm", [])
 	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
 	motm = C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec); the best rated is man of the match (21 Dec)
+	C26Fitness.after(self, m, elevens)
 	C26Referees.record(self, referee, cards, C26Referees.country_of(self, m))
 	return {"goals": events, "motm": motm, "cards": cards}
 
@@ -1026,7 +1028,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
-		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "referees": referees, "market_done": market_done,
+		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
@@ -1048,6 +1050,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.board = d.get("board", {})
 	c.injuries = d.get("injuries", {})
 	c.suspensions = d.get("suspensions", {})
+	c.tired = d.get("tired", {})
 	c.referees = d.get("referees", {})
 	c.market_done = String(d.get("market_done", ""))
 	c.offers = d.get("offers", [])
@@ -1156,5 +1159,7 @@ static func load_slot(slot := "slot1") -> C26Career:
 	var c := from_dict(d) if d is Dictionary else null
 	if c != null:
 		C26Market.mend_keeper(c)
+		if c.year <= C26Market.SEASON_YEAR:
+			PlayerFixes.career(c.squads)   # later seasons have grown their own
 		C26Referees.local_names(c)
 	return c

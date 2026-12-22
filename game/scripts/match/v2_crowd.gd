@@ -34,6 +34,7 @@ const NEUTRAL := [Color8(0xee, 0xee, 0xee), Color8(0xaa, 0xaa, 0xaa), Color8(0x5
 ## Owner, 27 Nov: home and away supporters in sections, some in plain tops, and flags.
 const HOME_COLOURS := 80     # % of the home sections in the home team's colours
 const AWAY_COLOURS := 90     # % of the away section in the away team's
+const Led := preload("res://scripts/match/v2_led_boards.gd")   # its letters
 const FLAG := 3              # % of team-coloured fans with a flag
 const FLAG_TOURNAMENT := 18  # (12 before 18 Dec) at the World Cup and the Euros (v2, 11 Dec)
 static var flags := FLAG
@@ -64,6 +65,54 @@ static func flag_share(language: String, level: int, club: String) -> Array:
 	var own := 0.75 + 0.5 * float(absi(hash(club)) % 100) / 100.0
 	var size: float = [1.15, 1.0, 0.7, 0.45][clampi(level, 0, 3)]
 	return [maxi(1, roundi(float(f[0]) * own * size)), float(f[1]) * (0.8 + 0.4 * own) * size]
+## v2 (owner, 22 Dec: "can you add some fans holding up scarfs too with their teams name on them"): the two teams' names, for scarves
+## with the name on, held up overhead by about half of those with a scarf, now and then and whenever the end sings or cheers.
+static var scarves := ["", ""]
+const SCARF_NAME := 9         # letters at most: a scarf as wide as the shader has room for
+const SCARF_COMMON := ["UNITED", "CITY", "TOWN", "ROVERS", "ATHLETIC", "WANDERERS", "COUNTY", "HOTSPUR", "ALBION", "FC", "AFC", "CF", "SC", "CLUB", "COMM", "CALCIO"]
+static func scarf_name(team: String) -> String:
+	var all: String = " ".join(Led.clean(team).split(" ", false))
+	all = all.replace("MANCHESTER", "MAN").replace("WOLVERHAMPTON WANDERERS", "WOLVES")
+	if all.begins_with("MAN UNITED"):
+		all = "MAN UTD"
+	if all.length() <= SCARF_NAME:
+		return all
+	var words := Array(all.split(" ", false)).filter(func(w): return w.length() > 1)
+	if words.size() > 1 and not words[-1] in SCARF_COMMON and words[-1].length() >= 5 and words[-1].length() <= SCARF_NAME:
+		return words[-1]
+	for w in words:
+		if not w in SCARF_COMMON and w.length() >= 4 and w.length() <= SCARF_NAME:
+			return w
+	return "".join(words.map(func(w): return w[0])) + "FC"
+
+
+## The scarf: the club's first colour, the name and the edges in the second (black or white where the two are alike), a bar at each end.
+static func scarf_picture(team: String, pair: Array) -> ImageTexture:
+	var name := scarf_name(team)
+	var a: Color = pair[0]
+	var b: Color = pair[1]
+	if absf(a.get_luminance() - b.get_luminance()) < 0.25:
+		b = Color(0.08, 0.08, 0.1) if a.get_luminance() > 0.5 else Color(0.96, 0.96, 0.96)
+	var w := maxi(name.length() * 4 + 7, 23)
+	var img := Image.create(w, 7, false, Image.FORMAT_RGBA8)
+	img.fill(a)
+	for x in w:
+		img.set_pixel(x, 0, b)
+		img.set_pixel(x, 6, b)
+	for y in 7:
+		for x in [1, w - 2]:
+			img.set_pixel(x, y, b)
+	var at := (w - name.length() * 4 + 1) / 2
+	for ch in name:
+		var rows: Array = Led.FONT3.get(ch, Led.FONT3[" "])
+		for y in 5:
+			for x in 3:
+				if String(rows[y])[x] == "#":
+					img.set_pixel(at + x, y + 1, b)
+		at += 4
+	return ImageTexture.create_from_image(img)
+
+
 const SCARF := 14            # % with a scarf (held up while the home end sings, and after goals)
 const HAT := 8               # % in a bobble hat
 const CAP := 14              # % in a peaked cap (owner, 28 Nov: "some of the crowd with hats or caps")
@@ -246,6 +295,10 @@ static func band(band_img: Image, crowd: PackedInt32Array, view: int, home: Arra
 	mat.set_shader_parameter("curve_angled", angled)
 	mat.set_shader_parameter("flag_big", flag_big)
 	mat.set_shader_parameter("winter", winter)
+	if scarves[0] != "" and scarves[1] != "" and home.size() == 2 and away.size() == 2:
+		mat.set_shader_parameter("scarf_names", true)
+		mat.set_shader_parameter("home_scarf", scarf_picture(scarves[0], home))
+		mat.set_shader_parameter("away_scarf", scarf_picture(scarves[1], away))
 	for k in 2:
 		var has: bool = nations[k] != "" and NationFlags.has_design(nations[k])
 		mat.set_shader_parameter("home_national" if k == 0 else "away_national", has)

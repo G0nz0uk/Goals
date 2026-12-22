@@ -1114,6 +1114,14 @@ static func cup_prize(cups: Dictionary, share := 1.0) -> Dictionary:
 ## Every division with a name or a skill asked for: the leagues abroad (C26Abroad) are looked through too.
 const SKILLS := ["pace", "stamina", "resilience", "aggression", "passing", "shooting", "tackling", "keeping"]
 const SORTS := ["dearest", "cheapest", "rating", "value", "name", "youngest"]
+## A skill as the pages show it: a defender's pace is the one he plays with (DefenderPace). -1: not known.
+static func skill(p: Dictionary, k: int) -> int:
+	var sk: Array = p.get("skills", [])
+	if k >= sk.size():
+		return -1
+	return DefenderPace.of(sk, int(p.get("position", 0)), C26Ages.age(p)) if k == 0 else int(sk[k])
+
+
 static func for_sale(c: C26Career, position := -1, division := -1, search := "", filters := {}) -> Array:
 	var min_rating := int(filters.get("min_rating", 0))
 	var max_price: int = filters.get("max_price", -1) if filters.get("max_price", -1) is int else -1
@@ -1158,7 +1166,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			var sk: Array = p.get("skills", [])
 			var short := false
 			for k in least:
-				short = short or int(k) >= sk.size() or int(sk[int(k)]) < int(least[k])
+				short = short or int(k) >= sk.size() or skill(p, int(k)) < int(least[k])
 			if short:
 				continue
 			var rating := PlayerRating.of_dict(p)
@@ -1175,7 +1183,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 				continue
 			out.append({"club": id, "index": i, "player": p, "asking": ask, "rating": rating})
 	if by >= 0:
-		var of := func(e: Dictionary) -> int: return int(e.player.skills[by]) if by < (e.player.get("skills", []) as Array).size() else 0
+		var of := func(e: Dictionary) -> int: return skill(e.player, by)
 		out.sort_custom(func(a, b): return of.call(a) > of.call(b) or (of.call(a) == of.call(b) and a.rating > b.rating))
 		return out
 	match String(filters.get("sort", "dearest")):

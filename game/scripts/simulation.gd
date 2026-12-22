@@ -39,6 +39,22 @@ var v2_nearest_control := false
 const NEAREST_MARGIN := 12
 var v2_dribble := false # v2: original owner dribble $1ac52/$1af68 (off unless the match view enables it)
 var v2_close_down := false # v2 option match/close_down: a goal-side defender steps out to the man on the ball (OutfieldTeam.close_down)
+## v2 option match/mates_close_down (owner, 22 Dec, whose defenders held their places while the computer's stepped out): the
+## same for a person's side. The team-mate nearest the ball among those goal-side of it runs to meet the man on it; he
+## only runs: a tackle is the player's, who has him once he is the nearest (or changes to him).
+var v2_mates_close_down := false
+## v2 option match/mates_loose_ball (owner, 22 Dec: "none of my players were active at the time so I could stop him"): nobody else can
+## be controlled while the player slides, and nobody went for a loose ball meanwhile. With this on the team-mate nearest it (within
+## OutfieldTeam.CLOSE_RANGE) does, until he is the player's or v2_loose_after updates after the slide; reaching it first he takes it up the pitch. (Player 2's side has the
+## computer's own chase.) v2's rule.
+var v2_mates_loose := false
+var v2_loose_after := 40    # updates after the slide he still goes (a slide is only about 13)
+var v2_since_slide := 20000
+var v2_slid := -1           # who slid: once another is the player's, nobody else goes
+var v2_mate_had := -1      # as v2_mate_on_ball, the update before
+var v2_mate_on_ball := -1  # the team-mate (0-9) who touched it so this update, -1 none (MatchFlow._track_toucher)
+var v2_shot_delay := false   # v2 option match/computer_shot_delay (OutfieldTeam.shot_wait)
+var v2_closer := -1        # this update's (0-9), -1 none (tests)
 var v2_dribble_frame := -2
 var v2_dribble_direction := -1
 ## v2 (owner, 26 Nov: receiving with fire held felt off): the original decides on fire RELEASE
@@ -412,7 +428,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 		raised_wait = true
 	if v2_release_fire:
 		var near := distance_squared <= 400
-		if near and not v2_ball_near:
+		if near and not v2_ball_near and not v2_tap_buffer_on:   # (a tap begun just before he met it did nothing: 22 Dec)
 			v2_fire_hold = 20000 # $1ad32: the ball within 20 px restarts the press timer
 		v2_ball_near = near
 		if fire and not was_fire:
@@ -659,6 +675,7 @@ func _tick_home_computer() -> void:
 	v2_home_slide.enabled = v2_ai_slide.enabled
 	v2_home_slide.before(self)
 	home_cpu.close_down = v2_close_down
+	home_cpu.shot_wait = OutfieldTeam.SHOT_WAIT if v2_shot_delay else 0
 	home_cpu.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": v2_keeper.holds_ball(),
 		"keeper_position": home_keeper_xy, "enemy_keeper_x": opposing_keeper.movement.fixed_position.x >> 16,
 		"opponents": other, "opponent_owner": away_owner >= 0 or opposition_keeper_holds(), "opponent_index": away_owner,
@@ -765,7 +782,9 @@ func _update_opponents_v_computer() -> void:
 	v2_ai_slide.before(self)
 	opponents.human = player2
 	opponents.keep_tap = v2_tap_buffer_on
-	opponents.close_down = v2_close_down
+	opponents.keeper_pass = v2_pass_to_keeper and not practice_mode and opposing_keeper.takes_back_pass()
+	opponents.close_down = v2_close_down if player2.is_empty() else v2_mates_close_down   # player 2's team-mates as player 1's
+	opponents.shot_wait = OutfieldTeam.SHOT_WAIT if v2_shot_delay else 0
 	opponents.step(ball_motion, shooting, aftertouch, {"clock": frame, "keeper_holds": opposing_keeper.holds_ball(),
 		"keeper_position": Vector2i(opposing_keeper.movement.fixed_position.x >> 16, opposing_keeper.movement.fixed_position.y >> 16),
 		"enemy_keeper_x": v2_keeper.movement.fixed_position.x >> 16, "opponents": other, "opponent_owner": own_owner >= 0 or v2_keeper.holds_ball(),
@@ -862,11 +881,35 @@ func use_press() -> void:
 
 ## The ball is moving (more than 1 px an update) towards the controlled player.
 func _v2_ball_coming() -> bool:
-	var v := Vector2(ball_motion.velocity_fixed) / 65536.0
-	if v.length_squared() < 1.0:
+	return first_time_ball(ball_motion, movement, opponents.actors.map(func(a): return a.movement.fixed_position) if opponents_enabled else [], opponents.owner if opponents_enabled else -1)
+
+
+## v2 (owner, 22 Dec: "if i hit fire as i'm just about to meet the ball it will be a sliding tackle"): a tap now is for a
+## first-time kick, not a slide: a low ball that he and it will have within a kick's reach in V2_FIRST_TIME_WAIT updates, no
+## opponent nearer to it, and none running with it (enemies: their fixed positions, players 1-10; enemy_owner: which has it). (The slide came first, so a kept tap hardly ever shot.) v2's rule.
+static func first_time_ball(ball: OriginalBallMotion, me: OriginalLocomotion, enemies: Array, enemy_owner: int) -> bool:
+	if (ball.height_fixed >> 16) > 10:
 		return false
-	var to_me := Vector2(movement.fixed_position.x >> 16, movement.fixed_position.y >> 16) - Vector2(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
-	return v.dot(to_me) > 0.0
+	var at := Vector2(ball.position_fixed) / 65536.0
+	var gap := at - Vector2(me.fixed_position) / 65536.0
+	var mine := gap.length()
+	if mine > V2_FIRST_TIME_REACH:
+		return false
+	var run := Vector2(OriginalLocomotion.VECTORS[me.direction]) * float(me.speed_fixed >> 16) / 65536.0
+	var v := ball.velocity_fixed
+	var nearest := mine
+	for n in V2_FIRST_TIME_WAIT:
+		if (ball.height_fixed >> 16) < 1:   # rolling, it slows (OriginalBallMotion.tick)
+			v = Vector2i(ball.ground_resistance(v.x), ball.ground_resistance(v.y))
+		gap += Vector2(v) / 65536.0 - run
+		nearest = minf(nearest, gap.length())
+	if nearest > 18.0:
+		return false
+	for i in enemies.size():
+		var his := at.distance_to(Vector2(enemies[i]) / 65536.0)
+		if his <= mine or (i + 1 == enemy_owner and his <= 30.0):
+			return false
+	return true
 
 
 func v2_tap_shot() -> void:
@@ -886,6 +929,42 @@ func v2_tap_shot() -> void:
 	trapped = false
 	aftertouch.remaining = 0
 
+## v2 option match/pass_to_keeper (owner, 22 Dec: "we should be able to pass to him and he then instantly boots the ball up the
+## field"): the original only passes to outfield players (its keeper does kick away a ball that comes back to him in his box). With
+## this on a pass towards the keeper, with no team-mate nearer that way, goes to him; he meets it and kicks it up the pitch at once
+## (OriginalKeeperActor.back_pass). Player 2 the same (OriginalOutfieldActor._human_ground). The computer's players don't.
+var v2_pass_to_keeper := false
+const KEEPER_PASS := 500     # px at most from the ball to him
+
+
+func _pass_to_keeper(mate: int) -> bool:
+	if not v2_pass_to_keeper or not v2_home_keeper or practice_mode or not v2_keeper.takes_back_pass():
+		return false
+	var me := movement.fixed_position
+	var him: Vector2i = v2_keeper.movement.fixed_position
+	var from := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+	var there := Vector2i(him.x >> 16, him.y >> 16)
+	var far := (there - from).length_squared()
+	if far <= 1296 or far > KEEPER_PASS * KEEPER_PASS or BallControl.direction_sector(there - Vector2i(me.x >> 16, me.y >> 16)) != movement.direction:
+		return false
+	if mate >= 0:
+		var his := Vector2i(players[mate].fixed_position.x >> 16, players[mate].fixed_position.y >> 16)
+		if BallControl.direction_sector(his - Vector2i(me.x >> 16, me.y >> 16)) == movement.direction and (his - from).length_squared() < far:
+			return false
+	if not BallControl.pass_to(ball_motion, me, him, 0, 0):
+		return false
+	v2_keeper.back_pass = OriginalKeeperActor.BACK_PASS
+	passing_target = -1
+	receive_timer = 0
+	pass_kind = "to_keeper"
+	has_ball = false
+	trapped = false
+	last_touch_side = 1
+	last_kick_frame = frame
+	contact_cooldown = 10
+	return true
+
+
 func attempt_pass() -> void:
 	var candidates: Array = []
 	var indices: Array = []
@@ -895,6 +974,8 @@ func attempt_pass() -> void:
 		candidates.append({"position_fixed":players[index].fixed_position})
 		indices.append(index)
 	var selected := BallControl.select_recipient(movement.fixed_position,ball_motion.position_fixed,candidates,movement.direction)
+	if _pass_to_keeper(int(indices[selected]) if selected >= 0 else -1):
+		return
 	if selected >= 0:
 		var recipient: OriginalLocomotion = players[indices[selected]]
 		if BallControl.pass_to(ball_motion,movement.fixed_position,recipient.fixed_position,recipient.speed_fixed >> 16,recipient.direction):
@@ -933,7 +1014,9 @@ func update_opponents() -> void:
 	v2_ai_slide.before(self)
 	opponents.human = player2
 	opponents.keep_tap = v2_tap_buffer_on
-	opponents.close_down = v2_close_down
+	opponents.keeper_pass = v2_pass_to_keeper and not practice_mode and opposing_keeper.takes_back_pass()
+	opponents.close_down = v2_close_down if player2.is_empty() else v2_mates_close_down   # player 2's team-mates as player 1's
+	opponents.shot_wait = OutfieldTeam.SHOT_WAIT if v2_shot_delay else 0
 	opponents.step(ball_motion,shooting,aftertouch,{"clock":frame,"keeper_holds":opposing_keeper.holds_ball(),
 		"keeper_position":Vector2i(opposing_keeper.movement.fixed_position.x>>16,opposing_keeper.movement.fixed_position.y>>16),
 		"enemy_keeper_x":456,"opponents":other,"opponent_owner":own_owner >= 0,"opponent_index":own_owner,
@@ -959,6 +1042,10 @@ func update_opponents() -> void:
 		if event.kind == "automatic_aftertouch":
 			automatic_aftertouch = true
 			automatic_aftertouch_direction = opponents.actors[int(event.player)-1].automatic_direction
+		if event.kind == "keeper_pass":   # player 2's
+			opposing_keeper.back_pass = OriginalKeeperActor.BACK_PASS
+			last_touch_side = 0
+			last_kick_frame = frame
 		if event.kind in ["contact","acquired","kick","pass","header"]:
 			last_touch_side = 0
 		if event.kind in ["acquired","header"]:
@@ -970,7 +1057,53 @@ func update_opponents() -> void:
 	# Keep the controlled player's cached visual state in sync after contact.
 	pose = movement.pose
 
+## The team-mate who steps out (v2_mates_close_down), as OutfieldTeam._goal_side: this side defends y 1391.
+func _mate_closing() -> int:
+	if practice_mode or not opponents_enabled or opposition_keeper_holds() or has_ball:
+		return -1
+	var loose := _loose_in_slide()
+	if not loose and (not v2_mates_close_down or opponents.owner <= 0):
+		return -1
+	var ball_xy := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
+	var best := OutfieldTeam.CLOSE_RANGE * OutfieldTeam.CLOSE_RANGE
+	var pick := -1
+	for index in players.size():
+		if index == controlled_index or index == v2_barred_index() or player_actors[index].interruption.mode != "normal" or player_actors[index].interruption.action_state != 0:
+			continue
+		var at := Vector2i(players[index].fixed_position.x >> 16, players[index].fixed_position.y >> 16)
+		if not loose and 1391 - at.y > 1391 - ball_xy.y - OutfieldTeam.CLOSE_GOAL_SIDE:
+			continue
+		var d := (at - ball_xy).length_squared()
+		if d < best:
+			best = d
+			pick = index
+	return pick
+
+
+## Nobody has the ball and the controlled player is in a slide (v2_mates_loose).
+func _loose_in_slide() -> bool:
+	return v2_mates_loose and v2_since_slide <= v2_loose_after and controlled_index == v2_slid and opponents.owner <= 0 and passing_target < 0 and not has_ball and not v2_keeper.holds_ball()
+
+
+## The team-mate at a loose ball while the player slides: he turns up the pitch with it. False while he is still on his way.
+func _mate_takes(index: int, actor: OriginalLocomotion, distance_squared: int) -> bool:
+	var high := ball_motion.height_fixed >> 16
+	if not _loose_in_slide() or high > 17 or int(player_contact_cooldowns[index]) > 0 or distance_squared > (400 if v2_mate_had == index else 81):
+		return false
+	actor.tick(Vector2.UP, false, actor.maximum_speed)
+	BallControl.close_control(ball_motion, actor.fixed_position, actor.speed_fixed >> 16, actor.direction)
+	last_touch_side = 1
+	v2_mate_on_ball = index
+	return true
+
+
 func update_teammates() -> void:
+	v2_since_slide = 0 if v2_slide.active() else mini(v2_since_slide + 1, 20000)
+	if v2_slide.active():
+		v2_slid = controlled_index
+	v2_closer = _mate_closing()
+	v2_mate_had = v2_mate_on_ball
+	v2_mate_on_ball = -1
 	var sector := Tactics.ball_sector(ball_motion.position_fixed)
 	if passing_target >= 0:
 		# $1a420 decrements the designated owner's receiver countdown before
@@ -989,7 +1122,7 @@ func update_teammates() -> void:
 			player_actors[index].tick_action(ball_motion,shooting,aftertouch,{})
 			player_actors[index].animate()
 			continue
-		if index == passing_target:
+		if index == passing_target or index == v2_closer:
 			var state: Dictionary = pursuit_states[index].duplicate()
 			state.direction = actor.direction
 			state.speed = actor.speed_fixed >> 16
@@ -998,6 +1131,8 @@ func update_teammates() -> void:
 			var position := Vector2i(actor.fixed_position.x >> 16, actor.fixed_position.y >> 16)
 			var ball_pixels := Vector2i(ball_motion.position_fixed.x >> 16, ball_motion.position_fixed.y >> 16)
 			var delta := ball_pixels - position
+			if index == v2_closer and index != passing_target and _mate_takes(index, actor, delta.length_squared()):
+				continue
 			var metrics := Pursuit.ball_metrics(ball_motion.velocity_fixed)
 			state = Pursuit.update(position, ball_motion.position_fixed, ball_motion.velocity_fixed,
 				ball_motion.height_fixed, delta.x * delta.x + delta.y * delta.y,

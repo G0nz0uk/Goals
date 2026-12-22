@@ -86,7 +86,10 @@ var toss_winner := 0
 var names := ["PLAYER 1", "COMPUTER"]
 var referees: Array = []
 var referee := 0
-var surface := 0
+var surface := 0                 # in pitches
+## The pitches to choose from: SURFACES, and in a single match RANDOM (any of them, now and then in the evening) and EVENING (a normal
+## pitch under floodlights) too (owner, 22 Dec: "when choosing the pitch on a single game add random and evening").
+var pitches: Array = SURFACES.duplicate()
 var fill := 0.0
 var picking := false             # SELECT REFEREE is open
 ## v2 (owner, 7 Dec): in a league, cup, tournament or career match the competition sets the
@@ -118,7 +121,12 @@ func _ready() -> void:
 	referee = OriginalAssets.match_referee if OriginalAssets.match_referee >= 0 \
 		else randi() % maxi(referees.size(), 1)
 	wind = OriginalAssets.match_wind
-	surface = maxi(SURFACES.find(OriginalAssets.surface()), 0)
+	if not OriginalAssets.competition() and OriginalAssets.practice == "":
+		pitches = SURFACES + (["random"] if Settings.get_value("match", "original_look") else ["random", "evening"])
+	var last := str(Settings.get_value("match", "pitch"))
+	surface = maxi(pitches.find("evening" if last == "norm" and Settings.get_value("match", "pitch_evening") else (last if last == "random" else OriginalAssets.surface())), 0)
+	if surface == 0 and OriginalAssets.surface() != "norm":
+		surface = maxi(pitches.find(OriginalAssets.surface()), 0)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	for side in 2:
 		var kit := OriginalAssets.side_kit(side)
@@ -216,8 +224,18 @@ func draw_screen() -> void:
 
 ## The pitch's name: the original's from text.eng, v2's surfaces their own (V2Surfaces).
 func _surface_name() -> String:
-	var s: String = SURFACES[surface]
+	var s: String = pitches[surface]
+	if s in ["random", "evening"]:
+		return s.to_upper()
 	return V2Surfaces.NAMES[s] if V2Surfaces.is_v2(s) else _t("Options", 2 + surface, s).to_upper()
+
+
+## The choice as a match uses it: [surface, in the evening].
+static func pitch_of(choice: String) -> Array:
+	match choice:
+		"random": return [SURFACES[randi() % SURFACES.size()], randi() % 4 == 0]
+		"evening": return ["norm", true]
+	return [choice, false]
 
 
 func _draw_break() -> void:
@@ -569,7 +587,7 @@ func _press(id: String, step: int) -> void:
 			# $1621e: a calm wind rolls a new one, any other wind goes back to NONE.
 			wind = roll_wind() if wind == Vector2i.ZERO else Vector2i.ZERO
 		"pitch":
-			surface = posmod(surface + step, SURFACES.size())
+			surface = posmod(surface + step, pitches.size())
 		"pick", "side0":
 			_open_squad(0)
 		"side1":

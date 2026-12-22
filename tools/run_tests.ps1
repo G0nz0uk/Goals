@@ -235,6 +235,37 @@ if ($youth -match 'SCRIPT ERROR' -or $youth -notmatch 'YOUTH AND ASSISTANT: (\d+
 $inGoal = & $Godot --headless --path $game --quit-after 900000 --script res://tests/keeper_goal_probe.gd 2>&1 | Out-String
 if ($inGoal -match 'SCRIPT ERROR' -or $inGoal -notmatch 'KEEPER: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL the goalkeeper's place:`n$inGoal"; $code = 1 } else { Write-Output 'a goalkeeper in goal, the board behind the goal found on every pitch' }
 
+# Tired players: the computer's changes, energy in the ratings, the next career match, and the names on scarves (tests/tired_probe.gd).
+$tiredOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/tired_probe.gd 2>&1 | Out-String
+if ($tiredOut -match 'SCRIPT ERROR' -or $tiredOut -notmatch 'TIRED: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL tired players:`n$tiredOut"; $code = 1 } else { Write-Output 'tired players: the computer changes them, energy kept for the next match' }
+# The nearest team-mate goes for a loose ball while the player slides (tests/mates_loose_probe.gd).
+$matesLooseOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/mates_loose_probe.gd 2>&1 | Out-String
+if ($matesLooseOut -match 'SCRIPT ERROR' -or $matesLooseOut -notmatch 'MATES LOOSE: \d+ checks, 0 failures') { Write-Output "FAIL team-mates and loose balls:`n$matesLooseOut"; $code = 1 } else { Write-Output 'team-mates: the nearest goes for a loose ball while the player slides' }
+
+# Defenders: the 2026/27 squads' slow ones quicker, and a person's team-mate who steps out (tests/defenders_probe.gd).
+$defendersOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/defenders_probe.gd 2>&1 | Out-String
+if ($defendersOut -match 'SCRIPT ERROR' -or $defendersOut -notmatch 'DEFENDERS: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL defenders:`n$defendersOut"; $code = 1 } else { Write-Output 'defenders: the slow ones quicker, a team-mate steps out' }
+
+# Free kicks after a foul, with and without an injury: the pause, ten yards, the ball at his feet (tests/injury_kick_probe.gd).
+$injuryKickOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/injury_kick_probe.gd 2>&1 | Out-String
+if ($injuryKickOut -match 'SCRIPT ERROR' -or $injuryKickOut -notmatch 'INJURY KICK: \d+ checks, 0 failures') { Write-Output "FAIL injury_kick_probe:`n$injuryKickOut"; $code = 1 } else { Write-Output 'free kicks after an injury: the pause, ten yards, his to play' }
+
+# A tap as a loose ball reaches your man shoots first time; at an opponent with the ball it slides (tests/first_time_probe.gd).
+$firstTimeOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/first_time_probe.gd 2>&1 | Out-String
+if ($firstTimeOut -match 'SCRIPT ERROR' -or $firstTimeOut -notmatch 'FIRST TIME: \d+ checks, 0 failures') { Write-Output "FAIL first_time_probe:`n$firstTimeOut"; $code = 1 } else { Write-Output 'first-time shots: a tap at a loose ball shoots, at an opponent slides' }
+
+# A pass back to the keeper, who kicks it up the pitch (tests/keeper_pass_probe.gd).
+$keeperPassOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/keeper_pass_probe.gd 2>&1 | Out-String
+if ($keeperPassOut -match 'SCRIPT ERROR' -or $keeperPassOut -notmatch 'KEEPER PASS: \d+ checks, 0 failures') { Write-Output "FAIL passes back to the keeper:`n$keeperPassOut"; $code = 1 } else { Write-Output 'passes back to the keeper: he kicks them up the pitch' }
+
+# A loose ball the keeper can't hold goes to the side of the goal (tests/keeper_wide_probe.gd).
+$keeperWideOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/keeper_wide_probe.gd 2>&1 | Out-String
+if ($keeperWideOut -match 'SCRIPT ERROR' -or $keeperWideOut -notmatch 'KEEPER WIDE: \d+ checks, 0 failures') { Write-Output "FAIL keepers pushing wide:`n$keeperWideOut"; $code = 1 } else { Write-Output 'keepers pushing wide: to the side, never into the goal' }
+
+# Computer players steady themselves before a shot, keepers gather loose balls (tests/shot_keeper_probe.gd).
+$shotKeeperOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/shot_keeper_probe.gd 2>&1 | Out-String
+if ($shotKeeperOut -match 'SCRIPT ERROR' -or $shotKeeperOut -notmatch 'SHOT KEEPER: \d+ checks, 0 failures') { Write-Output "FAIL shots and keepers:`n$shotKeeperOut"; $code = 1 } else { Write-Output 'shots and keepers: no instant shots by the computer, goals still scored' }
+
 # Made-up local names for the referees abroad, and player 2 told when the kick-off is theirs (tests/referee_names_probe.gd).
 $refNames = & $Godot --headless --path $game --quit-after 900000 --script res://tests/referee_names_probe.gd 2>&1 | Out-String
 if ($refNames -match 'SCRIPT ERROR' -or $refNames -notmatch 'REFEREES: \d+ checks, 0 failures') { Write-Output "FAIL referees' names:`n$refNames"; $code = 1 } else { Write-Output 'referees abroad have local names; player 2 is told to kick off' }

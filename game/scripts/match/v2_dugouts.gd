@@ -172,7 +172,7 @@ func draw(ci: CanvasItem, to_drawn: Callable, kits: Array, draw_sub := Callable(
 
 
 ## The substitutes (owner, 18 Dec: "the subs can just look like the on field players side view"): the players' own
-## sprites in the club's kit, facing the pitch (MatchView._draw_sub); up and jumping at their side's goal (cheer).
+## sprites in the club's kit, facing the pitch (MatchView._draw_sub); clapping at their side's goal (cheer).
 var cheer := -1            # the side that has just scored (MatchView), or -1
 
 

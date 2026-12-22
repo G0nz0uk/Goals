@@ -90,6 +90,8 @@ static func set_choice(key: String, v: Variant) -> void:
 				Settings.set_value("match", "zoom", 0.5)
 		_:
 			Settings.set_value("match", key, v)
+	if key == "pitch":
+		Settings.set_value("match", "pitch_evening", false)   # EVENING is chosen on the match screen
 	if key == "pitch" and v != "random":
 		OriginalAssets.pitch_surface = v
 	if key == "length":

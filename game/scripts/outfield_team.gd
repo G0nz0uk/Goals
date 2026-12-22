@@ -56,8 +56,15 @@ const TAP_KEPT := 14
 const FIRST_TIME := GoalSimulation.V2_FIRST_TIME_WAIT
 const FIRST_REACH := GoalSimulation.V2_FIRST_TIME_REACH
 var keep_tap := false
+var keeper_pass := false   # player 2 may pass back to his keeper now (GoalSimulation.v2_pass_to_keeper)
+## v2 option match/computer_shot_delay (owner, 22 Dec: "I don't understand how the computer player can shoot so quickly if the ball
+## instantly reaches him"): the original touches, chooses and shoots in one update. A computer player now has the ball
+## SHOT_WAIT updates (a fifth of a second) before a shot along the ground; headers and volleys as they were. v2's figure.
+const SHOT_WAIT := 10
+var shot_wait := 0
 var _tap_left := 0
 var _tap_by := -1
+var _tap_loose := false   # the kept tap is for a loose ball
 var controlled := -1
 var _fire_was := false
 ## v2 option match/no_double_touch (GoalSimulation.v2_barred): the player (1-10) who may not play the
@@ -169,8 +176,14 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			if _tap_left > 0 and actors[owner-1].receive_countdown > 0:   # a pass to him: a first-time kick
 				_tap_left = FIRST_TIME if int(own[owner].distance_squared) <= FIRST_REACH * FIRST_REACH else 0
 			_tap_by = owner
+			_tap_loose = false
+			if keep_tap and owner <= 0 and controlled > 0 and not bool(context.keeper_holds) and actors[controlled-1].action_state() == 0 \
+					and GoalSimulation.first_time_ball(ball, actors[controlled-1].movement, context.opponents.slice(1).map(func(o): return o.position_fixed), int(context.opponent_index)):
+				_tap_left = FIRST_TIME + 10   # (from the press; player 1's from letting go) a loose ball he is about to meet: a first-time kick, not a slide (22 Dec, as player 1)
+				_tap_by = controlled
+				_tap_loose = true
 		elif _tap_left > 0:
-			_tap_left = _tap_left - 1 if owner == _tap_by else 0
+			_tap_left = _tap_left - 1 if owner == _tap_by or (_tap_loose and owner <= 0) else 0
 	else:
 		_tap_left = 0
 	closer = -1
@@ -192,9 +205,14 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 			"target_fractions":Vector2i.ZERO,"projections":Tactics.shot_projections(ball.position_fixed),
 			"teammates":own,"opponents":context.opponents,"null_position":Vector2i.ZERO,"pass_error":(int(pass_errors[index]) if index < pass_errors.size() else pass_error) + _tired_error(index)}
 		actor.owner = owner
+		actor.shot_wait = shot_wait
+		if owner != index or actor.receive_countdown > 0:
+			actor.on_ball = 0
+		elif actor.on_ball > 0 or int(own[index].distance_squared) <= 169:
+			actor.on_ball += 1
 		actor.events.clear()
 		var p2 := index == controlled
-		actor.human = {"dir":int(human.get("dir",-1)),"fire_edge":fire_edge or (_tap_left > 0 and index == _tap_by and owner == index),"kept":keep_tap} if p2 else {}
+		actor.human = {"dir":int(human.get("dir",-1)),"fire_edge":fire_edge or (_tap_left > 0 and index == _tap_by and owner == index),"kept":keep_tap,"keeper_pass":keeper_pass} if p2 else {}
 		var skip_action := false
 		if actor.mode == "normal" and actor.interruption.mode == "normal" and not actor.header.active:
 			var selected := Decision.dispatch(own,index,ball_xy,ball.height_fixed>>16,owner,bool(context.opponent_owner),nearest,int(context.clock)%25,int(metrics.direction),int(metrics.speed_word),0)
@@ -263,7 +281,7 @@ func step(ball: OriginalBallMotion, random: OriginalShooting, touch: OriginalAft
 					actor.requested_speed = 0
 			# Player 2's fire off the ball: a slide tackle (as player 1's tap, v2_slide), run by
 			# the computer's slides (v2_ai_slide: contact, fouls) as its own "aerial_kick" is.
-			if p2 and fire_edge and index != barred and owner != index and route != "aerial_kick" and (ball.height_fixed>>16) < 12:
+			if p2 and fire_edge and not (_tap_loose and _tap_left > 0) and index != barred and owner != index and route != "aerial_kick" and (ball.height_fixed>>16) < 12:
 				deferred.append({"kind":"aerial_kick","player":index})
 		if not skip_action: actor.tick_action(ball,random,touch,env)
 		owner = actor.owner

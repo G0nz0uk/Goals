@@ -18,7 +18,7 @@ const DEFAULTS := {
 		"currency": "gbp",
 		# v2 graphics pack (GraphicsPack): a folder in user://packs/graphics, "" for none.
 		"graphics_pack": ""},
-	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "length": 1,
+	"match": {"speeds": [2, 2], "clock": "match", "view": "vertical", "zoom": 1.0, "original_look": false, "interpolation": true, "pitch": "norm", "pitch_evening": false, "length": 1,
 		# Options Wind (the original's default is Off, $e65e); referee and wind in play (owner, 25 Nov).
 		"wind": false, "conditions_in_play": true,
 		# v2 practice (owner, 14 Dec: "on penalties practise be able to choose what goal to shoot
@@ -62,11 +62,20 @@ const DEFAULTS := {
 		"keeper_tips": true,   # on by default from 8 Dec (owner)
 		"injury_subs": true,   # v2 (12 Dec, the owner): injured players hobble off and are replaced
 		"close_down": true,    # v2 (12 Dec, the owner): a goal-side defender steps out to the man on the ball
+		"keeper_wide": true,   # v2 (22 Dec, the owner): a loose ball he cannot hold he pushes to the side
+		"goal_zoom": true,   # v2 (22 Dec, the owner): the view moves in on the scorer and the fans after a goal
+		"keeper_gathers": true,   # v2 (22 Dec, the owner): a keeper coming out for a loose ball in his box holds it more often
+		"computer_shot_delay": true,   # v2 (22 Dec, the owner): a computer player has the ball a fifth of a second before he shoots
+		"mates_close_down": true,    # v2 (22 Dec, the owner): so does one of a person's own team-mates
+		"mates_loose_ball": true,    # v2 (22 Dec, the owner): a team-mate goes for a loose ball while the player slides
+		"pass_to_keeper": true,      # v2 (22 Dec, the owner): a pass back to the keeper, who kicks it up the pitch at once
+		"quicker_defenders": true,   # v2 (22 Dec, the owner): the 2026/27 squads' slow defenders are quicker (DefenderPace)
 		# The corner taker walks back, waits and runs up (the original's taker, $1ca78); off:
 		# v2's earlier corner, the taker standing at the ball (MatchFlow.corner_runup).
 		"corner_runup": true,
 		"tiring": "stronger",
 		"tired_effects": true,
+		"career_tiredness": true,   # v2 (22 Dec): a career match's tiredness lasts into the next (C26Fitness)
 		"rough_play": true,   # v2 (owner, 13 Dec): tired players, and some sides well behind, slide in more (V2AiSlide._rough_slides)   # v2 (owner, 13 Dec): very tired players stray, can pull up injured; the computer subs them (MatchFlow.tired_effects)
 		"career_pitches": true,   # v2 (7 Dec): career pitches by month and country (C26Career.pitch_for)   # v2 (7 Dec): "original" or "stronger" (MatchFlow.fatigue_rate)
 		"condition_marks": true,

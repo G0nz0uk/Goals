@@ -88,6 +88,8 @@ func update(sim, fire: bool, was_fire: bool, interrupted: bool, joy := -1) -> bo
 	if sim.has_ball or sim.trapped:
 		_controller.held_ticks = 20000
 	if not active() and not interrupted and sim.controlled_index != sim.v2_barred_index() and not sim.has_ball and not sim.trapped and sim.raised_contact_timer == 0:
+		if sim.v2_tap_buffer_on and not fire and int(_controller.held_ticks) < 10 and not sim.opposition_keeper_holds() and sim._v2_ball_coming():
+			_controller.held_ticks = 20000   # his first-time kick (GoalSimulation.first_time_ball), no slide
 		var choice := ControlledFree.choose({"height": sim.ball_motion.height_fixed >> 16,
 			"distance_squared": sim.integer_ball_distance_squared(), "direction": sim.movement.direction,
 			"desired_direction": sim.movement.direction}, _controller)

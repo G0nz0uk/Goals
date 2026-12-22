@@ -99,7 +99,7 @@ func shadow_polygons(across := false) -> Array:
 	var out := []
 	var reach := (REACH_ACROSS if across else REACH) * shadow_reach
 	for band in SOFT + 1:
-		var pts := _band(across, reach - SOFT * SOFT_WIDTH + band * SOFT_WIDTH)
+		var pts := _band(across, reach - SOFT * SOFT_WIDTH + band * SOFT_WIDTH, (SOFT - band) * SOFT_WIDTH)
 		var alpha := SHADE if band == 0 else SHADE / float(SOFT + 1)
 		if clip.is_empty():
 			out.append([pts, alpha * sun])
@@ -126,23 +126,47 @@ func ground_size(level: int, tiers: int, seed: int) -> void:
 
 
 ## The shadow out to e from the touchline. The stand is left of the field (below it in the view across) and the sun
-## beyond its bottom (left) end: an end in the open lets the light in on a slant, the sun's way.
-func _band(across: bool, e: float) -> PackedVector2Array:
+## beyond its bottom (left) end: an end in the open lets the light in on a slant, the sun's way. Where the stand goes
+## round a corner its shadow does too (owner, 22 Dec: "this stadium shadow should curve in each corner like the
+## stadium"): the same curve, or the same cut on an angled one. inset: a soft band's step back from the end.
+var bends := [0.0, 0.0]            # the corner's radius at the sunny end and at the other, 0 where the stand ends in the open
+var bend_cut := false              # angled corners, not round
+func _band(across: bool, e: float, inset := 0.0) -> PackedVector2Array:
 	var far := -400.0  # well into the stand
 	var k := -SUN.y / SUN.x   # 2: down the screen per px across, along the sun
 	var front := 0.0          # the stand's front, px out from the touchline
+	var lit := 0.0            # the grass's sunny end and its other end, along the stand from the sunny goal line
+	var last := FIELD.y
 	for v in clip:
 		front = maxf(front, v.y - FIELD.x if across else -v.x)
-	if not across:
-		var foot := FIELD.y + (0.0 if clip.is_empty() else 48.0)   # v2_stands.gd: where a stand stops at an open corner
-		if not gap_end:
-			return PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, FIELD.y + 300), Vector2(far, FIELD.y + 300)])
-		return PackedVector2Array([Vector2(far, -300), Vector2(e, -300), Vector2(e, foot - k * (e + front)), Vector2(-front, foot), Vector2(far, foot)])
-	var w := FIELD.x
-	var end := 0.0 if clip.is_empty() else -48.0
-	if not gap_end:
-		return PackedVector2Array([Vector2(-300, w - far), Vector2(-300, w - e), Vector2(FIELD.y + 300, w - e), Vector2(FIELD.y + 300, w - far)])
-	return PackedVector2Array([Vector2(end, w - far), Vector2(end, w + front), Vector2(end + (e + front) / k, w - e), Vector2(FIELD.y + 300, w - e), Vector2(FIELD.y + 300, w - far)])
+		lit = minf(lit, v.x if across else FIELD.y - v.y)
+		last = maxf(last, v.x if across else FIELD.y - v.y)
+	var pts := []             # (along from the sunny goal line, out from the touchline)
+	var foot := 0.0 if clip.is_empty() else -48.0   # v2_stands.gd: where a stand stops at an open corner
+	if bends[0] > 0.0:
+		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e + bends[0])])
+		pts.append_array(_bend(lit - inset, 1.0, e, bends[0]))
+	elif gap_end:
+		pts.append_array([Vector2(foot, far), Vector2(foot, -front), Vector2(foot + (k if not across else 1.0 / k) * (e + front), e)])
+	else:
+		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e)])
+	if bends[1] > 0.0:
+		var turn := _bend(last + inset, -1.0, e, bends[1])
+		turn.reverse()
+		pts.append_array(turn)
+		pts.append_array([Vector2(last + 300.0, e + bends[1]), Vector2(last + 300.0, far)])
+	else:
+		pts.append_array([Vector2(last + 300.0, e), Vector2(last + 300.0, far)])
+	return PackedVector2Array(pts.map(func(p): return Vector2(p.x, FIELD.x - p.y) if across else Vector2(p.y, FIELD.y - p.x)))
+
+
+## The shadow's edge round a corner, from the end stand's front (along = end) to its edge along the touchline (out = e).
+func _bend(end: float, way: float, e: float, r: float) -> Array:
+	var out := []
+	for n in ([0, 8] if bend_cut else range(9)):
+		var a: float = PI / 2.0 * n / 8.0
+		out.append(Vector2(end + way * r * (1.0 - cos(a)), e + r * (1.0 - sin(a))))
+	return out
 
 
 ## Draws the rain or snow over the screen (screen pixels; frame: a running count, fractional

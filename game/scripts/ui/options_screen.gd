@@ -86,6 +86,9 @@ func _ready() -> void:
 		lengths.append(n + " min")
 	_choice(rules, "Match length", lengths, int(Settings.get_value("match", "length")),
 		func(i): Settings.set_value("match", "length", i))
+	_choice(rules, "Career level (for both sides in your career matches)", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
+		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
+		func(i): Settings.set_value("match", "career_level", i))
 	_choice(feel, "Which player you control (Nearest: the man nearest the ball. Original: you keep your man while he is within 60 px)", PackedStringArray(["Nearest (v2)", "Original"]),
 		1 if Settings.get_value("match", "control") == "original" else 0,
 		func(i): Settings.set_value("match", "control", "original" if i == 1 else "nearest"))
@@ -201,6 +204,7 @@ func _ready() -> void:
 	_check(rules, "Choose conditions in competitions: the referee, pitch and wind in league, cup and career matches. Off: the competition sets them", "match", "choose_in_competitions")
 	_check(screen, "Injury and tiredness marks: a red cross over injured players, a bar over tired ones", "match", "condition_marks")
 	_check(rules, "Very tired players make mistakes: they can also pull up injured. With stronger tiring", "match", "tired_effects")
+	_check(rules, "Tiredness lasts into the next career match: a top club's players recover in 3 days, lower divisions' take longer. With stronger tiring", "match", "career_tiredness")
 	_check(laws, "Rough play: tired players, and some teams well behind, foul more", "match", "rough_play")
 	_check(laws, "Derbies: a louder crowd, and often more fouls, when old rivals meet", "match", "derbies")
 	_check(laws, "Deflected goals count for the shooter: a shot in off the keeper or a defender. Off: an own goal, as in the original", "match", "keeper_touch_scorer")
@@ -211,9 +215,6 @@ func _ready() -> void:
 	_choice(rules, "Level style (v2: speeds kept close, and a higher level makes the computer pass, chase and decide better. Original: the level is the match speed, and ACE is very fast)", PackedStringArray(["v2", "Original"]),
 		maxi(0, level_styles.find(str(Settings.get_value("match", "levels")))),
 		func(i): Settings.set_value("match", "levels", level_styles[i]))
-	_choice(rules, "Career level (for both sides in your career matches)", PackedStringArray(["Novice", "Amateur", "Semi-Pro", "Pro", "Ace"]),
-		clampi(int(Settings.get_value("match", "career_level")), 0, 4),
-		func(i): Settings.set_value("match", "career_level", i))
 	_check(feel, "Stars keep the ball closer: players rated 85 and over dribble and turn with it more easily. Off: the same touch for everyone, as in the original", "match", "star_control")
 	_check(laws, "Off the bar is no goal: nor is one the keeper catches on the line. Off: both are given, as in the original", "match", "bar_rebound")
 	_check(rules, "Best eleven: each side plays its best players in its best formation. Off: the team file's first eleven in its own tactic, as in the original", "match", "best_eleven")
@@ -238,8 +239,16 @@ func _ready() -> void:
 	_check(set_pieces, "Ten yards at free kicks: the other side stands back, and your free kick waits a moment with the taker at the ball. Off: play on at once", "match", "free_kick_distance")
 	_check(set_pieces, "Wait for the whistle at penalties: off, the kick is taken half a second after it is given, as in the original", "match", "penalty_pause")
 	_check(show, "Longer goal celebrations: 3 seconds more before the scorer's name and the replay", "match", "long_celebration")
+	_check(show, "Zoom in on the scorer and the fans after a goal", "match", "goal_zoom")
+	_check(keepers, "Keepers gather loose balls: coming out for a slow ball in his box he holds it more often, better keepers more so. Off: he often knocks it back out, as in the original", "match", "keeper_gathers")
+	_check(keepers, "Keepers push loose balls wide: one he comes out for and can't hold goes to the side of the goal. Off: back where it came from, as in the original", "match", "keeper_wide")
 	_check(keepers, "Keepers tip shots away: hard shots are sometimes tipped round the post, over the bar or onto the woodwork. Off: caught or knocked back out, as in the original", "match", "keeper_tips")
 	_check(rules, "Defenders close you down: they step out to meet the man on the ball. Off: only the player nearest the ball chases it, as in the original", "match", "close_down")
+	_check(rules, "Computer players steady themselves: a fifth of a second on the ball before they shoot. Off: at once, as in the original", "match", "computer_shot_delay")
+	_check(rules, "Your defenders step out too: one of your own team-mates meets the man on the ball while you play another. Off: they hold their places, as in the original", "match", "mates_close_down")
+	_check(rules, "Team-mates go for loose balls: the nearest one does while your player is sliding. Off: nobody does until he is up, as in the original", "match", "mates_loose_ball")
+	_check(rules, "Pass back to your keeper: he kicks it straight up the pitch. Off: passes only go to outfield players, as in the original", "match", "pass_to_keeper")
+	_check(rules, "Quicker defenders: the slowest defenders in the 2026/27 squads get up to 30 more pace, less from the age of 30. Off: as in the squads", "match", "quicker_defenders")
 	_check(rules, "Injured players hobble off and are replaced, hurt ones too, while there are substitutes (the original replaces only the badly injured, where he lies)", "match", "injury_subs")
 	var hurt_styles := ["fewer", "original"]
 	_choice(rules, "Injuries from fouls (Fewer: a third of the original's, which hurts up to one man in three in short matches)", PackedStringArray(["Fewer", "Original"]),

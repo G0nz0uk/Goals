@@ -254,6 +254,7 @@ static func _refresh() -> void:
 			if not list.is_empty():
 				var title := "%s %s" % [d, String(pack.get("season", ""))]
 				_rate(file_for(d), title, list)
+				PlayerFixes.teams(list)
 				for team in list:
 					_skills[club_id[team]] = team.players.map(func(p): return p.skills)
 					_overalls[club_id[team]] = team.players.map(func(p): return p.overall)
@@ -269,6 +270,7 @@ static func _refresh() -> void:
 				for sq in l.squads:
 					list.append(C26Squads.to_team(sq))
 				_rate(String(l.file), String(l.title), list)
+				PlayerFixes.teams(list)
 				_cache[String(l.file)] = list
 				_files.append([String(l.file), String(l.title)])
 

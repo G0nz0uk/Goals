@@ -102,6 +102,7 @@ static var match_wind := Vector2i.ZERO
 
 ## Pitch surface: "norm", "wet", "muddy" or "wembl" (files v<surface>1.pit etc.).
 static var pitch_surface := "norm"
+static var evening := false   # EVENING chosen on the match screen (or RANDOM's), whatever match/evening says; select_teams() clears it
 
 
 ## Match length option 0-4 (2*1 ... 2*20); default 2*3. --length=N overrides.
@@ -181,6 +182,8 @@ static func select_teams(home: String, away: String) -> void:
 	selected = [home, away]
 	match_team = [null, null]
 	unavailable = [{}, {}]
+	start_energy = [{}, {}]
+	evening = false
 	_cache.clear()  # kit-coloured sheets depend on the teams
 
 
@@ -195,6 +198,8 @@ static var as_filed := false
 ## could still play him"): per side, name -> "SUSPENDED 3" / "INJURED 2". PICK/VIEW TEAMS won't
 ## put them in the eleven. Cleared by select_teams().
 static var unavailable: Array = [{}, {}]
+## A career match's players not over their last one: per side, NAME -> energy (C26Fitness). Cleared by select_teams().
+static var start_energy: Array = [{}, {}]
 
 
 static func match_team_copy(side: int) -> TeamFile.Team:
@@ -414,9 +419,9 @@ static func json(v1_path: String) -> Variant:
 		rel = rel.replace("home-tactic.json", "4-4-2.json").replace("away-tactic.json", "4-4-2.json")
 		out = JSON.parse_string(FileAccess.get_file_as_string(ref.path_join(rel)))
 	elif "/tactics/" in v1_path and stem == "sample-team":
-		out = sample_from(side_team(0), side_speed[0])
+		out = sample_from(side_team(0), side_speed[0], side_spec(0))
 	elif "/tactics/" in v1_path and stem == "sample-team-away":
-		out = sample_from(side_team(1), side_speed[1])
+		out = sample_from(side_team(1), side_speed[1], side_spec(1))
 	elif "/tactics/" in v1_path:
 		var tactic := stem
 		if stem == "home-tactic" or stem == "away-tactic":
@@ -466,7 +471,7 @@ static func effective_speed(speed: int) -> int:
 	return speed
 
 
-static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED) -> Dictionary:
+static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED, spec := "") -> Dictionary:
 	if team == null:
 		push_error("No team for sample")
 		return {}
@@ -478,7 +483,7 @@ static func sample_from(team: TeamFile.Team, speed := DEFAULT_SPEED) -> Dictiona
 	out["maximum_speeds"] = []
 	out["maximum_speeds_fixed"] = []
 	for p in team.lineup():
-		var s := TeamFile.max_speed(p.skills[0], effective_speed(speed))
+		var s := TeamFile.max_speed(DefenderPace.in_match(p, spec), effective_speed(speed))
 		out.maximum_speeds.append(s)
 		out.maximum_speeds_fixed.append(s << 16)
 		for k in keys:

@@ -134,6 +134,47 @@ static var tip_chance := 0
 ## RUSH_FROM the reach and the setting-off line shrink with the skill to RUSH_WEAK and RUSH_WEAK_START at
 ## RUSH_LOW and under (League Two's keepers are 80-86). v2's figures.
 static var rush := false
+## v2 option match/keeper_gathers (owner, 22 Dec: "the keeper came out to collect and he never seems to be able to grab the ball ...
+## sometimes he should be able to"): the original's roll at a loose ball in his box (Kernel.catch_ball) holds it every time straight in
+## front of him but about one time in five at his full reach, and knocks it back out otherwise. With this on he first has a chance of
+## holding a ball that isn't hit hard (under TIP_SPEED), GATHER_LOW % at a keeping skill of RUSH_LOW or less, a point more for
+## each point over it, up to GATHER_HIGH; then the original's roll. The extra random number is drawn only with it on. v2's figures.
+static var gathers := false
+const GATHER_LOW := 45
+const GATHER_HIGH := 70
+
+
+func _gathers(ball: OriginalBallMotion, random) -> bool:
+	if not gathers or (Vector2(ball.velocity_fixed) / 65536.0).length() >= TIP_SPEED:
+		return false
+	if random.next_word() % 100 >= clampi(GATHER_LOW + skill - RUSH_LOW, GATHER_LOW, GATHER_HIGH):
+		return false
+	events.append("contact")
+	events.append("caught")
+	events.append("gathered")
+	match_event_active = true
+	if catch_callback.is_valid(): catch_callback.call()
+	return true
+
+
+## v2 option match/keeper_wide (the owner agreed, 22 Dec: "push loose balls wide when he can't hold them"): the original knocks a loose
+## ball he can't hold back where it came from, often to an opponent in front of goal. With this on it goes to the side of the goal it is
+## on, a little upfield so it never goes into his own net, and up over the attackers. No random numbers are drawn. Whole numbers (LAN).
+## Tried 22 Dec, some 650-950 loose balls each in a crowded box: a shot followed 18 % of the original's knocks (roughly copied), 31 % of
+## short pushes along the ground, 19 % of hard ones and 5 % of these. v2's figures.
+static var wide := false
+const WIDE_ACROSS := 294912   # 16.16 px an update: 4.5 across,
+const WIDE_OUT := 98304       # 1.5 upfield
+const WIDE_UP := 130000       # and up, a little more than a chip
+
+
+func _push_wide(ball: OriginalBallMotion) -> void:
+	if not wide or not events.has("deflected") or events.has("tipped"):
+		return
+	var across := WIDE_ACROSS if (ball.position_fixed.x >> 16) >= TIP_CENTRE else -WIDE_ACROSS
+	ball.velocity_fixed = Vector2i(across, WIDE_OUT if side == 0 else -WIDE_OUT)
+	ball.vertical_velocity_fixed = WIDE_UP
+	events.append("wide")
 const RUSH_LOW := 80
 const RUSH_WEAK := 110
 const RUSH_WEAK_START := 80
@@ -420,6 +461,34 @@ func _throw_pass(ball: OriginalBallMotion, context: Dictionary) -> void:
 	movement.phase = 0
 	mode = "throw_wait"
 
+## v2 option match/pass_to_keeper (GoalSimulation._pass_to_keeper): a pass back is on its way to him, updates left. He runs to
+## meet it and kicks it up the pitch as he reaches it (the original's clearance, at its full height), never picking it up.
+var back_pass := 0
+const BACK_PASS := 150
+
+
+func takes_back_pass() -> bool:
+	return mode == "normal" and not barred and back_pass == 0
+
+
+func _meet_back_pass(ball: OriginalBallMotion, context: Dictionary, random, ball_pixels: Vector2i, distance: int, metrics: Dictionary) -> bool:
+	if back_pass <= 0:
+		return false
+	back_pass -= 1
+	if mode != "normal" or int(context.get("last_touch_side",-1)) != side or bool(context.get("opponent_owner",false)):
+		back_pass = 0   # cut out, or he is busy: his ordinary play again
+		return false
+	if distance <= 196 and (ball.height_fixed >> 16) <= 20 and cooldown == 0:
+		back_pass = 0
+		events.append("back_pass")
+		_clear(ball,random)
+		mode = "backpass_wait"
+		timer = 11
+	else:
+		_use_motion(Pursuit.update(_pixels(),ball.position_fixed,ball.velocity_fixed,ball.height_fixed,distance,int(metrics.direction),int(metrics.speed_word),_motion_state()))
+	return true
+
+
 func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 	events.clear()
 	receiver_requests.clear()
@@ -431,7 +500,9 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 	var delta := ball_pixels-_pixels()
 	var distance := delta.x*delta.x+delta.y*delta.y
 	var metrics := Pursuit.ball_metrics(ball.velocity_fixed)
-	if mode in ["normal","normal_entry"]:
+	if _meet_back_pass(ball,context,random,ball_pixels,distance,metrics):
+		pass
+	elif mode in ["normal","normal_entry"]:
 		if mode == "normal_entry":
 			movement.phase = 0 # $19820 normal coroutine entry resets animation.
 			mode = "normal"
@@ -501,8 +572,9 @@ func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:
 					ball.vertical_velocity_fixed >>= 1
 					mode = "backpass_wait"
 					timer = 11
-				elif _try_catch(ball,random): _holding_start(ball)
+				elif _gathers(ball,random) or _try_catch(ball,random): _holding_start(ball)
 				else:
+					_push_wide(ball)
 					movement.speed_fixed &= 65535
 					desired_direction = BallControl.direction_sector(ball_pixels-_pixels())
 	elif mode == "save": _save_step(ball,context,random,distance)

@@ -17,6 +17,7 @@ const LIMIT := 400000   # updates: a stuck match gives up (finished false)
 ## Options level for both; watch: called after every update with (model, flow) (tests);
 ## like_match: the Options' skill effects, team levels and keeper tips too, as MatchView sets them.
 static var tired_effects := false
+static var start_energy: Array = [{}, {}]   # tests: MatchFlow.start_energy
 static var practice := ""
 static var derby_mood := -1   # tests: 0-2, this sort of derby; -1 as the fixture and the option say
 static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring := 1, player2 := Callable(), levels := [], watch := Callable(), like_match := false) -> Dictionary:
@@ -28,6 +29,9 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	m.v2_dribble = true
 	m.v2_tap_buffer_on = player2.is_valid() and Settings.get_value("match", "tap_buffer") != false   # player 2's taps, as MatchView (22 Dec)
 	m.v2_close_down = bool(Settings.get_value("match", "close_down"))
+	m.v2_pass_to_keeper = bool(Settings.get_value("match", "pass_to_keeper"))   # (player 2's)
+	m.v2_mates_close_down = bool(Settings.get_value("match", "mates_close_down"))
+	m.v2_shot_delay = bool(Settings.get_value("match", "computer_shot_delay"))
 	m.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	m.set_levels(int(Settings.get_value("match", "computer_level")), int(Settings.get_value("match", "keeper_level")))
 	if like_match:
@@ -36,7 +40,11 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 		m.v2_bar_rebound = bool(Settings.get_value("match", "bar_rebound"))
 		OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
 		OriginalKeeperActor.rush = bool(Settings.get_value("match", "keeper_rush"))
+		OriginalKeeperActor.gathers = bool(Settings.get_value("match", "keeper_gathers"))
+		OriginalKeeperActor.wide = bool(Settings.get_value("match", "keeper_wide"))
 	else:
+		OriginalKeeperActor.gathers = false
+		OriginalKeeperActor.wide = false
 		OriginalKeeperActor.rush = false   # the original's keepers (a static: not left from a like_match run)
 	var f := MatchFlow.new(OriginalAssets.match_length() if length < 0 else length)
 	f.scripted = true
@@ -44,6 +52,7 @@ static func play(seed := 0, length := -1, extra := 0, carried := [0, 0], tiring 
 	f.fatigue_rate = tiring
 	f.tired_effects = tired_effects and tiring > 1   # tests: tired players' mistakes, injuries and substitutions
 	f.substitutions = f.tired_effects
+	f.start_energy = start_energy
 	f.rough_play = f.tired_effects
 	f.kickoff_pass = player2.is_valid()
 	f.derby_seed = seed

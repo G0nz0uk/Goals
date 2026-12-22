@@ -232,8 +232,13 @@ var _fatigue_cursor := 0
 ##  - below TIRED_INJURY, each of his tiring steps (120 a half) has TIRED_INJURY_CHANCE in 1000 of
 ##    him pulling up injured (a hurt player: 40 slower, the red cross);
 ##  - the computer takes off a player pulled up injured, or one below TIRED_SUB once
-##    TIRED_SUB_FROM of the match is gone, one at each stoppage (the human makes his own).
+##    TIRED_SUB_FROM of the match is gone, one at each stoppage (the human makes his own). 22 Dec (owner: "the other
+##    team got very tired until they had no health bar left, but they made no subs"): only throw-ins and plain restarts
+##    counted as stoppages, and a match can have two of those; now corners, goal kicks, free kicks, goals and half time too.
 var tired_effects := false
+## v2 (C26Fitness): each side's {NAME: energy} of players who start tired from the match before, bench included.
+var start_energy: Array = [{}, {}]
+var _sub_news: Array = []   # the computer's changes made while another message has the screen: said once play is on
 ## v2 practice (owner, 13 Dec: the Practice menu): "keeper" = your team against the other side's
 ## keeper alone (its outfield players are kept off the pitch as if sent off; you always kick off;
 ## restarts that would go to the keeper's side go to yours, except his goal kicks). The set-piece
@@ -264,8 +269,8 @@ const TIRED_MISTAKES := 0.8
 const TIRED_STRAY := 14
 const TIRED_INJURY := 0.7
 const TIRED_INJURY_CHANCE := 3
-const TIRED_SUB := 0.72
-const TIRED_SUB_FROM := 0.6
+const TIRED_SUB := 0.76
+const TIRED_SUB_FROM := 0.5
 var tired_stray: Array = []   # side * 11 + slot -> extra degrees
 var _tired_hurt := {}
 var _fatigue_fraction: Array = []
@@ -549,6 +554,7 @@ func controls_active() -> bool:
 func start(model: GoalSimulation, winner := -1) -> void:
 	toss_winner = winner if winner >= 0 else randi() % 2
 	kicking_team = 1 - toss_winner
+	_start_tired(model)
 	if walk_out:
 		_start_walk_out(model)
 	else:
@@ -596,6 +602,8 @@ func before_tick(model: GoalSimulation) -> bool:
 				half = 2
 				_start_period()
 				kicking_team = toss_winner  # the toss winner kicks off the second half
+				_quiet_subs(model)
+				_quiet_subs(model)
 				if walk_out:
 					_start_walk_out(model)
 				else:
@@ -615,6 +623,7 @@ func before_tick(model: GoalSimulation) -> bool:
 				return false
 			if _timer <= 0:
 				if state == State.GOAL:
+					_quiet_subs(model)
 					_return_to_places(model, true)
 					return false
 				elif _restart.kind == "corner":
@@ -653,6 +662,8 @@ func before_tick(model: GoalSimulation) -> bool:
 			_penalty_tick(model)
 			return false
 	_count_message()
+	if message == "" and not _sub_news.is_empty():
+		_show(String(_sub_news.pop_front()), 150)
 	if _step_clock():
 		return false
 	return true
@@ -923,6 +934,21 @@ func _actor_of(model: GoalSimulation, m: OriginalLocomotion):
 	return null
 
 
+## v2 (owner, 22 Dec: "there is no pause ... I should be able to pass the ball"): the taker of a restart is up. The nearest
+## man to a foul is often the one fouled, still down: he could not play the ball, so it was loose at once (_hold_taker).
+func _on_his_feet(model: GoalSimulation, m: OriginalLocomotion) -> void:
+	var a = _actor_of(model, m)
+	if a == null or a.interruption.mode == "normal":
+		return
+	a.interruption.mode = "normal"
+	a.interruption.animation = "normal"
+	a.interruption.action_state = 0
+	a.interruption.timer = 0
+	a.interruption.anchor = Vector2i(8, 17)
+	m.phase = 0
+	m.speed_fixed = 0
+
+
 func _tick_fallen(model: GoalSimulation, control_counter: int) -> void:
 	for i in model.player_actors.size():
 		var a: OriginalOutfieldActor = model.player_actors[i]
@@ -1029,6 +1055,31 @@ func _set_stray(model: GoalSimulation, side: int, slot: int, degrees: int) -> vo
 			team.tired_errors.resize(11)
 			team.tired_errors.fill(0)
 		team.tired_errors[slot] = degrees
+
+
+## _tired_subs while another message has the screen (a goal, half time): said once play is on.
+func _quiet_subs(model: GoalSimulation) -> void:
+	var before := subs_log.size()
+	var was := [message, message_timer, _sticky_message]
+	_tired_subs(model)
+	if subs_log.size() > before:
+		for e in subs_log.slice(before):
+			_sub_news.append("SUB: %s ON FOR %s" % [String(e.on.name).to_upper(), String(e.off.name).to_upper() if e.off else "?"])
+		message = was[0]
+		message_timer = was[1]
+		_sticky_message = was[2]
+
+
+## Those who start the match tired (start_energy): their top speed is held down from the first update, as if tired in this match.
+func _start_tired(model: GoalSimulation) -> void:
+	if fatigue_rate <= 1:
+		return
+	for side in 2:
+		var start: Array = _sample(model, side).get("maximum_speeds", [])
+		for slot in mini(on_pitch[side].size(), start.size()):
+			var e := float(start_energy[side].get(String(on_pitch[side][slot].name).to_upper(), 1.0))
+			if e < 1.0:
+				_tired[side * 11 + slot] = int(float(start[slot]) * maxf(e, TIRED_FLOOR))
 
 
 ## At a stoppage: the computer's side takes off its player pulled up injured, or its most tired
@@ -1175,6 +1226,10 @@ func pick_substitute(side: int, slot: int) -> Variant:
 	for p in b:
 		if off != null and int(p.position) == int(off.position):
 			return p
+	if slot > 0:   # not the spare goalkeeper outfield while there is anyone else
+		for p in b:
+			if int(p.position) != 0:
+				return p
 	return b[0]
 
 
@@ -1188,14 +1243,14 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 	on_pitch[side][slot] = incoming
 	player_names[side][slot] = String(incoming.name).to_upper()
 	subs_used[side] += 1
-	subs_log.append({"side": side, "slot": slot, "off": off, "on": incoming, "minute": minute()})
+	subs_log.append({"side": side, "slot": slot, "off": off, "on": incoming, "minute": minute(), "energy": float(condition(side, slot).energy)})
 	var sample: Dictionary = _sample(model, side)
 	var keys := {"stamina_skills": 1, "resilience_skills": 2, "aerial_skills": 3, "passing_skills": 4,
 		"shooting_skills": 5, "contact_skills": 6, "keeping_skills": 7}
 	for k in keys:
 		if sample.has(k) and slot < (sample[k] as Array).size():
 			sample[k][slot] = int(incoming.skills[keys[k]]) >> 1
-	var speed := TeamFile.max_speed(int(incoming.skills[0]), OriginalAssets.effective_speed(int(sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED))))
+	var speed := TeamFile.max_speed(DefenderPace.in_match(incoming, OriginalAssets.side_spec(side)), OriginalAssets.effective_speed(int(sample.get("speed_setting", OriginalAssets.DEFAULT_SPEED))))
 	if sample.has("maximum_speeds"):
 		sample.maximum_speeds[slot] = speed
 		sample.maximum_speeds_fixed[slot] = speed << 16
@@ -1205,6 +1260,9 @@ func substitute(model: GoalSimulation, side: int, slot: int, incoming) -> bool:
 	if _fatigue_fraction.size() == 22:
 		_fatigue_fraction[side * 11 + slot] = 0  # fresh legs
 	_tired.erase(side * 11 + slot)
+	var fresh := float(start_energy[side].get(String(incoming.name).to_upper(), 1.0))
+	if fatigue_rate > 1 and fresh < 1.0:   # not over the last match either
+		_tired[side * 11 + slot] = int(float(speed) * maxf(fresh, TIRED_FLOOR))
 	if slot == 0:  # a keeper coming on keeps goal with his own keeping
 		var k: OriginalKeeperActor = model.v2_keeper if side == 0 else model.opposing_keeper
 		k.skill = int(incoming.skills[7]) >> 1
@@ -1811,6 +1869,8 @@ static func _slid_on_ball(model: GoalSimulation) -> bool:
 func _track_toucher(model: GoalSimulation) -> void:
 	if model.has_ball or model.trapped:
 		last_toucher = [0, model.controlled_index + 1]
+	elif model.v2_mate_on_ball >= 0:
+		last_toucher = [0, model.v2_mate_on_ball + 1]   # a loose ball, while the player slides
 	elif model.home_cpu != null and model.home_cpu.owner > 0:
 		last_toucher = [0, model.home_cpu.owner]  # computer v computer: the home side's owner
 	elif model.opponents.owner > 0:
@@ -2098,6 +2158,10 @@ func player_ratings() -> Array:
 	# each player's position (TeamFile G/D/M/F, -1 unknown) and the minute he came on or off.
 	for e in out:
 		e["position"] = position_of(int(e.side), String(e.name))
+		# His energy at the end, or as he went off (owner, 22 Dec), with stronger tiring.
+		var at_slot: int = player_names[int(e.side)].find(String(e.name))
+		if fatigue_rate > 1 and at_slot >= 0:
+			e["energy"] = float(condition(int(e.side), at_slot).energy)
 		for sub in subs_log:
 			if int(sub.side) != int(e.side):
 				continue
@@ -2105,6 +2169,8 @@ func player_ratings() -> Array:
 				e["sub_on"] = int(sub.get("minute", 0))
 			if sub.off != null and String(sub.off.name).to_upper() == String(e.name):
 				e["sub_off"] = int(sub.get("minute", 0))
+				if fatigue_rate > 1:
+					e["energy"] = float(sub.get("energy", 1.0))
 	out.sort_custom(func(a, b): return a.rating > b.rating or (a.rating == b.rating and (a.goals > b.goals or (a.goals == b.goals and a.name < b.name))))
 	var best := _motm_index(out)
 	for i in out.size():
@@ -2464,6 +2530,7 @@ func _clear_boundary(model: GoalSimulation) -> void:
 ## the ball until he is within 9 pixels; then the human aims (the modal routine) or the
 ## computer kicks at once with its plan. v2 keeps its own kick bookkeeping (_corner_kick).
 func _start_corner(model: GoalSimulation) -> void:
+	_tired_subs(model)
 	state = State.CORNER
 	_clear_message()
 	var team: int = int(_restart.team)
@@ -2964,6 +3031,7 @@ func _end_set_piece(model: GoalSimulation, team: int) -> void:
 ## waits 50 updates, runs up and clears with the original kernel; the human keeper's kick gets
 ## 25 updates of aftertouch. The other players are placed on their cells, not walked.
 func _start_goal_kick(model: GoalSimulation) -> void:
+	_tired_subs(model)
 	state = State.GOAL_KICK
 	_clear_message()
 	var team := int(_restart.team)
@@ -3217,6 +3285,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 	if not direct and human and not free_kick_distance:
 		_do_restart(model)
 		return
+	_tired_subs(model)
 	state = State.FREE_KICK
 	_clear_message()
 	_dead_ball(model, Vector2(foul))
@@ -3224,6 +3293,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 		# free_kick_distance: the taker waits at the ball, the other side 10 yards back.
 		_push_back(model, 1 - team, Vector2(foul), [])
 		var waiting: OriginalLocomotion = _side_movers(model, team)[_taker(model, team, Vector2(foul))]
+		_on_his_feet(model, waiting)
 		var back := (Vector2(456, 696) - Vector2(foul)).normalized() * 10.0
 		_place(waiting, Vector2i((Vector2(foul) - back).round()), posmod(roundi(atan2(back.x, -back.y) / (PI / 4.0)), 8))
 		_set_piece = {"kind": "free_kick_wait", "team": team, "timer": FK_PAUSE, "wall": {}, "aim": null}
@@ -3277,6 +3347,7 @@ func _start_free_kick(model: GoalSimulation) -> void:
 			wall_input["foul"] = foul
 			wall_input["goal_y"] = goal_y
 	var taker: OriginalLocomotion = _side_movers(model, team)[idx]
+	_on_his_feet(model, taker)
 	var behind := (Vector2(foul) - Vector2(456, goal_y)).normalized() * 8.0
 	if aimed or computer_shot:   # v2: to one side of the ball, which is drawn over the players, not on his back
 		behind = behind * 1.25 + Vector2(-behind.y, behind.x) * 1.25
@@ -3873,6 +3944,7 @@ func _do_restart(model: GoalSimulation) -> void:
 	if int(_restart.team) == 0:
 		var idx := _nearest(model.players.map(func(m): return m.position_pixels()), spot)
 		var p: OriginalLocomotion = model.players[idx]
+		_on_his_feet(model, p)
 		p.fixed_position = Vector2i((spot - inward * 10.0) * 65536.0)
 		p.direction = direction
 		p.speed_fixed = 0
@@ -3887,6 +3959,7 @@ func _do_restart(model: GoalSimulation) -> void:
 		var actors: Array = model.opponents.actors
 		var idx := _nearest(actors.map(func(a): return a.movement.position_pixels()), spot)
 		var m: OriginalLocomotion = actors[idx].movement
+		_on_his_feet(model, m)
 		m.fixed_position = Vector2i((spot - inward * 10.0) * 65536.0)
 		m.direction = direction
 		m.speed_fixed = 0

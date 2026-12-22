@@ -26,6 +26,8 @@ var timer := 0
 var desired_direction := 4
 var requested_speed := 0
 var cooldown := 0
+var shot_wait := 0   # v2 (OutfieldTeam.shot_wait): updates on the ball before he may shoot; 0 the original's, at once
+var on_ball := 0     # updates he has had the ball at his feet (OutfieldTeam.step counts)
 var owner := 0
 var action_player := -1 # A5-$4ea; distinct from last contact at A5-$4f6.
 var kick_update := 0
@@ -154,7 +156,13 @@ func _owner(ball: OriginalBallMotion, context: Dictionary) -> void:
 		if not human.is_empty():
 			_human_ground(ball,context)
 			return
+		var steady := action_player
 		begin_ground(ball,context)
+		if on_ball < shot_wait and pending.route in ["action_1be3e","action_1be48"]:
+			ControlBall.close_control(ball,movement.fixed_position,movement.speed_fixed>>16,movement.direction)   # he steadies himself
+			action_player = steady
+			cooldown = 1
+			mode = "owner"
 		return
 	var result := OwnerContact.high_contact(ball,movement.fixed_position,{"direction":movement.direction,"desired_direction":desired_direction,
 		"speed_fixed":movement.speed_fixed,"requested_speed":requested_speed,"cooldown":cooldown,"receive_countdown":receive_countdown})
@@ -364,6 +372,18 @@ func _human_ground(ball: OriginalBallMotion, context: Dictionary) -> void:
 		if delta.length() < best_d:
 			best_d = delta.length()
 			best = i
+	if bool(human.get("keeper_pass",false)):   # v2: back to his keeper, no team-mate nearer that way
+		var him: Dictionary = context.teammates[0]
+		var delta := Vector2(him.position - me)
+		if delta.length() >= 36.0 and delta.length() <= GoalSimulation.KEEPER_PASS and delta.length() < best_d and forward.dot(delta.normalized()) >= 0.9:
+			ControlBall.pass_to(ball,movement.fixed_position,him.position_fixed,0,0)
+			owner = -1
+			cooldown = 10
+			movement.phase = 256
+			requested_speed = 0
+			events.append("keeper_pass")
+			_recover(true)
+			return
 	if best > 0:
 		var mate: Dictionary = context.teammates[best]
 		ControlBall.pass_to(ball,movement.fixed_position,mate.position_fixed,int(mate.speed),int(mate.direction))

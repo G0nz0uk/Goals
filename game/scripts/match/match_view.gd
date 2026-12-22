@@ -547,6 +547,7 @@ func _ready() -> void:
 	V2Crowd.fan_scale = clampf(float(Settings.get_value("match", "crowd_size")), 0.5, 2.0)
 	var flag_home := OriginalAssets.side_team(OriginalAssets.home_side())
 	var flag_away := OriginalAssets.side_team(1 - OriginalAssets.home_side())
+	V2Crowd.scarves = [flag_home.name if flag_home else "", flag_away.name if flag_away else ""] if not original_look else ["", ""]
 	V2Crowd.winter = OriginalAssets.surface() == "snow"
 	V2Crowd.nations = ["", ""]
 	for k in 2:   # the home end, then the away end
@@ -732,6 +733,10 @@ func _ready() -> void:
 	model.v2_ai_slide.enabled = true  # computer slides (v2_ai_slide.gd)
 	model.v2_dribble = true  # the original owner dribble ($1ac52/$1af68)
 	model.v2_close_down = bool(Settings.get_value("match", "close_down")) and not "--no-close-down" in OS.get_cmdline_user_args()  # v2 option (Rules); tests: --no-close-down
+	model.v2_mates_close_down = bool(Settings.get_value("match", "mates_close_down"))
+	model.v2_pass_to_keeper = bool(Settings.get_value("match", "pass_to_keeper"))
+	model.v2_mates_loose = bool(Settings.get_value("match", "mates_loose_ball"))
+	model.v2_shot_delay = bool(Settings.get_value("match", "computer_shot_delay"))
 	model.v2_tuning = Settings.get_value("match", "tuning") == "v2"
 	model.v2_skill_effects = bool(Settings.get_value("match", "skill_effects"))
 	flow.penalty_pause = bool(Settings.get_value("match", "penalty_pause"))
@@ -767,6 +772,8 @@ func _ready() -> void:
 	# v2 keeper tips: a third of the qualifying diving catches (v2's choice); --keeper-tips=N (%) for tests.
 	OriginalKeeperActor.tip_chance = 33 if Settings.get_value("match", "keeper_tips") else 0
 	OriginalKeeperActor.rush = bool(Settings.get_value("match", "keeper_rush"))
+	OriginalKeeperActor.gathers = bool(Settings.get_value("match", "keeper_gathers"))
+	OriginalKeeperActor.wide = bool(Settings.get_value("match", "keeper_wide"))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--keeper-tips="): OriginalKeeperActor.tip_chance = int(arg.get_slice("=", 1))
 	if flow.referee.size() == 4:
@@ -787,6 +794,7 @@ func _ready() -> void:
 	flow.corner_walk = bool(Settings.get_value("match", "corner_walk"))
 	flow.fatigue_rate = MatchFlow.TIRING_STRONGER if str(Settings.get_value("match", "tiring")) == "stronger" else 1
 	flow.tired_effects = Settings.get_value("match", "tired_effects") != false
+	flow.start_energy = OriginalAssets.start_energy if not OriginalAssets.c26_match.is_empty() else [{}, {}]
 	flow.derby = _derby_heat()
 	flow.rough_play = Settings.get_value("match", "rough_play") != false
 	flow.shooter_credit = bool(Settings.get_value("match", "keeper_touch_scorer"))
@@ -1119,6 +1127,8 @@ func _record_result() -> String:
 		m.motm = [int(best.side), String(best.name)] if not best.is_empty() else []
 		# Everyone's rating and what he did, as the ratings page showed them (21 Dec; C26Stats.record).
 		m.ratings = flow.player_ratings().map(func(e): return [int(e.side), String(e.name), roundi(float(e.rating) * 10.0), int(e.goals), int(e.assists), int(e.passes_ok), int(e.won), int(e.position), int(e.own_goals)])
+		if flow.fatigue_rate > 1:   # how tired each man is, for the next match (C26Fitness)
+			m.energy = flow.player_ratings().filter(func(e): return e.has("energy")).map(func(e): return [int(e.side), String(e.name), float(e.energy)])
 		m.injuries = flow.injury_log.map(func(e): return [int(e.side), String(e.name), bool(e.serious)])
 		m.cards = flow.card_log.map(func(e): return [int(e.side), String(e.name), int(e.minute), bool(e.red)])   # suspensions
 		C26Career.record_played(m, OriginalAssets.c26_swapped, goals, flow.half >= 3, pens if shootout else [])
@@ -1703,6 +1713,7 @@ func _process(delta: float) -> void:
 			replay_label.position = Vector2(get_viewport_rect().size.x - replay_label.get_minimum_size().x - 20, 40)
 	_pad_zoom(delta)
 	_auto_zoom(delta)
+	_goal_zoom(delta)
 	_frames += 1
 	_fps_time += delta
 	_worst_now = maxf(_worst_now, delta * 1000.0)
@@ -2367,7 +2378,7 @@ var _evening := false
 func _setup_evening() -> void:
 	var choice := str(Settings.get_value("match", "evening"))
 	var fixture := absi(hash([flow.names_fallback(0), flow.names_fallback(1), "evening"])) % 4 if flow else 1
-	_evening = (choice == "always" or (choice == "sometimes" and fixture == 0)) and smoke_frames == 0 or "--evening" in OS.get_cmdline_user_args()
+	_evening = (choice == "always" or (choice == "sometimes" and fixture == 0)) and smoke_frames == 0 or OriginalAssets.evening or "--evening" in OS.get_cmdline_user_args()
 	if original_look or OriginalAssets.practice != "":
 		_evening = false
 
@@ -2515,6 +2526,7 @@ func _make_stands() -> void:
 	_stands = null
 	_weather.clip = PackedVector2Array()
 	_weather.gap_end = true
+	_weather.bends = [0.0, 0.0]
 	if _ground == null or _ground.kind in [_ground.Kind.ORIGINAL, _ground.Kind.TRAINING] or original_look or tex.get("pitch") == null:
 		return
 	var t0 := Time.get_ticks_msec()
@@ -2558,6 +2570,8 @@ func _make_stands() -> void:
 	if not _stands.is_village:   # the stand's shadow keeps to the grass
 		_weather.clip = _stands.grass_shape()
 		_weather.gap_end = _stands.sunny_gap()
+		_weather.bends = _stands.shadow_bends()
+		_weather.bend_cut = _stands.angled
 	if "--log-crowd" in OS.get_cmdline_user_args():
 		print("stands: %d ms" % (Time.get_ticks_msec() - t0))
 	tex["pitch"] = ImageTexture.create_from_image(_stands_kept[key][1])
@@ -2745,7 +2759,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _scale() -> float:
-	return get_viewport_rect().size.y / ORIGINAL_SIZE.y * zoom * auto_zoom * (_replay_zoom if replaying else 1.0)
+	return get_viewport_rect().size.y / ORIGINAL_SIZE.y * zoom * auto_zoom * (_replay_zoom if replaying else goal_zoom)
 
 
 ## The original's Scale: Auto (Options, text.eng $4e), from the footage: the view is zoomed out
@@ -2778,6 +2792,38 @@ func _auto_zoom(delta: float) -> void:
 	var out: bool = auto_zoom_wanted() and Settings.get_value("match", "auto_zoom") and not viewing
 	_auto_zoom_t = move_toward(_auto_zoom_t, 1.0 if out else 0.0, delta / AUTO_ZOOM_SECONDS)
 	auto_zoom = lerpf(1.0, _auto_zoom_out(), smoothstep(0.0, 1.0, _auto_zoom_t))
+
+
+## v2 option match/goal_zoom (owner, 22 Dec: "when a goal is scored maybe zoom in a bit to the scorers and fans"): once the camera
+## follows the scorer it eases in to GOAL_ZOOM, and back out as play returns. Presentation only.
+const GOAL_ZOOM := 1.6
+const GOAL_ZOOM_SECONDS := 1.2
+const GOAL_LOOK := 55.0     # px the view moves past him towards the stand, so his fans are in it
+var goal_zoom := 1.0
+var _goal_zoom_t := 0.0
+
+
+func _goal_zoom(delta: float) -> void:
+	var near: bool = flow != null and flow.state == MatchFlow.State.GOAL and flow.camera_focus() != null \
+			and Settings.get_value("match", "goal_zoom") and not viewing and not original_look
+	_goal_zoom_t = 0.0 if replaying else move_toward(_goal_zoom_t, 1.0 if near else 0.0, delta / GOAL_ZOOM_SECONDS)
+	goal_zoom = lerpf(1.0, GOAL_ZOOM, smoothstep(0.0, 1.0, _goal_zoom_t))
+
+
+## The middle of the view (simulation pixels) moved from where the camera is to the scorer and his fans, as the zoom goes in.
+func _goal_centre(centre: Vector2, t: float) -> Vector2:
+	if _goal_zoom_t <= 0.0 or flow._celebration.is_empty() or not flow._celebration.has("target"):
+		return centre
+	var id: int = flow._celebration.movement.get_instance_id()
+	if not prev.has(id) or not curr.has(id):
+		return centre
+	var to := Vector2(flow._celebration.target)
+	var edges := {Vector2(-1, 0): to.x, Vector2(1, 0): FIELD_W - to.x, Vector2(0, -1): to.y, Vector2(0, 1): FIELD_H - to.y}
+	var out := Vector2(-1, 0)
+	for e in edges:
+		if edges[e] < edges[out]:
+			out = e
+	return centre.lerp(_lerp(prev[id].at, curr[id].at, t) + out * GOAL_LOOK, smoothstep(0.0, 1.0, _goal_zoom_t))
 
 
 ## How far Scale: Auto zooms out: the original's half scale, but a free kick close enough to
@@ -2920,15 +2966,13 @@ func _snapshot() -> void:
 				if int(st.walk) != 0:
 					raw = 8 + raw * 8 + (int(st.step) / 6) % 8
 				var key := "staff%d%d" % [side, who]
-				var glad := {}
-				if goal_by == side:   # jumping about, arms going (V2Cheer), up and down his area
-					glad = V2Cheer.pose(500 + side * 10 + who, model.frame)
-					st.at += Vector2(sin(model.frame * 0.05 + who * 2.0) * 3.0, sin(model.frame * 0.035 + who * 1.7) * 7.0)
+				var glad := -1.0
+				if goal_by == side:   # he claps where he stands
+					glad = V2Cheer.clap(500 + side * 10 + who, model.frame)
 				var spot: Vector2 = turned.call(st.at)   # _world turns it back
 				list[key] = {"raw": raw, "side": "manager" if who == 0 else "coach%d" % side, "anchor": Vector2(8, 21), "at": spot, "touchline": true}
-				if not glad.is_empty():
+				if goal_by == side:
 					list[key]["cheer"] = glad
-					list[key]["lift"] = float(glad.lift)
 					list[key]["sleeve"] = SUIT if who == 0 else _coach_tops[side]
 				elif int(st.arms) != _dugouts.Arms.NONE:
 					list[key]["arms"] = [int(st.arms), _world(turned.call(to)) - _world(spot), bool(st.shout),
@@ -3076,12 +3120,9 @@ func _draw_sub(side: int, seat: int, feet: Vector2, cheering: bool) -> void:
 		var look := Looks.look_for("sub:%d:%d:%s" % [side, seat, flow.names_fallback(side) if flow else ""])
 		e["look"] = Vector4i(look.x, look.y, look.z, 0)
 	var sprite: Array = _sprite(e)
-	var pose := V2Cheer.pose(side * 40 + seat, model.frame) if cheering else {}
-	if cheering:
-		feet.y -= float(pose.lift)
 	draw_texture_rect_region(tex[sprite[0]], Rect2((feet + sprite[2]).floor(), sprite[1].size), sprite[1])
 	if cheering:
-		V2Cheer.draw(self, feet, pose, SUIT if _dugout_kits[side].is_empty() else _dugout_kits[side][0],
+		V2Cheer.draw(self, feet, V2Cheer.clap(side * 40 + seat, model.frame), SUIT if _dugout_kits[side].is_empty() else _dugout_kits[side][0],
 			Looks.SKINS[clampi(e.get("look", Vector4i.ZERO).x, 0, Looks.SKINS.size() - 1)], true)
 
 
@@ -3702,6 +3743,7 @@ func _draw_frame() -> void:
 	var centre := _lerp(prev_camera, curr_camera, t) + ORIGINAL_SIZE / 2
 	if not replaying:
 		centre.x += _stand_look()
+		centre = _goal_centre(centre, t)
 	elif _replay_zoom > 1.0 and curr.has("ball"):
 		# Zoomed in on a replay: the closer, the more the camera keeps to the ball.
 		var ball: Vector2 = _lerp(prev["ball"].at, curr["ball"].at, t) if prev.has("ball") else curr["ball"].at
