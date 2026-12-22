@@ -238,8 +238,13 @@ func _draw_setting(id: String, label: String, value: String, active: bool) -> vo
 			var ar: Rect2 = _rects[a[0]]
 			ModernStyle.box(self, ar, ModernStyle.BUTTON, ar.size.x / 2.0)
 			ModernStyle._triangle(self, ar.get_center(), 6 * u, a[1], ModernStyle.TEXT)
-	elif id == "referee" and active:
-		ModernStyle.text(self, Rect2(r.position.x + 220 * u, r.position.y, r.size.x - 540 * u, r.size.y), "Click to choose", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0)
+	elif id == "referee":
+		if active:
+			ModernStyle.text(self, Rect2(r.position.x + 108 * u, r.position.y, 120 * u, r.size.y), "Click to choose", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0)
+		# Owner, 22 Dec: "can we see refs attributes?": without opening the list.
+		if referee >= 0 and referee < referees.size():
+			ModernStyle.text(self, Rect2(r.position.x + 228 * u, r.position.y, 90 * u, r.size.y), "Gives fouls", 14 * u, ModernStyle.DIM, 0)
+			_referee_stats(Rect2(r.position.x + 296 * u, r.position.y, 152 * u, r.size.y), referee)
 	elif id == "wind" and active:
 		ModernStyle.text(self, Rect2(r.position.x + 220 * u, r.position.y, r.size.x - 540 * u, r.size.y), "Click to change", 14 * u, Color(ModernStyle.DIM, 0.8 if lit else 0.0), 0)
 	ModernStyle.text(self, value_r, value, 20 * u, ModernStyle.ACCENT if lit else ModernStyle.TEXT, 1)

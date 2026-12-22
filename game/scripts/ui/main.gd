@@ -4231,7 +4231,7 @@ func _c26_stats(c: C26Career) -> Control:
 			list.rows = C26Stats.manager_rows(c)
 		"REFEREES":   # the owner, 13 Dec: who gives more red or yellow cards
 			var refs := C26Referees.rows(c)
-			var rcols := _c26_cols(list, [{"title": "REFEREE", "w": 2.0}, {"title": "MATCHES", "px": 100, "align": 1},
+			var rcols := _c26_cols(list, [{"title": "REFEREE", "w": 2.0}, {"title": "CARDS", "px": 100, "align": 1}, {"title": "FOULS", "px": 80, "align": 1}, {"title": "MATCHES", "px": 100, "align": 1},
 				{"title": "YELLOW", "px": 90, "align": 1}, {"title": "RED", "px": 70, "align": 1}, {"title": "A MATCH", "px": 110, "align": 1},
 				{"title": "CAREER", "px": 100, "align": 1}, {"title": "YELLOW", "px": 90, "align": 1}, {"title": "RED", "px": 70, "align": 1}])
 			for e in refs:
@@ -4239,15 +4239,16 @@ func _c26_stats(c: C26Career) -> Control:
 				var ca: Array = e.career
 				var avg := "%.1f Y  %.2f R" % [float(e.yellow_avg), float(e.red_avg)] if int(se[0]) > 0 else ""
 				if rcols:
-					list.rows.append({"cells": [{"text": String(e.name), "bold": true}, str(int(se[0])),
+					list.rows.append({"cells": [{"text": String(e.name), "bold": true}, String(e.style), ("%d%%" % int(e.gives)) if int(e.gives) >= 0 else "", str(int(se[0])),
 						{"text": str(int(se[1])), "colour": Color8(0xf0, 0xd0, 0x40)}, {"text": str(int(se[2])), "colour": Color8(0xe0, 0x50, 0x40)},
 						{"text": avg, "dim": true}, str(int(ca[0])), str(int(ca[1])), str(int(ca[2]))]})
 				else:
-					list.rows.append({"text": "%s  THIS SEASON %d MATCHES, %d YELLOW, %d RED  ·  CAREER %d, %d, %d" % [e.name,
+					list.rows.append({"text": "%s  %s  THIS SEASON %d MATCHES, %d YELLOW, %d RED  ·  CAREER %d, %d, %d" % [e.name, e.style,
 						int(se[0]), int(se[1]), int(se[2]), int(ca[0]), int(ca[1]), int(ca[2])]})
 			if refs.is_empty():
 				list.rows.append({"text": "NO MATCHES YET"})
-	list.footer = {"IN FORM": ["THE BEST AVERAGE MATCH RATING (OUT OF 10) OVER THE LAST %d MATCHES" % C26Stats.RECENT], "YOUR PLAYERS": ["BEST AVERAGE MATCH RATING (OUT OF 10) FIRST, EVERY COMPETITION  ·  CHOOSE A PLAYER FOR HIS HISTORY"]}.get(view, [])
+	list.footer = {"IN FORM": ["THE BEST AVERAGE MATCH RATING (OUT OF 10) OVER THE LAST %d MATCHES" % C26Stats.RECENT], "YOUR PLAYERS": ["BEST AVERAGE MATCH RATING (OUT OF 10) FIRST, EVERY COMPETITION  ·  CHOOSE A PLAYER FOR HIS HISTORY"],
+		"REFEREES": ["CARDS: HOW STRICT HE IS WITH THEM  ·  FOULS: HOW MANY IN 100 HE GIVES"]}.get(view, [])
 	if not picks.is_empty():
 		list.selectable = true
 		list.row_chosen.connect(func(r: int):

@@ -4094,13 +4094,14 @@ func _draw_card(feet: Vector2, card: int, skin := 0) -> void:
 	var f := feet.floor()
 	if _referee_colour.a == 0.0:
 		_referee_colour = referee_shirt()
-	draw_rect(Rect2(f + Vector2(2, -20), Vector2(3, 8)), Color8(0x18, 0x18, 0x1c))      # the sleeve
-	draw_rect(Rect2(f + Vector2(3, -19), Vector2(1, 6)), _referee_colour)
-	draw_rect(Rect2(f + Vector2(2, -23), Vector2(3, 3)), Looks.SKINS[clampi(skin, 0, Looks.SKINS.size() - 1)])      # the hand
+	# The arm is 3 px shorter from 22 Dec (owner: "make the ref arm a little shorter").
+	draw_rect(Rect2(f + Vector2(2, -17), Vector2(3, 5)), Color8(0x18, 0x18, 0x1c))      # the sleeve
+	draw_rect(Rect2(f + Vector2(3, -16), Vector2(1, 3)), _referee_colour)
+	draw_rect(Rect2(f + Vector2(2, -20), Vector2(3, 3)), Looks.SKINS[clampi(skin, 0, Looks.SKINS.size() - 1)])      # the hand
 	# The card: 3 x 4 px with a shaded edge (owner, 18 Dec: "cards are too big"; it was 6 x 8 with a black one).
 	var paint := Color8(0xff, 0xdd, 0x11) if card == 1 else Color8(0xe8, 0x18, 0x20)
-	draw_rect(Rect2(f + Vector2(2, -27), Vector2(3, 4)), paint.darkened(0.4))
-	draw_rect(Rect2(f + Vector2(2, -27), Vector2(2, 3)), paint)
+	draw_rect(Rect2(f + Vector2(2, -24), Vector2(3, 4)), paint.darkened(0.4))
+	draw_rect(Rect2(f + Vector2(2, -24), Vector2(2, 3)), paint)
 
 
 ## Three small steps over the controlled player while the lob button is held, filling as the

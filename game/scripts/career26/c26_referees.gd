@@ -72,6 +72,15 @@ static func strictness(i: int) -> Vector2:
 		clampf(float(t[i].values[1]) / maxf(r, 0.1), 0.3, 2.0))
 
 
+## How he is with cards, in a word: three parts yellow to one part red. v2's words and limits.
+static func style(i: int) -> String:
+	if i < 0 or i >= table().size():
+		return ""
+	var s := strictness(i)
+	var both := s.x * 0.75 + s.y * 0.25
+	return "STRICT" if both >= 1.3 else ("LENIENT" if both <= 0.8 else "AVERAGE")
+
+
 static func record(c: C26Career, i: int, cards: Array, country := "") -> void:
 	var name := name_of(i, country)
 	if name == "":
@@ -93,6 +102,14 @@ static func rows(c: C26Career) -> Array:
 	for n in season.keys():
 		if not names.has(n):
 			names.append(n)
+	# All of the country's referees, before their first match too, with how each one is (owner, 22 Dec: "can we see refs attributes?").
+	var who := {}
+	for i in table().size():
+		who[name_of(i, "EUROPE")] = i
+	for i in table().size():
+		who[name_of(i, c.country())] = i
+		if not names.has(name_of(i, c.country())):
+			names.append(name_of(i, c.country()))
 	var per := func(e: Array) -> float:
 		return (float(e[1]) + 3.0 * float(e[2])) / maxf(float(e[0]), 1.0)
 	names.sort_custom(func(a, b):
@@ -103,6 +120,7 @@ static func rows(c: C26Career) -> Array:
 	for n in names:
 		var e: Array = season.get(n, [0, 0, 0])
 		var t: Array = c.referees.get(n, [0, 0, 0])
-		out.append({"name": n, "season": e, "career": t,
+		var i: int = who.get(n, -1)
+		out.append({"name": n, "season": e, "career": t, "gives": int(table()[i].values[0]) if i >= 0 else -1, "style": style(i),
 			"yellow_avg": float(e[1]) / maxf(float(e[0]), 1.0), "red_avg": float(e[2]) / maxf(float(e[0]), 1.0)})
 	return out
