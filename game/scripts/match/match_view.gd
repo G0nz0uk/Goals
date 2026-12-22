@@ -2500,6 +2500,13 @@ static func end_board_forward(img: Image) -> void:
 		return
 	var front := Rect2i(END_BOARD.position + Vector2i(0, END_BOARD.size.y), END_BOARD.size)
 	var grass := img.get_region(front)
+	# Its lettering in the normal picture's colour, which V2LedBoards knows. Not taught there: #444455 is the players' tunnel's too, and
+	# its roof was taken for a board (22 Dec, 1.3.22).
+	for y in range(END_BOARD.position.y, END_BOARD.end.y):
+		for x in range(END_BOARD.position.x, END_BOARD.end.x):
+			var c := img.get_pixel(x, y)
+			if c.r8 == 0x44 and c.g8 == 0x44 and c.b8 == 0x55:
+				img.set_pixel(x, y, Color8(0x44, 0x44, 0x77))
 	img.blit_rect(img.get_region(END_BOARD), Rect2i(Vector2i.ZERO, END_BOARD.size), front.position)
 	img.blit_rect(grass, Rect2i(Vector2i.ZERO, END_BOARD.size), END_BOARD.position)
 
@@ -3811,7 +3818,12 @@ func _draw_frame() -> void:
 			var right := Rect2(Vector2(0, src.position.y + 24), Vector2(src.size.x - 16, src.size.y))
 			draw_texture_rect_region(sheet, Rect2(p + Vector2(16, 0), right.size), right)
 		else:
-			var shade: float = _shades.get(item[4], 0.0) if item.size() > 4 else 0.0
+			# _shades is how the players stand now: gone down the tunnel at full time they're all dark, and so they were in the
+			# highlights too (owner, 22 Dec: "some kits went black").
+			var shade: float = _shades.get(item[4], 0.0) if item.size() > 4 and not replaying else 0.0
+			if replaying and "--test-highlights" in OS.get_cmdline_user_args() and _shades.get(item[4], 0.0) > 0.0 and not has_meta("dark_said"):
+				set_meta("dark_said", true)
+				print("highlights: a player dark in the tunnel now, drawn at %.2f" % shade)
 			draw_texture_rect_region(sheet, Rect2(p, src.size), src, Color(1, 1, 1).darkened(shade * 0.92) if shade > 0.0 else Color.WHITE)
 		if e.get("tail", false) and not horizontal:
 			_draw_tail(e, p)

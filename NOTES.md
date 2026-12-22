@@ -1,5 +1,18 @@
 # Notes
 
+## 22 December 2026: 1.3.23 (committed, built and released as a pre-release, the owner asking)
+- **"The other team is not kicking off"** (the owner, Bayern v Aveley, single match): the saved settings had both sides as people (match/controllers
+  J, J), so the game waited for player 2. Not a fault in the kick-off, but nothing said so: after the KICK-OFF message it now says
+  PLAYER 2 TO KICK OFF: PRESS FIRE (MatchFlow._kick_off_tick).
+- **A board over the players' tunnel** (a fault of 1.3.22): V2LedBoards had been taught #444455, the tunnel roof's colour too. end_board_forward now
+  recolours the end board's lettering instead. keeper_goal_probe.gd checks for four boards on every pitch.
+- **Referees abroad have made-up local names** (the owner's idea; RefereeNames): the disk's sixteen keep their figures; England keeps the disk's names;
+  European ties and nations' matches have one from each of sixteen countries. Counts in careers abroad pass to the new names on loading.
+- A tick as the highlight moves in the menus was tried and taken out again: the owner didn't like it.
+- **Kits gone black in the full-time highlights** (the owner's picture): the tunnel's darkness (_shades) is how the players stand now, and they had all
+  gone down the tunnel. Not used in replays.
+- Tests: tests/referee_names_probe.gd.
+
 ## 22 December 2026: 1.3.22 (committed, built and released as a pre-release, the owner asking)
 - **An outfield player in goal** (the owner's Tottenham, R.BENTANCUR): he and Kinsky had each other's shirts (1 and 21), as after SQUAD's swap of two
   players; the save had it on 21 Dec already. No tactic moves the keeper (all of them tried). C26Market.swap_refused stops it while a goalkeeper can play, so does

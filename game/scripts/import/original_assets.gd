@@ -154,6 +154,15 @@ static func side_country(side: int) -> String:
 	return String(C26Europe._country.get(side_spec(side).trim_prefix("c26:"), c26_country))
 
 
+## Whose referees take this match, for their names (RefereeNames): the home ground's country, EUROPE for a European tie.
+static func referee_country() -> String:
+	if not c26_match.is_empty():
+		if String(c26_match.kind) == "cup" and String(c26_match.ref[0]) in ["UCL", "UEL", "UECL"]:
+			return "EUROPE"
+		return c26_country
+	return RefereeNames.of_spec(side_spec(home_side()))
+
+
 ## The side shown first (left) wherever both teams are named or scored: the home team, as fixtures are written (owner, 22 Dec: "the
 ## home team is always first so it should be Brentford vs Tottenham"). Side 0 is player 1's, home or away.
 static func first_side() -> int:

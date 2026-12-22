@@ -28,12 +28,32 @@ static func of(c: C26Career, m: Dictionary) -> int:
 	return posmod(hash(["referee", str(c.rng.seed), String(c.season.s.label), m.ref]), t.size())
 
 
-## "R.Milford" -> "R. MILFORD".
-static func name_of(i: int) -> String:
+## Whose referees take a career match: the career's country, or EUROPE for a European tie (RefereeNames, 22 Dec).
+static func country_of(c: C26Career, m: Dictionary) -> String:
+	return "EUROPE" if String(m.kind) == "cup" and String(m.ref[0]) in ["UCL", "UEL", "UECL"] else c.country()
+
+
+## A career abroad begun before 22 Dec has its counts under the disk's names: they pass to the same referee's local name.
+static func local_names(c: C26Career) -> void:
+	var country := c.country()
+	for i in table().size():
+		var old := name_of(i)
+		var now := name_of(i, country)
+		if now == old:
+			continue
+		for book in [c.referees, c.season.s.get("refs", {})]:
+			if book.has(old) and not book.has(now):
+				book[now] = book[old]
+				book.erase(old)
+
+
+## "R.Milford" -> "R. MILFORD"; with a country, his name there.
+static func name_of(i: int, country := "") -> String:
 	var t := table()
 	if i < 0 or i >= t.size():
 		return ""
-	return String(t[i].name).replace(".", ". ").replace("  ", " ").to_upper()
+	var there := RefereeNames.of(i, country)
+	return (there if there != "" else String(t[i].name)).replace(".", ". ").replace("  ", " ").to_upper()
 
 
 ## [yellow factor, red factor] for referee i against the 16 referees' average.
@@ -52,8 +72,8 @@ static func strictness(i: int) -> Vector2:
 		clampf(float(t[i].values[1]) / maxf(r, 0.1), 0.3, 2.0))
 
 
-static func record(c: C26Career, i: int, cards: Array) -> void:
-	var name := name_of(i)
+static func record(c: C26Career, i: int, cards: Array, country := "") -> void:
+	var name := name_of(i, country)
 	if name == "":
 		return
 	var y := cards.filter(func(e): return not bool(e[3])).size()

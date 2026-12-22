@@ -113,7 +113,7 @@ func _ready() -> void:
 	for s in ["MatchState", "InGameMessages", "SingleMatch", "Options", "PickRef"]:
 		_text[s] = gt.sections.get(s, PackedStringArray())
 	names = [_t("SingleMatch", 8, "Player 1").to_upper(), _t("SingleMatch", 7, "Computer").to_upper()]
-	referees = Referees.decode(OriginalBinary.file("master.dex"))
+	referees = RefereeNames.named(Referees.decode(OriginalBinary.file("master.dex")), OriginalAssets.referee_country())   # local names (22 Dec)
 	# The original's default referee is Random; a match already under way keeps its referee.
 	referee = OriginalAssets.match_referee if OriginalAssets.match_referee >= 0 \
 		else randi() % maxi(referees.size(), 1)

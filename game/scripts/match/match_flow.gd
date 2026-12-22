@@ -497,6 +497,7 @@ var kickoff_aim_held := false
 ## it reaches him (check_pass_reception); with no one there the tap is kept. Long kicks unchanged.
 var kickoff_pass := false
 var _ko_aim := -1                 # last stick direction pushed during this kick-off
+var _ko_wait := 0                 # updates the kick-off has waited for player 2
 var _ko_aiming := 0               # updates the taker has spent aiming
 var _walk := {}
 var _screen_done := false
@@ -2286,6 +2287,7 @@ func _kick_off(model: GoalSimulation) -> void:
 	_ko_was_fire = false
 	_ko_aim = -1
 	_ko_aiming = 0
+	_ko_wait = 0
 
 
 ## One update of the kick-off: everyone else holds his cell; the kicker runs the original
@@ -2298,6 +2300,11 @@ func _kick_off_tick(model: GoalSimulation) -> void:
 	if _ko_actor == null or _kicker == null:
 		state = State.PLAY
 		return
+	# Player 2's kick-off: say so (owner, 22 Dec: "the other team is not kicking off", with the away side left on PLAYER 2).
+	_ko_wait += 1
+	if kicking_team == 1 and _ko_actor.controlled and _ko_wait > KICK_OFF_MESSAGE:
+		message = "PLAYER 2 TO KICK OFF: PRESS FIRE"
+		message_timer = 2
 	var k_fire := _fire_of(kicking_team)
 	var k_dir := _dir_of(kicking_team)
 	if k_fire:

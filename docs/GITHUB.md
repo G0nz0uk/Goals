@@ -360,6 +360,24 @@ gh release list
 
 Claude did these steps itself for 1.3.20, the owner asking.
 
+### Making the v1.3.23 release, and removing older ones
+
+```
+git add -A
+git commit
+git push
+git tag -a v1.3.23 -m "Goals! 1.3.23"
+git push origin v1.3.23
+gh release create v1.3.23 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.23" --notes-file docs/release-notes-v1.3.23.md --prerelease
+gh release delete v1.3.19 --yes
+gh release delete v1.3.20 --yes
+gh release delete v1.3.21 --yes
+gh release list
+```
+
+`gh release delete` takes the page and its downloads off GitHub. The tag stays, so that version can still be built again. 1.3.22 is
+kept to fall back on. Claude did these, the owner asking.
+
 ### Making the v1.3.22 release
 
 ```

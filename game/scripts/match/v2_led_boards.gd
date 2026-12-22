@@ -18,7 +18,7 @@ extends RefCounted
 ## boards flash GOAL! in the scorers' colours. Lettering in 5x7 and 3x5 pixel fonts of v2's own.
 ## Adverts, colours, timings and fonts are v2's choices.
 
-const FACE := [0xccccee, 0x444477, 0x444455, 0x88aacc]   # 0x444455: the lettering on the wet, muddy and Wembley pictures
+const FACE := [0xccccee, 0x444477, 0x88aacc]
 const MIN_RUN := 40           # a band this long or longer, along the board
 const GAP := 2                # breaks this short (a post) don't end a run
 const THICK := Vector2i(9, 18)

@@ -754,7 +754,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	var motm: Array = m.get("motm", [])
 	cards.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
 	motm = C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec); the best rated is man of the match (21 Dec)
-	C26Referees.record(self, referee, cards)
+	C26Referees.record(self, referee, cards, C26Referees.country_of(self, m))
 	return {"goals": events, "motm": motm, "cards": cards}
 
 
@@ -1156,4 +1156,5 @@ static func load_slot(slot := "slot1") -> C26Career:
 	var c := from_dict(d) if d is Dictionary else null
 	if c != null:
 		C26Market.mend_keeper(c)
+		C26Referees.local_names(c)
 	return c

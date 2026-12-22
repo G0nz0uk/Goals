@@ -235,6 +235,10 @@ if ($youth -match 'SCRIPT ERROR' -or $youth -notmatch 'YOUTH AND ASSISTANT: (\d+
 $inGoal = & $Godot --headless --path $game --quit-after 900000 --script res://tests/keeper_goal_probe.gd 2>&1 | Out-String
 if ($inGoal -match 'SCRIPT ERROR' -or $inGoal -notmatch 'KEEPER: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL the goalkeeper's place:`n$inGoal"; $code = 1 } else { Write-Output 'a goalkeeper in goal, the board behind the goal found on every pitch' }
 
+# Made-up local names for the referees abroad, and player 2 told when the kick-off is theirs (tests/referee_names_probe.gd).
+$refNames = & $Godot --headless --path $game --quit-after 900000 --script res://tests/referee_names_probe.gd 2>&1 | Out-String
+if ($refNames -match 'SCRIPT ERROR' -or $refNames -notmatch 'REFEREES: \d+ checks, 0 failures') { Write-Output "FAIL referees' names:`n$refNames"; $code = 1 } else { Write-Output 'referees abroad have local names; player 2 is told to kick off' }
+
 # The career's other matches at half time, the same at full time (tests/latest_scores_probe.gd).
 $latest = & $Godot --headless --path $game --quit-after 900000 --script res://tests/latest_scores_probe.gd 2>&1 | Out-String
 if ($latest -match 'SCRIPT ERROR' -or $latest -notmatch 'LATEST SCORES: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL the latest scores:`n$latest"; $code = 1 } else { Write-Output 'the other matches at half time: full time agrees with them' }

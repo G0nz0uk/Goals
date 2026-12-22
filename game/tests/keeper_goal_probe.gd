@@ -30,6 +30,7 @@ func _init() -> void:
 		var led = load("res://scripts/match/v2_led_boards.gd").new("", 0)
 		led.find(img)
 		var ends: Array = led.boards.filter(func(b): return b.along_x and b.rect.size.x > 900)
+		check(led.boards.size() == 4, "%s: four boards, none over the players' tunnel %s" % [s, led.boards.map(func(b): return b.rect)])
 		check(ends.size() == 1 and int(ends[0].rect.position.y) == 34 and int(ends[0].rect.size.y) == 14, "%s: the board behind the top goal is found, clear of the stand %s" % [s, ends.map(func(b): return b.rect)])
 	for x in [["MARCOS SENESI", 1, 0], ["LUCAS BERGVALL", 0, 3], ["ANTONIN KINSKY", 0, 3]]:
 		check(int(Looks.from_face(x[1], x[0]).hair) == x[2], "%s's hair is %s" % [x[0], TeamCsv.HAIR_WORDS[x[2]]])
