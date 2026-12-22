@@ -1,5 +1,24 @@
 # Notes
 
+## To do
+**The owner**
+- [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
+  whether it may be shared, for the credits and before it goes in a public build.
+- [ ] Play 1.3.26 on the PC and the Steam Deck and check:
+  - [ ] Both: goals a match (too few or too many?), the computer's shooting, keepers, passing back to the keeper, first-time shots, free kicks.
+  - [ ] Both: an evening match (four shadows, phone flashes, LED boards, the curved dark at the corners); on the Deck, does it run smoothly?
+  - [ ] Both: the referee's figures before a match, his arm with a card, and a few career matches (tired players, substitutes).
+  - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
+  - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
+
+## 22 December 2026: 1.3.26 (committed, built and released as a pre-release, the owner asking)
+- **The stand's shadow over its own fans** (the owner: "on some stadiums ... the pitch has a shadow but not the crowd"): since 19 Dec it was cut off at the edge of the grass.
+  V2Weather.crowd_polygons shades the seats of the side that casts it and round its corners (V2Stands.seats_shape), a little darker than the grass; the roofs stay
+  in the sun and it's drawn before the LED boards. tests/grounds_probe.gd.
+- **Stars keep the ball at their feet** (the owner: "keep the ball very close to them so you can dribble much better"; option star_control, on): v2_star_touch.gd. A star (85, 87, 90) touches
+  the ball at every stride, not every few, and reaches it from 14 to 16 px, not 11. Mean 7.5, 6.9 and 5.3 px from him over straights and turns, never lost, at the same speed.
+  Player 2 (LAN too) has it now; he never had. The computer's men don't. v2's figures. tests/star_touch_probe.gd.
+
 ## 22 December 2026: 1.3.25 (committed, built and released as a pre-release, the owner asking)
 - **Evening: the dark round the pitch bends with the stands** (the owner's drawing: "right angle ... should be curve"): the right angle was the evening's dark
   rectangles, not the sun's shadow. MatchView._lit_shape, with a soft edge. By day, the dark strip along a side stand's front goes round its corner too (v2_stands.gd STRIP).

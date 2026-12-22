@@ -15,6 +15,7 @@ enum Weather { CLEAR, RAIN, SNOW }
 const DROPS := 170
 const FLAKES := 110
 const SHADE := 0.2          # how dark the shadow is
+const FANS_SHADE := 0.3     # over the fans, whose colours are brighter than the grass
 const SOFT := 5             # bands in its soft edge
 const SOFT_WIDTH := 3.0     # field pixels a band
 ## The sun (owner, 6 Dec: "stadium shadows must follow the same direction as the players and goal
@@ -110,6 +111,27 @@ func shadow_polygons(across := false) -> Array:
 	return out
 
 
+## The same shadow over the fans of the stand that casts it, and round its corners (owner, 22 Dec: "the pitch has a shadow but
+## not the crowd"): seats is v2_stands.gd seats_shape(), so the roofs stay in the sun. The match draws it before the LED boards.
+var seats := PackedVector2Array()
+var _fans := []                    # [what it was worked out for, the polygons]
+func crowd_polygons(across := false) -> Array:
+	if not shadow or sun <= 0.01 or clip.is_empty() or seats.is_empty():
+		return []
+	var key := [across, shadow_reach, bends, bend_cut, gap_end, hash(clip), hash(seats)]
+	if _fans.is_empty() or _fans[0] != key:
+		var found := []
+		var reach := (REACH_ACROSS if across else REACH) * shadow_reach
+		for band in SOFT + 1:
+			var pts := _band(across, reach - SOFT * SOFT_WIDTH + band * SOFT_WIDTH, (SOFT - band) * SOFT_WIDTH)
+			for part in Geometry2D.intersect_polygons(pts, seats):
+				for piece in Geometry2D.clip_polygons(part, clip):
+					if piece.size() >= 3 and not Geometry2D.triangulate_polygon(piece).is_empty():
+						found.append([piece, FANS_SHADE if band == 0 else FANS_SHADE / float(SOFT + 1)])
+		_fans = [key, found]
+	return _fans[1].map(func(p): return [p[0], p[1] * sun])
+
+
 ## How far each ground's shadow reaches (x REACH).
 var shadow_reach := 1.0
 func ground_look(seed: int) -> void:
@@ -144,19 +166,19 @@ func _band(across: bool, e: float, inset := 0.0) -> PackedVector2Array:
 	var pts := []             # (along from the sunny goal line, out from the touchline)
 	var foot := 0.0 if clip.is_empty() else -48.0   # v2_stands.gd: where a stand stops at an open corner
 	if bends[0] > 0.0:
-		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e + bends[0])])
+		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e + bends[0] - 300.0)])   # up an end stand's rows the shadow is shorter
 		pts.append_array(_bend(lit - inset, 1.0, e, bends[0]))
 	elif gap_end:
 		pts.append_array([Vector2(foot, far), Vector2(foot, -front), Vector2(foot + (k if not across else 1.0 / k) * (e + front), e)])
 	else:
-		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e)])
+		pts.append_array([Vector2(lit - 300.0, far), Vector2(lit - 300.0, e - 300.0), Vector2(lit, e)])
 	if bends[1] > 0.0:
 		var turn := _bend(last + inset, -1.0, e, bends[1])
 		turn.reverse()
 		pts.append_array(turn)
-		pts.append_array([Vector2(last + 300.0, e + bends[1]), Vector2(last + 300.0, far)])
+		pts.append_array([Vector2(last + 300.0, e + bends[1] - 300.0), Vector2(last + 300.0, far)])
 	else:
-		pts.append_array([Vector2(last + 300.0, e), Vector2(last + 300.0, far)])
+		pts.append_array([Vector2(last, e), Vector2(last + 300.0, e - 300.0), Vector2(last + 300.0, far)])
 	return PackedVector2Array(pts.map(func(p): return Vector2(p.x, FIELD.x - p.y) if across else Vector2(p.y, FIELD.y - p.x)))
 
 

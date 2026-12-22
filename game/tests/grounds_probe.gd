@@ -113,6 +113,13 @@ func _init() -> void:
 					var polys: Array = w.shadow_polygons(across)
 					check(polys.size() == w.SOFT + 1, "one solid shadow with a soft edge, no steps")
 					check(polys.all(func(q): return Array(q[0]).all(func(v): return v.x >= -60.1 and v.y >= -80.1 and v.x <= grass.x + 0.1 and v.y <= grass.y + 0.1)), "kept to the grass")
+					# And over the fans of the stand that casts it (owner, 22 Dec: "the pitch has a shadow but not the crowd").
+					w.seats = PackedVector2Array([Vector2(-150, -170), Vector2(grass.x + 90, -170), grass + Vector2(90, 90), Vector2(-150, grass.y + 90)])
+					var fans: Array = w.crowd_polygons(across)
+					var by_stand := Vector2(700, grass.y + 40) if across else Vector2(-100, 700)
+					var opposite := Vector2(700, -120) if across else Vector2(grass.x + 40, 700)
+					check(fans.any(func(q): return Geometry2D.is_point_in_polygon(by_stand, q[0])) and not fans.any(func(q): return Geometry2D.is_point_in_polygon(opposite, q[0])), "the shaded side's fans are in it, the other side's aren't")
+					check(not fans.any(func(q): return Geometry2D.is_point_in_polygon(grass / 2.0, q[0]) or Geometry2D.is_point_in_polygon(Vector2(20, grass.y - 200), q[0])), "and the grass isn't shaded twice")
 			reach.append(w.shadow_reach)
 		check(reach[0] > reach[1] and reach[1] > reach[2] and reach[2] > reach[3], "smaller grounds cast shorter shadows (%s)" % [reach])
 	# League clubs have proper pitches, however small the ground (owner, 19 Dec: "no league two should have bumpy pitches ... they

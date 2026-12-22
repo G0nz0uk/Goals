@@ -756,6 +756,12 @@ func _ready() -> void:
 			var xi := home_team.lineup()
 			for i in range(1, 11):   # players[0] is slot 1 (slot 0 the keeper)
 				model.v2_stars.append(GoalSimulation.star_grade(PlayerRating.of(xi[i])) if i < xi.size() else 0)
+		var away_team := OriginalAssets.side_team(1)
+		if away_team:   # player 2's, when a person plays the other side
+			var xi := away_team.lineup()
+			for i in range(1, mini(11, xi.size())):
+				if i - 1 < model.opponents.actors.size():
+					model.opponents.actors[i - 1].star = GoalSimulation.star_grade(PlayerRating.of(xi[i]))
 	model.v2_nearest_control = Settings.get_value("match", "control") == "nearest"  # v2 option
 	model.v2_release_fire = true  # the original's fire-on-release ball control ($1aeba)
 	model.v2_tap_buffer_on = Settings.get_value("match", "tap_buffer") != false  # v2 (8 Dec): a tap just before the ball is in reach still shoots
@@ -2704,6 +2710,7 @@ func _make_stands() -> void:
 	_stands = _stands_kept[key][0]
 	if not _stands.is_village:   # the stand's shadow keeps to the grass
 		_weather.clip = _stands.grass_shape()
+		_weather.seats = _stands.seats_shape()
 		_weather.gap_end = _stands.sunny_gap()
 		_weather.bends = _stands.shadow_bends()
 		_weather.bend_cut = _stands.angled
@@ -2990,6 +2997,8 @@ func _snapshot() -> void:
 			mover = model.players[slot - 1]
 		elif int(sub.side) == 1 and slot - 1 < model.opponents.actors.size():
 			mover = model.opponents.actors[slot - 1].movement
+			if not model.v2_stars.is_empty():
+				model.opponents.actors[slot - 1].star = GoalSimulation.star_grade(PlayerRating.of(sub.on))
 		if mover:
 			_looks.erase(mover.get_instance_id())
 			_tails.erase(mover.get_instance_id())
@@ -3898,6 +3907,8 @@ func _draw_frame() -> void:
 		draw_texture(_marks_tex, _pitch_offset())
 	_lap("pitch")
 	_draw_crowd(Rect2(cam, view))
+	for poly in _weather.crowd_polygons(horizontal):   # before the LED boards, which are lit
+		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
 	if _evening:
 		_draw_evening(Rect2(cam, view))   # before the LED boards, which glow
 		_draw_phone_flashes(Rect2(cam, view))

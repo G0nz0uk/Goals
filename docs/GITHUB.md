@@ -329,6 +329,21 @@ gh release edit v1.3.20 --notes-file docs/release-notes-v1.3.20.md
   notes. The downloads and the tag stay as they are.
 - From now on a release's notes have only what is new in that version, with Downloads, Known issues and Credits.
 
+### Clearing out old releases and tags (22 Dec 2026)
+
+```
+gh release delete v1.3.23 --yes
+git push origin --delete v1.3.23
+git tag -d v1.3.23
+git tag
+git log --oneline --grep "1.3.23"
+```
+
+In turn: take the release's page and downloads off GitHub, take the tag (the name) off GitHub, take the tag off this PC, and list the
+tags left. Several tags can go on one line. The code isn't lost: a tag is only a name for a commit, and the commits stay. The last
+line finds a version's commit by its message; `git tag v1.3.23 <commit>` would name it again. Every release and tag before 1.3.24
+was removed this way; Claude did it, the owner asking.
+
 ### Adding the player file to a release
 
 To put your player ratings spreadsheet on a release page as a download (the README's "Player
@@ -360,19 +375,19 @@ gh release list
 
 Claude did these steps itself for 1.3.20, the owner asking.
 
-### Making the v1.3.25 release
+### Making the v1.3.26 release
 
 ```
 git add -A
 git commit
 git push
-git tag -a v1.3.25 -m "Goals! 1.3.25"
-git push origin v1.3.25
-gh release create v1.3.25 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.25" --notes-file docs/release-notes-v1.3.25.md --prerelease
+git tag -a v1.3.26 -m "Goals! 1.3.26"
+git push origin v1.3.26
+gh release create v1.3.26 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.26" --notes-file docs/release-notes-v1.3.26.md --prerelease
 gh release list
 ```
 
-In turn: put every change in the commit, make it, send it to GitHub, name this point v1.3.25, send the name, then make the download page
+In turn: put every change in the commit, make it, send it to GitHub, name this point v1.3.26, send the name, then make the download page
 with the two games on it. Claude did these, the owner asking.
 
 ### Making the v1.3.24 release

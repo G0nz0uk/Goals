@@ -47,6 +47,8 @@ var events: Array = []
 ## v2 (owner, 7 Dec: two players on one computer): player 2's controls while he plays this man,
 ## {"dir": 0-7 or -1, "fire_edge": fire just pressed}; empty: the computer's own decisions.
 var human: Dictionary = {}
+const StarTouch = preload("res://scripts/match/v2_star_touch.gd")
+var star := 0   # v2: how close player 2 keeps the ball with him (GoalSimulation.star_grade); the computer doesn't use it
 
 func begin_header() -> void:
 	if not header.active: header.begin(movement)
@@ -140,6 +142,18 @@ func _owner(ball: OriginalBallMotion, context: Dictionary) -> void:
 	# v2: player 2's kept tap kicks from as far as player 1's does (GoalSimulation.v2_tap_kick; 22 Dec).
 	if distance > 81 and distance <= 400 and height <= 10 and cooldown <= 0 and bool(human.get("fire_edge",false)) and bool(human.get("kept",false)):
 		_human_ground(ball,context)
+		return
+	if star > 0 and distance <= StarTouch.REACH[star] and height <= 10 and int(human.get("dir",-1)) >= 0 and not bool(human.get("fire_edge",false)) \
+			and StarTouch.turns(star,movement.direction,int(human.dir)):
+		last_contact = int(context.self_index)
+		contact_team_side = int(context.side)
+		contact_ball = Vector2i(ball.position_fixed.x>>16,ball.position_fixed.y>>16)
+		events.append("contact")
+		desired_direction = int(human.dir)
+		requested_speed = movement.maximum_speed
+		speed_cap = movement.maximum_speed
+		var speed := movement.speed_fixed>>16   # he's touched before he and the ball move on, player 1 after: so from where he'll be two updates on (by measurement)
+		StarTouch.touch(ball,movement.fixed_position+Movement.VECTORS[desired_direction]*speed*2,speed,desired_direction,star)
 		return
 	if distance > (81 if height <= 17 else 64):
 		if distance < 144: speed_cap = movement.maximum_speed

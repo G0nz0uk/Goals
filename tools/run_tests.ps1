@@ -246,6 +246,10 @@ if ($matesLooseOut -match 'SCRIPT ERROR' -or $matesLooseOut -notmatch 'MATES LOO
 $defendersOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/defenders_probe.gd 2>&1 | Out-String
 if ($defendersOut -match 'SCRIPT ERROR' -or $defendersOut -notmatch 'DEFENDERS: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL defenders:`n$defendersOut"; $code = 1 } else { Write-Output 'defenders: the slow ones quicker, a team-mate steps out' }
 
+# How close the best players keep the ball, for both people playing (tests/star_touch_probe.gd).
+$starTouch = & $Godot --headless --path $game --quit-after 900000 --script res://tests/star_touch_probe.gd 2>&1 | Out-String
+if ($starTouch -match 'SCRIPT ERROR' -or $starTouch -notmatch 'STAR TOUCH: \d+ checks, 0 failures') { Write-Output "FAIL star touch:`n$starTouch"; $code = 1 } else { Write-Output 'star touch: the ball close to the best players' }
+
 # Free kicks after a foul, with and without an injury: the pause, ten yards, the ball at his feet (tests/injury_kick_probe.gd).
 $injuryKickOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/injury_kick_probe.gd 2>&1 | Out-String
 if ($injuryKickOut -match 'SCRIPT ERROR' -or $injuryKickOut -notmatch 'INJURY KICK: \d+ checks, 0 failures') { Write-Output "FAIL injury_kick_probe:`n$injuryKickOut"; $code = 1 } else { Write-Output 'free kicks after an injury: the pause, ten yards, his to play' }

@@ -573,6 +573,7 @@ var angled := false
 var corner_parts := {}
 var corner_r := CORNER_BIG
 var fronts := [0, 0]       # the side stands' (ground.fronts)
+var depths := [0, 0]       # and their seats, px deep to the roof
 func curve(which: int, back: bool, deep: int) -> Vector3:
 	var r := corner_r
 	var line := OUTER.end - 1 - (FE - r)          # where the curve's centre is, from the picture's edge past a goal
@@ -613,6 +614,33 @@ func grass_shape() -> PackedVector2Array:
 	return out
 
 
+## The stands' seats from the grass to the roofs' edge (world px, as grass_shape), for the stand's shadow over the fans.
+func seats_shape() -> PackedVector2Array:
+	var wide := Vector2(1392, 912) if hz else Vector2(912, 1392)
+	var P := Stadiums.Part
+	var turns: Array = [P.SW, P.NW, P.NE, P.SE] if hz else [P.NW, P.NE, P.SE, P.SW]
+	var out := PackedVector2Array()
+	for i in 4:
+		var right: bool = i == 1 or i == 2
+		var low: bool = i >= 2
+		var near := int(low if hz else right)                # the side stand here, and the end stand (_league_row's)
+		var end := int(not right) if hz else int(low)
+		var side_seats: float = depths[near]
+		var joined: bool = corner_parts.has(turns[i])
+		var r: float = corner_r if joined else NO_CORNER
+		var side_mid: float = 224.0 - fronts[near] - r       # the curve's middle, out from the touchline and past the goal line
+		var end_mid: float = FE - r
+		var past := Vector2(end_mid, side_mid) if hz else Vector2(side_mid, end_mid)
+		var mid := Vector2(wide.x + past.x if right else -past.x, wide.y + past.y if low else -past.y)
+		for n in 9:
+			var way := Vector2.from_angle(PI + PI / 2.0 * i + PI / 2.0 * n / 8.0)
+			var t := absf(atan2(absf(way.x), absf(way.y)) if hz else atan2(absf(way.y), absf(way.x))) / (PI / 2.0)   # 0 the side's end of the curve, 1 the end stand's
+			var deep := r + lerpf(side_seats, end_seats[end], t)
+			var flat := way.abs()
+			out.append(mid + way * deep / (maxf(maxf(flat.x, flat.y), (flat.x + flat.y) / 1.41421) if angled and joined else 1.0))
+	return out
+
+
 ## Whether the stand at the sunny side ends in the open at its sunny end: the bottom left corner of the picture.
 func sunny_gap() -> bool:
 	return not corner_parts.has(Stadiums.Part.SE if hz else Stadiums.Part.SW)
@@ -631,6 +659,7 @@ func league(img: Image, horizontal: bool, g, parts: Dictionary, p_style := "roun
 	angled = style == "angled"
 	corner_r = CORNER_BIG if g.kind == g.Kind.STADIUM else CORNER_SMALL
 	fronts = [g.fronts[0], g.fronts[1]]
+	depths = [g.fronts[0] - g.roofs[0], g.fronts[1] - g.roofs[1]]
 	for k in parts.corners:
 		corner_parts[k] = true
 	open(img, horizontal)

@@ -215,7 +215,7 @@ func _ready() -> void:
 	_choice(rules, "Level style (v2: speeds kept close, and a higher level makes the computer pass, chase and decide better. Original: the level is the match speed, and ACE is very fast)", PackedStringArray(["v2", "Original"]),
 		maxi(0, level_styles.find(str(Settings.get_value("match", "levels")))),
 		func(i): Settings.set_value("match", "levels", level_styles[i]))
-	_check(feel, "Stars keep the ball closer: players rated 85 and over dribble and turn with it more easily. Off: the same touch for everyone, as in the original", "match", "star_control")
+	_check(feel, "Stars keep the ball at their feet: players rated 85 and over (closer still at 87 and 90) dribble and turn with it more easily, for both players. Off: the same touch for everyone, as in the original", "match", "star_control")
 	_check(laws, "Off the bar is no goal: nor is one the keeper catches on the line. Off: both are given, as in the original", "match", "bar_rebound")
 	_check(rules, "Best eleven: each side plays its best players in its best formation. Off: the team file's first eleven in its own tactic, as in the original", "match", "best_eleven")
 	_check(keepers, "Keepers come out: a keeper runs off his line to meet a man running at goal, better keepers sooner and further. Off: he stays on his line until the ball is in his box, as in the original", "match", "keeper_rush")

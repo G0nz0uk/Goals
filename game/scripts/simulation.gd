@@ -527,7 +527,7 @@ func tick(direction: Vector2, fire: bool) -> void:
 				v2_tap_shot() # v2: a tap kicks ($1af1c -> $1afd0)
 			elif direction != Vector2.ZERO:
 				attempt_pass()
-	elif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= 121 and (ball_motion.height_fixed >> 16) <= 10:
+	elif v2_dribble and has_ball and ball_available and integer_ball_distance_squared() <= StarTouch.REACH[_v2_star_on_ball()] and (ball_motion.height_fixed >> 16) <= 10:
 		last_touch_side = 1
 		_v2_dribble_touch(input_direction)
 	elif ball_available and contact_cooldown == 0 and integer_ball_distance_squared() <= 81 and (ball_motion.height_fixed >> 16) <= 17:
@@ -1292,22 +1292,10 @@ func check_pass_reception() -> void:
 ## no stick traps the ball at the feet; while already on the ball with the stick unchanged, the
 ## player only runs until the ball is back within 8 px; the stick within one direction of the
 ## facing touches it ahead in the stick's direction; a sharper turn pulls it back to the feet.
-## v2 option match/star_control (owner, 13 Dec: "players with stars should feel like they control
-## better especially with dribbling, so the ball is kept very close to the player so you can turn
-## with it much easier"): a star (v2_stars[slot], rated 85 and over, set by the view for the human
-## side) touches the ball on at 1.125 x his speed (the original's 1.25), drawn back towards the
-## spot ahead of him twice as firmly and bouncing less; he runs on only until it is within 6 px
-## (8), and turns with it through 90 degrees (the original: 45, sharper turns stop it at the feet).
-## v2's figures, by feel.
-## Grades (owner, 13 Dec: "85+, 87 better, 90 and 90+ even better"): v2_stars[slot] is 0 (under
-## 85), 1 (85-86), 2 (87-89) or 3 (90 and over), star_grade(). The higher the grade, the closer
-## the touch (STAR_TOUCH_SHIFT: speed + speed >> n; 3 the base), the firmer the pull back towards
-## the spot ahead (STAR_PULL), the nearer the ball must be before he runs on (STAR_RUN_ON px
-## squared), and at 90 and over he turns with it through 135 degrees (others 90).
+## v2 option match/star_control: a star (v2_stars[slot], rated 85 and over, set by the view) keeps the ball much closer and turns
+## with it (scripts/match/v2_star_touch.gd). v2_stars[slot] is 0 (under 85), 1 (85-86), 2 (87-89) or 3 (90 and over).
+const StarTouch = preload("res://scripts/match/v2_star_touch.gd")
 var v2_stars: Array = []
-const STAR_TOUCH_SHIFT := [3, 3, 4, 5]
-const STAR_PULL := [0x1000, 0x1000, 0x1400, 0x1800]
-const STAR_RUN_ON := [64, 36, 25, 16]
 
 static func star_grade(rating: int) -> int:
 	return 3 if rating >= 90 else (2 if rating >= 87 else (1 if rating >= 85 else 0))
@@ -1315,26 +1303,17 @@ static func star_grade(rating: int) -> int:
 func _v2_star_on_ball() -> int:
 	return int(v2_stars[controlled_index]) if controlled_index < v2_stars.size() else 0
 
-func _v2_star_touch(speed: int, direction: int) -> void:
-	var grade := clampi(_v2_star_on_ball(), 1, 3)
-	var vector: Vector2i = BallControl.Movement.VECTORS[direction & 7]
-	ball_motion.velocity_fixed = BallControl.control_velocity(ball_motion.position_fixed, movement.fixed_position, vector, speed + (speed >> STAR_TOUCH_SHIFT[grade]), STAR_PULL[grade])
-	if (ball_motion.height_fixed >> 16) < 5:
-		ball_motion.vertical_velocity_fixed = 80 * mini(speed + 150, 350)
-
 func _v2_dribble_touch(input_direction: int) -> void:
 	var speed := movement.speed_fixed >> 16
 	var previous := v2_dribble_frame == frame - 1
 	v2_dribble_frame = frame
 	var grade := _v2_star_on_ball()
-	var star := grade > 0
-	var turn := 3 if grade >= 3 else 2   # steps of 45 degrees either side he turns with the ball
 	if input_direction < 0:
 		BallControl.close_control(ball_motion, movement.fixed_position, speed, movement.direction)
-	elif previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > STAR_RUN_ON[clampi(grade, 0, 3)]:
+	elif grade > 0 and StarTouch.turns(grade, movement.direction, input_direction):
+		StarTouch.touch(ball_motion, movement.fixed_position, speed, input_direction, grade)
+	elif grade == 0 and previous and input_direction == v2_dribble_direction and integer_ball_distance_squared() > 64:
 		pass
-	elif star and ((input_direction - movement.direction + turn) & 7) < 2 * turn + 1:
-		_v2_star_touch(speed, input_direction)
 	elif ((input_direction - movement.direction + 1) & 7) < 3:
 		BallControl.running_touch(ball_motion, movement.fixed_position, speed, input_direction)
 	else:
