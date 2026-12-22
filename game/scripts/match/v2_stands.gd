@@ -18,6 +18,7 @@ const SPECK := [0x34466e, 0x1e2840, 0x5c5e66, 0x2a3656]      # seats: MatchView'
 const FE := 88                  # an end stand's front, px past the goal line (the boards are at 66-80)
 const CORNER_BIG := 120.0       # the curve's radius at a big or middling ground, and at a small one
 const CORNER_SMALL := 80.0
+const STRIP := 14               # px, the dark strip along a side stand's front
 const NO_CORNER := 40.0         # where the stands stop at an open corner
 const NEW_SEATS := 16           # px deeper, an end stand the player has built
 
@@ -709,7 +710,20 @@ func _league_row(y: int, parts: Dictionary) -> PackedInt32Array:
 				k = (maxf(maxf(qx, qy), (qx + qy) / 1.41421) if angled and joined else Vector2(qx, qy).length()) - r
 				t = atan2(qy, qx) / (PI / 2.0)
 				run = int(t * (PI / 2.0) * (r + 70.0)) + 1000
-			if k < -9.0:
+			# The dark strip along the front of a side stand goes on round its corner, narrower and fading into the end stand's
+			# (owner, 22 Dec: "still seeing the right angle shadow ... should be curve"): copied from the straight beside it.
+			if qx > 0.0 and k < -2.0:
+				var kk := int(floor(k * lerpf(1.0, 1.9, t)))
+				if kk >= -STRIP:
+					var out_at: int = 224 - ground.fronts[near] + kk
+					var along: int = int(FE - r) - 1 - int(t * PI / 2.0 * r) % 48
+					var sa: int = 223 - out_at if near == 0 else aw - 224 + out_at
+					var sb: int = OUTER.end - 1 - along if first_end else bw - OUTER.end + along
+					var strip := at(sb, sa) if hz else at(sa, sb)
+					out.append(x << 2 | 3)
+					out.append(mix(strip, mix(grass(x, y), 0x0a2808, 0.35), smoothstep(0.55, 1.0, t)))
+					continue
+			if k < -9.0 or (qx > 0.0 and k < -2.0):
 				if across > 63:
 					out.append(x << 2)
 					out.append(grass(x, y))

@@ -2161,6 +2161,10 @@ func _crowd_band_of(region: Image, crowd: PackedInt32Array, r: Rect2i, which: in
 		return {}
 	add_child(band.viewport)
 	band.rect = Rect2(r)
+	var spots := PackedVector2Array()   # some of the places fans sit (_draw_phone_flashes)
+	for i in range(0, crowd.size(), maxi(crowd.size() / 1500, 1)):
+		spots.append(Vector2(crowd[i] % r.size.x, crowd[i] / r.size.x))
+	band["spots"] = spots
 	return band
 
 
@@ -2385,18 +2389,148 @@ func _setup_evening() -> void:
 
 static var _pool: ImageTexture = null
 const EVENING_SIDE := 46.0        # px of verge round the pitch still in the light
+const EVENING_SOFT := 14.0        # px over which it goes dark
+var _evening_edge := []           # the lit part's outline, and where the dark is full
+var _evening_across := false
+
+
+func _lit_shape(size: Vector2) -> Array:
+	var turns := [26.0, 26.0, 26.0, 26.0]   # the corners' radius, clockwise from the top left
+	if _stands != null and not _stands.is_village:
+		var P := Stadiums.Part
+		var order: Array = [P.SW, P.NW, P.NE, P.SE] if horizontal else [P.NW, P.NE, P.SE, P.SW]
+		for i in 4:
+			if _stands.corner_parts.has(order[i]):
+				turns[i] = _stands.corner_r - 20.0
+	var out := [PackedVector2Array(), PackedVector2Array()]
+	for k in 2:
+		var box := Rect2(Vector2.ZERO, size).grow(EVENING_SIDE + EVENING_SOFT * k)
+		for i in 4:
+			var at: Vector2 = [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)][i]
+			var r: float = turns[i] + EVENING_SOFT * k
+			var mid: Vector2 = at + [Vector2(r, r), Vector2(-r, r), Vector2(-r, -r), Vector2(r, -r)][i]
+			var cut: bool = _stands != null and _stands.angled and turns[i] > 30.0
+			for m in 9:
+				var a := PI + PI / 2.0 * (i + m / 8.0)
+				var p := mid + Vector2.from_angle(a) * r
+				if cut:   # the stand's own cut corner (v2_stands.gd _league_row)
+					var way := Vector2.from_angle(a).abs()
+					p = mid + Vector2.from_angle(a) * r / maxf(maxf(way.x, way.y), (way.x + way.y) / 1.41421)
+				out[k].append(p)
+	return out
+
+
+## The floodlights' work on the pitch in an evening match (owner, 22 Dec: "players have 4 shadows as each corner of the stadium
+## has a floodlight ... the 4 shadows are faint"): each man and the ball has a faint shadow away from each corner, longer and
+## fainter the further the light. The sprites' own sun shadow is taken off (_night_sheet). Presentation only; v2's figures.
+const FLOOD_OUT := 150.0          # px past the corner of the pitch
+const FLOOD_HIGH := 850.0         # the shadow's length is the height times the distance over this
+func _flood_shadows(at: Vector2) -> Array:
+	var size := Vector2(1391, 912) if horizontal else Vector2(912, 1391)
+	var out := []
+	for c: Vector2 in [Vector2(-FLOOD_OUT, -FLOOD_OUT), Vector2(size.x + FLOOD_OUT, -FLOOD_OUT), size + Vector2(FLOOD_OUT, FLOOD_OUT), Vector2(-FLOOD_OUT, size.y + FLOOD_OUT)]:
+		var away := at - c
+		var far := away.length()
+		out.append([away / maxf(far, 1.0) * clampf(far / FLOOD_HIGH, 0.45, 1.1), clampf(0.24 - far / 9000.0, 0.09, 0.2)])
+	return out
+
+
+var _night := {}                  # a sheet -> the same without its sun shadows
+var _night_made := 0              # this frame's: two at most, so none is felt
+func _night_sheet(sheet: Texture2D) -> Texture2D:
+	if _night.has(sheet):
+		return _night[sheet]
+	if _night_made >= 2:
+		return sheet
+	_night_made += 1
+	var img := sheet.get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var d := img.get_data()
+	for i in range(3, d.size(), 4):
+		if d[i] != 255 and d[i] != 0:
+			d[i] = 0
+	_night[sheet] = ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, d))
+	return _night[sheet]
+
+
+func _draw_flood_shadows(placed: Array, base: Transform2D) -> void:
+	for item in placed:
+		if item.size() < 4 or item[1].has("dot"):
+			continue
+		var e: Dictionary = item[1]
+		if e.has("raw"):
+			var src: Rect2 = item[3][1]
+			var sheet := _night_sheet(tex[item[3][0]])
+			if src.end.x > sheet.get_width() or (item.size() > 4 and not replaying and _shades.get(item[4], 0.0) > 0.0):
+				continue
+			var feet: Vector2 = item[2] - item[3][2] + Vector2(0, 2)
+			for f in _flood_shadows(feet):
+				var away: Vector2 = f[0]
+				# His own outline laid on the grass: up the sprite is along the shadow.
+				draw_set_transform_matrix(base * Transform2D(away.orthogonal().normalized() * -0.85, -away, feet))
+				draw_texture_rect_region(sheet, Rect2(item[3][2] - Vector2(0, 2), src.size), src, Color(0, 0, 0, f[1]))
+	draw_set_transform_matrix(base)
+	if curr.has("ball") and tex.get("shadow"):
+		for item in placed:
+			if item.size() > 3 and item[1].get("tex", "") == "shadow":
+				var ground: Vector2 = item[2] - item[3][2]
+				var up: float = maxf(0.0, -(curr["ball"].off.y + 8.0))
+				for f in _flood_shadows(ground):
+					draw_texture_rect_region(tex["shadow"], Rect2(ground + Vector2(-8, -8) + f[0] * (up + 2.0), item[3][1].size), item[3][1], Color(1, 1, 1, f[1] * 2.0))
+
+
+## Now and then a fan takes a picture with his phone (owner, 22 Dec: "the odd fan might be taking a photo so you'd see the
+## flashlight"), more of them after a goal. Over the dark, where fans sit (each crowd band's spots).
+var _flashes := []                # [where, seconds left]
+var _flash_wait := 1.0
+var _flash_rng := RandomNumberGenerator.new()
+const FLASH := 0.16
+func _draw_phone_flashes(visible: Rect2) -> void:
+	var dt := get_process_delta_time()
+	_flash_wait -= dt
+	if "--phones" in OS.get_cmdline_user_args():   # screenshots: many at once
+		_flash_wait = minf(_flash_wait, 0.0)
+	if _flash_wait <= 0.0 and not _crowd_bands.is_empty():
+		var goal: bool = flow != null and flow.state == MatchFlow.State.GOAL
+		_flash_wait = _flash_rng.randf_range(0.05, 0.25) if goal else _flash_rng.randf_range(0.5, 2.6)
+		for tries in 24:
+			var band: Dictionary = _crowd_bands[_flash_rng.randi() % _crowd_bands.size()]
+			var spots: PackedVector2Array = band.get("spots", PackedVector2Array())
+			if spots.is_empty():
+				continue
+			var at: Vector2 = _pitch_offset() + (band.rect as Rect2).position + spots[_flash_rng.randi() % spots.size()]
+			if visible.has_point(at):
+				_flashes.append([at, FLASH])
+				break
+	for f in _flashes:
+		var k: float = clampf(f[1] / FLASH, 0.0, 1.0)
+		if _pool:
+			draw_texture_rect(_pool, Rect2(f[0] - Vector2(13, 13), Vector2(26, 26)), false, Color(0.85, 0.92, 1.0, 0.55 * k))
+		draw_rect(Rect2(f[0].floor() - Vector2(3, 0), Vector2(7, 1)), Color(1, 1, 1, 0.7 * k))
+		draw_rect(Rect2(f[0].floor() - Vector2(0, 3), Vector2(1, 7)), Color(1, 1, 1, 0.7 * k))
+		draw_rect(Rect2(f[0].floor() - Vector2(1, 1), Vector2(3, 3)), Color(1, 1, 1, k))
+		f[1] -= dt
+	_flashes = _flashes.filter(func(f): return f[1] > 0.0)
 func _draw_evening(visible: Rect2) -> void:
 	var size := Vector2(1391, 912) if horizontal else Vector2(912, 1391)
-	var lit := Rect2(Vector2.ZERO, size).grow(EVENING_SIDE)
 	var dark := Color(0.01, 0.02, 0.09, 0.56)
-	# The stands: four rectangles round the lit part.
-	var v := visible.grow(2.0)
-	for r: Rect2 in [Rect2(v.position, Vector2(lit.position.x - v.position.x, v.size.y)), Rect2(lit.end.x, v.position.y, v.end.x - lit.end.x, v.size.y),
-			Rect2(maxf(lit.position.x, v.position.x), v.position.y, minf(lit.end.x, v.end.x) - maxf(lit.position.x, v.position.x), lit.position.y - v.position.y),
-			Rect2(maxf(lit.position.x, v.position.x), lit.end.y, minf(lit.end.x, v.end.x) - maxf(lit.position.x, v.position.x), v.end.y - lit.end.y)]:
-		if r.size.x > 0.0 and r.size.y > 0.0:
-			draw_rect(r, dark)
-	draw_rect(lit.intersection(v), Color(0.02, 0.05, 0.14, 0.20))
+	var dim := Color(0.02, 0.05, 0.14, 0.20)
+	# The dark over the stands goes round the lit pitch, bent at the corners as the stands are (owner, 22 Dec, a drawing: "right
+	# angle ... should be curve"), with a soft edge.
+	if _evening_edge.is_empty() or _evening_across != horizontal:
+		_evening_across = horizontal
+		_evening_edge = _lit_shape(size)
+	draw_colored_polygon(_evening_edge[0], dim)
+	var middle := size / 2.0
+	var n: int = _evening_edge[0].size()
+	for i in n:
+		var j := (i + 1) % n
+		var p0: Vector2 = _evening_edge[0][i]
+		var p1: Vector2 = _evening_edge[0][j]
+		var q0: Vector2 = _evening_edge[1][i]
+		var q1: Vector2 = _evening_edge[1][j]
+		draw_polygon(PackedVector2Array([p0, p1, q1, q0]), PackedColorArray([dim, dim, dark, dark]))
+		draw_colored_polygon(PackedVector2Array([q0, q1, middle + (q1 - middle) * 3.0, middle + (q0 - middle) * 3.0]), dark)
 	if _pool == null:
 		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 		for y in 64:
@@ -2527,6 +2661,7 @@ func _make_stands() -> void:
 	_weather.clip = PackedVector2Array()
 	_weather.gap_end = true
 	_weather.bends = [0.0, 0.0]
+	_evening_edge = []
 	if _ground == null or _ground.kind in [_ground.Kind.ORIGINAL, _ground.Kind.TRAINING] or original_look or tex.get("pitch") == null:
 		return
 	var t0 := Time.get_ticks_msec()
@@ -3765,6 +3900,8 @@ func _draw_frame() -> void:
 	_draw_crowd(Rect2(cam, view))
 	if _evening:
 		_draw_evening(Rect2(cam, view))   # before the LED boards, which glow
+		_draw_phone_flashes(Rect2(cam, view))
+		_night_made = 0
 	if _led != null and flow:
 		var scored := -1
 		for side in 2:
@@ -3773,6 +3910,7 @@ func _draw_frame() -> void:
 		_led_score = flow.score.duplicate()
 		if not replaying:
 			_led.tick(get_process_delta_time(), flow.score, scored >= 0, maxi(scored, 0))
+		_led.evening = _evening
 		_led.draw(self, _pitch_offset(), Rect2(cam, view), Transform2D(0.0, Vector2(s, s), 0.0, (-cam * s).round()))
 	_lap("crowd")
 	if _goals != null and curr.has("ball"):
@@ -3780,10 +3918,12 @@ func _draw_frame() -> void:
 		var at: Vector2 = _lerp(prev["ball"].at, b.at, t) if prev.has("ball") else b.at
 		_goals.ends_swapped = _ends_swapped
 		_goals.update(_world(at), float(model.ball_motion.height_fixed >> 16), get_process_delta_time())
-		_goals.draw_shadows(self)
+		if not _evening:
+			_goals.draw_shadows(self)
 	if _flags != null:
 		_flags.tick(get_process_delta_time())
-		_flags.draw_shadows(self, _world)
+		if not _evening:
+			_flags.draw_shadows(self, _world)
 	if _dugouts_on:
 		if tex["pitch"]:
 			_dugouts.clear_boards(self, _world_fixed, tex["pitch"], _pitch_offset())
@@ -3827,6 +3967,8 @@ func _draw_frame() -> void:
 		_flag_wind = _world(Vector2(456, 696) + Vector2(flow.wind) / 65536.0) - _world(Vector2(456, 696))
 	placed.sort_custom(func(a, b): return a[0] < b[0])
 	_lap("place and sort")
+	if _evening:
+		_draw_flood_shadows(placed, Transform2D(0.0, Vector2(s, s), 0.0, (-cam * s).round()))
 	for item in placed:
 		if item.size() == 3:
 			_flags.draw_piece(self, item[1], _flag_wind)
@@ -3843,6 +3985,11 @@ func _draw_frame() -> void:
 			draw_rect(Rect2(p.floor() - Vector2(1, 1), Vector2(2, 2)), e.get("colour", Color.WHITE))
 			continue
 		var sheet: Texture2D = tex[item[3][0]]
+		if _evening:
+			if e.get("tex", "") == "shadow":
+				continue   # _draw_flood_shadows
+			if e.has("raw"):
+				sheet = _night_sheet(sheet)
 		if e.has("lift"):
 			p.y = floorf(p.y - float(e.lift))
 		if e.has("spin") and not original_look and Settings.get_value("match", "rolling_ball"):

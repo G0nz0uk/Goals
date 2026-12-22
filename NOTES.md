@@ -1,5 +1,12 @@
 # Notes
 
+## 22 December 2026: after 1.3.24 (not released)
+- **Evening: the dark round the pitch bends with the stands** (the owner's drawing: "right angle ... should be curve"): the right angle was the evening's dark
+  rectangles, not the sun's shadow. MatchView._lit_shape, with a soft edge. By day, the dark strip along a side stand's front goes round its corner too (v2_stands.gd STRIP).
+- **Evening matches** (owner): four faint shadows for each man and the ball, away from the corners' floodlights (_draw_flood_shadows; the sprites' sun shadow is taken off, _night_sheet);
+  now and then a fan's phone flashes, more after a goal (_draw_phone_flashes; screenshots: --phones); brighter LED boards that light the grass (V2LedBoards.evening).
+  Presentation only; v2's figures. Not measured: speed on a Steam Deck.
+
 ## 22 December 2026: 1.3.24 (committed, built and released as a pre-release, the owner asking)
 - **Tired computer teams** (the owner's Bayern v Aveley): they changed only at throw-ins and plain restarts, one man each. MatchFlow now also changes at corners,
   goal kicks, free kicks, goals (_quiet_subs) and half time, from TIRED_SUB 0.76. Before: 0, 1 and 2 changes at the three shortest lengths; now 3 in each match tried.

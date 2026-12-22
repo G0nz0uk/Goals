@@ -332,6 +332,18 @@ func tick(dt: float, score: Array, goal: bool, scorer_side: int) -> void:
 
 ## Draws every board in view. offset: the picture's top left as drawn; seen: the view's rect;
 ## base: the canvas transform the picture is drawn with (the camera and zoom).
+## v2 (owner, 22 Dec): in the evening the boards are brighter (BRIGHT) and light the grass in front of and behind them.
+var evening := false
+const BRIGHT := 1.35
+const GLOW := 16.0                # px either side
+const GLOW_COLOUR := Color(0.62, 0.78, 1.0)
+func _draw_glow(ci: CanvasItem, length: float, thick: float) -> void:
+	var near := Color(GLOW_COLOUR, 0.24)
+	var none := Color(GLOW_COLOUR, 0.0)
+	for side in [[0.0, -GLOW], [thick, thick + GLOW]]:
+		ci.draw_polygon(PackedVector2Array([Vector2(0, side[0]), Vector2(length, side[0]), Vector2(length - 6.0, side[1]), Vector2(6.0, side[1])]), PackedColorArray([near, near, none, none]))
+
+
 func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> void:
 	var goal := _time - _goal_time < 6.0
 	var show := int(_time / SHOW)
@@ -358,6 +370,8 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 		if bi < _printed.size():
 			ci.draw_texture_rect(_printed[bi], Rect2(0, 0, length, thick), false)
 			continue
+		if evening:
+			_draw_glow(ci, length, thick)
 		ci.draw_rect(Rect2(0, 0, length, thick), Color(0.02, 0.02, 0.03))
 		if goal:
 			_draw_goal(ci, length, thick)
@@ -388,7 +402,7 @@ func _draw_pair(ci: CanvasItem, pair: Array, length: float, thick: float, frame:
 		var a := maxf(x, from)
 		var e := minf(x + w, minf(to, length))
 		if e > a:
-			ci.draw_texture_rect_region(tex, Rect2(a, 0, e - a, thick), Rect2(a - x, 0, e - a, float(H)))
+			ci.draw_texture_rect_region(tex, Rect2(a, 0, e - a, thick), Rect2(a - x, 0, e - a, float(H)), Color(BRIGHT, BRIGHT, BRIGHT) if evening else Color.WHITE)
 		x += w
 		k += 1
 
