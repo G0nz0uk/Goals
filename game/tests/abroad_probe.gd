@@ -31,12 +31,31 @@ func _init() -> void:
 	var n := 0
 	for id in C26Abroad.clubs(c):
 		n += C26Market.squad(c, id).players.size()
-	print("  %s; %d players, %d ms" % [", ".join(leagues.map(func(l): return "%s %s" % [l.country, [1, 2, 3, 4].map(func(v): return l.teams.filter(func(x): return C26Abroad.level(c, x) == v).size())])), n, Time.get_ticks_msec() - t0])
-	check(leagues.size() == C26Abroad.LEAGUES and n > 2000, "eight leagues abroad")
+	print("  %s; %d players, %d ms" % [", ".join(leagues.map(func(l): return "%s %s" % [l.label, [1, 2, 3, 4].map(func(v): return l.teams.filter(func(x): return C26Abroad.level(c, x) == v).size())])), n, Time.get_ticks_msec() - t0])
+	check(leagues.size() == C26Abroad.LEAGUES + C26Abroad.ALSO.size() + C26Abroad.SECOND.size() and n > 6000, "the eight strongest leagues abroad, ten more and four second divisions: %d" % leagues.size())
+	check(C26Abroad.SECOND.all(func(s): return leagues.any(func(l): return l.country == s and l.second)) and not leagues.any(func(l): return l.country == "Russia"), "the four second divisions, and no Russia")
+	var cups := {}
+	for id in c.season.s.cups:
+		if id in ["UCL", "UEL", "UECL"]:
+			for word in JSON.stringify(c.season.s.cups[id]).split("\""):
+				cups[word] = true
+	check(cups.size() > 60 and not leagues.any(func(l): return l.second and l.teams.any(func(t): return cups.has(t))), "no second-division club in the European cups")
+	var r1 := RandomNumberGenerator.new()
+	var drawn := C26Abroad.sample(c, 30, r1)
+	var known := {}
+	for id in drawn:
+		known[id] = true
+	check(drawn.size() == 30 and known.size() == 30 and drawn.filter(func(id): return leagues.any(func(l): return leagues.find(l) < 12 and not l.second and id in l.teams)).size() == 24, "computer clubs trade mostly with the strongest leagues")
+	for i in leagues.size():   # each has players to buy, asked for as the drop-down does
+		var some := C26Market.for_sale(c, -1, c.season.s.divisions.size() + i, "", {"max_price": -1})
+		check(some.size() > 50 and some.all(func(e): return e.club in leagues[i].teams), "players for sale in %s: %d" % [leagues[i].label, some.size()])
 	var real := ""
 	for id in C26Abroad.clubs(c):
 		if c.name_of(id) == "REAL MADRID":
 			real = id
+	OriginalAssets.c26_country = "England"
+	OriginalAssets.select_teams("c26:" + c.club, "c26:" + real)
+	check(OriginalAssets.side_country(0) == "England" and OriginalAssets.side_country(1) == "Spain", "Real Madrid's ground is in Spain, for its boards and fans")
 	check(real != "" and C26Market._tier_of(c, real) == 1, "Real Madrid count as a first-division club")
 
 	# Who goes where.

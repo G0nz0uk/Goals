@@ -26,7 +26,11 @@ func _init() -> void:
 	check(Adverts.language("c26_w_spain_1.tms:Barcelona") == "es" and Adverts.language("c26_w_italy_1.tms:Perugia") == "it"
 		and Adverts.language("c26_premier_league.tms:Arsenal") == "en" and Adverts.language("c26_w_european_nations_1of2.tms:France") == "fr"
 		and Adverts.language("Spain") == "es", "the home ground's language")
-	for lang in ["en", "es", "tr"]:
+	check(Adverts.language("Norway") == "no" and Adverts.language("Greece") == "el" and Adverts.language("Czechia") == "cs" and Adverts.language("Croatia") == "hr", "and the new ones'")
+	var english := Led.ADS.map(func(a): return a.name) + Adverts.TOWN.map(func(a): return a.name)
+	for lang in ["en"] + Adverts.MORE.keys():
+		if lang != "en":
+			check(Adverts.WELCOME.has(lang) and Adverts.local(lang).size() >= 13 and Adverts.local(lang).all(func(a): return not a.name in english), "%s: %d adverts of its own" % [lang, Adverts.local(lang).size()])
 		var led = Led.new(lang)
 		var turns := {}
 		var round := 0

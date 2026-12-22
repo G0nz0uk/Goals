@@ -551,7 +551,7 @@ func _ready() -> void:
 	V2Crowd.nations = ["", ""]
 	for k in 2:   # the home end, then the away end
 		var spec := OriginalAssets.side_spec(OriginalAssets.home_side() if k == 0 else 1 - OriginalAssets.home_side())
-		V2Crowd.faces[k] = V2Crowd.Faces.of(OriginalAssets.c26_country if spec.begins_with("c26:") else spec)
+		V2Crowd.faces[k] = V2Crowd.Faces.of(OriginalAssets.side_country(OriginalAssets.home_side() if k == 0 else 1 - OriginalAssets.home_side()) if spec.begins_with("c26:") else spec)
 	if OriginalAssets.intl_match >= 0 or (flag_home and flag_away and _is_nation(OriginalAssets.home_side()) and _is_nation(1 - OriginalAssets.home_side())):
 		V2Crowd.flags = V2Crowd.FLAG_TOURNAMENT
 		V2Crowd.flag_big = 1.4
@@ -2315,7 +2315,7 @@ func _ground_language() -> String:
 		if a.begins_with("--ground-language="):
 			return a.get_slice("=", 1)
 	var spec := OriginalAssets.side_spec(OriginalAssets.home_side())
-	return Adverts.language(OriginalAssets.c26_country if spec.begins_with("c26:") else spec)
+	return Adverts.language(OriginalAssets.side_country(OriginalAssets.home_side()) if spec.begins_with("c26:") else spec)
 
 
 ## A national team's side (its file holds nations), for the flags.
@@ -3568,7 +3568,7 @@ const KEEP_NOTE := "  S OR X: KEEP IT"
 func _save_replay() -> String:
 	return ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score, {
 		"teams": [ReplayStore.team_data(OriginalAssets.side_spec(0), OriginalAssets.side_team(0)), ReplayStore.team_data(OriginalAssets.side_spec(1), OriginalAssets.side_team(1))],
-		"swapped": _ends_swapped, "home_side": OriginalAssets.home_side(), "country": OriginalAssets.c26_country})
+		"swapped": _ends_swapped, "home_side": OriginalAssets.home_side(), "country": OriginalAssets.side_country(OriginalAssets.home_side())})
 
 
 ## Another saved goal dropped on the window while watching one.

@@ -1,7 +1,7 @@
 class_name C26Abroad
 extends RefCounted
 ## v2 (owner, 19 Dec: "you sell and buy from abroad teams and leagues?"): the transfer market with clubs
-## abroad. The LEAGUES strongest top divisions of the world file (C26Europe) are open to you and to the
+## abroad. The LEAGUES strongest top divisions of the world file (C26Europe), and ALSO, are open to you and to the
 ## computer clubs, both ways, loans in too. Options "Transfers abroad" (Settings teams/abroad). Every rule
 ## and figure here is v2's own.
 ##
@@ -10,12 +10,19 @@ extends RefCounted
 ##  - Level: each club counts as one of the career's division nearest it in strength, never under LOWEST (C26Market._tier_of), so
 ##    C26Moves' rules on dropping down hold for it, and its wages follow; and half the settled players won't move abroad.
 ##  - Money: a fifth of the squad's value each season (C26Market.budget_of), wages not followed.
+##  - Second divisions (SECOND): their squads only; they play no season here.
 ##  - Computer clubs: SELLERS and BUYERS clubs abroad, drawn each window day, join C26Market.computer_deals;
 ##    at most NET more players come in than go out, or the other way, so squads stay the size they are.
 ##
 ## C26Career.abroad: {since: the year its clubs were as in the world file, net: players in less out}.
 
 const LEAGUES := 8
+## Open too, however strong (owner, 22 Dec), and the second divisions of these. Never NEVER's (owner, the same day: "remove ... russia").
+const ALSO := ["Austria", "Belgium", "Croatia", "Czechia", "Greece", "Norway", "Poland", "Scotland", "Sweden", "Switzerland"]
+const SECOND := ["Spain", "Germany", "Italy", "France"]
+const NEVER := ["Russia"]
+const LOWEST_SECOND := 3     # a second division's clubs may count as the career's third
+const STRONGEST_SHARE := 0.8 # of the clubs drawn for computer deals, from the LEAGUES strongest: as much trade with them as before
 const LOWEST := 2            # they're first divisions: no club abroad counts as lower than this
 const SELLERS := 30
 const BUYERS := 12
@@ -25,6 +32,7 @@ const NET := 15
 
 static var _key := ""
 static var _leagues := []    # [{name, country, teams, mean}]
+static var _strongest := {}  # club id -> true: in the LEAGUES strongest
 static var _of := {}         # club id -> index in _leagues
 static var _level := {}      # club id -> the career's division it's nearest in strength
 static var _pairs := []
@@ -57,7 +65,7 @@ static func warm(c: C26Career) -> bool:
 	if C26Europe.load_step():
 		return true
 	var n := 0
-	for lg in C26Europe._leagues:
+	for lg in C26Europe._leagues + C26Europe._seconds:
 		for id in lg.teams:
 			if n < 10 and (not _scaled.has(id) or n == 0):
 				n += int(not _scaled.has(id))
@@ -80,6 +88,7 @@ static func _ready(c: C26Career) -> void:
 	_key = key
 	_leagues = []
 	_of = {}
+	_strongest = {}
 	_level = {}
 	_power = {}
 	if not on() or c.strength_base.is_empty() or not C26Europe.available():
@@ -88,14 +97,26 @@ static func _ready(c: C26Career) -> void:
 	_pairs = C26Europe._pairs(c)
 	var own := C26Europe.own_country(c)
 	for lg in C26Europe._leagues:
-		if String(lg.country) == own:
+		if String(lg.country) == own or String(lg.country) in NEVER:
 			continue
 		var mean := 0.0
 		for id in lg.teams:
 			mean += _scaled_of(c, id) / lg.teams.size()   # as in the world file: the same leagues every season
-		_leagues.append({"name": lg.name, "country": lg.country, "teams": lg.teams, "mean": mean})
+		_leagues.append({"name": lg.name, "country": lg.country, "teams": lg.teams, "mean": mean, "label": String(lg.country), "second": false})
 	_leagues.sort_custom(func(a, b): return a.mean > b.mean)
-	_leagues = _leagues.slice(0, LEAGUES)
+	# The strongest first, each with its second division after it, then the others by name.
+	var others := _leagues.slice(LEAGUES).filter(func(l): return String(l.country) in ALSO)
+	others.sort_custom(func(a, b): return String(a.country) < String(b.country))
+	var all := []
+	for l in _leagues.slice(0, LEAGUES):
+		for id in l.teams:
+			_strongest[id] = true
+	for l in _leagues.slice(0, LEAGUES) + others:
+		all.append(l)
+		for s in C26Europe._seconds:
+			if s.country == l.country:
+				all.append({"name": s.name, "country": s.country, "teams": s.teams, "mean": 0.0, "label": "%s 2" % s.country, "second": true})
+	_leagues = all
 	var means := []   # [level, the division's average strength]
 	for d in c.season.s.divisions:
 		var m := 0.0
@@ -110,7 +131,7 @@ static func _ready(c: C26Career) -> void:
 			for m in means:
 				if absf(log(mine / m[1])) < nearest:
 					nearest = absf(log(mine / m[1]))
-					_level[id] = mini(int(m[0]), LOWEST)
+					_level[id] = mini(int(m[0]), LOWEST_SECOND if _leagues[i].second else LOWEST)
 
 
 static func leagues(c: C26Career) -> Array:
@@ -197,8 +218,10 @@ static func summer(c: C26Career) -> void:
 
 
 static func sample(c: C26Career, n: int, r: RandomNumberGenerator) -> Array:
-	var all := clubs(c).duplicate()
+	var strong := clubs(c).filter(func(id): return _strongest.has(id))
+	var rest := clubs(c).filter(func(id): return not _strongest.has(id))
 	var out := []
-	while out.size() < n and not all.is_empty():
-		out.append(all.pop_at(r.randi() % all.size()))
+	for part in [[strong, ceili(n * STRONGEST_SHARE)], [rest, n]]:
+		while out.size() < int(part[1]) and not part[0].is_empty():
+			out.append(part[0].pop_at(r.randi() % part[0].size()))
 	return out

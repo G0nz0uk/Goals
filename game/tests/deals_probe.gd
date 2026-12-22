@@ -158,7 +158,13 @@ func _buy(c: C26Career) -> void:
 		var said := C26Deals.reply(c, name)
 		check(not said.is_empty() and int(said.wanted) > int(target.asking * 0.5) and int(said.wanted) <= int(target.asking), "they answered with a price: %s" % said.get("text", "none"))
 		var cash := c.budget
+		var at := C26Moves.find(c, name)
+		var no := C26Market.player_says(c, at.club, C26Market.squad(c, at.club).players[at.index])   # the day's deals can change his mind (22 Dec)
 		var paid := C26Deals.pay_their_price(c, name)
+		if no != "":
+			print("  he changed his mind: ", no)
+			check(not paid.ok and c.budget == cash and C26Moves.find(c, name).club != c.club, "he won't come now, and nothing is paid: %s" % paid.text)
+			return
 		check(paid.ok and C26Moves.find(c, name).club == c.club and cash - c.budget == int(said.wanted), "paid their price: %s" % paid.text)
 
 

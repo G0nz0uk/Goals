@@ -712,7 +712,7 @@ func _transfer_search() -> void:
 	_check(main._current == "c26_clubs" and first >= 18 and first <= 24, "VIEW CLUBS shows a division's clubs (%d)" % first)
 	main._screen.chosen.emit("division:%d" % (main._screen.drops.division.options.size() - 1))
 	await _frames(1)
-	_check(String(main._screen.title).begins_with("CLUBS: NETHERLANDS") and main._screen.rows.size() > 5, "and a league abroad's (%s, %d)" % [main._screen.title, main._screen.rows.size()])
+	_check(String(main._screen.title).begins_with("CLUBS: SWITZERLAND") and main._screen.rows.size() > 5, "and a league abroad's (%s, %d)" % [main._screen.title, main._screen.rows.size()])
 	main._screen.row_chosen.emit(0)
 	await _frames(1)
 	_check(main._current == "c26_clubview" and main._screen.rows.size() > 11, "its squad opens")

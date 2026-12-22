@@ -38,6 +38,9 @@ static var _squads := {}      # foreign club id -> squad (C26Squads' shape), loa
 static var _names := {}       # foreign club id -> name
 static var _country := {}     # foreign club id -> country
 static var _loaded := false
+## Second divisions, for the transfer market only (C26Abroad.SECOND): they're in no table or cup here.
+static var _seconds: Array = []
+static var _below := {}       # their clubs: id -> true
 static var _leagues: Array = []   # [{name, country, teams: [ids]}]: each country's top division
 
 
@@ -85,7 +88,7 @@ static func _load_country(name: String) -> void:
 		if pack.is_empty() or pack.divisions.is_empty():
 			continue
 		var top_name: String = pack.divisions[0].name
-		var sq := C26World.squads(String(pack.id), 1)
+		var sq := C26World.squads(String(pack.id), 2 if String(c.name) in C26Abroad.SECOND else 1)
 		var ids := []
 		for t in pack.teams:
 			if String(t.division) == top_name and sq.has(t.id):
@@ -95,6 +98,18 @@ static func _load_country(name: String) -> void:
 				ids.append(String(t.id))
 		if ids.size() >= 4:
 			_leagues.append({"name": top_name, "country": String(c.name), "teams": ids})
+		if String(c.name) in C26Abroad.SECOND and pack.divisions.size() > 1:
+			var second: String = pack.divisions[1].name
+			var below := []
+			for t in pack.teams:
+				if String(t.division) == second and sq.has(t.id):
+					_squads[String(t.id)] = sq[t.id]
+					_names[String(t.id)] = String(t.name)
+					_country[String(t.id)] = String(c.name)
+					_below[String(t.id)] = true
+					below.append(String(t.id))
+			if below.size() >= 4:
+				_seconds.append({"name": second, "country": String(c.name), "teams": below, "second": true})
 
 
 ## England's clubs come from the English pack, not the world file: for careers in other countries (19 Dec).
@@ -139,7 +154,7 @@ static func add(c: C26Career, standing := {}) -> void:
 	var pairs := _pairs(c)
 	var pool := []
 	for id in _squads:
-		if _country[id] == own_land or s.divisions.any(func(d): return d.teams.has(id)):
+		if _below.has(id) or _country[id] == own_land or s.divisions.any(func(d): return d.teams.has(id)):
 			continue
 		pool.append([id, power_of(c, pairs, id)])
 	pool.sort_custom(func(a, b): return a[1] > b[1] or (a[1] == b[1] and a[0] < b[0]))

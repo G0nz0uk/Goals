@@ -306,6 +306,18 @@ gh release list
 - The `ForEach-Object` line deletes each one; `--yes` means it doesn't ask. The last line should show only v1.3.4.
 - Without `--cleanup-tag` the version names (tags) stay, so you can still find the code of any old version.
 
+**Keeping the newest two** (22 Dec, the owner asking: "there are too many"). Claude did this one itself, leaving v1.3.20 and v1.3.19:
+
+```
+gh release delete v1.3.16 --yes
+gh release delete v1.3.17 --yes
+gh release delete v1.3.18 --yes
+gh release list --limit 100
+```
+
+- Each `gh release delete` takes one release's page and its two downloads off GitHub for good. The tags stay, so each can be built again.
+- The one before the newest is kept so there is something to go back to if the newest has a fault.
+
 ### Adding the player file to a release
 
 To put your player ratings spreadsheet on a release page as a download (the README's "Player
@@ -336,6 +348,18 @@ gh release list
 ```
 
 Claude did these steps itself for 1.3.20, the owner asking.
+
+### Making the v1.3.21 release
+
+```
+git push
+git tag -a v1.3.21 -m "Goals! 1.3.21"
+git push origin v1.3.21
+gh release create v1.3.21 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.21" --notes-file docs/release-notes-v1.3.21.md --prerelease
+gh release list
+```
+
+Claude did these too, the owner asking.
 
 ### Making the v1.3.19 release
 

@@ -148,10 +148,14 @@ func _half_time() -> void:
 		p.press("in0")
 	p.press("on3")
 	check(p._off < 0 and p._said == "No substitutions left", "and no more than are allowed")
+	p._lay_out()
+	var bar := p._rect("tactic")
+	check(p._tactic_at(bar.end - Vector2(20, 20)) == TacticList.choices()[-1] and p._tactic_at(bar.position + Vector2(10, 10)) == -1, "pointing at a tactic finds it")
+	check(range(TacticList.count()).all(func(i): return TacticList.roles(i).size() == 10) and Rect2(Vector2.ZERO, p.size).encloses(p._shape_at) and not p._shape_at.intersects(p._rect("in0")) and not p._shape_at.intersects(bar), "the tactic's picture has room beside the bench")
 	p._at = "tactic"
 	p.tactics = [2, 2]
 	p.move(Vector2(1, 0))
-	check(told == [[0, 3]], "the tactic changes with left and right")
+	check(told == [[0, TacticList.next(2, 1)]] and TacticList.next(2, 1) != 2, "the tactic changes with left and right")
 	p.move(Vector2(0, 1))
 	check(p._at == "done", "down from the tactic is Back")
 	p.free()

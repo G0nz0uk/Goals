@@ -293,6 +293,14 @@ func _draw() -> void:
 		_draw_drop()
 
 
+## How many options go in a column of the open drop-down: all, or for a list taller than the page (the leagues, 22 Dec) as many as
+## fill the fewest columns evenly.
+func _drop_rows() -> int:
+	var n: int = (drops[_drop].options as Array).size()
+	var fit := maxi(int((size.y - 60 * _u) / (40 * _u)), 1)
+	return maxi(ceili(float(n) / ceili(float(n) / fit)), 1)
+
+
 ## The open drop-down: its options in a card above its button.
 func _drop_rects() -> Array:
 	var face: Rect2 = Rect2()
@@ -301,12 +309,16 @@ func _drop_rects() -> Array:
 			face = f[1]
 	var opts: Array = drops[_drop].options
 	var h := 40 * _u
-	var w := maxf(face.size.x, 320 * _u)
-	var top := maxf(face.position.y - 10 * _u - h * opts.size() - 16 * _u, 20 * _u)
+	var rows := _drop_rows()
+	var cols := maxi(ceili(float(opts.size()) / rows), 1)
+	var one := maxf(face.size.x, 320 * _u) if cols == 1 else minf(300 * _u, (size.x - 40 * _u) / cols)
+	var w := one * cols
+	var top := maxf(face.position.y - 10 * _u - h * rows - 16 * _u, 20 * _u)
 	var x := clampf(face.position.x + (face.size.x - w) / 2.0, 10 * _u, size.x - w - 10 * _u)
-	var out := [Rect2(x, top, w, h * opts.size() + 16 * _u)]
+	var out := [Rect2(x, top, w, h * rows + 16 * _u)]
 	for i in opts.size():
-		out.append(Rect2(x + 8 * _u, top + 8 * _u + i * h, w - 16 * _u, h - 4 * _u))
+		@warning_ignore("integer_division")
+		out.append(Rect2(x + 8 * _u + (i / rows) * one, top + 8 * _u + (i % rows) * h, one - 16 * _u, h - 4 * _u))
 	return out
 
 
@@ -730,6 +742,10 @@ func _keys(event: InputEvent) -> void:
 		var n: int = (drops[_drop].options as Array).size()
 		if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 			_drop_focus = posmod(_drop_focus + (1 if event.is_action_pressed("ui_down") else -1), maxi(n, 1))
+		elif (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")) and n > _drop_rows():   # to the next column
+			var to := _drop_focus + (_drop_rows() if event.is_action_pressed("ui_right") else -_drop_rows())
+			if to >= 0:
+				_drop_focus = mini(to, n - 1)
 		elif event.is_action_pressed("ui_accept"):
 			_drop_pick(_drop_focus)
 		elif event.is_action_pressed("ui_cancel"):

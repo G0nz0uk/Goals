@@ -80,8 +80,58 @@ const LOCAL := {
 		{"name": "DEN GLADE TORSK", "line": "FISK OG GRILL", "bg": [0x0c6a70, 0x095257], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "fish"},
 		{"name": "FLYVERAEVEN", "line": "BILLIGE REJSER", "bg": [0xf26400, 0xbc4e00], "ink": 0x1c1c5c, "ink2": 0xffffff, "anim": "plane"}],
 }
+## More for each language (owner, 22 Dec: "if you play at home for a team in another country do the advertising boards show in their
+## language instead"): a ground abroad has only its own language's adverts now, so each needs enough of them. NAME|LINE, in MORE_LOOKS'
+## order; a language that isn't in LOCAL has all thirteen. Made up by Claude, without accents (Greek in Latin letters): not checked by
+## anyone who speaks them.
+const MORE := {
+	"es": ["TALLER TORNILLO|REPARAMOS TODO", "HOLA LORO|MOVILES", "RADIO CIGARRA|SIEMPRE MUSICA", "TEBEOS DRAGON|COMICS", "GOL Y BOTAS|TIENDA DE FUTBOL", "DULCES SUENOS|CAMAS Y SOFAS", "FUENTE DEL SAPO|AGUA MINERAL", "DON CHISPAS|ELECTRICISTA", "BURBUJON|LIMONADA"],
+	"fr": ["GARAGE TOURNEVIS|REPARATIONS", "ALLO PERROQUET|TELEPHONES", "RADIO CIGALE|TOUJOURS EN MUSIQUE", "LE HIBOU QUI LIT|LIBRAIRIE", "BUT ET CRAMPONS|TOUT POUR LE FOOT", "BEAUX REVES|LITS ET CANAPES", "SOURCE DU CRAPAUD|EAU MINERALE", "MONSIEUR ETINCELLE|ELECTRICIEN", "BULLE FOLLE|LIMONADE"],
+	"de": ["SCHRAUBEN SEPP|AUTOREPARATUR", "HALLO PAPAGEI|HANDYS", "TROMPETEN TONI|MUSIKHAUS", "LESEEULE|BUCHHANDLUNG", "TORJUBEL|FUSSBALLSCHUHE", "TRAUMWOLKE|BETTEN UND SOFAS", "FROSCHQUELLE|MINERALWASSER", "FUNKEN FRITZ|ELEKTRIKER", "BLUBBERLING|LIMONADE"],
+	"it": ["OFFICINA BULLONE|RIPARAZIONI AUTO", "PRONTO PAPPAGALLO|TELEFONI", "RADIO CICALA|SEMPRE MUSICA", "IL GUFO CHE LEGGE|LIBRERIA", "GOL E SCARPINI|TUTTO PER IL CALCIO", "SOGNI BEATI|LETTI E DIVANI", "FONTE DEL ROSPO|ACQUA MINERALE", "SIGNOR SCINTILLA|ELETTRICISTA", "BOLLICINO|LIMONATA"],
+	"pt": ["OFICINA PARAFUSO|REPARAMOS CARROS", "OLA PAPAGAIO|TELEFONES", "CIGARRA MUSICAL|GUITARRAS", "CORUJA SABIDA|LIVRARIA", "BOLA E BOTAS|TUDO PARA FUTEBOL", "BONS SONHOS|CAMAS E SOFAS", "FONTE DO SAPO|AGUA MINERAL", "SENHOR FAISCA|ELETRICISTA", "BOLHINHAS|LIMONADA"],
+	"nl": ["SLEUTEL SJAAK|AUTOREPARATIE", "HALLO PAPEGAAI|TELEFOONS", "RADIO KREKEL|ALTIJD MUZIEK", "DE WIJZE UIL|BOEKHANDEL", "BAL EN SCHOEN|VOETBALWINKEL", "DROOMWOLK|BEDDEN EN BANKEN", "KIKKERBRON|MINERAALWATER", "VONKEN WILLEM|ELEKTRICIEN", "BUBBELTJE|LIMONADE"],
+	"sv": ["SKRUVMEKARN|BILVERKSTAD", "HALLA PAPEGOJA|TELEFONER", "RADIO SYRSAN|ALLTID MUSIK", "UGGLANS BOCKER|BOKHANDEL", "MALSKYTTEN|FOTBOLLSSKOR", "DROMMOLNET|SANGAR OCH SOFFOR", "GRODKALLAN|MINERALVATTEN", "GNISTAN GUSTAV|ELEKTRIKER", "BUBBELBJORN|LASK"],
+	"tr": ["VIDA USTA|OTO TAMIR", "ALO PAPAGAN|TELEFON", "RADYO CIRCIR|HEP MUZIK", "BILGE BAYKUS|KITAP EVI", "TOP VE KRAMPON|FUTBOL MAGAZASI", "TATLI RUYA|YATAK VE KOLTUK", "KURBAGA PINARI|MADEN SUYU", "KIVILCIM AMCA|ELEKTRIKCI", "KOPUKCU|LIMONATA"],
+	"pl": ["PAN SRUBKA|NAPRAWA AUT", "HALO PAPUGA|TELEFONY", "RADIO SWIERSZCZ|ZAWSZE MUZYKA", "MADRA SOWA|KSIEGARNIA", "PILKA I KORKI|SKLEP PILKARSKI", "SLODKIE SNY|LOZKA I SOFY", "ZABIE ZRODLO|WODA MINERALNA", "PAN ISKRA|ELEKTRYK", "BABELEK|LEMONIADA"],
+	"da": ["SKRUE SVEND|BILVAERKSTED", "HALLO PAPEGOJE|TELEFONER", "RADIO CIKADE|ALTID MUSIK", "DEN KLOGE UGLE|BOGHANDEL", "BOLD OG STOVLER|FODBOLDBUTIK", "DROMMESKYEN|SENGE OG SOFAER", "FROKILDEN|MINERALVAND", "GNIST GUNNAR|ELEKTRIKER", "BOBLEBJORN|SODAVAND"],
+	"no": ["SKRUE SVEIN|BILVERKSTED", "HALLO PAPEGOYE|TELEFONER", "RADIO SIRISS|ALLTID MUSIKK", "DEN KLOKE UGLA|BOKHANDEL", "BALL OG STOVLER|FOTBALLBUTIKK", "DROMMESKYEN|SENGER OG SOFAER", "FROSKEKILDEN|MINERALVANN", "GNIST GUNNAR|ELEKTRIKER", "BOBLEBJORN|BRUS", "KAFFESPURVEN|NYTRAKTET KAFFE", "FLYREVEN|BILLIGE REISER", "BAKER BOLLE|FERSKE BOLLER", "DEN GLADE TORSKEN|FISK OG SKALLDYR"],
+	"el": ["MASTRO VIDAS|SYNERGEIO", "ELA PAPAGALE|KINITA", "RADIO TZITZIKAS|PANTA MOUSIKI", "SOFI KOUKOUVAGIA|VIVLIOPOLEIO", "GKOL KAI BALA|ATHLITIKA", "GLYKA ONEIRA|KREVATIA", "PIGI VATRACHOU|METALLIKO NERO", "KYR SPITHAS|ILEKTROLOGOS", "FOUSKALITSA|LEMONADA", "KAFES SPOURGITI|FRESKOS KAFES", "PETAEI I ALEPOU|FTHINA TAXIDIA", "FOURNOS TOU NIKOU|FRESKO PSOMI", "TO CHAROUMENO PSARI|PSAROTAVERNA"],
+	"cs": ["PAN SROUBEK|AUTOSERVIS", "HALO PAPOUSEK|TELEFONY", "RADIO CVRCEK|STALE HRAJEME", "MOUDRA SOVA|KNIHKUPECTVI", "MIC A KOPACKY|FOTBALOVY OBCHOD", "SLADKE SNY|POSTELE A POHOVKY", "ZABI PRAMEN|MINERALNI VODA", "PAN JISKRA|ELEKTRIKAR", "BUBLINKA|LIMONADA", "KAVA VRABEC|CERSTVA KAVA", "LETAJICI LISKA|LEVNE LETENKY", "PEKARNA KOLACEK|CERSTVY CHLEB", "VESELA RYBA|RESTAURACE"],
+	"hr": ["MAJSTOR VIJAK|AUTOSERVIS", "HALO PAPIGA|MOBITELI", "RADIO CVRCAK|UVIJEK GLAZBA", "MUDRA SOVA|KNJIZARA", "LOPTA I KOPACKE|SVE ZA NOGOMET", "SLATKI SNOVI|KREVETI I KAUCI", "ZABLJI IZVOR|MINERALNA VODA", "MAJSTOR ISKRA|ELEKTRICAR", "MJEHURIC|LIMUNADA", "KAVA VRABAC|SVJEZA KAVA", "LETECA LISICA|JEFTINI LETOVI", "PEKARA PUZIC|SVJEZI KRUH", "VESELA RIBA|RIBLJI RESTORAN"],
+}
+const MORE_LOOKS := [
+	{"bg": [0xe8481c, 0xc03410], "ink": 0xffffff, "ink2": 0xffe04a, "anim": "car"},
+	{"bg": [0x00a6b4, 0x00707a], "ink": 0xffffff, "ink2": 0xfff07a, "anim": "signal"},
+	{"bg": [0x7a2ab8, 0x5a1a90], "ink": 0xffb0f0, "ink2": 0x60f0ff, "anim": "eq"},
+	{"bg": [0x8c1c14, 0x6c120c], "ink": 0xffd890, "ink2": 0xffffff, "anim": "book"},
+	{"bg": [0x14702c, 0x0e5820], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "ball", "slots": 3},
+	{"bg": [0x3a2a8c, 0x2a1c6c], "ink": 0xc0d0ff, "ink2": 0xffe04a, "anim": "stars"},
+	{"bg": [0x40b8e0, 0x1c90c0], "ink": 0x0a2a60, "ink2": 0xffffff, "anim": "drop"},
+	{"bg": [0xffc800, 0xe8a80c], "ink": 0x1c1c5c, "ink2": 0xb01020, "anim": "bolt"},
+	{"bg": [0x6cc820, 0x4ea010], "ink": 0x14304c, "ink2": 0xffffff, "anim": "bubbles"},
+	{"bg": [0x6a3a1a, 0x522d14], "ink": 0xffe0a0, "ink2": 0xffffff, "anim": "coffee"},
+	{"bg": [0x0c78b8, 0x095d8f], "ink": 0xffe04a, "ink2": 0xffffff, "anim": "plane", "slots": 2},
+	{"bg": [0xb4500c, 0x8c3c08], "ink": 0xffe45a, "ink2": 0xffffff, "anim": "pizza"},
+	{"bg": [0x0c5ca8, 0x094783], "ink": 0xffd23a, "ink2": 0xffffff, "anim": "fish"}]
+## GOAL! on the LEDs, where the word is written without accents.
+const GOAL := {"es": "GOL!", "it": "GOL!", "pt": "GOLO!", "tr": "GOL!", "pl": "GOL!", "cs": "GOL!", "hr": "GOL!", "fr": "BUT!", "de": "TOR!"}
+
+
+## Every advert in a language (LOCAL's and MORE's); [] if there are none.
+static func local(language: String) -> Array:
+	var out: Array = LOCAL.get(language, []).duplicate()
+	var more: Array = MORE.get(language, [])
+	for i in more.size():
+		var ad: Dictionary = MORE_LOOKS[i].duplicate()
+		ad.name = String(more[i]).get_slice("|", 0)
+		ad.line = String(more[i]).get_slice("|", 1)
+		out.append(ad)
+	return out
+
+
 const WELCOME := {"en": "WELCOME TO", "es": "BIENVENIDOS A", "fr": "BIENVENUE A", "de": "WILLKOMMEN BEI", "it": "BENVENUTI A",
-	"pt": "BEM-VINDOS A", "nl": "WELKOM BIJ", "sv": "VALKOMMEN TILL", "tr": "HOS GELDINIZ", "pl": "WITAMY", "da": "VELKOMMEN TIL"}
+	"pt": "BEM-VINDOS A", "nl": "WELKOM BIJ", "sv": "VALKOMMEN TILL", "tr": "HOS GELDINIZ", "pl": "WITAMY", "da": "VELKOMMEN TIL", "no": "VELKOMMEN TIL", "el": "KALOS IRTHATE", "cs": "VITEJTE", "hr": "DOBRO DOSLI"}
 
 ## The language of a home ground, by a word in its team file's name (career, world and disk files)
 ## or, for a national team, its name. Countries with no adverts here get English ones.
@@ -90,7 +140,7 @@ const COUNTRY := {"spain": "es", "spanish": "es", "argentin": "es", "mexic": "es
 	"france": "fr", "french": "fr", "senegal": "fr", "ivory coast": "fr", "mali": "fr", "monaco": "fr", "luxembourg": "fr", "germany": "de", "german": "de", "austria": "de", "liechtenstein": "de",
 	"switzerland": "de", "italy": "it", "italian": "it", "san_marino": "it", "san marino": "it", "portug": "pt", "brazil": "pt", "angola": "pt", "mozambique": "pt",
 	"cape verde": "pt", "netherlands": "nl", "holland": "nl", "dutch": "nl", "belgium": "nl", "sweden": "sv", "swedish": "sv", "turkey": "tr", "turkiye": "tr",
-	"poland": "pl", "denmark": "da", "danish": "da"}
+	"poland": "pl", "denmark": "da", "danish": "da", "norway": "no", "norwegian": "no", "greece": "el", "greek": "el", "cyprus": "el", "czech": "cs", "croatia": "hr", "bosnia": "hr"}
 
 ## Shops and firms round a smaller ground (printed boards), English; elsewhere LOCAL's. Bold colours all
 ## (owner, 18 Dec: "too light and pastally, they need to be bold colours"; then "why is the advertising always

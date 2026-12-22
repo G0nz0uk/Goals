@@ -147,7 +147,10 @@ var _seed := 0
 func _init(p_language := "en", p_seed := 0) -> void:
 	language = p_language
 	_seed = p_seed
-	ads = ADS + Adverts.LOCAL.get(language, [])
+	# Abroad only the local language's (owner, 22 Dec; until then ADS and a few of theirs).
+	ads = Adverts.local(language)
+	if ads.is_empty():
+		ads = ADS.duplicate()
 	# An advertiser with more slots comes round more often; one with 3 also has the boards to
 	# itself for a turn, its advert scrolling all the way round.
 	var turns := []
@@ -262,12 +265,17 @@ func _bands(face: PackedByteArray, w: int, h: int, along_x: bool) -> Array:
 ## seed: the ground's, so it always has the same boards. Made once, drawn as a picture each.
 var _printed: Array = []      # a texture a board; empty: LEDs
 func print_boards(wear: int, seed: int) -> void:
-	var pool: Array = Adverts.LOCAL.get(language, Adverts.TOWN)
-	if wear == 0:
+	var pool: Array = Adverts.local(language)
+	var abroad := not pool.is_empty()
+	if not abroad:
+		pool = Adverts.TOWN
+	if abroad:
+		pass   # only their own language's
+	elif wear == 0:
 		var there := pool.map(func(a): return a.name)
 		pool = pool + ADS.filter(func(a): return int(a.get("slots", 1)) < 3 and not a.name in there)
 	else:
-		pool = pool + Adverts.TOWN.slice(0, 2 if language == "en" else 4)
+		pool = pool + Adverts.TOWN.slice(0, 2)
 	_printed.clear()
 	var n := 0
 	# v2 (21 Dec): about two boards in five are the ground's own sponsors, the same each time (seed, the club's); the rest are
@@ -440,7 +448,7 @@ func _panel(what, frame: int) -> ImageTexture:
 			"score":
 				img = _make_score()
 			"goal":
-				img = _make_text_strip("GOAL!   GOAL!   GOAL!   ")
+				img = _make_text_strip((String(Adverts.GOAL.get(language, "GOAL!")) + "   ").repeat(3))
 			_:
 				img = _make_ad(ads[int(what)], frame)
 		list[frame] = ImageTexture.create_from_image(img)

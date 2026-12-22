@@ -3207,7 +3207,7 @@ func _c26_search_label() -> String:
 func _c26_transfers(c: C26Career) -> Control:
 	var list = _c26_list()
 	# The leagues abroad follow the divisions (C26Abroad).
-	var divs: Array = c.season.s.divisions + C26Abroad.leagues(c).map(func(l): return {"name": String(l.country).to_upper()})
+	var divs: Array = c.season.s.divisions + C26Abroad.leagues(c).map(func(l): return {"name": String(l.label).to_upper()})
 	if _c26_div >= divs.size():
 		_c26_div = -1
 	var sale := C26Market.for_sale(c, _c26_pos, _c26_div, _c26_search, _c26_filter_values())
@@ -3610,7 +3610,7 @@ func _c26_find_clubs(c: C26Career, search: String, division: int) -> Array:
 	search = search.strip_edges().to_upper()
 	var all: Array = c.season.s.divisions.map(func(d): return [String(d.name), d.teams])
 	var own := all.size()
-	all.append_array(C26Abroad.leagues(c).map(func(l): return [String(l.country), l.teams]))
+	all.append_array(C26Abroad.leagues(c).map(func(l): return [String(l.label), l.teams]))
 	var out := []
 	for i in all.size():
 		if division >= 0 and i != division and search == "" or division < 0 and search == "" and i >= own:
@@ -3909,7 +3909,7 @@ func _c26_player(c: C26Career) -> Control:
 ## budgets (owner, 22 Dec: "we wouldn't know what another teams budget is").
 func _c26_clubs(c: C26Career) -> Control:
 	var list = _c26_list()
-	var names: Array = c.season.s.divisions.map(func(d): return String(d.name)) + C26Abroad.leagues(c).map(func(l): return String(l.country).to_upper())
+	var names: Array = c.season.s.divisions.map(func(d): return String(d.name)) + C26Abroad.leagues(c).map(func(l): return String(l.label).to_upper())
 	if _c26_clubs_div >= names.size():
 		_c26_clubs_div = 0
 	list.title = "CLUBS: %s" % ("ALL" if _c26_search.strip_edges() != "" or _c26_clubs_div < 0 else String(names[_c26_clubs_div]).to_upper())

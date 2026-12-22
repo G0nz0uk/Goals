@@ -1,5 +1,24 @@
 # Notes
 
+## 22 December 2026, later: more leagues, local adverts, the tactic's picture, 1.3.21 (committed, built and released as a pre-release, the owner asking)
+- **More leagues for transfers** (the owner: "yes ... remove russia and add Switzerland"): beside the eight strongest, C26Abroad.ALSO (Austria, Belgium,
+  Croatia, Czechia, Greece, Norway, Poland, Scotland, Sweden, Switzerland) and the second divisions of Spain, Germany, Italy and France (SECOND). Never
+  Russia (NEVER). Existing careers get them too. The second divisions are squads only: no season is played, and C26Europe.add leaves them out of the
+  European cups (_below). Computer clubs still do four fifths of their dealing abroad with the eight strongest (sample): 49 in and 35 out, 50 and 36
+  before. Belgium is only 17th by the world file's figures (36.0; Denmark 44.4), which looks low; the reason isn't known.
+- A drop-down taller than the page is in columns, left and right going between them (ModernList._drop_rows): 30 entries ran off the screen.
+- **The adverts at a ground abroad** (the owner: "do the advertising boards show in their language instead") are all in the home club's language now;
+  they were about 80 English ones with 5 to 7 local ones among them. V2Adverts.local(): LOCAL and MORE, 13 to 16 a language. New languages: Norwegian,
+  Greek (in Latin letters), Czech, Croatian. Countries without one (Romania, Finland, Hungary, Serbia ...) still have English. The words are Claude's,
+  not checked by anyone who speaks them. GOAL! on the LEDs is GOL!, GOLO!, BUT! or TOR! where that's the word.
+- In a European match the boards and the fans' faces went by the career's country, not the home club's (OriginalAssets.side_country).
+- **Half time, TEAM CHANGES**: a picture of the tactic, each man's number where he plays going forward and a line to where he drops back without the
+  ball. Pointing at another tactic with the mouse shows it before it's chosen (BreakPage._draw_shape).
+- Tests: every probe passes. 27 careers (soak_probe manager; England, Spain, Germany, Italy, France, Belgium, Switzerland, Norway, Greece, Scotland, Poland),
+  about 300 seasons and 665 matches in the match engine: no failures. Eight whole matches at 2*20 with the real keys (one a home match in a Norwegian career)
+  and a LAN match on one PC over a poor link: no failures. Not tested: a real PC and Deck over Wi-Fi.
+- Releases on GitHub: v1.3.16 to v1.3.18 deleted, the owner asking; v1.3.19 and v1.3.20 kept, all tags kept.
+
 ## 22 December 2026, evening: the owner's list after losing 5-0 at Brentford, 1.3.20 (committed, built and released as a pre-release, the owner asking)
 - **The wrong own goal**: `aerial.last_contact` stayed true after a slide's first touch, so any later slide of his counted as the last touch, even
   one that missed. Now only a slide on the ball that update (MatchFlow._slid_on_ball); the computer's slides on the ball count as touches too.

@@ -150,7 +150,7 @@ summer. Options > Teams and career > **Wages** and **Players age and retire** tu
 **Finding players:** Transfers > **View clubs** goes through the clubs a division or a league abroad at a time. **Skills & filters** looks for
 players by any skill, age, price and more. Choose a player to see all his skills and make a bid.
 
-**Clubs abroad:** Transfers also lists the eight strongest leagues abroad. You and the other clubs can buy from them and sell to
+**Clubs abroad:** Transfers also lists the strongest leagues abroad, ten more countries, and the second divisions of Spain, Germany, Italy and France. You and the other clubs can buy from them and sell to
 them (Options > Teams and career > **Transfers abroad**). The very best players rarely join a rival in their own league.
 
 **Your job:** good seasons raise your reputation, and bigger clubs in the same country may ask you to manage them, in August or

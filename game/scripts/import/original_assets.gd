@@ -148,6 +148,12 @@ static func home_side() -> int:
 	return 0
 
 
+## Where a career side's club is, for its ground's adverts and its fans: its own country (a European match, 22 Dec: it was always the
+## career's), or the career's if the world file doesn't have the club.
+static func side_country(side: int) -> String:
+	return String(C26Europe._country.get(side_spec(side).trim_prefix("c26:"), c26_country))
+
+
 ## The side shown first (left) wherever both teams are named or scored: the home team, as fixtures are written (owner, 22 Dec: "the
 ## home team is always first so it should be Brentford vs Tottenham"). Side 0 is player 1's, home or away.
 static func first_side() -> int:

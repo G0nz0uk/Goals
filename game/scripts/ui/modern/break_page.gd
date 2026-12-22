@@ -15,7 +15,9 @@ var set_tactic := Callable()           # (side, tactic)
 var tactics := [2, 2]
 var backdrop := Color(0, 0, 0, 0.8)
 var side := 0
+var _look := -1                        # the tactic pointed at with the mouse, shown before it is chosen
 var _off := -1                         # the slot chosen to go off
+var _shape_at := Rect2()               # the tactic's picture
 var _areas: Array = []                 # [Rect2, id] as laid out
 var _at := ""                          # the one chosen
 var _said := ""
@@ -65,12 +67,18 @@ func _lay_out() -> void:
 		return
 	var top := 150 * u
 	var row := minf((size.y - top - 170 * u) / 11.0, 38 * u)
-	var wide := minf(size.x / 2.0 - 60 * u, 560 * u)
+	# Three columns (22 Dec): the eleven, the bench and a picture of the tactic.
+	var high := size.y - top - 176 * u
+	var pw := high * 912.0 / 1392.0
+	var gap := 20 * u
+	var wide := minf((size.x - pw - 80 * u - gap * 2.0) / 2.0, 560 * u)
+	var x0 := (size.x - wide * 2.0 - gap * 2.0 - pw) / 2.0
+	_shape_at = Rect2(x0 + wide * 2.0 + gap * 2.0, top, pw, high)
 	for i in mini(_eleven().size(), 11):
-		_areas.append([Rect2(cx - 20 * u - wide, top + i * row, wide, row - 4 * u), "on%d" % i])
+		_areas.append([Rect2(x0, top + i * row, wide, row - 4 * u), "on%d" % i])
 	var bench := flow.bench(side)
 	for i in bench.size():
-		_areas.append([Rect2(cx + 20 * u, top + i * row, wide, row - 4 * u), "in%d" % i])
+		_areas.append([Rect2(x0 + wide + gap, top + i * row, wide, row - 4 * u), "in%d" % i])
 	var ty := size.y - 136 * u
 	var tw := 290 * u if TacticList.choices().size() < 6 else minf(570 * u, size.x / 2.0 - 40 * u)   # nine with v2's own (22 Dec)
 	_areas.append([Rect2(cx - tw, ty, tw * 2.0, 46 * u), "tactic"])
@@ -109,15 +117,16 @@ func _draw_team() -> void:
 	var a := _rect("on0")
 	ModernStyle.text(self, Rect2(a.position.x, a.position.y - 30 * u, a.size.x, 24 * u), "ON THE PITCH", 15 * u, ModernStyle.DIM, 0)
 	ModernStyle.text(self, Rect2(a.position.x, a.position.y - 30 * u, a.size.x - 14 * u, 24 * u), "ENERGY      RATING", 13 * u, ModernStyle.DIM, 2)
-	ModernStyle.text(self, Rect2(size.x / 2.0 + 20 * u, a.position.y - 30 * u, a.size.x, 24 * u), "SUBSTITUTES", 15 * u, ModernStyle.DIM, 0)
+	ModernStyle.text(self, Rect2(a.end.x + 20 * u, a.position.y - 30 * u, a.size.x, 24 * u), "SUBSTITUTES", 15 * u, ModernStyle.DIM, 0)
 	var xi := _eleven()
 	for i in mini(xi.size(), 11):
 		_player(_rect("on%d" % i), xi[i], "on%d" % i, i)
 	var bench := flow.bench(side)
 	if bench.is_empty() or not flow.substitutions:
-		ModernStyle.text(self, Rect2(size.x / 2.0 + 20 * u, a.position.y, a.size.x, 30 * u), "Nobody left on the bench" if flow.substitutions else "Substitutions are off in Options", 17 * u, ModernStyle.DIM, 0)
+		ModernStyle.text(self, Rect2(a.end.x + 20 * u, a.position.y, a.size.x, 30 * u), "Nobody left on the bench" if flow.substitutions else "Substitutions are off in Options", 17 * u, ModernStyle.DIM, 0)
 	for i in (bench.size() if flow.substitutions else 0):
 		_player(_rect("in%d" % i), bench[i], "in%d" % i, -1)
+	_draw_shape(_shape_at, _look if _look >= 0 else int(tactics[side]))
 	var r := _rect("tactic")
 	var lit := _at == "tactic"
 	ModernStyle.box(self, r, ModernStyle.BUTTON_HOVER if lit else ModernStyle.BUTTON, 10 * u, ModernStyle.ACCENT if lit else Color(0, 0, 0, 0), 1.5 * u if lit else 0.0)
@@ -128,10 +137,50 @@ func _draw_team() -> void:
 	for i in n:
 		var c := Rect2(r.position.x + 140 * u + i * w, r.position.y + 7 * u, w - 8 * u, r.size.y - 14 * u)
 		var on: bool = int(list[i]) == int(tactics[side])
-		ModernStyle.box(self, c, ModernStyle.ACCENT if on else Color(1, 1, 1, 0.05), 7 * u)
+		ModernStyle.box(self, c, ModernStyle.ACCENT if on else Color(1, 1, 1, 0.05), 7 * u, ModernStyle.ACCENT if int(list[i]) == _look else Color(0, 0, 0, 0), 1.5 * u if int(list[i]) == _look else 0.0)
 		ModernStyle.text(self, c, TacticList.short_name(int(list[i])), (17 if n < 6 else 16) * u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
 	if sides.size() > 1:
 		ModernStyle.button(self, _rect("side"), "PLAYER %d'S TEAM" % (2 - side), u, _at == "side")
+
+
+## The tactic as a picture (owner, 22 Dec: "you don't see a view of what the new tactics might look like"): each man's number where
+## he plays with the ball in the middle and his side attacking, up the page, and a line to where he drops to when they have it.
+const ATTACKING := 6           # TacticFile points: the ball in the middle, over halfway, nobody on it
+const DEFENDING := 12 + 5      # the ball in the middle, in his own half, theirs
+func _draw_shape(r: Rect2, ti: int) -> void:
+	var u := _u
+	ModernStyle.text(self, Rect2(r.position.x - 10 * u, r.position.y - 30 * u, r.size.x + 20 * u, 24 * u), TacticList.name_of(ti), 15 * u, ModernStyle.ACCENT, 1)
+	_pitch(r)
+	_lines(r)
+	var at := func(p: Vector2) -> Vector2: return r.position + p / Vector2(TacticFile.PITCH) * r.size
+	var roles := TacticList.roles(ti)
+	var xi := _eleven()
+	var t := OriginalAssets.side_team(side)
+	for pass_no in 2:   # the lines under all the numbers
+		for slot in mini(xi.size(), roles.size() + 1):
+			if flow.sent_off(side).has(slot):
+				continue
+			var spot: Vector2 = at.call(Vector2(456, 1345) if slot == 0 else roles[slot - 1][ATTACKING])
+			if pass_no == 0:
+				if slot > 0:
+					var back: Vector2 = at.call(roles[slot - 1][DEFENDING])
+					draw_line(spot, back, Color(1, 1, 1, 0.45), 1.5 * u, true)
+					draw_circle(back, 3.5 * u, Color(1, 1, 1, 0.6))
+				continue
+			draw_circle(spot, 11 * u, Color(0, 0, 0, 0.55))
+			draw_circle(spot, 10 * u, ModernStyle.ACCENT if slot == _off or _at == "on%d" % slot else Color.WHITE)
+			ModernStyle.text(self, Rect2(spot - Vector2(10, 10) * u, Vector2(20, 20) * u), str(BestLineup.number(xi[slot], t) if t else xi[slot].shirt), 13 * u, Color(0.05, 0.1, 0.07), 1)
+	ModernStyle.text(self, Rect2(r.position.x - 10 * u, r.end.y + 3 * u, r.size.x + 20 * u, 18 * u), "Line: where he goes without the ball", 12 * u, ModernStyle.DIM, 1)
+
+
+## The tactic at a point on the tactic bar, or -1.
+func _tactic_at(p: Vector2) -> int:
+	var r := _rect("tactic")
+	var list := TacticList.choices()
+	if not r.has_point(p):
+		return -1
+	var i := int(floorf((p.x - r.position.x - 140 * _u) / ((r.size.x - 150 * _u) / list.size())))
+	return int(list[i]) if i >= 0 and i < list.size() else -1
 
 
 func _player(r: Rect2, p, id: String, slot: int) -> void:
@@ -210,6 +259,10 @@ func _lines(r: Rect2) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
+		var look := _tactic_at(event.position)
+		if look != _look:
+			_look = look
+			queue_redraw()
 		for a in _areas:
 			if (a[0] as Rect2).has_point(event.position) and _at != a[1]:
 				_at = a[1]
@@ -219,11 +272,8 @@ func _gui_input(event: InputEvent) -> void:
 			if (a[0] as Rect2).has_point(event.position):
 				_at = a[1]
 				if a[1] == "tactic":
-					var r: Rect2 = a[0]
-					var w := (r.size.x - 150 * _u) / TacticList.choices().size()
-					var i := int(floorf((event.position.x - r.position.x - 140 * _u) / w))
-					if i >= 0 and i < TacticList.choices().size():
-						_tactic(int(TacticList.choices()[i]))
+					if _tactic_at(event.position) >= 0:
+						_tactic(_tactic_at(event.position))
 				else:
 					press(a[1])
 				accept_event()
@@ -317,6 +367,7 @@ func press(id: String) -> void:
 
 func _tactic(i: int) -> void:
 	tactics[side] = i
+	_look = -1
 	if set_tactic.is_valid():
 		set_tactic.call(side, i)
 	_said = "Tactic: " + TacticList.name_of(i) + (": " + TacticList.says(i).to_lower() if TacticList.is_new(i) else "")
