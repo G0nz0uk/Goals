@@ -12,6 +12,8 @@
 - No original game data in this repo or in exports. Assets are decoded at runtime from the
   player's disks via `GameData`. Never copy files from `C:\goal!-port\game\assets\original`,
   `extracted/` or `source/` into this project.
+- One exception (the owner, 23 Dec 2026): a few screenshots of the port, in docs/images, may show
+  the original's graphics. Never its files, sprite sheets or recordings of the original.
 - Never modify `C:\goal!-port\source` or anything in v1. Read v1 for reference only.
 - Keep the simulation deterministic and separate from presentation (see docs/ROADMAP.md).
   Gameplay changes to original behaviour need the owner's agreement and an option toggle.

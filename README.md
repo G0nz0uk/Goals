@@ -5,7 +5,7 @@ A fan-made port of Goal! (Amiga, 1993) for Windows, Linux and the Steam Deck, wi
 It was written by Claude, Anthropic's AI, using Claude Code. It is unofficial: not made, endorsed or supported by the original
 game's authors or publishers. It was made for my own use, but anyone with their own copy of Goal! is welcome to use it.
 
-![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
+![A match: Liverpool attack in front of their own fans](docs/images/match.png)
 
 ## What's in it
 
@@ -15,6 +15,12 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 - **Leagues, cups and tournaments** of your own, with the World Cup, the Euros and the Africa Cup.
 - **Two players** on one computer, or over LAN.
 - **A team editor** for every team and player.
+
+| Career | World Cup, Euros and Africa Cup |
+|---|---|
+| ![The career page, with Bayern](docs/images/career.png) | ![The World Cup, with Spain](docs/images/world-cup.png) |
+
+![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
 
 ## What you need
 
