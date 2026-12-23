@@ -55,8 +55,7 @@ and SD cards (`/run/media`). "Choose folder…" also works if your files are els
 
 A different fire button: Options > Set pad fire button.
 
-Not yet tested on real Deck hardware. The fullscreen switch, pad layout and folder search were
-checked on Windows with the Deck's 1280x800 resolution and a simulated Deck flag.
+The owner plays on a real Deck. Most automatic checks are run on Windows.
 
 ## Testing a new version on the Deck (the owner's checklist)
 

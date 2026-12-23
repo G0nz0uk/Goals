@@ -20,6 +20,8 @@
   send corrections. A form on GitHub (.github/ISSUE_TEMPLATE; docs/GITHUB.md says what to do with them), and Extras > Import and export > EXPORT ONLY MY CHANGES (TeamCsv.export_changes):
   my-changes.csv, a row for each player changed, "-" where nothing was. Importing it leaves other changes alone, and leaves out a row whose place has another player by now.
   1.3.27 and older can't read its dashes properly. tests/data_probe.gd.
+- **The front page made short** (owner): README.md is what it is, one picture (Move players: nothing from the original in it; the shirts and other pictures of play are the original's), install, basic controls
+  and links. The rest went to docs/HOW-TO-PLAY.md, CAREER.md, EDITING-TEAMS.md, INSTALL.md and DEVELOPERS.md. New features go there, not on the front page, unless they are among the best ones.
 - [ ] Next, if wanted: a tool to move a player to another club (a row is a fixed place in a squad), and "get the latest teams" in the game.
 
 ## 23 December 2026: 1.3.27 (committed, built and released as a pre-release, the owner asking)
