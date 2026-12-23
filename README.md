@@ -18,9 +18,9 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 
 ![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
 
-| Career | World Cup, Euros and Africa Cup |
-|---|---|
-| ![The career page, with Bayern](docs/images/career.png) | ![The World Cup, with Spain](docs/images/world-cup.png) |
+![The career page, with Bayern](docs/images/career.png)
+
+![The World Cup, with Spain](docs/images/world-cup.png)
 
 ## What you need
 
