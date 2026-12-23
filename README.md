@@ -22,6 +22,8 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 
 ![The World Cup, with Spain](docs/images/world-cup.png)
 
+![A non-league match on a muddy village ground](docs/images/non-league.png)
+
 ## What you need
 
 **Your own copy of Goal! for the Amiga** (v1.1, both disks): `.adf` disk images, a WHDLoad install (`.lha`, `.lzh` or `.zip`) or an `.hdf`. None of the
