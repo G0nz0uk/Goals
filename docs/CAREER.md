@@ -25,6 +25,9 @@ players by any skill, age, price and more. Choose a player to see all his skills
 **Clubs abroad:** Transfers also lists the strongest leagues abroad, ten more countries, and the second divisions of Spain, Germany, Italy and France. You and the other clubs can buy from them and sell to
 them (Options > Teams and career > **Transfers abroad**). The very best players rarely join a rival in their own league.
 
+**Your reputation** depends on the league too: only the top divisions of England, Spain, Germany, Italy and France can take it to 100. Everywhere else, and in the
+Championship, it stops at 75, less further down, unless you win a European trophy.
+
 **Your job:** good seasons raise your reputation, and bigger clubs in the same country may ask you to manage them, in August or
 January. A long bad run brings a warning and then the sack, and relegation can cost you your job too. Out of work, you wait for a
 club to ask. See **Jobs** in the career (Options > Teams and career > **Job offers and the sack**).
@@ -34,7 +37,7 @@ results stay under **Nations** (Options > Teams and career > **Summer tournament
 
 **The Nations League:** every other season (2026/27, 2028/29 ...) it is played on the international breaks in September, October, November and March, with the finals in
 the summer. The news says which of your players are called up and how their countries did. They miss no club matches, but now and then one comes back hurt. Countries go up
-and down from one to the next; NATIONS has the tables and results. Off: **Options > Teams > Nations League**.
+and down from one to the next; NATIONS has the tables and results. Off: **Options > Teams and career > Nations League**.
 
 **The Africa Cup in January:** from 2028 the Africa Cup is played in the winter, and the players picked for it, yours too, miss their clubs'
 matches until their country is out. Your career page says who is going, two match days before (Options > Teams and career >

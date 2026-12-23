@@ -8,6 +8,9 @@ extends RefCounted
 ##    was World Class before a match) (size_of: where its strength puts it among all the career's
 ##    clubs). Each season's end moves it by the places above or below what the board expected, and by titles, promotion,
 ##    relegation and cups (season_end()).
+##    It can only be earned up to what the league is worth (owner, 23 Dec: "winning with celtic in each year should not give you a
+##    100 score", only the top divisions of the MAJOR five): ceiling(). Only a European trophy lifts it higher. Above it, after a move
+##    down or in a career from before, it fades by FADE a season.
 ##  - Offers: after a good season, and as January's window opens when the board are delighted, bigger clubs within REACH of
 ##    your reputation may want you. You can turn them down; they stand until the window shuts.
 ##  - The sack: relegation (RELEGATED), or a bad run: RUN league matches with at most RUN_POINTS from them while the board
@@ -23,6 +26,10 @@ extends RefCounted
 ## warned: matches since the warning (-1 none), linked: the clubs whose managers the papers name, offers: [{club, season, window, why}], sack: why, idle: days out of work}.
 
 const REACH := 8
+const MAJOR := ["England", "Spain", "Germany", "Italy", "France"]
+const CEILINGS := [100, 75, 60, 50, 40, 30]   # by division; another country's top one is worth a major's second (the owner's reckoning)
+const FADE := 4
+const EUROPE := ["UCL", "UEL", "UECL"]
 const RUN := 10
 const RUN_POINTS := 6
 const START := 0.6
@@ -64,9 +71,19 @@ static func size_of(c: C26Career, id: String) -> int:
 	return roundi(100.0 * (1.0 - float(at) / maxf(all.size() - 1, 1))) if at >= 0 else 0
 
 
+## The most a reputation can grow to in a division (0 the top) of the career's country.
+static func ceiling(c: C26Career, tier: int) -> int:
+	return CEILINGS[clampi(tier + (0 if c.country() in MAJOR else 1), 0, CEILINGS.size() - 1)]
+
+
+## Your reputation as the career's own clubs see it, for who asks: 100 the most their country can give.
+static func at_home(c: C26Career) -> int:
+	return mini(roundi(float(c.jobs.rep) * 100.0 / ceiling(c, 0)), 100)
+
+
 static func _begin(c: C26Career) -> void:
 	if not c.jobs.has("rep"):
-		c.jobs = {"rep": roundi(size_of(c, c.club) * START), "spells": [], "recent": [], "warned": -1, "offers": [], "sack": "", "idle": 0}
+		c.jobs = {"rep": roundi(size_of(c, c.club) * START * ceiling(c, 0) / 100.0), "spells": [], "recent": [], "warned": -1, "offers": [], "sack": "", "idle": 0}
 		if c.club != "":
 			c.jobs.spells.append({"club": c.club, "from": ["", -1]})
 
@@ -77,7 +94,7 @@ static func reputation(c: C26Career) -> int:
 
 
 static func word(rep: int) -> String:
-	return "WORLD CLASS" if rep >= 90 else "EXCELLENT" if rep >= 75 else "GOOD" if rep >= 55 else "FAIR" if rep >= 35 else "MODEST"
+	return "WORLD CLASS" if rep >= 90 else "EXCELLENT" if rep > 75 else "GOOD" if rep >= 55 else "FAIR" if rep >= 35 else "MODEST"
 
 
 static func _add(c: C26Career, points: float) -> void:
@@ -121,12 +138,21 @@ static func season_end(c: C26Career, entry: Dictionary) -> void:
 	var now := C26Board.standing(c)
 	var hoped := C26Board.expected(c)
 	var outcome := String(entry.get("club", {}).get("outcome", ""))
+	var was := int(c.jobs.rep)
+	var tier := C26Contracts._tier(c, c.club) - 1 if c.division_index() >= 0 else CEILINGS.size() - 1
+	var most := ceiling(c, tier - int(outcome == "promoted"))
 	_add(c, clampf((hoped - int(now.place)) * 1.5, -10.0, 10.0))
 	_add(c, {"promoted": 6.0, "relegated": -10.0}.get(outcome, 0.0))
 	for d in entry.divisions:
 		_add(c, 4.0 if String(d.champions) == c.club else 0.0)
 	for id in entry.cups:
-		_add(c, (8.0 if id == "UCL" else (1.0 if id == "CS" else 4.0)) if String(entry.cups[id]) == c.club else 0.0)
+		if not id in EUROPE:
+			_add(c, (1.0 if id == "CS" else 4.0) if String(entry.cups[id]) == c.club else 0.0)
+	if int(c.jobs.rep) > most:
+		c.jobs.rep = maxi(most, mini(int(c.jobs.rep), was) - FADE)
+	for id in entry.cups:
+		if id in EUROPE:
+			_add(c, (8.0 if id == "UCL" else 4.0) if String(entry.cups[id]) == c.club else 0.0)
 	var di := c.division_index()
 	if outcome == "relegated" and di >= 0:
 		var down: Array = c.season.s.divisions[di].down
@@ -151,7 +177,7 @@ static func look(c: C26Career) -> void:
 		return   # you joined this season: nobody asks before the next
 	var mine := size_of(c, c.club)
 	var r := _rng(c, "offers")
-	var wanted := _clubs(c).filter(func(id): return id != c.club and size_of(c, id) > mine + 2 and size_of(c, id) <= int(c.jobs.rep) + REACH)
+	var wanted := _clubs(c).filter(func(id): return id != c.club and size_of(c, id) > mine + 2 and size_of(c, id) <= at_home(c) + REACH)
 	for k in 2:
 		if wanted.is_empty() or r.randf() >= (0.6 if window == 0 else 0.3):
 			break
@@ -238,7 +264,7 @@ static func wait(c: C26Career) -> void:
 	var r := _rng(c, "idle")
 	if r.randf() >= IDLE_OFFER and int(c.jobs.idle) < IDLE_MOST:
 		return
-	var could := _clubs(c).filter(func(id): return size_of(c, id) <= int(c.jobs.rep) + REACH)
+	var could := _clubs(c).filter(func(id): return size_of(c, id) <= at_home(c) + REACH)
 	if could.is_empty():
 		could = _clubs(c).slice(-6)
 	# The biggest dozen within reach, the one furthest below its place first.

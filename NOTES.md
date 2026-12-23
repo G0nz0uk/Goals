@@ -4,7 +4,7 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.28 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.29 on the PC and the Steam Deck and check:
   - [ ] Both: the career's new pages (SQUAD, TEAM & TACTICS, TRANSFERS > YOUR SQUAD, FIXTURES), and good keepers coming out earlier: too early?
   - [ ] Both: CONTINUE at full time, after the match report too; injuries (too many still?); MOVE PLAYERS (your own tactics) with the pad and in a match.
   - [ ] A career's January 2028: is about a month without the players at the Africa Cup right?
@@ -15,7 +15,7 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
-## 23 December 2026: the Nations League (committed, not pushed or released yet)
+## 23 December 2026: 1.3.29, the Nations League
 - **International > Nations League** (the owner: "give it a try"; step 1 of docs/ROADMAP.md): 54 nations in the real groups of 2026/27, the official order of matches (the Spanish federation's
   copy of the list), home and away; then play-offs and quarter-finals over two legs, semi-finals, third place, final: 184 matches. Tournament.NATIONS_GROUPS, zone, move_of; tests/intl_probe.gd.
 - An away match there is at the other nation's ground, with their fans (OriginalAssets.intl_away). The other tournaments, and its finals, are as they were.
@@ -28,6 +28,9 @@
   matches, one opponent twice (UEFA, 2026). **v2's own**: that edition's order of matches, who goes up, down and to the quarter-finals.
 - **The board remember** (C26Board EASE): the place they expect was only the squad's strength that season, so a manager who let his squad rot was never in trouble (Arsenal down four years
   running, no sack; his reputation even rose). Now at most 3 places lower than last season's, and the top third after going down.
+- **Reputation by league** (the owner: winning with Celtic every year shouldn't give 100; the major leagues are the top ones of England, Spain, Germany, Italy and France): C26Jobs.CEILINGS, 100
+  there, 75 in their second divisions and every other country's top one, then 60, 50, 40, 30. European trophies go over it. Above it, it fades 4 a season (careers already going too). Clubs of the
+  career's own country still see him by their own measure (at_home), so offers there are as they were. EXCELLENT now begins at 76. The figures below 100 are v2's.
 - tests/career_years.gd: a career's years as a diary (tournaments, reputation, offers, sackings), with a sensible or an idle manager. soak_probe `--many`, `intl ... nations`; play_through nations_away, nations_leg2, nations_final.
 
 ## 23 December 2026: 1.3.28

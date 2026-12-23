@@ -13,6 +13,35 @@ func check(ok: bool, what: String) -> void:
 	print(("ok    " if ok else "FAIL  ") + what)
 
 
+## A league's worth (owner, 23 Dec): ten perfect seasons in Scotland, in the Premier League and in League Two.
+func _leagues(pack: Dictionary, squads: Dictionary) -> void:
+	var sco := C26World.pack_for("Scotland")
+	var got := {}
+	for w in [["Scotland", 0], ["England", 0], ["England", 1], ["England", 3]]:
+		var c: C26Career
+		if w[0] == "England":
+			var probe := C26Career.start(pack, "", 5, squads)
+			c = C26Career.start(pack, String(probe.season.s.divisions[w[1]].teams[0]), 5, squads)
+		else:
+			c = C26Career.start(sco, String(sco.teams[0].id), 5)
+			c = C26Career.start(sco, String(C26Jobs._clubs(c)[0]), 5)
+		check(C26Contracts._tier(c, c.club) == w[1] + 1, "%s's division %d counts as that (%d)" % [w[0], w[1] + 1, C26Contracts._tier(c, c.club)])
+		var entry := {"club": {"outcome": "", "division": "x"}, "divisions": [{"champions": c.club}], "cups": {"FA": c.club}}
+		for y in 12:
+			C26Jobs.season_end(c, entry)
+		got["%s %d" % w] = C26Jobs.reputation(c)
+		if w[0] == "Scotland":
+			check(C26Jobs.at_home(c) == 100, "but any Scottish club would have him")
+			entry.cups = {"UCL": c.club}
+			C26Jobs.season_end(c, entry)
+			check(C26Jobs.reputation(c) == 83, "the Champions League lifts it higher (%d)" % C26Jobs.reputation(c))
+			c.jobs.rep = 100
+			entry.cups = {}
+			C26Jobs.season_end(c, entry)
+			check(C26Jobs.reputation(c) == 96, "one from before fades (%d)" % C26Jobs.reputation(c))
+	check(got == {"Scotland 0": 75, "England 0": 100, "England 1": 75, "England 3": 50}, "what a league is worth: %s" % got)
+
+
 func _init() -> void:
 	var real := Settings.PATH
 	Settings.PATH = "user://jobs_test_settings.cfg"
@@ -45,6 +74,7 @@ func _init() -> void:
 	C26Board.expected(c)
 	C26Jobs.season_end(c, entry)
 	check(C26Jobs.reputation(c) > rep and String(c.jobs.sack) == "", "a title and a cup: %d to %d" % [rep, C26Jobs.reputation(c)])
+	_leagues(pack, squads)
 	c.board["last"] = "good"
 	c.jobs.rep = 70
 	var asked := {}
