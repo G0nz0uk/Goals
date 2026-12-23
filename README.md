@@ -5,7 +5,11 @@ A fan-made port of Goal! (Amiga, 1993) for Windows, Linux and the Steam Deck, wi
 It was written by Claude, Anthropic's AI, using Claude Code. It is unofficial: not made, endorsed or supported by the original
 game's authors or publishers. It was made for my own use, but anyone with their own copy of Goal! is welcome to use it.
 
-![A match: Liverpool attack in front of their own fans](docs/images/match.png)
+![A Liverpool corner, in a big stadium](docs/images/match.png)
+
+![A League Two match at Grimsby Town](docs/images/league-two.png)
+
+![A non-league match on a muddy village ground](docs/images/non-league.png)
 
 ## What's in it
 
@@ -16,13 +20,11 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 - **Two players** on one computer, or over LAN.
 - **A team editor** for every team and player.
 
-![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
-
 ![The career page, with Bayern](docs/images/career.png)
 
-![The World Cup, with Spain](docs/images/world-cup.png)
+![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
 
-![A non-league match on a muddy village ground](docs/images/non-league.png)
+![The World Cup, with Spain](docs/images/world-cup.png)
 
 ## What you need
 

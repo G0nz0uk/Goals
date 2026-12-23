@@ -75,6 +75,10 @@ func _init() -> void:
 			shapes[big][kind] = int(shapes[big].get(kind, 0)) + 1
 		check(shapes[big].size() == 3, "all three shapes are used %s" % [shapes[big]])
 	print("  corner shapes in 400: big %s, smaller %s" % [shapes[true], shapes[false]])
+	for club in Stadiums.CURVED:
+		check(Stadiums.corners(club, 61276).size() == 4 and Made.corner_style(club, true) == "round", "%s: four curved corners" % club)
+	for club in Stadiums.STRAIGHT:
+		check(Stadiums.corners(club, 40000).size() == 4 and Made.corner_style(club, true) == "angled", "%s: four straight corners" % club)
 	check(shapes[true].angled < 90 and shapes[false].angled > shapes[true].angled, "most big grounds have the curve")
 	# Rows round them: there and back again, and as on the straight before the bend.
 	var Crowd = load("res://scripts/match/v2_crowd.gd")

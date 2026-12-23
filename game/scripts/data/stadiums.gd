@@ -495,6 +495,11 @@ static var bonus := {}     # a 2026/27 career's own ground: club name -> [seats 
 ## the tunnel, E the other, N the top goal in the upright view.
 enum Part { W, E, N, S, NW, NE, SE, SW }
 const CORNERS := [Part.NW, Part.NE, Part.SE, Part.SW]
+## Clubs that always have all four corners, curved (owner, 23 Dec: "Liverpool should be the big stadiums with the
+## curved corner"); the others' go by their names.
+const CURVED := ["LIVERPOOL"]
+## And clubs whose corners, where filled in, go straight across, as Newcastle's do by its name (owner, 23 Dec).
+const STRAIGHT := ["NEWCASTLE UNITED", "SUNDERLAND", "CHELSEA", "LEEDS UNITED", "ASTON VILLA"]
 
 
 ## v2 (owner, 19 Dec: "some stadiums can also not have corners as this is an upgrade remember in the careers. All
@@ -502,6 +507,8 @@ const CORNERS := [Part.NW, Part.NE, Part.SE, Part.SW]
 ## club's name, so always the same ones: how many grounds in 100 have all four (v2's figures), and about a
 ## third of the others two, at one end.
 static func corners(club: String, seats: int) -> Array:
+	if club.to_upper() in CURVED:
+		return CORNERS.duplicate()
 	var luck := absi(hash(club.to_upper() + " corners")) % 100
 	var all := 92 if seats >= 35000 else (85 if seats >= 20000 else (55 if seats >= 12000 else (20 if seats >= 6000 else 0)))
 	if luck < all:

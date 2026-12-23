@@ -55,13 +55,13 @@ body:
     attributes:
       label: Your changes as a file (if you have one)
       description: |
-        In versions after 1.3.27: make the changes in Edit teams, then Extras > Import and export > Export only my changes. Drag `my-changes.csv` from the Goals folder in your Documents into this box.
+        In 1.3.28 or newer: make the changes in Edit teams, then Extras > Import and export > Export only my changes. Drag `my-changes.csv` from the Goals folder in your Documents into this box.
         Please don't send the whole `teams.csv`.
   - type: input
     id: version
     attributes:
       label: Version of Goals!
-      placeholder: "1.3.27"
+      placeholder: "1.3.28"
   - type: checkboxes
     id: own
     attributes:

@@ -119,3 +119,27 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
    and levels, graphics packs. Done before: animated crowds, stadiums without a running track,
    goal nets.
    New artwork must be original (not copied from SWOS or other games).
+
+## For a later release: the UEFA Nations League (the owner, 23 Dec 2026)
+
+A tournament like the World Cup and the Euros, but played through the season, with the players from the
+national teams already in the game. The facts below are from the owner's notes: **check them against UEFA's
+site before building**.
+
+- **Every two years**, starting in even years (2026/27, 2028/29 ...). Only League A can win it.
+- **2026/27: 54 teams.** Leagues A, B and C: four groups of four, six matches each. League D: two groups of three, four matches each.
+  - A1 France, Italy, Belgium, Turkey. A2 Germany, Netherlands, Serbia, Greece. A3 Spain, Croatia, England, Czechia. A4 Portugal, Denmark, Norway, Wales.
+  - B1 Scotland, Switzerland, Slovenia, North Macedonia. B2 Hungary, Ukraine, Georgia, Northern Ireland. B3 Israel, Austria, Republic of Ireland, Kosovo. B4 Poland, Bosnia and Herzegovina, Romania, Sweden.
+  - C1 Albania, Finland, Belarus, San Marino. C2 Montenegro, Armenia, Cyprus, Latvia. C3 Kazakhstan, Slovakia, Faroe Islands, Moldova. C4 Iceland, Bulgaria, Estonia, Luxembourg.
+  - D1 Gibraltar, Malta, Andorra. D2 Lithuania, Azerbaijan, Liechtenstein.
+- **Dates 2026/27:** group matches 24-26 and 27-29 September, 1-3 and 4-6 October, 12-14 and 15-17 November; quarter-finals and the
+  promotion and relegation play-offs 25-30 March; finals 9-13 June.
+- **Knockouts:** the top two of each A group; quarter-finals over two legs, then single semi-finals, third place and final; extra time and penalties.
+- **Up and down, 2026/27:** A: the two best thirds stay, the other thirds and the two best fourths play off, the two worst fourths go down.
+  B: first up, second plays off to go up, third stays, fourth plays off to stay. C: first up, second plays off, the rest stay. D: all go up. Play-offs have two legs.
+- **From 2028/29:** three leagues of 18 instead, so the rules belong to the season, not the code.
+- **Level on points:** between the teams level (points, goal difference, goals), then in the whole group: goal difference, goals, away goals, wins, away wins, cards, ranking.
+- **Into the Euros and World Cup:** good group results give a second chance through the qualifying play-offs. The game has no qualifying yet, so that comes after.
+
+In steps: (1) on its own under International, as the World Cup is; (2) in a career, played on international breaks, with call-ups as for the
+January Africa Cup (C26Winter); (3) promotion, relegation and the 2028/29 format; (4) qualifying for the Euros and World Cup.

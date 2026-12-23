@@ -695,6 +695,8 @@ func league(img: Image, horizontal: bool, g, parts: Dictionary, p_style := "roun
 static func corner_style(club: String, big: bool) -> String:
 	for q in OS.get_cmdline_user_args():   # screenshots
 		if q.begins_with("--corner="): return q.get_slice("=", 1)
+	if club.to_upper() in Stadiums.CURVED: return "round"
+	if club.to_upper() in Stadiums.STRAIGHT: return "angled"
 	var luck := (hash(club.to_upper() + " corner style") & 0x7fffffff) % 100
 	if luck < (15 if big else 45): return "angled"
 	return "round" if luck % 2 == 0 else "open"

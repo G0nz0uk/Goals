@@ -43,7 +43,7 @@ Found a wrong rating, or a player at the wrong club? You need a free GitHub acco
 2. Fill in the team, the player, what's wrong and where it can be checked.
 3. Submit it.
 
-**A lot of them** (in versions after 1.3.27):
+**A lot of them** (in 1.3.28 or newer):
 
 1. Make the changes in **Edit teams**.
 2. Choose Extras > Import and export > **Export only my changes**. It writes `my-changes.csv` to the Goals folder in your Documents.

@@ -4,7 +4,7 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.27 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.28 on the PC and the Steam Deck and check:
   - [ ] Both: the career's new pages (SQUAD, TEAM & TACTICS, TRANSFERS > YOUR SQUAD, FIXTURES), and good keepers coming out earlier: too early?
   - [ ] Both: CONTINUE at full time, after the match report too; injuries (too many still?); MOVE PLAYERS (your own tactics) with the pad and in a match.
   - [ ] A career's January 2028: is about a month without the players at the Africa Cup right?
@@ -15,13 +15,16 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
-## 23 December 2026: after 1.3.27 (not committed)
+## 23 December 2026: 1.3.28
 - **Keeping the teams up to date together** (the owner: "the best way for all of us to keep the databases of teams and players up to date?"): one master teams.csv, kept by the owner; others
   send corrections. A form on GitHub (.github/ISSUE_TEMPLATE; docs/GITHUB.md says what to do with them), and Extras > Import and export > EXPORT ONLY MY CHANGES (TeamCsv.export_changes):
   my-changes.csv, a row for each player changed, "-" where nothing was. Importing it leaves other changes alone, and leaves out a row whose place has another player by now.
   1.3.27 and older can't read its dashes properly. tests/data_probe.gd.
 - **The front page made short** (owner): README.md is what it is, one picture (Move players: nothing from the original in it; the shirts and other pictures of play are the original's), install, basic controls
   and links. The rest went to docs/HOW-TO-PLAY.md, CAREER.md, EDITING-TEAMS.md, INSTALL.md and DEVELOPERS.md. New features go there, not on the front page, unless they are among the best ones.
+- **Pictures on the front page** (the owner): a Liverpool corner, League Two (Grimsby), a village ground, a Bayern career, Move players, Spain's World Cup. The owner allows a few screenshots
+  with the original's graphics in them (CLAUDE.md). Radar at 1x in them.
+- **Liverpool's ground** always has all four corners, curved (the owner; Stadiums.CURVED; its name's luck gave it none); Newcastle, Sunderland, Chelsea, Leeds and Villa have straight ones (Stadiums.STRAIGHT). tests/stands_probe.gd.
 - [ ] Next, if wanted: a tool to move a player to another club (a row is a fixed place in a squad), and "get the latest teams" in the game.
 
 ## 23 December 2026: 1.3.27 (committed, built and released as a pre-release, the owner asking)
