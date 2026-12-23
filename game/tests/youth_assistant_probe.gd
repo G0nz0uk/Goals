@@ -124,7 +124,7 @@ func _match(c: C26Career) -> void:
 			ev.step()
 			hurt[k] += ev.minor_injuries + ev.serious_injuries
 	print("  injuries in 3,000 fouls from behind: %d original, %d fewer" % hurt)
-	check(hurt[1] * 2 < hurt[0] and hurt[1] * 4 > hurt[0], "about a third of the injuries")
+	check(hurt[1] * 5 < hurt[0] and hurt[1] * 8 > hurt[0], "about a sixth of the injuries")
 
 
 ## v2's own tactics (22 Dec, TacticList).

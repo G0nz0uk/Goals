@@ -133,6 +133,10 @@ else { Write-Output ([regex]::Match($abroad, 'ABROAD: .*').Value.Trim()) }
 $jobsp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/jobs_probe.gd 2>&1 | Out-String
 if ($jobsp -match 'SCRIPT ERROR' -or $jobsp -notmatch 'JOBS: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL jobs:`n$jobsp"; $code = 1 }
 else { Write-Output ([regex]::Match($jobsp, 'JOBS: .*').Value.Trim()) }
+# January's Africa Cup and the players away at it (tests/winter_probe.gd).
+$winter = & $Godot --headless --path $game --quit-after 900000 --script res://tests/winter_probe.gd 2>&1 | Out-String
+if ($winter -match 'SCRIPT ERROR' -or $winter -notmatch 'WINTER: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL winter:`n$winter"; $code = 1 }
+else { Write-Output ([regex]::Match($winter, 'WINTER: .*').Value.Trim()) }
 # The career's board and who'd join whom (tests/board_probe.gd).
 $board = & $Godot --headless --path $game --quit-after 900000 --script res://tests/board_probe.gd 2>&1 | Out-String
 if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }
@@ -246,6 +250,10 @@ if ($matesLooseOut -match 'SCRIPT ERROR' -or $matesLooseOut -notmatch 'MATES LOO
 $defendersOut = & $Godot --headless --path $game --quit-after 900000 --script res://tests/defenders_probe.gd 2>&1 | Out-String
 if ($defendersOut -match 'SCRIPT ERROR' -or $defendersOut -notmatch 'DEFENDERS: (\d+ checks, 0 failures|.*skipped)') { Write-Output "FAIL defenders:`n$defendersOut"; $code = 1 } else { Write-Output 'defenders: the slow ones quicker, a team-mate steps out' }
 
+# Corners and goal kicks, many of each, some after the keeper gathered the ball as it went out (tests/restart_probe.gd).
+$restarts = & $Godot --headless --path $game --quit-after 900000 --script res://tests/restart_probe.gd -- 160 2>&1 | Out-String
+if ($restarts -match 'SCRIPT ERROR' -or $restarts -notmatch 'RESTARTS: \d+ checks, 0 failures') { Write-Output "FAIL corners and goal kicks:`n$restarts"; $code = 1 } else { Write-Output 'corners and goal kicks: taken, and the ball goes' }
+
 # How close the best players keep the ball, for both people playing (tests/star_touch_probe.gd).
 $starTouch = & $Godot --headless --path $game --quit-after 900000 --script res://tests/star_touch_probe.gd 2>&1 | Out-String
 if ($starTouch -match 'SCRIPT ERROR' -or $starTouch -notmatch 'STAR TOUCH: \d+ checks, 0 failures') { Write-Output "FAIL star touch:`n$starTouch"; $code = 1 } else { Write-Output 'star touch: the ball close to the best players' }
@@ -312,6 +320,17 @@ else { Write-Output 'derbies: lists, after a goal, penalties, half-time changes 
 $cupp = & $Godot --headless --path $game --quit-after 900000 --script res://tests/cup_probe.gd 2>&1 | Out-String
 if ($cupp -match 'SCRIPT ERROR' -or $cupp -notmatch 'CUP PROBE: \d+ checks, 0 failures') { Write-Output "FAIL cup:`n$cupp"; $code = 1 }
 else { Write-Output 'cup: rounds, legs, away goals, replays, penalties, saving OK' }
+
+# The player's own tactics (tests/custom_tactics_probe.gd): kept, every place the ball can be, a match, LAN, deleted.
+$custom = & $Godot --headless --path $game --quit-after 900000 --script res://tests/custom_tactics_probe.gd 2>&1 | Out-String
+if ($custom -match 'SCRIPT ERROR' -or $custom -notmatch 'CUSTOM TACTICS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL custom tactics:`n$custom"; $code = 1 }
+else { Write-Output 'custom tactics: kept, moved, played, LAN OK' }
+# Full time (tests/full_time_probe.gd): a career match worked with the pad to full time, CONTINUE, and CONTINUE after the match report.
+foreach ($way in 'continue', 'report', 'tactic') {
+    $ft = & $Godot --headless --fixed-fps 50 --quit-after 900000 --audio-driver Dummy --path $game res://tests/full_time_probe.tscn -- "way=$way" seed=2 2>&1 | Out-String
+    if ($ft -match 'SCRIPT ERROR' -or $ft -notmatch 'FULL TIME: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL full time ($way):`n$ft"; $code = 1 }
+    else { Write-Output "full time ($way): back to the career, the result kept OK" }
+}
 
 # Saved replay round trip (in a test folder, so the player's replays are untouched).
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String

@@ -8,6 +8,14 @@ const SKILLS := {
 	"JAMES MADDISON": {0: 173, 5: 179},
 }
 
+## Pace over what he'd run with otherwise (DefenderPace), for defenders. The owner, 23 Dec: "make Van Hecke 5 points faster". His stored
+## pace (142) runs as 169 already, and 5 on that would show as only 1 more. J.HECKE: the same man in the Netherlands' squad.
+const QUICKER := {"J.VAN HECKE": 5, "J.HECKE": 5}
+
+
+static func quicker(name: String, position: int) -> int:
+	return int(QUICKER.get(name.to_upper(), 0)) if position == 1 else 0
+
 
 static func teams(list: Array) -> void:
 	for t in list:

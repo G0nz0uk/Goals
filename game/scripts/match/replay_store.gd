@@ -70,7 +70,19 @@ static func load_file(path: String) -> Dictionary:
 		return {}
 	var d: Variant = f.get_var()   # never objects, so nothing in a file from someone else can run
 	f.close()
+	_older(d)
 	return d if valid(d) else {}
+
+
+## A goal saved before the dugouts clapped (1.3.24, V2Cheer): the staff's old jumping about isn't drawn any more, so they just stand.
+static func _older(d: Variant) -> void:
+	if not d is Dictionary or not d.get("history") is Array:
+		return
+	for h in d.history:
+		if h is Dictionary and h.get("list") is Dictionary:
+			for e in h.list.values():
+				if e is Dictionary and e.get("cheer") is Dictionary and e.has("sleeve") and e.has("lift"):
+					e.erase("cheer")
 
 
 # --- the teams in the file
@@ -151,7 +163,7 @@ static func _career_club(spec: String) -> String:
 const _TYPES := {"at": TYPE_VECTOR2, "off": TYPE_VECTOR2, "anchor": TYPE_VECTOR2, "raw": TYPE_INT, "side": TYPE_STRING, "tex": TYPE_STRING,
 	"src": TYPE_RECT2, "layer": TYPE_INT, "look": TYPE_VECTOR4I, "kit": TYPE_VECTOR2I, "who": TYPE_VECTOR2I, "kside": TYPE_INT, "save": TYPE_STRING,
 	"marker": TYPE_BOOL, "keeper": TYPE_BOOL, "touchline": TYPE_BOOL, "helmet": TYPE_BOOL, "tail": TYPE_BOOL, "dot": TYPE_BOOL, "colour": TYPE_COLOR,
-	"card": TYPE_INT, "arms": TYPE_ARRAY, "cheer": TYPE_DICTIONARY, "lift": TYPE_FLOAT, "sleeve": TYPE_COLOR, "spin": TYPE_QUATERNION}
+	"card": TYPE_INT, "arms": TYPE_ARRAY, "cheer": TYPE_FLOAT, "lift": TYPE_FLOAT, "sleeve": TYPE_COLOR, "spin": TYPE_QUATERNION}
 const _SIDES := ["s1", "s2", "police", "steward", "manager", "coach0", "coach1", "referee"]
 
 
@@ -195,7 +207,7 @@ static func _entry(e: Variant) -> bool:
 		return e.tex in ["ball", "shadow"] and e.has("src") and e.has("off") and e.has("layer")
 	if e.has("arms") and (e.arms.size() != 4 or not e.arms[0] is int or not e.arms[1] is Vector2 or not e.arms[2] is bool or not e.arms[3] is Color):
 		return false
-	if e.has("cheer") and not (e.has("sleeve") and e.has("lift")):
+	if e.has("cheer") and not (e.has("sleeve") and is_finite(e.cheer)):
 		return false
 	if e.has("kit") and not e.kit.x in [0, 1]:
 		return false

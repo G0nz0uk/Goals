@@ -103,6 +103,9 @@ func _init() -> void:
 	for name in found:
 		var fix: Dictionary = PlayerFixes.SKILLS[name]
 		check(fix.keys().all(func(k): return int(found[name][k]) == int(fix[k])), "%s as the owner put him right" % name)
+	var hecke: Array = Teams.find(spurs).players.filter(func(p): return p.name == "J.VAN HECKE")
+	check(hecke.size() == 1 and DefenderPace.in_match(hecke[0], spurs) == DefenderPace.of(hecke[0].skills, 1, C26Market.SEASON_YEAR - hecke[0].born) + 5 and int(hecke[0].look.hair) == 3, "Van Hecke 5 faster, and blond (runs with %d)" % (DefenderPace.in_match(hecke[0], spurs) if hecke.size() == 1 else 0))
+	check(Teams.find("c26_premier_league.tms:Everton").lineup().any(func(p): return p.name == "JORDAN PICKFORD" and int(p.look.hair) == 3), "Pickford blond")
 	var saved := {"x": {"players": [{"name": "JAMES MADDISON", "skills": [155, 1, 1, 1, 1, 100, 1, 1]}]}}
 	PlayerFixes.career(saved)
 	var man: Dictionary = saved.x.players[0]

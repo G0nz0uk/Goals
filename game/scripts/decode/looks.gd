@@ -89,8 +89,9 @@ static func look_for(player_name: String) -> Vector4i:
 ## pick from the name, as look_for: SWOS has no finer detail. Face 1 is always blond (owner,
 ## 8 Dec: "make sure Haaland's hair is blond not brown": v2 made one in six ginger, which looks
 ## brown, and Haaland's name picked it); ginger only from the team editor or a data pack.
-## HAIR_OF: men the squads' faces have wrong, by the owner (22 Dec: "Senesi should have dark hair, bergvall and kinsky blond").
-const HAIR_OF := {"MARCOS SENESI": 0, "LUCAS BERGVALL": 3, "ANTONIN KINSKY": 3}
+## HAIR_OF: men the squads' faces have wrong, by the owner (22 Dec: "Senesi should have dark hair, bergvall and kinsky blond"; 23 Dec: Van Hecke and
+## Pickford blond; J.HECKE is Van Hecke for the Netherlands).
+const HAIR_OF := {"MARCOS SENESI": 0, "LUCAS BERGVALL": 3, "ANTONIN KINSKY": 3, "J.VAN HECKE": 3, "J.HECKE": 3, "JORDAN PICKFORD": 3}
 static func from_face(face: int, player_name: String) -> Dictionary:
 	var out := _of_face(face, player_name)
 	if HAIR_OF.has(player_name.to_upper()):

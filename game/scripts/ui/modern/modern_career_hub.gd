@@ -21,6 +21,10 @@ var footer: Array = []
 const GOLD := Color8(0xe8, 0xbf, 0x4a)
 const FORM_COLOURS := {"W": Color8(0x1e, 0x8c, 0x2a), "D": Color8(0x6a, 0x6a, 0x6a), "L": Color8(0xd8, 0x2a, 0x4a)}
 
+## The panels that open a page (owner, 23 Dec: "click on the table window and it also goes into the full table screen and the same for
+## fixtures"): the highlight's name for each -> the page's id.
+const PANELS := {"panel:table": "table", "panel:fixtures": "fixtures"}
+
 var _u := 1.0
 var _hot: Array = []
 var _focus := ""
@@ -40,7 +44,7 @@ func _ready() -> void:
 	grab_focus.call_deferred()
 	var sq := C26Market.squad(career, career.club)
 	_team = C26Squads.to_team(sq) if not sq.is_empty() else null
-	if not _start in (top_buttons + buttons).map(func(b): return String(b[0])):
+	if not _start in (top_buttons + buttons).map(func(b): return String(b[0])) + PANELS.keys():
 		_start = ""
 	_focus = _start if _start != "" else String(top_buttons[0][0]) if not top_buttons.is_empty() else (String(buttons[0][0]) if not buttons.is_empty() else "")
 
@@ -130,7 +134,7 @@ func _draw() -> void:
 		_button(String(nav[i][0]), Rect2(m + i * (bw + gap), ny, bw, 44 * _u), String(nav[i][1]))
 	var y := size.y - 72 * _u
 	_button("exit", Rect2(m, y, 180 * _u, 48 * _u), "EXIT")
-	var aw := 260 * _u
+	var aw := minf(260 * _u, (size.x - 2 * m - 180 * _u) / maxf(top_buttons.size(), 1) - gap)   # an offer's four choices went over EXIT
 	for i in top_buttons.size():
 		var b: Array = top_buttons[top_buttons.size() - 1 - i]
 		_button(String(b[0]), Rect2(size.x - m - (i + 1) * aw - i * gap, y, aw, 48 * _u), String(b[1]), i == 0)
@@ -267,11 +271,15 @@ func _next(r: Rect2, f: Dictionary) -> void:
 	ModernStyle.text(self, Rect2(mid.x - gap, fy, gap * 2, fw), "v", 24 * _u, Color(1, 1, 1, 0.85), 1)
 
 
-func _panel(r: Rect2, heading: String, i: int) -> Rect2:
+func _panel(r: Rect2, heading: String, i: int, id := "") -> Rect2:
 	var a := ModernStyle.enter(i, _born)
 	r.position.y += (1.0 - a) * 16 * _u
-	ModernStyle.box(self, r, ModernStyle.CARD, 12 * _u, ModernStyle.CARD_EDGE, 1.0)
-	ModernStyle.text(self, Rect2(r.position.x + 14 * _u, r.position.y + 8 * _u, r.size.x - 28 * _u, 22 * _u), heading, 14 * _u, ModernStyle.DIM, 0)
+	var lit := id != "" and _lit(id)
+	ModernStyle.box(self, r, ModernStyle.CARD, 12 * _u, ModernStyle.ACCENT if lit else ModernStyle.CARD_EDGE, 2.0 * _u if lit else 1.0)
+	if id != "":
+		_hotspot(id, r)
+		ModernStyle.text(self, Rect2(r.end.x - 74 * _u, r.position.y + 8 * _u, 60 * _u, 22 * _u), "SEE ALL", 11 * _u, ModernStyle.ACCENT if lit else ModernStyle.DIM, 2)
+	ModernStyle.text(self, Rect2(r.position.x + 14 * _u, r.position.y + 8 * _u, r.size.x - (28 if id == "" else 92) * _u, 22 * _u), heading, 14 * _u, ModernStyle.DIM, 0)
 	return Rect2(r.position.x + 10 * _u, r.position.y + 34 * _u, r.size.x - 20 * _u, r.size.y - 42 * _u)
 
 
@@ -282,7 +290,7 @@ func _table(r: Rect2) -> void:
 	if di < 0:
 		_panel(r, "TABLE", 0)
 		return
-	var inner := _panel(r, String(c.season.s.divisions[di].name).to_upper(), 0)
+	var inner := _panel(r, String(c.season.s.divisions[di].name).to_upper(), 0, "panel:table")
 	var tb: Array = _once("table", c.season.table.bind(di))
 	var lh := 19 * _u
 	var fit := int(inner.size.y / lh) - 1
@@ -358,6 +366,8 @@ func _items() -> Array:
 		items.append([C26Ballon.news(c), GOLD])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
+	for t in C26Winter.news(c):
+		items.append([t, ModernStyle.ACCENT])
 	var banned: Dictionary = c.suspensions.get(c.club, {})
 	for name in banned:
 		items.append(["SUSPENDED: %s, %d MATCH%s" % [name, int(banned[name]), "" if int(banned[name]) == 1 else "ES"], Color8(0xe0, 0x4f, 0x4f)])
@@ -421,7 +431,7 @@ static func _in_ties(rd: Dictionary, club: String) -> bool:
 
 func _fixtures(r: Rect2) -> void:
 	var c := career
-	var inner := _panel(r, "FIXTURES", 2)
+	var inner := _panel(r, "FIXTURES", 2, "panel:fixtures")
 	var lh := 34 * _u
 	var y := inner.position.y
 	var shown := 0
@@ -468,7 +478,7 @@ func _gui_input(event: InputEvent) -> void:
 		var h := _hit(event.position)
 		if h != "":
 			_focus = h
-			chosen.emit(h)
+			chosen.emit(PANELS.get(h, h))
 		accept_event()
 		return
 	_hover = ""   # one highlight: the pad's or the keys', not the one under a still pointer too
@@ -476,7 +486,7 @@ func _gui_input(event: InputEvent) -> void:
 		chosen.emit("exit")
 	elif event.is_action_pressed("ui_accept"):
 		if _focus != "":
-			chosen.emit(_focus)
+			chosen.emit(PANELS.get(_focus, _focus))
 	else:
 		var moved := false
 		for d in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
@@ -489,7 +499,8 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 
 
-## The focus moves to the nearest button that way.
+## The focus moves to the nearest button that way. Left and right keep to the row and go round it (owner, 23 Dec: from EXIT to PLAY
+## MATCH and QUICK RESULT; they went to the pages' buttons above, which are nearer).
 func _move(d: Vector2) -> void:
 	var from := _rect_of(_focus)
 	if from.size == Vector2.ZERO:
@@ -497,6 +508,12 @@ func _move(d: Vector2) -> void:
 			_focus = _hot[0][0]
 		return
 	var c := from.get_center()
+	if d.y == 0.0:
+		var row := _hot.filter(func(h): return absf((h[1] as Rect2).get_center().y - c.y) < from.size.y / 2.0)
+		row.sort_custom(func(a, b): return (a[1] as Rect2).position.x < (b[1] as Rect2).position.x)
+		var at := row.find_custom(func(h): return h[0] == _focus)
+		_focus = row[posmod(at + int(d.x), row.size())][0]
+		return
 	var best := ""
 	var best_score := INF
 	for h in _hot:

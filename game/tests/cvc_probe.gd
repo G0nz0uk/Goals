@@ -36,9 +36,9 @@ func _init() -> void:
 	check(first.home_up > 0, "the home side takes the ball up the pitch (into the top third %d times)" % first.home_up)
 	var again := MatchRunner.play(1, 0)
 	check(again.score == first.score and again.updates == first.updates and again.touches == first.touches, "the same teams give the same match (%s, %s)" % [again.score, first.score])
-	# Several matches: goals come, on both sides.
+	# Several matches: goals come. (23 Dec: ten, as about a third of these end 0-0, so two in a row did by chance; 40 gave 38 goals.)
 	var totals := [0, 0]
-	for i in 2:
+	for i in 10:
 		OriginalAssets.select_teams(home if i % 2 == 0 else away, away if i % 2 == 0 else home)
 		var r := MatchRunner.play(2 + i, 0)
 		totals[0] += int(r.score[0])
@@ -46,7 +46,7 @@ func _init() -> void:
 		print("match %d: %s" % [i + 1, r.score])
 	check(first.scorers.size() == first.score[0] + first.score[1] and first.scorers.all(func(x): return x[1] >= 0),
 		"every goal has a scorer (%s)" % [first.scorers])
-	check(totals[0] + totals[1] > 0, "goals are scored (home sides %d, away sides %d in 2 matches)" % totals)
+	check(totals[0] + totals[1] >= 3, "goals are scored (home sides %d, away sides %d in 10 matches)" % totals)
 	# Scorers' names and minutes, player ratings and the man of the match (owner, 6 Dec).
 	check(first.goals.all(func(g): return String(g[1]) != "" and int(g[2]) >= 1 and int(g[2]) <= 90),
 		"every goal has the scorer's name and a minute (%s)" % [first.goals])

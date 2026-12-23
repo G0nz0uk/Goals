@@ -423,12 +423,12 @@ static func json(v1_path: String) -> Variant:
 	elif "/tactics/" in v1_path and stem == "sample-team-away":
 		out = sample_from(side_team(1), side_speed[1], side_spec(1))
 	elif "/tactics/" in v1_path:
-		var tactic := stem
+		var tactic := TacticList.names().find(stem)
 		if stem == "home-tactic" or stem == "away-tactic":
 			# Each side's default tactic from its team record (record +40; $164f0).
 			var t := side_team(0 if stem == "home-tactic" else 1)
-			tactic = TacticList.name_of(t.default_tactic) if t else "4-4-2"
-		out = {"roles": TacticList.role_lists(TacticList.names().find(tactic))}
+			tactic = TacticList.valid(t.default_tactic) if t else 2
+		out = {"roles": TacticList.role_lists(tactic)}
 	elif v1_path.ends_with("keeper/animation.json"):
 		out = keeper_animation()
 	else:

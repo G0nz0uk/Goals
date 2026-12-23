@@ -179,7 +179,9 @@ const RUSH_LOW := 80
 const RUSH_WEAK := 110
 const RUSH_WEAK_START := 80
 const RUSH_DEPTH := 170
-const RUSH_SKILL := 50
+const RUSH_SKILL := 100    # 23 Dec (owner: "good goalkeepers need to come out earlier"): was 50 (with 20 a point)
+const RUSH_POINT := 25     # px for each point over RUSH_GOOD: at 95 195, Pickford (96) 220, Raya (100) 270; before, 170, 190 and 220
+const RUSH_GOOD := 94
 const RUSH_FROM := 95      # keepers from this skill up come out the soonest (skill is the keeping skill / 2; english.tms 88-96, national.tms 85-97)
 const RUSH_START := 130    # px from the line: he only sets off to meet a run arriving here or further out
 var _rushing := false      # set off (_rush_at): carries on in closer while it stays a one-on-one
@@ -201,7 +203,7 @@ func _rush_at(ball_pixels: Vector2i, defenders: Array) -> bool:
 func _rush_test(ball_pixels: Vector2i, defenders: Array) -> bool:
 	if absi(ball_pixels.x - 456) > RUSH_WIDE:
 		return false
-	var reach := RUSH_DEPTH + clampi((skill - RUSH_FROM) * 20, 0, RUSH_SKILL)
+	var reach := RUSH_DEPTH + (clampi((skill - RUSH_GOOD) * RUSH_POINT, 0, RUSH_SKILL) if skill >= RUSH_FROM else 0)
 	var start := RUSH_START
 	if skill < RUSH_FROM:
 		var worse := mini(RUSH_FROM - skill, RUSH_FROM - RUSH_LOW)
@@ -487,6 +489,27 @@ func _meet_back_pass(ball: OriginalBallMotion, context: Dictionary, random, ball
 	else:
 		_use_motion(Pursuit.update(_pixels(),ball.position_fixed,ball.velocity_fixed,ball.height_fixed,distance,int(metrics.direction),int(metrics.speed_word),_motion_state()))
 	return true
+
+
+## v2: play has stopped (MatchFlow._free_ball): whatever he was doing with the ball is over.
+func let_go() -> void:
+	if mode != "normal":
+		mode = "normal_entry"
+	save_caught = false
+	distribution_active = false
+	match_event_active = false
+	match_release_ticks = 0
+	lateral = 0
+	back_pass = 0
+	_rushing = false
+
+
+## v2: back to his place on the line while a corner is set up.
+func walk_home(ball: OriginalBallMotion) -> void:
+	_home(ball)
+	movement.tick(Vector2(movement.VECTORS[desired_direction]),false,requested_speed)
+	pose = movement.pose
+	anchor = Vector2i(8,17)
 
 
 func step(ball: OriginalBallMotion, context: Dictionary, random) -> Array:

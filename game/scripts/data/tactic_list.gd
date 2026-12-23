@@ -29,13 +29,100 @@ const RIGHT := 852.0
 
 static var _roles := {}
 
+## The player's own (owner, 23 Dec: "custom tactics so we can look at the tactic screen and move players where we want to be during
+## defence or attack"; ui/modern/tactic_editor.gd): numbers MINE to MINE + MINE_COUNT - 1, kept in PATH as {base, with, without}: the tactic
+## it was made from and where each of the ten roles stands, [x, y], with the ball in the middle: `with` it over halfway (cell WITH) and
+## `without` it in their own half (cell WITHOUT). Every other place the ball can be moves him from the base tactic's spot by as much:
+## as `with` while a team-mate has it, as `without` while they do, and between the two, by how far up the ball is, when nobody has.
+## Restarts stay the base's, and so does the line each role belongs to (BestLineup.lines_of), so nobody swaps places over it.
+const MINE := 100
+const MINE_COUNT := 4
+const WITH := 6
+const WITHOUT := 12 + 5
+static var PATH := "user://tactics.json"
+static var _mine = null        # number -> {base, with, without}, once read
+static var lent := {}          # a LAN match: the host's own tactics in use, by number (both computers play by these)
 
+
+static func mine() -> Dictionary:
+	if _mine == null:
+		_mine = {}
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		if d is Dictionary:
+			for k in d:
+				var rec = _checked(d[k])
+				if int(k) >= MINE and int(k) < MINE + MINE_COUNT and rec != null:
+					_mine[int(k)] = rec
+	return _mine
+
+
+## A record fit to use, or null (a file changed by hand, a LAN message).
+static func _checked(rec: Variant) -> Variant:
+	if not rec is Dictionary or not rec.get("base") is float and not rec.get("base") is int:
+		return null
+	if int(rec.base) < 0 or int(rec.base) >= count():
+		return null
+	var out := {"base": int(rec.base)}
+	for k in ["with", "without"]:
+		if not rec.get(k) is Array or rec[k].size() != TacticFile.ROLES:
+			return null
+		out[k] = []
+		for p in rec[k]:
+			if not p is Array or p.size() != 2 or not (p[0] is float or p[0] is int) or not (p[1] is float or p[1] is int):
+				return null
+			out[k].append([clampi(int(p[0]), 30, 882), clampi(int(p[1]), 12, DEEP - 12)])
+	return out
+
+
+static func _record(ti: int) -> Dictionary:
+	return lent[ti] if lent.has(ti) else mine().get(ti, {})
+
+
+static func is_mine(ti: int) -> bool:
+	return ti >= MINE and not _record(ti).is_empty()
+
+
+## Keeps one of the player's own; an empty `rec` takes it away.
+static func save_mine(ti: int, rec: Dictionary) -> void:
+	var all := mine()
+	all.erase(ti)
+	var good = _checked(rec)
+	if good != null:
+		all[ti] = good
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(all))
+	forget()
+
+
+## What was worked out from the player's own tactics, when one changes.
+static func forget() -> void:
+	for ti in range(MINE, MINE + MINE_COUNT):
+		_roles.erase(ti)
+		Assistant._cover.erase(ti)
+
+
+static func lend(all: Dictionary) -> void:
+	lent = {}
+	for ti in all:
+		var rec = _checked(all[ti])
+		if rec != null:
+			lent[int(ti)] = rec
+	forget()
+
+
+## The built-in tactic one is, or was made from.
+static func base_of(ti: int) -> int:
+	return int(_record(ti).base) if is_mine(ti) else (ti if ti >= 0 and ti < count() else 2)
+
+
+## The built-in ones.
 static func count() -> int:
 	return TeamFile.TACTICS.size() + EXTRA.size()
 
 
 static func valid(ti: int) -> int:
-	return ti if ti >= 0 and ti < count() else 2
+	return ti if ti >= 0 and ti < count() or is_mine(ti) else 2
 
 
 static func is_new(ti: int) -> bool:
@@ -48,20 +135,28 @@ static func names() -> Array:
 
 static func name_of(ti: int) -> String:
 	ti = valid(ti)
+	if is_mine(ti):
+		return "MY TACTIC %d" % (ti - MINE + 1)
 	return String(EXTRA[ti - 4].name) if is_new(ti) else String(TeamFile.TACTICS[ti])
 
 
 static func short_name(ti: int) -> String:
-	return String(EXTRA[ti - 4].short) if is_new(ti) else name_of(ti)
+	return String(EXTRA[ti - 4].short) if is_new(ti) else ("MINE %d" % (ti - MINE + 1) if is_mine(ti) else name_of(ti))
 
 
 ## What a new one does, in a line; "" for the original's.
 static func says(ti: int) -> String:
-	return String(EXTRA[ti - 4].says) if is_new(ti) else ""
+	return String(EXTRA[ti - 4].says) if is_new(ti) else ("YOUR OWN, MADE FROM %s" % name_of(base_of(ti)) if is_mine(ti) else "")
 
 
-## The tactics offered, in order: all, or the original's four with the option off.
+## The tactics offered, in order: all, or the original's four with the option off; then the player's own.
 static func choices() -> Array:
+	var own := mine().keys()
+	own.sort()
+	return built_in() + own
+
+
+static func built_in() -> Array:
 	return ORDER.duplicate() if Settings.get_value("match", "new_tactics") else ORDER.filter(func(i): return not is_new(i))
 
 
@@ -73,13 +168,16 @@ static func next(ti: int, by: int) -> int:
 
 ## How many in each line: [defenders, midfielders, forwards].
 static func counts(ti: int) -> Array:
-	return Array(name_of(ti).get_slice(" ", 0).split("-")).map(func(s): return int(s))
+	return Array(name_of(base_of(ti)).get_slice(" ", 0).split("-")).map(func(s): return int(s))
 
 
 ## The ten roles' 152 points each, as TacticFile.decode gives them; [] without the disks.
 static func roles(ti: int) -> Array[PackedVector2Array]:
 	ti = valid(ti)
 	if _roles.has(ti):
+		return _roles[ti]
+	if is_mine(ti):
+		_roles[ti] = moved(_record(ti))
 		return _roles[ti]
 	var base: int = EXTRA[ti - 4].base if is_new(ti) else ti
 	var out := TacticFile.decode(OriginalBinary.file(TeamFile.TACTICS[base] + ".tac"))
@@ -94,6 +192,24 @@ static func roles(ti: int) -> Array[PackedVector2Array]:
 ## The same as lists of [x, y], as the simulation takes them.
 static func role_lists(ti: int) -> Array:
 	return roles(ti).map(func(r): return Array(r).map(func(p): return [int(p.x), int(p.y)])) as Array
+
+
+## One of the player's own worked out from its record.
+static func moved(rec: Dictionary) -> Array[PackedVector2Array]:
+	var was := roles(int(rec.base))
+	var out: Array[PackedVector2Array] = []
+	for r in was:
+		out.append(r.duplicate())
+	if out.size() != TacticFile.ROLES:
+		return out
+	for r in TacticFile.ROLES:
+		var up := Vector2(rec.with[r][0], rec.with[r][1]) - was[r][WITH]
+		var back := Vector2(rec.without[r][0], rec.without[r][1]) - was[r][WITHOUT]
+		for c in 144:
+			var by := back if c >= 12 and c < 24 else (up if c >= 24 else back.lerp(up, [0.0, 0.33, 1.0, 1.0][c % 4]))   # c % 4: how far up the ball is
+			if by != Vector2.ZERO:
+				_put(out, r, c, was[r][c].x + by.x, was[r][c].y + by.y)
+	return out
 
 
 static func _shaped(ti: int, was: Array[PackedVector2Array]) -> Array[PackedVector2Array]:

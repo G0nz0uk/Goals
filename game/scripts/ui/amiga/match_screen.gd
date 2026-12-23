@@ -106,6 +106,20 @@ var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
 var _hover := ""
 var _holding := false
+## Full time: CONTINUE has been pressed and the result is being kept (MatchView._finish).
+var saving := false:
+	set(on):
+		saving = on
+		queue_redraw()
+
+
+## Back from the report or the heatmap: CONTINUE is what fire does next (owner, 23 Dec: "at the end of the game the continue would not
+## work": the highlight stayed on MATCH REPORT, so each press opened that again).
+func back_to_continue() -> void:
+	_hover = "resume"
+	_move_pointer((BREAK_B[0] as Rect2).get_center())
+	queue_redraw()
+	grab_focus()
 
 
 func _ready() -> void:
@@ -239,7 +253,7 @@ static func pitch_of(choice: String) -> Array:
 
 
 func _draw_break() -> void:
-	var words := [_t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
+	var words := ["Saving" if saving else _t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
 	words += ["Heatmap", "Team changes", "Assistant", "Scores"]
 	for i in _break_count():
 		var face: Rect2 = BREAK_B[BREAK_IDS.find(_break_ids()[i])]
@@ -551,6 +565,8 @@ func _open_advice() -> void:
 
 
 func _press(id: String, step: int) -> void:
+	if saving:
+		return
 	if picking and id.begins_with("ref"):
 		if id == "ref_random":
 			referee = randi() % maxi(referees.size(), 1)

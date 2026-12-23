@@ -4,12 +4,52 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.26 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.27 on the PC and the Steam Deck and check:
+  - [ ] Both: the career's new pages (SQUAD, TEAM & TACTICS, TRANSFERS > YOUR SQUAD, FIXTURES), and good keepers coming out earlier: too early?
+  - [ ] Both: CONTINUE at full time, after the match report too; injuries (too many still?); MOVE PLAYERS (your own tactics) with the pad and in a match.
+  - [ ] A career's January 2028: is about a month without the players at the Africa Cup right?
+  - [ ] Both: the other side's corners are seen kicked, goal kicks leave the spot, and a goal saved since 1.3.24 opens again.
   - [ ] Both: goals a match (too few or too many?), the computer's shooting, keepers, passing back to the keeper, first-time shots, free kicks.
   - [ ] Both: an evening match (four shadows, phone flashes, LED boards, the curved dark at the corners); on the Deck, does it run smoothly?
   - [ ] Both: the referee's figures before a match, his arm with a card, and a few career matches (tired players, substitutes).
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
+
+## 23 December 2026: 1.3.27 (committed, built and released as a pre-release, the owner asking)
+- **Career pages** (the owner's list): SQUAD: a click on a player shows his skills, figures and seasons; TEAM & TACTICS there sets the eleven, the bench and the tactic
+  (PICK/VIEW TEAMS' own page on the career's squad, main.gd _c26_team, C26Market.set_team; kept for every match). Selling, loans, prices, NOT FOR SALE and RELEASE are
+  under TRANSFERS > YOUR SQUAD (c26_sell). New contracts are under CONTRACTS or there, not on SQUAD's player page (a second press would have signed him).
+- **The career's front page**: left and right keep to the row and go round it (EXIT, PLAY MATCH, QUICK RESULT); a click on the table or the fixtures opens its page.
+  FIXTURES (new, also from RESULTS): the whole season with scores, and cup rounds not drawn yet (C26View.cups_ahead). An offer's four buttons no longer go over EXIT.
+- **Good keepers come out earlier** (owner; option keeper_rush as before): they set off for a man running at goal up to 195 px from the line at a keeping skill of 95, 220 at 96 (Pickford), 270 at
+  98 and over (Raya, Donnarumma); before, 170 to 220. Weaker ones as they were. Arsenal v Manchester City, 116 short computer matches: out 880 times, not 615; goals 100, not 92
+  (within chance: 0.07 a match more, give or take 0.09). v2's figures.
+- **Van Hecke** runs 5 faster (169 to 174; PlayerFixes.QUICKER, over the lift slow defenders get; rating and value as they were) and is blond; so is Pickford (Looks.HAIR_OF).
+  The modern PLAYER STATISTICS card shows the pace a defender runs with, as the other pages do.
+- **"WALL: ... STICK LEFT/RIGHT ..."** at a free kick is gone (owner). The stick still sets the wall.
+- **The Africa Cup in January, and players away at it** (the owner: "do players get picked ... so that could be missing from your team", "Africa Cup is winter in Europe"; agreed as an option, on:
+  winter_africa): C26Winter. From 2028 it begins on the first Saturday from 5 January (match day 24). Each of its 24 nations picks 26, the best of the career's players and its own list's; they
+  miss 2 to 4 match days, until their country is out, and the career's page says who goes two match days before. The result is shown when it is over. The squad pages say AFRICA CUP.
+  2027's stays in the summer (19 June to 17 July, CAF). Unverified: January for 2028 and later (no dates known on 23 Dec 2026), 26 a squad, the days missed. The World Cup and Euros take nobody:
+  they are in the summer. In one test 251 players of 112 clubs were away on the first day. tests/winter_probe.gd.
+- **CONTINUE at full time** (the owner, on the Deck: "the continue would not work"): two faults found, neither seen on the Deck itself. After MATCH REPORT or the heatmap the
+  highlight stayed on that button, so each press opened it again; it goes back to CONTINUE now (MatchScreen.back_to_continue, at half time too). And the screen stood still
+  while the result was kept (0.6 s of work on the PC, plus the menus loading); the button says SAVING... at once and a second press does nothing (MatchView._finish).
+  tests/full_time_probe.gd plays a career match in the real scene to full time and presses the pad's buttons.
+- **Fewer injuries** (the owner: "too many injuries, we had 2"): a sixth of the original's odds, not a third (FEWER_INJURIES), and a fifth of that for a side that already has
+  a man hurt (FEWER_SECOND). The second draw had followed from the first (the original's generator only shifts its last word along): it is mixed now (OriginalFoulEvent).
+  15 matches with a scripted player, about 13 fouls each: 6 injuries, never 2 in one; before, 6 in 8 matches, one of them with 2. Option as before; ORIGINAL is untouched.
+- **Your own tactics** (the owner: "move players where we want to be during defence or attack"): MOVE PLAYERS on PICK/VIEW TEAMS, the career's TEAM & TACTICS and TEAM CHANGES at half
+  time (ui/modern/tactic_editor.gd). Two pitches, with the ball and without it; drag a man, or pick him up with fire. Four are kept (user://tactics.json, MY TACTIC 1 to 4) and
+  offered after the others. Each man keeps as far from the base tactic's place wherever the ball is; restarts are the base's (TacticList.MINE, moved()). Over LAN the host's go
+  with the set-up. The assistant doesn't suggest them. tests/custom_tactics_probe.gd.
+- **Corners into the keeper's arms, goal kicks "spinning on the spot"** (the owner, 22 Dec): a keeper could gather the ball as it went out and went on holding it, so a corner
+  jumped into his hands as it was kicked, and a goal kick's ball stayed frozen. He now lets go at every restart (MatchFlow._free_ball, OriginalKeeperActor.let_go) and
+  walks back to his place while a corner is set up (walk_home). tests/restart_probe.gd; tests/soak_probe.gd now watches for a ball that lies still, is frozen or leaps.
+- **Saved goals with the staff clapping open again**: none saved since 1.3.24 did, as the file check still expected the old jumping about (ReplayStore._TYPES).
+  In goals saved before 1.3.24 the staff just stand (ReplayStore._older). tests/replay_share_probe.gd.
+- **tests/cvc_probe.gd plays ten matches for its goals, not two**: two ended 0-0 by chance. Arsenal v Liverpool, the original teams' own elevens, 40 matches: 41 goals and
+  13 goalless before these fixes, 38 and 14 with them. That is about one a match, for the owner to judge.
 
 ## 22 December 2026: 1.3.26 (committed, built and released as a pre-release, the owner asking)
 - **The stand's shadow over its own fans** (the owner: "on some stadiums ... the pitch has a shadow but not the crowd"): since 19 Dec it was cut off at the edge of the grass.

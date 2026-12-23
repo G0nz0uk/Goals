@@ -33,6 +33,7 @@ var strength := {}             # id -> float
 ## (SQUAD_POWER; wider with ClubStrength's reference strengths).
 var strength_base := {}
 var jobs := {}                # your reputation, clubs, offers (C26Jobs)
+var winter := {}              # January's Africa Cup and who is away at it (C26Winter)
 var tournaments: Array = []   # the summers' World Cups and Euros (C26Summers)
 var curve := []              # [a, k]: a club's strength by its eleven's average rating, e ^ (a + k x rating) (fit_curve)
 var scale := []              # careers outside England: C26Europe.world_scale, as it was at the start
@@ -333,6 +334,7 @@ func _market_day() -> void:
 		C26Board.allowance(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Ages.january(self)
+	C26Winter.day(self)   # v2: January's Africa Cup (23 Dec)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
 	C26Contracts.free_day(self)
@@ -884,12 +886,23 @@ func suspended_for(id: String, name: String) -> int:
 	return int(suspensions.get(id, {}).get(name, 0))
 
 
-## Everyone a club is without today: injured or suspended, name -> matches.
+## Everyone a club is without today: injured, suspended or at the Africa Cup (1), name -> matches.
 func unavailable(id: String) -> Dictionary:
 	var out: Dictionary = injuries.get(id, {}).duplicate()
 	for name in suspensions.get(id, {}):
 		out[name] = maxi(int(out.get(name, 0)), int(suspensions[id][name]))
+	for name in C26Winter.away(self, id):
+		out[name] = maxi(int(out.get(name, 0)), 1)
 	return out
+
+
+## Why he can't play today, for the lists: "SUSPENDED 1", "INJURED 3", "AFRICA CUP"; "" if he can.
+func why_out(id: String, name: String) -> String:
+	if suspended_for(id, name) > 0:
+		return "SUSPENDED %d" % suspended_for(id, name)
+	if injured_for(id, name) > 0:
+		return "INJURED %d" % injured_for(id, name)
+	return "AFRICA CUP" if C26Winter.away(self, id).has(name) else ""
 
 
 ## v2: when a made-up goal was scored, (minute, added time): in 90 minutes 1-90, with 3 goals
@@ -963,10 +976,11 @@ func injured_for(id: String, name: String) -> int:
 ## The strengths for today's quick results: a club with injured first-eleven players plays
 ## with them replaced (C26Market.match_squad), its strength scaled as a transfer would.
 func match_strength() -> Dictionary:
-	if injuries.is_empty() and suspensions.is_empty():
+	var called := C26Winter.clubs(self)
+	if injuries.is_empty() and suspensions.is_empty() and called.is_empty():
 		return strength
 	var out := strength.duplicate()
-	for id in injuries.keys() + suspensions.keys():
+	for id in injuries.keys() + suspensions.keys() + called:
 		var full := C26Market.squad(self, id)
 		if full.is_empty() or not out.has(id):
 			continue
@@ -1028,7 +1042,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
-		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
+		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
@@ -1076,6 +1090,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.scale = d.get("scale", [])
 	c.curve = d.get("curve", [])
 	c.jobs = d.get("jobs", {})
+	c.winter = d.get("winter", {})
 	c.tournaments = d.get("tournaments", [])
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.
@@ -1111,6 +1126,8 @@ static func from_dict(d: Dictionary) -> C26Career:
 
 
 func save(slot := "slot1") -> bool:
+	if year <= C26Market.SEASON_YEAR:
+		PlayerFixes.career(squads)   # marked as put right, as loading it does
 	var path := DIR.path_join(slot + ".json")
 	var all := to_dict()
 	var now := all.hash()

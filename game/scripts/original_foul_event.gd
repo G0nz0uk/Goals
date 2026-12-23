@@ -105,7 +105,9 @@ func step() -> void:
 	elif mode == "injury_check":
 		var injured := Referee.injury(int(discipline.direction),aerial_skill,victim_resilience,int(discipline.denominator),random)
 		if injured and injury_scale > 1:
-			injured = random.next_word() % injury_scale == 0
+			# The generator's next word is the last one doubled and a bit, so it follows from the draw just made: mixed (23 Dec).
+			random.next_word()
+			injured = posmod(hash([random.random_words, foul_position]), injury_scale) == 0
 		if (injured or force_injury) and dismissals < 4:
 			_injury()
 			return

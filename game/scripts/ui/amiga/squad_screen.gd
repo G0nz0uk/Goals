@@ -21,6 +21,13 @@ extends AmigaScreen
 ## the recording and SPS 1817), and the bar scale (v2: 40 segments for a skill of 200).
 
 signal closed
+signal changed   # only with `own`: the line-up or the tactic is another
+
+## v2 (owner, 23 Dec: SQUAD "is where you should be able to set your team up and tactics"): a career club's own team, its spec and who
+## can't play ({NAME: "INJURED 2"}), shown away from a match. Null: a match side's.
+var own: TeamFile.Team = null
+var own_spec := ""
+var own_out := {}
 
 enum View { SQUAD, PICK, STATS }
 
@@ -56,6 +63,8 @@ const TACTIC_NAME := Rect2(204, 172, 73, 12)
 const TACTIC_R := Rect2(280, 172, 21, 11)
 const PICK_B := Rect2(182, 196, 53, 14)
 const OK_B := Rect2(245, 196, 53, 14)
+## v2 (23 Dec): the player's own tactics (tactic_editor.gd).
+const EDIT_B := Rect2(204, 185, 73, 7)
 ## v2's cycle for ◄ ►, as the footage steps: 4-4-2, 4-3-3, 4-2-4, then 5-3-2.
 
 ## PICK view (frame 1146).
@@ -105,9 +114,9 @@ func _ready() -> void:
 	var gt := GameText.decode(OriginalBinary.file("text.eng"))
 	for s in ["SquadOptions", "EditPlayer"]:
 		_text[s] = gt.sections.get(s, PackedStringArray())
-	team = OriginalAssets.match_team_copy(side)
+	team = own if own != null else OriginalAssets.match_team_copy(side)
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
-	var kit := OriginalAssets.side_kit(side)
+	var kit := own.kit_of(0) if own != null else OriginalAssets.side_kit(side)
 	if not kit.is_empty() and pal.size() == Kits.COLOURS:
 		var img := Kits.icon(OriginalBinary.file("kit%dico.iff" % (mini(kit.style, 5) + 1)),
 			pal[kit.main & 15].colour, pal[kit.second & 15].colour)
@@ -202,6 +211,8 @@ func _draw_squad() -> void:
 		_arrow(b[0].get_center(), b[2])
 	_inset(TACTIC_NAME, DARK)
 	label(TACTIC_NAME, TacticList.short_name(team.default_tactic) if team else "?", GoalFont.Style.BIG_SILVER)
+	_blue(EDIT_B, "edit_tactic")
+	label(Rect2(EDIT_B.position, Vector2(73, 8)), "MOVE PLAYERS", GoalFont.Style.SMALL_ORANGE)
 	_big_button(PICK_B, _t("SquadOptions", 25, "PICK PLAYERS"), "pick")
 	_big_button(OK_B, _t("SquadOptions", 11, "OK"), "ok")
 
@@ -313,6 +324,24 @@ func _draw_pick() -> void:
 
 
 ## Two clicks swap two players' shirts and roles (v2's reading of the screen, unverified).
+func _out() -> Dictionary:
+	if own != null:
+		return own_out
+	return OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
+
+
+func _team_changed() -> void:
+	if own != null:
+		changed.emit()
+	else:
+		OriginalAssets.match_team_changed(side)
+
+
+## The pace he runs with (DefenderPace).
+func _pace(p: TeamFile.Player) -> int:
+	return DefenderPace.in_match(p, own_spec if own != null else OriginalAssets.side_spec(side))
+
+
 func _pick(i: int) -> void:
 	if team == null or i >= team.players.size():
 		return
@@ -323,7 +352,7 @@ func _pick(i: int) -> void:
 		_selected = null
 	else:
 		# A suspended or injured player (a career match) can't go into the eleven.
-		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
+		var out := _out()
 		if (p.shirt <= 11 and out.has(_selected.name.to_upper())) or (_selected.shirt <= 11 and out.has(p.name.to_upper())):
 			var who := _selected if out.has(_selected.name.to_upper()) else p
 			refused = "%s IS %s" % [who.name.to_upper(), String(out[who.name.to_upper()]).get_slice(" ", 0)]
@@ -332,7 +361,7 @@ func _pick(i: int) -> void:
 			return
 		# Nor an outfield player in goal while a career's squad has a goalkeeper who can play (22 Dec).
 		var goes: TeamFile.Player = _selected if p.shirt == 1 else (p if _selected.shirt == 1 else null)
-		if goes != null and goes.position != 0 and not OriginalAssets.c26_match.is_empty() and team.players.any(func(q): return q.position == 0 and not out.has(q.name.to_upper())):
+		if goes != null and goes.position != 0 and (own != null or not OriginalAssets.c26_match.is_empty()) and team.players.any(func(q): return q.position == 0 and not out.has(q.name.to_upper())):
 			refused = "%s ISN'T A GOALKEEPER" % goes.name.to_upper()
 			_selected = null
 			queue_redraw()
@@ -345,7 +374,7 @@ func _pick(i: int) -> void:
 		_selected.shirt = shirt
 		_selected.role = role
 		_selected = null
-		OriginalAssets.match_team_changed(side)
+		_team_changed()
 		_refresh()
 	queue_redraw()
 
@@ -382,7 +411,7 @@ func _draw_stats() -> void:
 			0: label(Rect2(172, y, 123, 8), p.name.to_upper(), GoalFont.Style.SMALL_ORANGE)
 			1: label(Rect2(172, y, 123, 8), str(BestLineup.number(p, team)) if p.shirt > 0 else "", GoalFont.Style.SMALL_ORANGE)
 			2: label(Rect2(172, y, 123, 8), _t("SquadOptions", 21 + clampi(p.position, 0, 3), "?"), GoalFont.Style.SMALL_ORANGE)
-			_: _bar(y, (DefenderPace.in_match(p, OriginalAssets.side_spec(side)) if i == 3 else int(p.skills[ST_SKILLS[i - 3]])) if p.skills.size() == 8 else 0)
+			_: _bar(y, (_pace(p) if i == 3 else int(p.skills[ST_SKILLS[i - 3]])) if p.skills.size() == 8 else 0)
 	fill_rect(Rect2(24, 196, 283, 22), BLACK)
 	fill_rect(Rect2(25, 197, 281, 20), STAT_BG)
 	_inset(Rect2(33, 200, 70, 12), STAT_BG)
@@ -461,7 +490,7 @@ func _areas() -> Array:
 		View.SQUAD:
 			for i in mini(_squad.size(), SQ_ROWS):
 				out.append([Rect2(SQ_NAME, _sq_y(i), 113, 7), "sq%d" % i])
-			out.append_array([[TACTIC_L, "tactic_l"], [TACTIC_R, "tactic_r"], [PICK_B, "pick"], [OK_B, "ok"]])
+			out.append_array([[TACTIC_L, "tactic_l"], [TACTIC_R, "tactic_r"], [EDIT_B, "edit_tactic"], [PICK_B, "pick"], [OK_B, "ok"]])
 		View.PICK:
 			for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
 				var col: Array = PK_COLS[i / PK_ROWS]
@@ -573,13 +602,35 @@ func _press(id: String) -> void:
 			team.default_tactic = TacticList.next(team.default_tactic, 1 if id == "tactic_r" else -1)
 			if Settings.get_value("match", "best_eleven"):
 				BestLineup.reseat(team)   # v2 (18 Dec): the eleven keep to their own lines
-			OriginalAssets.match_team_changed(side)
+			_team_changed()
 			_refresh()
+		"edit_tactic":
+			_edit_tactic()
 		_ when id.begins_with("sq"):
 			_open_stats(_squad[int(id.substr(2))])
 		_ when id.begins_with("pk"):
 			_pick(int(id.substr(2)))
 	queue_redraw()
+
+
+## The page for the player's own tactics, over this one.
+func _edit_tactic() -> void:
+	if team == null or _roles.size() != 10:
+		return
+	var page := TacticEditor.new()
+	page.from = TacticList.valid(team.default_tactic)
+	page.team = team
+	add_child(page)
+	page.closed.connect(func(ti: int):
+		page.queue_free()
+		if ti >= 0:
+			team.default_tactic = ti
+			if Settings.get_value("match", "best_eleven"):
+				BestLineup.reseat(team)
+			_team_changed()
+		_refresh()
+		_hover = "edit_tactic"
+		grab_focus())
 
 
 func _back() -> void:

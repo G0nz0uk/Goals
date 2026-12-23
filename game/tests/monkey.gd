@@ -6,7 +6,7 @@ extends Node
 
 const AWAY := ["import", "import_data", "replays", "options", "original_options", "browser", "lan", "quit", "teams", "edit_teams", "controls"]
 const START := ["title", "single", "league", "league_design", "league_table", "cup", "cup_design", "cup_table", "intl", "intl_pick", "intl_table", "c26_menu", "c26", "c26",
-	"c26_squad", "c26_stats", "c26_stats", "c26_club_season", "c26_seasons", "c26_transfers", "c26_clubs", "c26_table", "c26_cups", "c26_results", "c26_scorers",
+	"c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_stats", "c26_stats", "c26_club_season", "c26_seasons", "c26_transfers", "c26_clubs", "c26_table", "c26_cups", "c26_results", "c26_scorers",
 	"c26_free", "c26_wishlist", "c26_deals", "c26_board", "c26_stadium", "c26_history", "c26_jobs", "c26_intl", "match_screen", "comp_stats", "practice"]
 var r := RandomNumberGenerator.new()
 var until := 0

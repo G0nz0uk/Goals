@@ -2,7 +2,7 @@ class_name C26Summers
 extends RefCounted
 ## v2 (owner, 19 Dec: "does it play out the world cup and euros between seasons so you can see the results?"): the summer's
 ## tournaments, played on quick results between a career's seasons with the main menu's own rules (Tournament). Options
-## "Summer tournaments" (Settings teams/internationals). Only to follow: nobody is called up, hurt or tired by them, and the
+## "Summer tournaments" (Settings teams/internationals). Only to follow (but see C26Winter, the Africa Cup in January): nobody is called up, hurt or tired by them, and the
 ## nations' squads are the team lists' own, not the career's older players.
 ##
 ## C26Career.tournaments: [{year, kind, name, winner, final, rows: [{text, heading}]}], the newest last; "seen" once shown.
@@ -19,26 +19,38 @@ static func kinds(year: int) -> Array:
 
 ## Returns each one's players for the Ballon d'Or (C26Ballon.summer).
 static func play(c: C26Career) -> Array:
-	var players := []
+	var players: Array = c.winter.get("players", [])   # January's Africa Cup counts too
+	C26Winter.show(c)
+	c.winter = {}
 	if not bool(Settings.get_value("teams", "internationals")):
 		return players
 	for kind in kinds(c.year):
-		var t := Tournament.create(kind, "", maxi(hash([kind, str(c.rng.seed), c.year]) & 0x7fffffff, 1))
-		if t.teams.size() < int(Tournament.KINDS[kind].teams):
-			continue   # the nations aren't imported
-		var r := RandomNumberGenerator.new()
-		r.seed = t.draw_seed
-		var guard := 0
-		while t.next_index() >= 0 and guard < 200:
-			guard += 1
-			var i := t.next_index()
-			var q := t.quick(i, r)
-			t.record(i, int(q.hg), int(q.ag), bool(q.et), q.pens, {}, q.ft)
-		if t.champion() < 0:
+		if kind == "africa" and C26Winter.played(c, c.year):
 			continue
-		c.tournaments.append({"year": c.year, "kind": kind, "name": "%s %d" % [t.name, c.year], "winner": t.team_name(t.champion()), "final": _line(t, t.fixtures[-1]), "rows": _rows(t), "seen": false})
-		players.append(_players(t, kind))
+		var done := play_one(c, kind, c.year)
+		if not done.is_empty():
+			c.tournaments.append(done.entry)
+			players.append_array(done.players)
 	return players
+
+
+## One tournament: {tournament, entry, players}, {} when the nations aren't imported.
+static func play_one(c: C26Career, kind: String, year: int) -> Dictionary:
+	var t := Tournament.create(kind, "", maxi(hash([kind, str(c.rng.seed), year]) & 0x7fffffff, 1))
+	if t.teams.size() < int(Tournament.KINDS[kind].teams):
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = t.draw_seed
+	var guard := 0
+	while t.next_index() >= 0 and guard < 200:
+		guard += 1
+		var i := t.next_index()
+		var q := t.quick(i, r)
+		t.record(i, int(q.hg), int(q.ag), bool(q.et), q.pens, {}, q.ft)
+	if t.champion() < 0:
+		return {}
+	return {"tournament": t, "players": [_players(t, kind)],
+		"entry": {"year": year, "kind": kind, "name": "%s %d" % [t.name, year], "winner": t.team_name(t.champion()), "final": _line(t, t.fixtures[-1]), "rows": _rows(t), "seen": false}}
 
 
 static func _players(t: Tournament, kind: String) -> Dictionary:

@@ -24,6 +24,7 @@ static var _lines := {}     # tactic index -> [line of slot 1..10 (0 D, 1 M, 2 F
 ## The line (0 D, 1 M, 2 F) of each outfield slot (shirts 2-11) in tactic ti; [] without the
 ## disks' tactic file.
 static func lines_of(ti: int) -> Array:
+	ti = TacticList.base_of(ti)   # the player's own: as the one it was made from
 	if _lines.has(ti):
 		return _lines[ti]
 	if TacticList.is_new(ti):   # v2's own: the base tactic's, but for the men moved to another line
@@ -83,7 +84,7 @@ static var _numbers := {}
 static func number_of(shirt: int, ti: int) -> int:
 	if shirt < 2 or shirt > 11 or not Settings.get_value("match", "position_numbers"):
 		return shirt
-	ti = TacticList.valid(ti)
+	ti = TacticList.base_of(ti)
 	if not _numbers.has(ti):
 		var lines := lines_of(ti)
 		var by := {}

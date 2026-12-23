@@ -81,10 +81,46 @@ func _init() -> void:
 
 # ---- a match in the real engine ----
 
+## Every update of every match (22 Dec, the owner: a goal kick left the ball spinning on the spot, a corner went at once into the
+## keeper's arms): in play the ball doesn't lie still for 12 seconds, isn't frozen, and never leaps.
+var _last_ball := Vector2.ZERO
+var _lain_at := Vector2.ZERO
+var _lain := 0
+var _frozen := 0
+var _last_state := -1
+
+
+func _watch(m, f, what: String) -> void:
+	flow = f
+	var held: bool = m.v2_keeper.holds_ball() or m.opposing_keeper.holds_ball() or m.v2_keeper.action_state() != 0 or m.opposing_keeper.action_state() != 0
+	if f.state == MatchFlow.State.CORNER and _last_state != f.state:
+		add("corners")
+	if f.state == MatchFlow.State.GOAL_KICK and _last_state != f.state:
+		add("goal kicks")
+	if f.state == MatchFlow.State.PLAY:
+		var where: String = "%s, %d updates left of half %d" % [what, int(f.clock.get("elapsed_counter", 0)), f.half]
+		if _last_state == f.state and m.ball.distance_to(_last_ball) > 45.0:
+			check(false, "the ball leapt %d px: %s (keepers %s, %s)" % [m.ball.distance_to(_last_ball), where, m.v2_keeper.mode, m.opposing_keeper.mode])
+		if m.ball.distance_to(_lain_at) > 8.0:
+			_lain_at = m.ball
+			_lain = 0
+		_lain += 1
+		if _lain == 600:
+			check(false, "the ball lay still for 12 seconds: %s at %s (keepers %s, %s, barred %s)" % [where, m.ball, m.v2_keeper.mode, m.opposing_keeper.mode, m.v2_barred])
+		_frozen = _frozen + 1 if m.ball_motion.gravity == 0 and not held and not m.v2_keeper.mode in ["throw_wait", "throw_resume"] and not m.opposing_keeper.mode in ["throw_wait", "throw_resume"] else 0
+		if _frozen == 50:
+			check(false, "the ball is frozen and nobody holds it: %s" % where)
+	else:
+		_lain = 0
+		_frozen = 0
+	_last_ball = m.ball
+	_last_state = f.state
+
+
 ## Plays the two sides chosen in OriginalAssets; every figure of the match must agree with the others.
 func _play(what: String, length: int, extra := 0, carried := [0, 0]) -> Dictionary:
 	flow = null
-	var m := MatchRunner.play(r.randi() % 1000000, length, extra, carried, 1, Callable(), [], func(_m, f): flow = f, true)
+	var m := MatchRunner.play(r.randi() % 1000000, length, extra, carried, 1, Callable(), [], _watch.bind(what), true)
 	add("matches")
 	if not check(m.finished, "never ended: %s" % what):
 		return m
@@ -396,6 +432,22 @@ func _career(country: String) -> void:
 				C26Jobs.sacked(c)
 
 
+## Where two saves differ: ["path: this, that", ...].
+func _differs(a, b, at: String) -> Array:
+	var out := []
+	if a is Dictionary and b is Dictionary:
+		for k in a.keys() + b.keys().filter(func(x): return not a.has(x)):
+			if out.size() < 8:
+				out.append_array(_differs(a.get(k), b.get(k), at + "/" + str(k)))
+	elif a is Array and b is Array and a.size() == b.size():
+		for i in a.size():
+			if out.size() < 8:
+				out.append_array(_differs(a[i], b[i], "%s/%d" % [at, i]))
+	elif typeof(a) != typeof(b) or a != b:
+		out.append("%s: %s, %s" % [at, str(a).left(160), str(b).left(160)])
+	return out
+
+
 func _again(c: C26Career, tag: String) -> C26Career:
 	c.save("soak")
 	var a := JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string(C26Career.DIR + "/soak.json")))
@@ -404,7 +456,7 @@ func _again(c: C26Career, tag: String) -> C26Career:
 		return c
 	back.save("soak")
 	var b := JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string(C26Career.DIR + "/soak.json")))
-	check(a == b, "a career saved, loaded and saved again differs: %s" % tag)
+	check(a == b, "a career saved, loaded and saved again differs: %s %s" % [tag, "" if a == b else str(_differs(JSON.parse_string(a), JSON.parse_string(b), "").slice(0, 6))])
 	add("saved and loaded")
 	return back
 

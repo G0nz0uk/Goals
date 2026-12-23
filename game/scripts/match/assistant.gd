@@ -66,7 +66,7 @@ static func suits(eleven: Array, ti: int) -> float:
 static func _best(eleven: Array, now: int, centre: float, push: float) -> int:
 	var best := now
 	var best_v := -INF
-	for ti in TacticList.choices():
+	for ti in TacticList.built_in() + ([now] if TacticList.is_mine(now) else []):
 		var c := cover(ti)
 		var goals: Array = MEASURED.get(TacticList.name_of(ti), [0.75, 0.75])
 		var v := suits(eleven, ti) + TRUST * (float(goals[0]) * (1.0 + push) - float(goals[1]) * (1.0 - push)) + COVER * (centre * float(c.centre) + (1.0 - centre) * float(c.wings)) \

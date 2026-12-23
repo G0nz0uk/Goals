@@ -99,6 +99,7 @@ static func close() -> void:
 			peer.poll()
 		peer.close()
 	peer = null
+	TacticList.lend({})
 	role = ""
 	linked = false
 	setup = {}
@@ -264,14 +265,17 @@ static func make_setup(toss: int) -> Dictionary:
 		if not k in LOCAL_KEYS:
 			settings[k] = Settings.get_value("match", k)
 	var teams := []
+	var own := {}   # the host's own tactics in use (TacticList.MINE): the other computer hasn't them
 	for side in 2:
 		var t := OriginalAssets.side_team(side)
+		if TacticList.is_mine(t.default_tactic):
+			own[t.default_tactic] = TacticList.mine()[t.default_tactic]
 		var list: Array[TeamFile.Team] = [t]
 		teams.append(TeamFile.encode(list))
 	return {"t": "setup", "views": [str(Settings.get_value("match", "view")), _other_view], "settings": settings, "teams": teams, "specs": [OriginalAssets.side_spec(0), OriginalAssets.side_spec(1)],
 		"pitch": OriginalAssets.pitch_surface, "wind": [OriginalAssets.match_wind.x, OriginalAssets.match_wind.y],
 		"referee": OriginalAssets.match_referee, "toss": toss, "speed": OriginalAssets.side_speed.duplicate(),
-		"length": OriginalAssets.match_length_option}
+		"length": OriginalAssets.match_length_option, "tactics": own}
 
 
 ## Both computers, before the match: the set-up's teams and settings (this computer's own
@@ -283,6 +287,7 @@ static func apply_setup(s: Dictionary) -> void:
 		var decoded := TeamFile.decode(s.teams[side])
 		teams.append(decoded[0] if not decoded.is_empty() else null)
 	OriginalAssets.match_team = teams
+	TacticList.lend(s.get("tactics", {}))
 	views = (s.get("views", ["vertical", "vertical"]) as Array).duplicate()
 	_saved_settings = {}
 	for k in s.settings:

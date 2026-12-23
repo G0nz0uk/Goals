@@ -149,6 +149,8 @@ const DEFAULTS := {
 		# jobs, internationals (owner, 19 Dec): other clubs may want you, yours may sack you (C26Jobs); the World Cup and
 		# the Euros between seasons (C26Summers).
 		"jobs": true, "internationals": true,
+		# winter_africa (owner, 23 Dec): from 2028 the Africa Cup is in January and its players miss club matches (C26Winter).
+		"winter_africa": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},

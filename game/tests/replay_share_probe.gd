@@ -62,6 +62,18 @@ func _init() -> void:
 	var path := ReplayStore.save(_history(), "c26:my_club", "c26:little_town", "wet", [2, 1],
 		{"teams": teams, "swapped": true, "home_side": 1, "country": "England"})
 	check("Little_Town_v_My_Career_Club" in path, "the file has the clubs' names, the home side first: %s" % path.get_file())
+	# The staff clapping after the goal (V2Cheer), as the match view writes them, and as it did before 1.3.24. (22 Dec: since 1.3.24
+	# no goal with them in it opened again.)
+	for cheer in [preload("res://scripts/match/v2_cheer.gd").clap(3, 40), preload("res://scripts/match/v2_cheer.gd").clap(1, 7), {"arms": 1}]:
+		var with_staff := _history()
+		for h in with_staff:
+			h.list["staff00"] = {"raw": 0, "side": "manager", "anchor": Vector2(8, 21), "at": Vector2(-20, 600), "touchline": true, "cheer": cheer, "sleeve": Color.RED, "look": Vector4i.ZERO}
+			if cheer is Dictionary:
+				h.list["staff00"]["lift"] = 2.0
+		var again := ReplayStore.save(with_staff, "c26:my_club", "c26:little_town", "norm", [1, 0], {"teams": teams})
+		var back := ReplayStore.load_file(again)
+		check(not back.is_empty() and back.history.size() == 5 and (back.history[0].list["staff00"].get("cheer", 0.0) is float), "a goal with the staff clapping opens again (%s)" % str(cheer))
+		DirAccess.remove_absolute(again)
 	var raw := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var text := str(raw.get_var())
 	raw.close()

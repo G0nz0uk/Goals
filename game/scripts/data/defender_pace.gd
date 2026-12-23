@@ -34,4 +34,4 @@ static func in_match(p: TeamFile.Player, spec: String) -> int:
 	if p.position != 1 or not spec.begins_with("c26"):
 		return int(p.skills[0])
 	var born := p.born if p.born > 0 else PlayerAges.born(p.name, p.nation)   # a LAN match's teams come without
-	return of(p.skills, p.position, C26Market.SEASON_YEAR - born if born > 0 else 0)
+	return of(p.skills, p.position, C26Market.SEASON_YEAR - born if born > 0 else 0) + PlayerFixes.quicker(p.name, p.position)

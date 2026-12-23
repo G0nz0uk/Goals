@@ -312,7 +312,7 @@ static func all_squads(c: C26Career) -> Dictionary:
 		if bool(c.clubs[id].get("foreign", false)) and not out.has(id):
 			out[id] = squad(c, id)
 	for id in out.keys():
-		if id != c.club or c.injuries.has(id) or c.suspensions.has(id):
+		if id != c.club or not c.unavailable(id).is_empty():
 			out[id] = match_squad(c, id)
 	return out
 
@@ -1119,7 +1119,7 @@ static func skill(p: Dictionary, k: int) -> int:
 	var sk: Array = p.get("skills", [])
 	if k >= sk.size():
 		return -1
-	return DefenderPace.of(sk, int(p.get("position", 0)), C26Ages.age(p)) if k == 0 else int(sk[k])
+	return DefenderPace.of(sk, int(p.get("position", 0)), C26Ages.age(p)) + PlayerFixes.quicker(String(p.get("name", "")), int(p.get("position", 0))) if k == 0 else int(sk[k])
 
 
 static func for_sale(c: C26Career, position := -1, division := -1, search := "", filters := {}) -> Array:
@@ -1354,6 +1354,18 @@ static func swap(c: C26Career, i: int, j: int) -> void:
 	a.role = int(b.role)
 	b.shirt = s
 	b.role = r
+	_restrength(c, c.club)
+
+
+## The line-up and tactic set on the career's TEAM & TACTICS page (`team`: made by C26Squads.to_team, so the players are in the squad's order).
+static func set_team(c: C26Career, team: TeamFile.Team) -> void:
+	var mine := _own(c, c.club)
+	if team.players.size() != mine.players.size():
+		return
+	for i in team.players.size():
+		mine.players[i].shirt = team.players[i].shirt
+		mine.players[i].role = team.players[i].role
+	mine.tactic = team.default_tactic
 	_restrength(c, c.club)
 
 

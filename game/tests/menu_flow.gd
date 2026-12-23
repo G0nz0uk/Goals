@@ -30,6 +30,8 @@ func _ready() -> void:
 	C26Career.DIR = DIR + "/career26"
 	ReplayStore.DIR = DIR + "/replays"
 	Tournament.CURRENT = DIR + "/intl_current.json"
+	TacticList.PATH = DIR + "/tactics.json"
+	TacticList._mine = null
 	if not GameData.ready_to_play():
 		print("MENU FLOW: skipped (no game files imported)")
 		get_tree().quit(0)
@@ -206,7 +208,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board",
 				"c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -684,22 +686,110 @@ func _career_2026() -> void:
 		_check(is_instance_valid(x) and x.rows.size() > 0, "%s screen opens" % scr)
 
 
+## The owner, 23 Dec: SQUAD to look at players and set the team up, selling under TRANSFERS; left and right along the career page's
+## bottom row; its table and fixtures panels open their pages.
+func _career_pages() -> void:
+	var hub := await _show("c26")
+	await _frames(2)
+	var bottom: Array = ["exit"] + hub.top_buttons.map(func(b): return String(b[0]))
+	hub._focus = "exit"
+	var seen := []
+	for i in bottom.size():
+		seen.append(hub._focus)
+		_action(hub, "ui_right")
+	_check(seen.size() == bottom.size() and bottom.all(func(id): return id in seen) and hub._focus == "exit", "right from EXIT: the day's choices, and round again (%s)" % [seen])
+	_action(hub, "ui_left")
+	_check(hub._focus == bottom[-1], "left from EXIT: round to the furthest right (%s)" % hub._focus)
+	for pair in [["panel:table", "c26_table"], ["panel:fixtures", "c26_fixtures"]]:
+		hub = await _show("c26")
+		await _frames(2)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = hub._rect_of(pair[0]).get_center()
+		hub._gui_input(click)
+		await _frames(1)
+		_check(main._current == pair[1], "a click on %s opens %s (%s)" % [pair[0], pair[1], main._current])
+		main._screen.chosen.emit("exit")
+		await _frames(2)
+		_check(main._current == "c26" and main._screen._focus == pair[0], "and back on it (%s)" % main._screen._focus)
+	var c: C26Career = C26Career.current(C26Career.slot)
+	var fx := await _show("c26_fixtures")
+	var league: Dictionary = c.season.s.divisions[c.division_index()]
+	_check(fx.rows.size() >= league.rounds.filter(func(r): return r.matches.any(func(x): return x.home == c.club or x.away == c.club)).size() and fx.rows.filter(func(r): return r.get("mine", false)).size() <= 1, "all the club's matches (%d)" % fx.rows.size())
+	_check(C26View.cups_ahead(c).all(func(f): return fx.rows.any(func(r): return String(r.text).contains(String(f.comp)))), "and the cup rounds to come (%d)" % C26View.cups_ahead(c).size())
+	var sq := await _show("c26_squad")
+	_check(not sq.buttons.any(func(b): return b[0] in ["sell", "loan_out", "keep"]), "nothing to sell with on SQUAD")
+	sq.row_chosen.emit(1)
+	await _frames(1)
+	_check(main._current == "c26_player" and main._screen.rows.any(func(r): return String(r.get("text", "")) == "CAREER") and not main._screen.top_buttons.any(func(b): return b[0] in ["list_sale", "list_loan", "price_up"] or String(b[0]).begins_with("sign:")) and main._screen.buttons.map(func(b): return b[0]) == ["seasons", "back"], "a click on a player: his skills and seasons, nothing to sell him with")
+	main._screen.chosen.emit("back")
+	await _frames(1)
+	main._screen.chosen.emit("team")
+	await _frames(1)
+	var page = main._screen
+	_check(main._current == "c26_team" and page.team != null and page.team.lineup().size() == 11, "TEAM & TACTICS opens the team")
+	var tactic: int = page.team.default_tactic
+	page._press("tactic_r")
+	var men: Array = page._squad.filter(func(p): return p.position != 0 and not page.own_out.has(p.name.to_upper()))
+	var starts: TeamFile.Player = men.filter(func(p): return p.shirt <= 11)[0]
+	var sits: TeamFile.Player = men.filter(func(p): return p.shirt > 11)[0]
+	page._press("pick")
+	page._pick(page._picks.find(starts))
+	page._pick(page._picks.find(sits))
+	page._press("pk_ok")
+	# The player's own tactic (23 Dec): a man picked up with the pad, moved, put down and kept.
+	page._press("edit_tactic")
+	await _frames(1)
+	var editor: TacticEditor = page.get_children().filter(func(n): return n is TacticEditor)[0]
+	editor._age = 1.0
+	editor._at = "with8"
+	var stood: Vector2 = editor._spot("with8")
+	await _press("ui_accept")
+	Input.action_press("ui_down")
+	await get_tree().create_timer(0.3).timeout
+	Input.action_release("ui_down")
+	await _press("ui_accept")
+	_check(editor._held == "" and editor._spot("with8").y > stood.y + 30.0, "a man carried back with the pad (%s to %s)" % [stood, editor._spot("with8")])
+	await _press("ui_accept")
+	editor._put("with8", Vector2(456, 700))
+	await _press("ui_cancel")
+	_check(editor._held == "" and editor._spot("with8").y < 1392.0 and editor._spot("with8") != Vector2(456, 700), "B puts him back where he was")
+	editor.press("save")
+	await _frames(2)
+	_check(page.team.default_tactic == TacticList.MINE and TacticList.name_of(TacticList.MINE) == "MY TACTIC 1" and page.team.lineup().size() == 11, "kept as MY TACTIC 1, and the team plays it")
+	page._press("ok")
+	await _frames(1)
+	var now := C26Squads.to_team(C26Market.squad(C26Career.load_slot(C26Career.slot), c.club))
+	_check(main._current == "c26_squad" and now.default_tactic != tactic and now.lineup().any(func(p): return p.name == sits.name) and not now.lineup().any(func(p): return p.name == starts.name), "the swap and the tactic are kept in the career (%s for %s)" % [sits.name, starts.name])
+
+
 ## v2 (20 Dec): clubs looked through by division and abroad, players found by any skill, free players' pages, and up or
 ## down held.
 func _transfer_search() -> void:
 	# 22 Dec: who's watching the player chosen, and not for sale at any price, on the squad page and his own.
-	await _show("c26_squad")
+	await _career_pages()
 	var squad_c = C26Career.load_slot(C26Career.slot)
 	var free_man: int = C26Market.squad(squad_c, squad_c.club).players.find_custom(func(p): return not C26Moves.on_loan(p))
-	main._c26_sel = free_man
-	await _show("c26_squad")
-	_check(String(main._screen.footer[1]).contains("WATCH"), "the squad page says who's watching him: %s" % main._screen.footer[1])
+	var tr0 := await _show("c26_transfers")
+	tr0.chosen.emit("squad")
+	await _frames(1)
+	_check(main._current == "c26_sell", "TRANSFERS, YOUR SQUAD: the page to sell from")
+	main._screen.row_chosen.emit(main._screen.rows.find_custom(func(r): return String(r.text).contains(String(C26Market.squad(squad_c, squad_c.club).players[free_man].name))))
+	await _frames(1)
+	_check(main._current == "c26_player" and main._screen.rows.any(func(r): return String(r.get("text", "")).contains("WATCH")), "a player chosen there: his page says who's watching him")
+	main._screen.chosen.emit("back")
+	await _frames(1)
+	_check(main._current == "c26_sell", "and back")
+	main._c26_open_player(squad_c, squad_c.club, free_man, "c26_sell")
+	await _frames(1)
 	main._screen.chosen.emit("keep")
 	await _frames(1)
-	_check(String(main._screen.footer[1]).contains("NOT FOR SALE") and main._screen.buttons.any(func(b): return b[1] == "LET CLUBS BID") and main._screen.rows.any(func(r): return String(r.text).contains("NOT FOR SALE")), "NOT FOR SALE marks him, and the button undoes it")
-	main._screen.chosen.emit("info")
+	_check(main._screen.top_buttons.any(func(b): return b[1] == "LET CLUBS BID"), "NOT FOR SALE marks him, and the button undoes it")
+	await _show("c26_sell")
+	_check(main._screen.rows.any(func(r): return String(r.text).contains("NOT FOR SALE")), "the list shows it too")
+	main._c26_open_player(squad_c, squad_c.club, free_man, "c26_sell")
 	await _frames(1)
-	_check(main._current == "c26_player" and main._screen.top_buttons.any(func(b): return b[1] == "LET CLUBS BID"), "his own page has it too")
 	main._screen.chosen.emit("keep")
 	await _frames(1)
 	_check(main._screen.top_buttons.any(func(b): return b[1] == "NOT FOR SALE"), "clubs may bid again")
@@ -829,8 +919,9 @@ func _pad_pages() -> void:
 		await _pad_button(JOY_BUTTON_DPAD_DOWN)
 	var row: int = sq._focus_row
 	await _pad_button(JOY_BUTTON_A)
-	_check(main._screen != sq and main._screen._focus_row == row, "a player chosen in the squad: still on him (%d, %d)" % [row, main._screen._focus_row])
-	await _pad_button(JOY_BUTTON_A)
+	_check(main._current == "c26_player", "a player chosen in the squad: his page")
+	await _pad_button(JOY_BUTTON_B)
+	_check(main._current == "c26_squad" and main._screen._focus_row == row, "B: the squad again, still on him (%d, %d)" % [row, main._screen._focus_row])
 	await _show("c26")
 	var res := await _show("c26_results")
 	res._focus_button = 1
@@ -848,19 +939,18 @@ func _pad_pages() -> void:
 	_check(C26Career.current(C26Career.slot) != kept and C26Career.current(C26Career.slot).budget == other.budget, "another copy's save is read afresh")
 	# Transfer talks (the owner, 20 Dec): SELL lists him, it doesn't sell him; a bid is sent and answered later.
 	var c: C26Career = C26Career.current(C26Career.slot)
-	var sqd := await _show("c26_squad")
+	var sqd := await _show("c26_sell")
 	var players: Array = C26Market.squad(c, c.club).players
 	var spare := -1
 	for i in players.size():
 		if int(players[i].shirt) > 11 and C26Deals.listing(c, String(players[i].name)).is_empty() and not C26Market.settled(c, players[i]):
 			spare = i
-	main._c26_sel = spare
 	var count := players.size()
-	sqd.chosen.emit("sell")
+	sqd.row_chosen.emit(sqd.rows.find_custom(func(r): return String(r.text).contains(String(players[spare].name))))
 	await _frames(2)
 	c = C26Career.current(C26Career.slot)
 	var who := String(C26Market.squad(c, c.club).players[spare].name)
-	_check(main._current == "c26_player" and C26Deals.listing(c, who).is_empty() and main._screen.footer[1].contains("YOUR PRICE"), "SELL opens his page to set a price: %s" % main._screen.footer[1])
+	_check(main._current == "c26_player" and C26Deals.listing(c, who).is_empty() and main._screen.footer[1].contains("YOUR PRICE"), "choosing him opens his page to set a price: %s" % main._screen.footer[1])
 	var worth := C26Deals.worth(c, C26Market.squad(c, c.club).players[spare])
 	main._screen.chosen.emit("price_up")
 	await _frames(2)
@@ -875,9 +965,9 @@ func _pad_pages() -> void:
 	await _frames(2)
 	c = C26Career.current(C26Career.slot)
 	_check(int(C26Deals.listing(c, who).get("price", 0)) == ask and C26Market.squad(c, c.club).players.size() == count, "TRANSFER LIST at your price: %s" % main._c26_note)
-	await _show("c26_squad")
+	await _show("c26_sell")
 	_check(main._screen.rows.any(func(r): return r.has("cells") and String(r.cells[-1].get("text", "")).contains("FOR SALE")), "the squad shows him for sale")
-	main._c26_open_player(c, c.club, spare, "c26_squad")
+	main._c26_open_player(c, c.club, spare, "c26_sell")
 	await _frames(2)
 	var price: int = int(C26Deals.listing(c, who).price)
 	main._screen.chosen.emit("price_up")

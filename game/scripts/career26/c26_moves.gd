@@ -300,7 +300,7 @@ static func games(c: C26Career, club: String, p: Dictionary) -> Array:
 ## Whether he hardly plays at his club. Not someone who's injured or only just joined.
 static func benched(c: C26Career, club: String, p: Dictionary) -> bool:
 	var name := String(p.name)
-	if (club == c.club and int(p.shirt) >= 1 and int(p.shirt) <= 11) or c.injured_for(club, name) > 0:
+	if (club == c.club and int(p.shirt) >= 1 and int(p.shirt) <= 11) or c.injured_for(club, name) > 0 or C26Winter.away(c, club).has(name):
 		return false
 	var label := String(c.season.s.label)
 	var window := C26Market.window_of(int(c.season.s.day))

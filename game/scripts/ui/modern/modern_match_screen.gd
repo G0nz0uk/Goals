@@ -169,7 +169,7 @@ func _draw() -> void:
 		State.FIRE:
 			_draw_fire_buttons()
 		State.BREAK:
-			var words := {"resume": _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "assistant": "Assistant", "changes": "Team changes", "scores": "Latest scores"}
+			var words := {"resume": "Saving..." if saving else _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "assistant": "Assistant", "changes": "Team changes", "scores": "Latest scores"}
 			for id in _break_ids():
 				ModernStyle.button(self, _rects[id], String(words[id]).to_upper(), u, _on(id), id == "resume")
 

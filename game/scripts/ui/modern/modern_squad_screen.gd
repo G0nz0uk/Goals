@@ -97,17 +97,18 @@ func _lay_out() -> void:
 			var right := Rect2(left.end.x + 30 * u, top, size.x - m - left.end.x - 30 * u, bottom - top)
 			_rects.side = right
 			var pw := minf(right.size.x - 120 * u, 260 * u)
-			var ph := minf(right.size.y - 260 * u, pw * 1.3)
+			var ph := minf(right.size.y - 306 * u, pw * 1.3)
 			_rects.pitch = Rect2(right.get_center().x - pw / 2.0, right.position.y + 100 * u, pw, ph)
 			var ty: float = (_rects.pitch as Rect2).end.y + 16 * u
 			var aw := 40 * u
 			_rects.tactic_l = Rect2(_rects.pitch.position.x - aw - 10 * u, ty, aw, aw)
 			_rects.tactic_r = Rect2(_rects.pitch.end.x + 10 * u, ty, aw, aw)
 			_rects.tactic = Rect2(_rects.pitch.position.x, ty, pw, aw)
+			_rects.edit_tactic = Rect2(_rects.pitch.position.x, ty + aw + 8 * u, pw, 38 * u)
 			var bw := (right.size.x - 60 * u) / 2.0
 			_rects.pick = Rect2(right.position.x + 20 * u, right.end.y - 72 * u, bw, 52 * u)
 			_rects.ok = Rect2(right.end.x - 20 * u - bw, right.end.y - 72 * u, bw, 52 * u)
-			_order.append_array(["tactic_l", "tactic_r", "pick", "ok"])
+			_order.append_array(["tactic_l", "tactic_r", "edit_tactic", "pick", "ok"])
 		View.PICK:
 			var area := Rect2(m, top, size.x - 2 * m, bottom - top - 80 * u)
 			_rects.area = area
@@ -190,8 +191,8 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), backdrop)
 	var u := _u
 	var m := 40 * u
-	var title: String = {View.SQUAD: "Pick/View Teams", View.PICK: "Pick Players", View.STATS: "Player Statistics"}[view]
-	var sub: String = {View.SQUAD: (TacticList.name_of(team.default_tactic) + ": " + TacticList.says(team.default_tactic).to_lower()) if team and TacticList.is_new(team.default_tactic) else "%s: the squad, the formation and the tactic for this match" % (team.name if team else side_name),
+	var title: String = {View.SQUAD: "Team and Tactics" if own != null else "Pick/View Teams", View.PICK: "Pick Players", View.STATS: "Player Statistics"}[view]
+	var sub: String = {View.SQUAD: (TacticList.name_of(team.default_tactic) + ": " + TacticList.says(team.default_tactic).to_lower()) if team and TacticList.says(team.default_tactic) != "" else ("%s: kept for every match of your career" if own != null else "%s: the squad, the formation and the tactic for this match") % (team.name if team else side_name),
 		View.PICK: "Choose a player, then another to swap their places (right-click: his statistics)",
 		View.STATS: "Skills from 0 to 200"}[view]
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
@@ -257,6 +258,7 @@ func _draw_squad_modern() -> void:
 			ModernStyle.ACCENT if _on(a[0]) else Color(0, 0, 0, 0), 1.5 * u if _on(a[0]) else 0.0)
 		ModernStyle._triangle(self, ar.get_center(), 7 * u, a[1], ModernStyle.TEXT)
 	ModernStyle.text(self, _rects.tactic, TacticList.name_of(team.default_tactic) if team else "?", 24 * u, ModernStyle.TEXT, 1)
+	ModernStyle.button(self, _rects.edit_tactic, "MOVE PLAYERS", u, _on("edit_tactic"))
 	ModernStyle.button(self, _rects.pick, _t("SquadOptions", 25, "PICK PLAYERS"), u, _on("pick"))
 	ModernStyle.button(self, _rects.ok, _t("SquadOptions", 11, "OK"), u, _on("ok"), true)
 
@@ -327,7 +329,7 @@ func _draw_pick_modern() -> void:
 		ModernStyle.text(self, Rect2(r.end.x - 220 * u, r.position.y, 60 * u, r.size.y), str(PlayerRating.of(p)), px * 0.9, ModernStyle.TEXT, 1)   # overall (owner, 7 Dec)
 		ModernStyle.text(self, Rect2(r.end.x - 150 * u, r.position.y, 60 * u, r.size.y), _pos_letter(p), px * 0.9, ModernStyle.DIM, 1)
 		ModernStyle.text(self, Rect2(r.end.x - 80 * u, r.position.y, 60 * u, r.size.y), (str(BestLineup.number(p, team)) if part == 0 else ("SUB" if part == 1 else "-")), px * (1.0 if part != 1 else 0.8), ModernStyle.ACCENT if part < 2 else ModernStyle.DIM, 1)
-		var out: Dictionary = OriginalAssets.unavailable[side] if side < OriginalAssets.unavailable.size() else {}
+		var out := _out()
 		if out.has(p.name.to_upper()):   # a career match: suspended or injured, can't play
 			ModernStyle.tag(self, Rect2(r.end.x - 330 * u, r.position.y + 4 * u, 104 * u, r.size.y - 8 * u), String(out[p.name.to_upper()]), u, Color8(0xc8, 0x3a, 0x3a))
 	var c: Rect2 = _rects.chosen
@@ -378,7 +380,7 @@ func _draw_stats_modern() -> void:
 	for i in 8:
 		var ry := y + 76 * u + i * rh
 		var skill: int = ST_SKILLS[i]
-		var value := int(p.skills[skill]) if p.skills.size() == 8 else 0
+		var value := (_pace(p) if skill == 0 else int(p.skills[skill])) if p.skills.size() == 8 else 0
 		var skill_name := _t("EditPlayer", 5 + i, SKILL_NAMES[i]).capitalize()
 		if keeper or i != 4:
 			ranked.append([value, SKILL_NAMES[i]])

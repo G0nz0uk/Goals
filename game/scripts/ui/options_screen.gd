@@ -75,6 +75,7 @@ func _ready() -> void:
 	_check(team_lists, "The board (v2: in the 2026/27 career your club's board decide how much you may spend on players and the ground, and may want players sold first; off: spend the whole budget as you like)", "teams", "board")
 	_check(team_lists, "Job offers and the sack (v2: in the 2026/27 career your results make your reputation: bigger clubs may ask you to manage them, and a long bad run or relegation can cost you your job; off: you stay at your club)", "teams", "jobs")
 	_check(team_lists, "Summer tournaments (v2: the World Cup, the Euros and the Africa Cup are played between the 2026/27 career's seasons, for you to follow)", "teams", "internationals")
+	_check(team_lists, "Africa Cup in the winter (v2: from 2028 the 2026/27 career's Africa Cup is played in January, and the players picked for it, yours too, miss their clubs' matches until their country is out; off: in the summer, nobody misses a match)", "teams", "winter_africa")
 	_check(team_lists, "Wages (v2: in the 2026/27 career every club pays its players each week; prize money then only counts your place and the cups; off: wages are only shown)", "teams", "wages")
 	_check(team_lists, "Players age and retire (v2: each summer the career's players get a year older, better or worse, and the old ones retire; young players take their places. Those who hardly play lose rating and value)", "teams", "ageing")
 	_check(team_lists, "Transfers abroad (v2: in the 2026/27 career you and the computer clubs can buy from and sell to clubs in the strongest leagues abroad, ten more countries, and the second divisions of Spain, Germany, Italy and France)", "teams", "abroad")
@@ -251,7 +252,7 @@ func _ready() -> void:
 	_check(rules, "Quicker defenders: the slowest defenders in the 2026/27 squads get up to 30 more pace, less from the age of 30. Off: as in the squads", "match", "quicker_defenders")
 	_check(rules, "Injured players hobble off and are replaced, hurt ones too, while there are substitutes (the original replaces only the badly injured, where he lies)", "match", "injury_subs")
 	var hurt_styles := ["fewer", "original"]
-	_choice(rules, "Injuries from fouls (Fewer: a third of the original's, which hurts up to one man in three in short matches)", PackedStringArray(["Fewer", "Original"]),
+	_choice(rules, "Injuries from fouls (Fewer: a sixth of the original's, and seldom two in one side. The original's hurts up to one man in three in short matches)", PackedStringArray(["Fewer", "Original"]),
 		maxi(0, hurt_styles.find(str(Settings.get_value("match", "injuries")))),
 		func(i): Settings.set_value("match", "injuries", hurt_styles[i]))
 	_check(rules, "New tactics: a sweeper, wide wingers, and wingers up with the forwards, beside the original's four. Off: only the original's", "match", "new_tactics")

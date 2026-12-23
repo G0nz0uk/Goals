@@ -955,7 +955,7 @@ func _open_break_screen() -> void:
 	screen.scores.connect(func(): _open_scores(screen))
 	screen.resume.connect(func():
 		if full:
-			_leave(_record_result())
+			_finish(screen)
 		else:
 			if Lan.active():
 				_lan_ready = true   # the second half starts when both have pressed CONTINUE (_lan_step)
@@ -969,7 +969,7 @@ func _open_break_screen() -> void:
 			_kit_info = [])
 	screen.quit.connect(func():
 		if full:
-			_leave(_record_result())
+			_finish(screen)
 			return
 		_leave(OriginalAssets.leave_match()))   # left early: a competition's match stays to play
 	screen.report.connect(func():
@@ -993,7 +993,7 @@ func _open_break_screen() -> void:
 		report.done.connect(func():
 			report.queue_free()
 			screen.visible = true
-			screen.grab_focus()))
+			screen.back_to_continue()))
 
 
 ## The career's other matches as they stand (owner, 22 Dec: "at half time can we view the league's other results being played").
@@ -1027,7 +1027,7 @@ func _open_scores(screen: Control) -> void:
 	list.chosen.connect(func(_id: String):
 		list.queue_free()
 		screen.visible = true
-		screen.grab_focus())
+		screen.back_to_continue())
 
 
 ## The assistant's advice at half time (owner, 22 Dec).
@@ -1044,7 +1044,7 @@ func _open_assistant(screen: Control) -> void:
 	page.done.connect(func():
 		page.queue_free()
 		screen.visible = true
-		screen.grab_focus())
+		screen.back_to_continue())
 
 
 func _open_break_page(mode: String, screen: Control) -> void:
@@ -1065,7 +1065,7 @@ func _open_break_page(mode: String, screen: Control) -> void:
 	page.done.connect(func():
 		page.queue_free()
 		screen.visible = true
-		screen.grab_focus())
+		screen.back_to_continue())
 
 
 ## v2: the screens that open over a match let it show through (owner's request; the original
@@ -1170,6 +1170,17 @@ func _record_league() -> String:
 			l.record(i, int(s[0]), int(s[1]), details)
 		l.save()
 	return "league_table"
+
+
+## CONTINUE at full time. Keeping the result takes a moment (a career plays the day's other matches), and pressed again meanwhile
+## it must not count twice: the button says so first.
+func _finish(screen: Control) -> void:
+	if screen.saving:
+		return
+	screen.saving = true
+	for i in 2:
+		await get_tree().process_frame
+	_leave(_record_result())
 
 
 func _leave(screen_name: String) -> void:
@@ -4228,11 +4239,6 @@ func _draw_hud() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, int(8 * k), Color(1, 0.85, 0.45), k)
 	if flow and not replaying and (flow.free_kick_switch() or flow.free_kick_shot() != null):
 		_draw_free_kick(size, k)
-	var wall: Array = flow.wall_setting() if flow else []
-	if not wall.is_empty():
-		# v2's words: the original sets the wall without any on-screen help.
-		_shadow_string(small, Vector2(0, 40.0 * k), "WALL: %d  -  STICK LEFT/RIGHT: PLAYERS, UP/DOWN: DISTANCE  (%d)" % [wall[0], ceili(wall[1] / 50.0)],
-			HORIZONTAL_ALIGNMENT_CENTER, size.x, int(8 * k), Color(1, 0.85, 0.45), k)
 
 
 ## v2 free kicks at goal (v2_free_kick.gd): the goal from the front with the mark, the ring the

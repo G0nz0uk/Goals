@@ -90,6 +90,28 @@ static func club_next(c: C26Career, count: int) -> Array:
 	return out
 
 
+## The club's cup rounds not drawn yet, while it's still in: [{day, cup, comp, sure}]; sure: it plays then, else only if it gets through.
+static func cups_ahead(c: C26Career) -> Array:
+	var out := []
+	for id in c.season.s.cups:
+		var cup: Dictionary = c.season.s.cups[id]
+		var still := false
+		var sure := false
+		for r in cup.rounds:
+			if c.club in r.get("entrants", []) or c.club in r.get("byes", []):
+				still = true
+				sure = true
+			if bool(r.drawn):
+				for t in r.ties:
+					if t.a == c.club or t.b == c.club:
+						still = String(t.winner) in ["", c.club]
+						sure = String(t.winner) == c.club
+			elif still and not c.club in r.get("byes", []):
+				out.append({"day": int(r.day), "cup": String(id), "comp": "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()], "sure": sure})
+				sure = false
+	return out
+
+
 ## The club's latest played match, or {}.
 static func club_last(c: C26Career) -> Dictionary:
 	var last := {}

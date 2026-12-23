@@ -82,6 +82,7 @@ func _lay_out() -> void:
 	var ty := size.y - 136 * u
 	var tw := 290 * u if TacticList.choices().size() < 6 else minf(570 * u, size.x / 2.0 - 40 * u)   # nine with v2's own (22 Dec)
 	_areas.append([Rect2(cx - tw, ty, tw * 2.0, 46 * u), "tactic"])
+	_areas.append([Rect2(cx + 150 * u, size.y - 74 * u, 240 * u, 50 * u), "edit"])
 	if sides.size() > 1:
 		_areas.append([Rect2(size.x - 330 * u, 34 * u, 290 * u, 46 * u), "side"])
 
@@ -139,6 +140,7 @@ func _draw_team() -> void:
 		var on: bool = int(list[i]) == int(tactics[side])
 		ModernStyle.box(self, c, ModernStyle.ACCENT if on else Color(1, 1, 1, 0.05), 7 * u, ModernStyle.ACCENT if int(list[i]) == _look else Color(0, 0, 0, 0), 1.5 * u if int(list[i]) == _look else 0.0)
 		ModernStyle.text(self, c, TacticList.short_name(int(list[i])), (17 if n < 6 else 16) * u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
+	ModernStyle.button(self, _rect("edit"), "MOVE PLAYERS", u, _at == "edit")
 	if sides.size() > 1:
 		ModernStyle.button(self, _rect("side"), "PLAYER %d'S TEAM" % (2 - side), u, _at == "side")
 
@@ -334,6 +336,20 @@ func press(id: String) -> void:
 	queue_redraw()
 	if id == "done":
 		done.emit()
+	elif id == "edit":
+		var page := TacticEditor.new()   # the player's own tactics (23 Dec)
+		page.from = int(tactics[side])
+		page.team = OriginalAssets.side_team(side)
+		page.eleven = _eleven()
+		visible = false
+		get_parent().add_child(page)
+		page.closed.connect(func(ti: int):
+			page.queue_free()
+			visible = true
+			_age = 0.0
+			grab_focus()
+			if ti >= 0:
+				_tactic(ti))
 	elif id == "side":
 		side = 1 - side
 		_off = -1
@@ -370,5 +386,5 @@ func _tactic(i: int) -> void:
 	_look = -1
 	if set_tactic.is_valid():
 		set_tactic.call(side, i)
-	_said = "Tactic: " + TacticList.name_of(i) + (": " + TacticList.says(i).to_lower() if TacticList.is_new(i) else "")
+	_said = "Tactic: " + TacticList.name_of(i) + (": " + TacticList.says(i).to_lower() if TacticList.says(i) != "" else "")
 	queue_redraw()

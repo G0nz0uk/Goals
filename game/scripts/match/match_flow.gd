@@ -336,8 +336,10 @@ const FEWER_CARDS := [20, 3, 3]
 var card_scale: Array = [1, 1, 1]
 ## v2 (owner, 22 Dec: "every foul resulted in an injured player"): in matches of up to 5 minutes a half the original's draw ($18bae)
 ## hurts the man fouled 13 to 37 times in 100, by the side he's hit from and the fouler's aggression. FEWER_INJURIES (Options
-## match/injuries "fewer") divides that; 1 is the original's. v2 figure.
-const FEWER_INJURIES := 3
+## match/injuries "fewer") divides that; 1 is the original's. v2 figure. 23 Dec (owner: "the game had too many injuries, we had 2"): 6, it was
+## 3; and once a side has had a man hurt, by a foul or tiredness, FEWER_SECOND times fewer again for that side.
+const FEWER_INJURIES := 6
+const FEWER_SECOND := 5
 var injury_scale := 1
 ## The side named and scored first (OriginalAssets.first_side: the home team), for the messages.
 var first := 0
@@ -769,7 +771,7 @@ func _foul(model: GoalSimulation) -> void:
 	var multipliers: Array = [int(referee[1]), int(referee[2]), int(referee[3])] if referee.size() == 4 else [0, 0, 0]
 	var ev := FoulEvent.new()
 	ev.force_injury = test_injury
-	ev.injury_scale = injury_scale
+	ev.injury_scale = injury_scale * (FEWER_SECOND if injury_scale > 1 and _hurt_already(team) else 1)
 	ev.ball = model.ball_motion
 	ev.random = model.shooting
 	ev.victim_side = 0 if team == 1 else 1   # v1 sides: 0 = away (top), 1 = home
@@ -1016,6 +1018,10 @@ func _fatigue_step() -> void:
 		_tired_effects(model, side, slot, mv)
 
 
+func _hurt_already(side: int) -> bool:
+	return injury_log.any(func(e): return int(e.side) == side)
+
+
 func _tired_effects(model: GoalSimulation, side: int, slot: int, mv: OriginalLocomotion) -> void:
 	var start: Array = _sample(model, side).get("maximum_speeds", [])
 	if slot >= start.size() or int(start[slot]) <= 0:
@@ -1025,6 +1031,7 @@ func _tired_effects(model: GoalSimulation, side: int, slot: int, mv: OriginalLoc
 	var f := clampf((TIRED_MISTAKES - energy) / (TIRED_MISTAKES - TIRED_FLOOR), 0.0, 1.0)
 	_set_stray(model, side, slot, roundi(TIRED_STRAY * f))
 	if slot > 0 and energy < TIRED_INJURY and not _tired_hurt.has(key) and not sent_off(side).has(slot) \
+			and not (injury_scale > 1 and _hurt_already(side)) \
 			and posmod(hash(["tired", model.frame, key]), 1000) < TIRED_INJURY_CHANCE:
 		_tired_hurt[key] = true
 		_init_discipline(model)
@@ -2538,6 +2545,8 @@ func _start_corner(model: GoalSimulation) -> void:
 	var top: bool = _restart.spot.y < 696
 	var spot := Vector2i(4 if left else 908, 4 if top else 1388)
 	var exit_x := 0 if left else 912
+	_free_taker(model)
+	_free_ball(model)
 	model.ball = Vector2(spot)
 	model.ball_velocity = Vector2.ZERO
 	model.ball_motion.height_fixed = 0
@@ -2599,6 +2608,8 @@ func _start_corner(model: GoalSimulation) -> void:
 
 
 func _corner_tick(model: GoalSimulation) -> void:
+	for k: OriginalKeeperActor in [model.opposing_keeper, model.v2_keeper]:
+		k.walk_home(model.ball_motion)
 	for pin in _pins:
 		pin[0].fixed_position = pin[1]
 		pin[0].speed_fixed = 0
@@ -2874,9 +2885,20 @@ func set_piece_anchor(m: OriginalLocomotion) -> Variant:
 
 
 ## Ball still, out of anyone's possession, calm ($9e32) while a set piece is set up.
+## The ball is nobody's for a restart (22 Dec, the owner: the other side's corner went at once into the keeper's arms, and a goal
+## kick left the ball "spinning on the spot" to the end of the half). A keeper can still gather the ball as it goes out; he went on
+## holding it, so a corner jumped into his hands as it was kicked, and a ball he holds is frozen (gravity 0, $9bf8), so a goal kick
+## didn't move, nor would it for anyone. tests/restart_probe.gd.
+func _free_ball(model: GoalSimulation) -> void:
+	model.ball_motion.gravity = 0x0d84
+	for k: OriginalKeeperActor in [model.opposing_keeper, model.v2_keeper]:
+		k.let_go()
+
+
 func _dead_ball(model: GoalSimulation, at: Vector2) -> void:
 	model.clear_ai_slides()
 	_free_taker(model)
+	_free_ball(model)
 	model.ball = at
 	model.ball_velocity = Vector2.ZERO
 	model.ball_motion.height_fixed = 0
@@ -3932,6 +3954,7 @@ func _do_restart(model: GoalSimulation) -> void:
 	message_timer = 0
 	var spot: Vector2 = _restart.spot
 	_free_taker(model)
+	_free_ball(model)
 	var inward := (Vector2(456, 696) - spot).normalized()
 	var direction := posmod(roundi(atan2(inward.x, -inward.y) / (PI / 4.0)), 8)  # 0 = up, clockwise
 	model.ball = spot

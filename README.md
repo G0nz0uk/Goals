@@ -160,6 +160,10 @@ club to ask. See **Jobs** in the career (Options > Teams and career > **Job offe
 **Summer tournaments:** the World Cup, the Euros and the Africa Cup of Nations are played between seasons, for you to follow. The
 results stay under **Nations** (Options > Teams and career > **Summer tournaments**).
 
+**The Africa Cup in January:** from 2028 it's played in the winter, and the players picked for it, yours too, miss their clubs'
+matches until their country is out. Your career page says who is going, two match days before (Options > Teams and career >
+**Africa Cup in the winter**).
+
 **New seats are rare:** a board won't pay for ground work in your first two seasons, or within five seasons of the last.
 
 **Corners:** most big grounds have seats in all four corners, some smaller ones are open there. In a career, "Fill in a
@@ -218,6 +222,8 @@ tackle, and the keepers' diving, handling, positioning and reflexes. Column name
   in the wall, up and down its distance.
 - **Penalties:** a tap of the stick during the run-up puts the ball towards a corner (holding it
   all the way sends it wide). Saving one, push the stick the way you want the keeper to dive.
+- **Your own tactics:** press **Move players** on Pick/View Teams, the career's Team & Tactics or Team Changes at half time, and
+  put each player where you want him: one pitch for when you have the ball, one for when the other side has it. You can keep four.
 - **Substitutions and tactics:** press Start (U) at a stoppage. Pressed while the ball is in
   play, the change waits for the next stoppage. Stick left and right on the first page changes
   the tactic. When one of your players is injured, the game stops and asks who comes on.
