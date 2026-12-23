@@ -16,11 +16,11 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 - **Two players** on one computer, or over LAN.
 - **A team editor** for every team and player.
 
+![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
+
 | Career | World Cup, Euros and Africa Cup |
 |---|---|
 | ![The career page, with Bayern](docs/images/career.png) | ![The World Cup, with Spain](docs/images/world-cup.png) |
-
-![Move players: put each player where you want him, in attack and in defence](docs/images/move-players.png)
 
 ## What you need
 
