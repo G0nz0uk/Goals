@@ -36,6 +36,8 @@ The first time, put your Goal! files in Downloads and press **Find my Goal! file
 
 ## Controls
 
+![What each button of the pad does in a match](docs/images/controller.png)
+
 | | Pad | Keyboard |
 |---|---|---|
 | Run | left stick or d-pad | arrow keys or W A S D |
