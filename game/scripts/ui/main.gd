@@ -1784,6 +1784,7 @@ func _import_data() -> Control:
 	var items := [
 		{"id": "import", "text": "Import", "primary": true, "detail": "Choose a file: teams.csv, a player ratings file, or the 2026/27 pack or squads (zip). The game works out which it is"},
 		{"id": "export", "text": "Export", "detail": "Every team and player, with your changes, to " + TeamCsv.default_path()},
+		{"id": "changes", "text": "Export only my changes", "detail": "What you have changed, to send to somebody: " + TeamCsv.changes_path()},
 		{"id": "folder", "text": "Open the folder", "detail": TeamCsv.folder()},
 		{"id": "exit", "text": "Back"},
 	]
@@ -1805,7 +1806,7 @@ func _import_data() -> Control:
 			menu.rows.append({"text": "LAST", "heading": true})
 			for line in _data_message.split("\n"):
 				menu.rows.append({"text": line.to_upper()})
-		menu.buttons = [["import", "IMPORT"], ["export", "EXPORT"], ["folder", "FOLDER"], ["exit", "EXIT"]]
+		menu.buttons = [["import", "IMPORT"], ["export", "EXPORT"], ["changes", "MY CHANGES"], ["folder", "FOLDER"], ["exit", "EXIT"]]
 	menu.chosen.connect(func(id: String):
 		match id:
 			"import":
@@ -1815,6 +1816,15 @@ func _import_data() -> Control:
 			"export":
 				var r := TeamCsv.export_all(Teams.match_files())
 				_data_message = ("Exported %d teams, %d players to %s" % [r.teams, r.players, r.path]) if r.ok else "Export failed: " + String(r.error)
+				_show("import_data")
+			"changes":
+				var r := TeamCsv.export_changes(Teams.match_files())
+				if not r.ok:
+					_data_message = "Export failed: " + String(r.error)
+				elif int(r.teams) == 0:
+					_data_message = "You haven't changed any teams or players yet (Edit teams, or import a spreadsheet)"
+				else:
+					_data_message = "Exported your changes, %d player%s in %d team%s, to %s" % [r.players, "" if int(r.players) == 1 else "s", r.teams, "" if int(r.teams) == 1 else "s", r.path]
 				_show("import_data")
 			"folder":
 				DirAccess.make_dir_recursive_absolute(TeamCsv.folder())

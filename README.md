@@ -131,6 +131,13 @@ The 2026/27 squads and their ratings come with the game.
    `player` columns as they are: they say which player each row is.
 3. **Import** and choose the file. Only what you changed is kept, on top of the game's squads.
 
+**Help keep the teams up to date:** found a wrong rating, or a player at the wrong club? Send it in with the
+[correction form](https://github.com/G0nz0uk/Goals/issues/new?template=team-or-player-correction.yml) on GitHub (you need a free
+GitHub account). For more than one or two, make the changes in the game, then use Extras > Import and export > **Export only my
+changes** (in versions after 1.3.27) and drop the file, `my-changes.csv`, into the form. It holds only what you changed, with a dash (`-`)
+for everything else. Anyone can import it, and their own other changes stay. Please don't copy figures from other games or
+paid databases.
+
 New 2026/27 careers start from your changes when Options > Edited squads in the career is on; a
 career already started keeps its own squads.
 

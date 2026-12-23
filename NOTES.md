@@ -15,6 +15,13 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 23 December 2026: after 1.3.27 (not committed)
+- **Keeping the teams up to date together** (the owner: "the best way for all of us to keep the databases of teams and players up to date?"): one master teams.csv, kept by the owner; others
+  send corrections. A form on GitHub (.github/ISSUE_TEMPLATE; docs/GITHUB.md says what to do with them), and Extras > Import and export > EXPORT ONLY MY CHANGES (TeamCsv.export_changes):
+  my-changes.csv, a row for each player changed, "-" where nothing was. Importing it leaves other changes alone, and leaves out a row whose place has another player by now.
+  1.3.27 and older can't read its dashes properly. tests/data_probe.gd.
+- [ ] Next, if wanted: a tool to move a player to another club (a row is a fixed place in a squad), and "get the latest teams" in the game.
+
 ## 23 December 2026: 1.3.27 (committed, built and released as a pre-release, the owner asking)
 - **Career pages** (the owner's list): SQUAD: a click on a player shows his skills, figures and seasons; TEAM & TACTICS there sets the eleven, the bench and the tactic
   (PICK/VIEW TEAMS' own page on the career's squad, main.gd _c26_team, C26Market.set_team; kept for every match). Selling, loans, prices, NOT FOR SALE and RELEASE are

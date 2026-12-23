@@ -344,6 +344,24 @@ tags left. Several tags can go on one line. The code isn't lost: a tag is only a
 line finds a version's commit by its message; `git tag v1.3.23 <commit>` would name it again. Every release and tag before 1.3.24
 was removed this way; Claude did it, the owner asking.
 
+### Corrections to teams and players
+
+People send these with the form on the Issues page (New issue > Player or team correction). The form is
+`.github/ISSUE_TEMPLATE/team-or-player-correction.yml`; GitHub shows it once that file has been pushed.
+
+```
+gh issue list --search "[Teams] in:title"
+gh issue view 12
+gh issue comment 12 --body "Thanks, this will be in the next version."
+gh issue close 12
+```
+
+- `gh issue list` lists the open corrections; `gh issue view 12` shows number 12 (use the number from the list).
+- `gh issue comment` answers it, for everyone to see. `gh issue close` marks it as dealt with.
+- To take a `my-changes.csv` somebody attached: download it from the issue in the browser and look through it (a dash means "not changed", `was` is who the game has in that place).
+  Then import it in the game, on Extras > Import and export. It asks nothing first, so export your own `teams.csv` before it, to be able to go back.
+- To put the result into the next version: Export, then `powershell -File tools/export.ps1 -Teams "$([Environment]::GetFolderPath('MyDocuments'))\Goals\teams.csv"` (the long part finds your Documents folder, in OneDrive or not).
+
 ### Adding the player file to a release
 
 To put your player ratings spreadsheet on a release page as a download (the README's "Player

@@ -15,6 +15,12 @@ class_name TeamCsv
 ## eyes dark/brown/blue/green, ponytail yes/no.
 ## New 2026/27 careers start from the edited squads (Options "Edited squads in the career",
 ## C26Squads.with_edits); a career already started keeps its own (with the transfers made).
+##
+## export_changes() (23 Dec, so that players can send each other corrections) writes only the players and teams changed here, with
+## SAME in every cell that wasn't: importing it leaves those as they are. Its extra column, `was`, is the name in the
+## game's squads: a row whose place has somebody else in it by now is left out and reported.
+
+const SAME := "-"
 
 const PATH := "user://packs/export/teams.csv"   # before 7 Dec (still read if teams.csv isn't in folder())
 
@@ -66,6 +72,70 @@ static func export_all(files: Array, path := "") -> Dictionary:
 	return {"ok": true, "path": ProjectSettings.globalize_path(path), "teams": teams, "players": players}
 
 
+static func changes_path() -> String:
+	return folder().path_join("my-changes.csv")
+
+
+## {ok, path, teams, players, error}; no file when nothing is changed (teams 0).
+static func export_changes(files: Array, path := "") -> Dictionary:
+	if path == "":
+		path = changes_path()
+	var rows := []
+	var teams := 0
+	var players := 0
+	var edits: Dictionary = Teams.pack().teams
+	for entry in files:
+		var file := String(entry[0])
+		if not edits.keys().any(func(k): return String(k).begins_with(file + ":")):
+			continue
+		var originals := Teams.original(file)
+		var edited := Teams.load_file(file)
+		for i in edited.size():
+			var d := Teams.diff(originals[i], edited[i])
+			if d.is_empty():
+				continue
+			teams += 1
+			var changed: Dictionary = d.get("players", {})
+			players += changed.size()
+			for k in changed.keys() if not changed.is_empty() else ["0"]:   # the team's own changes need a row too
+				rows.append(_changed_row(String(entry[1]), file, originals[i], edited[i], int(k), d))
+	if rows.is_empty():
+		return {"ok": true, "path": "", "teams": 0, "players": 0}
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return {"ok": false, "error": "can't write %s" % ProjectSettings.globalize_path(path)}
+	f.store_csv_line(PackedStringArray(HEADER + ["was"]))
+	for row in rows:
+		f.store_csv_line(PackedStringArray(row))
+	f.close()
+	return {"ok": true, "path": ProjectSettings.globalize_path(path), "teams": teams, "players": players}
+
+
+static func _changed_row(list: String, file: String, was: TeamFile.Team, t: TeamFile.Team, k: int, d: Dictionary) -> Array:
+	var row := _row(list, file, was.name, t, k)
+	var old := _row(list, file, was.name, was, k)
+	var e: Dictionary = d.get("players", {}).get(str(k), {})
+	for i in HEADER.size():
+		match HEADER[i]:
+			"list", "file", "team", "player":
+				pass
+			"overall":   # only one set by hand: the skills decide the others
+				if not e.has("overall") or t.players[k].overall <= 0:
+					row[i] = SAME
+			"value":
+				if not e.has("value"):
+					row[i] = SAME
+				elif t.players[k].value_set <= 0:
+					row[i] = ""   # worked out again
+			"weekly_wage":
+				row[i] = SAME
+			_:
+				if row[i] == old[i]:
+					row[i] = SAME
+	return row + [was.players[k].name]
+
+
 static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: int) -> Array:
 	var p := t.players[k]
 	var row := [list, file, key, t.name, t.manager, TacticList.name_of(t.default_tactic)]
@@ -114,7 +184,8 @@ static func import_file(path := "") -> Dictionary:
 		if r.size() <= 1 and (r.is_empty() or r[0].strip_edges() == ""):
 			continue
 		var field := func(name: String) -> String:
-			return r[col[name]].strip_edges() if col.has(name) and col[name] < r.size() else ""
+			var v: String = r[col[name]].strip_edges() if col.has(name) and col[name] < r.size() else ""
+			return v if v != SAME else ""
 		var file: String = field.call("file")
 		var key := file + ":" + String(field.call("team"))
 		if not edited.has(key):
@@ -130,7 +201,7 @@ static func import_file(path := "") -> Dictionary:
 			edited[key] = [file, loaded[file][0][found], loaded[file][1][found]]
 			first = true
 		var t: TeamFile.Team = edited[key][2]
-		var e := _apply_row(t, field, func(name: String) -> bool: return col.has(name), line, first)
+		var e := _apply_row(t, field, func(name: String) -> bool: return col.has(name) and (col[name] >= r.size() or r[col[name]].strip_edges() != SAME), line, first)
 		first = false
 		errors.append_array(e)
 		rows += 1
@@ -199,6 +270,10 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		errs.append("line %d: player '%s' should be 0-%d (the squad's order)" % [line, idx, t.players.size() - 1])
 		return errs
 	var p := t.players[int(idx)]
+	var expected := String(field.call("was")).to_upper()
+	if expected != "" and not p.name.to_upper() in [expected, String(field.call("player_name")).to_upper().left(15)]:
+		errs.append("line %d: %s's place in %s has %s in it now, so it was left out" % [line, expected, t.name, p.name])
+		return errs
 	var was := [p.position, p.skills.duplicate()]
 	var rating_was := PlayerRating.of(p)
 	if field.call("player_name") != "":

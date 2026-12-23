@@ -71,6 +71,7 @@ func _init() -> void:
 	ok4 = ok4 and C26Market.value_of_rating(82, 1) < C26Market.value_of_rating(82, 2)
 	print("value set in the CSV: %s (%s) %s" % [C26Market.money(PlayerRating.value_of(p1)), PlayerRating.value_why_of(p1), "ok" if ok4 else "WRONG"])
 	fails += 0 if ok4 else 1
+	fails += _changes(files)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Teams.EDITS))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://csv_test"))
@@ -85,3 +86,60 @@ func _init() -> void:
 	fails += 0 if ok5 else 1
 	print("DATA PROBE: %d failures" % fails)
 	quit()
+
+
+## Only the changes (23 Dec): what one player changed goes into another's squads, whose own changes stay.
+func _changes(files: Array) -> int:
+	var fails := 0
+	var out := "user://csv_test/my-changes.csv"
+	var fresh := func() -> void:
+		Teams.pack().teams.clear()
+		Teams.write()
+	fresh.call()
+	var none := TeamCsv.export_changes(files, out)
+	var ok: bool = none.ok and none.teams == 0 and not FileAccess.file_exists(out)
+	var file: String = files[0][0]
+	var orig := Teams.original(file)
+	var mine := Teams.load_file(file)
+	var a := mine[0]
+	a.players[2].name = "NEW SIGNING"
+	a.players[2].skills[0] = 151 if a.players[2].skills[0] != 151 else 152
+	a.players[2].overall = 0
+	a.players[3].look.hair = 4 if int(a.players[3].look.get("hair", -1)) != 4 else 3
+	a.players[4].value_set = 12000000
+	a.players[5].overall = 91 if PlayerRating.of(a.players[5]) != 91 else 92
+	mine[1].manager = "A MANAGER"   # a team's change alone
+	for i in 2:
+		Teams.save_team(file, orig[i], mine[i])
+	var sent := JSON.stringify(JSON.parse_string(JSON.stringify(Teams.pack().teams)))
+	var r := TeamCsv.export_changes(files, out)
+	var text := FileAccess.get_file_as_string(out)
+	print(text)
+	ok = ok and r.teams == 2 and r.players == 4 and text.strip_edges().split("\n").size() == 6
+	print("only the changes: %d players, %d teams %s" % [r.players, r.teams, "ok" if ok else "WRONG"])
+	fails += 0 if ok else 1
+	fresh.call()
+	var back := TeamCsv.import_file(out)
+	var got := JSON.stringify(JSON.parse_string(JSON.stringify(Teams.pack().teams)))
+	var ok2: bool = back.errors.is_empty() and back.teams == 2 and got == sent
+	print("the same on another computer: %s %s" % [back.errors, "ok" if ok2 else "WRONG\n%s\n%s" % [sent, got]])
+	fails += 0 if ok2 else 1
+	# Somebody else's squads: his own changes to the same players stay, and a place taken since is left alone.
+	fresh.call()
+	var his := Teams.load_file(file)
+	his[0].players[2].shirt = 77
+	his[0].players[4].look.eyes = 3 if int(his[0].players[4].look.get("eyes", -1)) != 3 else 2
+	his[0].players[5].name = "SOMEBODY ELSE"
+	Teams.save_team(file, orig[0], his[0])
+	var eyes := int(his[0].players[4].look.eyes)
+	back = TeamCsv.import_file(out)
+	var now := Teams.load_file(file)[0].players
+	var ok3: bool = now[2].name == "NEW SIGNING" and now[2].shirt == 77 and int(now[4].look.eyes) == eyes and now[4].value_set == 12000000 \
+		and now[5].name == "SOMEBODY ELSE" and now[5].overall == his[0].players[5].overall and back.errors.size() == 1
+	print("his own changes stay: %s %s" % [back.errors, "ok" if ok3 else "WRONG"])
+	fails += 0 if ok3 else 1
+	var again := TeamCsv.import_file(out)
+	print("a second time changes nothing %s" % ("ok" if again.teams == 0 else "WRONG"))
+	fails += 0 if again.teams == 0 else 1
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(out))
+	return fails
