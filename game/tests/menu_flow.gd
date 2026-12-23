@@ -306,6 +306,40 @@ func _international() -> void:
 	Settings.set_value("teams", "russia", true)
 	_check(Tournament.eligible("euro").any(func(n): return n.name == "Russia"), "and is with the option on")
 	Settings.set_value("teams", "russia", false)
+	# 23 Dec: the Nations League, its leagues, play-offs and an away match at the other nation's ground.
+	menu = await _show("intl")
+	menu.chosen.emit("nations")
+	await _frames(2)
+	pick = main._screen
+	_check(main._current == "intl_pick" and pick._list.size() == 54, "the Nations League's 54 nations (%d)" % pick._list.size())
+	pick._activate("tab:5")
+	_check(pick._list.size() == 6 and pick._list.any(func(n): return n.name == "Andorra"), "a league at a time: D's six (%d)" % pick._list.size())
+	main._intl_start("nations", Tournament.nations().filter(func(n): return n.name == "Scotland")[0].spec)
+	await _frames(2)
+	hub = main._screen
+	_check(hub.hub_view == "groups" and hub._league == 1, "the hub opens on Scotland's league")
+	hub._activate("league:3")
+	await _frames(2)
+	_check(hub._league == 3, "and shows the others")
+	t = Tournament.load_from()
+	while not (t.human_in(t.next_index()) and bool(t.teams[t.fixtures[t.next_index()].away].human)):
+		t.record(t.next_index(), 0, 0)
+	OriginalAssets.intl_match = t.next_index()
+	OriginalAssets.intl_swapped = true
+	OriginalAssets.intl_away = not t.neutral(t.next_index())
+	_check(OriginalAssets.home_side() == 1 and OriginalAssets.first_side() == 1, "away, the other nation is at home")
+	OriginalAssets.intl_match = -1
+	OriginalAssets.intl_swapped = false
+	OriginalAssets.intl_away = false
+	while t.next_index() >= 0 and String(t.fixtures[t.next_index()].stage) != "po":
+		t.record(t.next_index(), 1, 0)
+	t.save()
+	main._intl_view = ""
+	await _show("intl_table")
+	_check(main._screen.hub_view == "playoffs", "the play-offs show when they are next")
+	for v in ["knockout", "groups", "playoffs", "results"]:
+		main._intl_table_action(t, "view:" + v, "groups")
+		await _frames(2)
 	_clear_intl()
 	var quit := await _show("quit")
 	_check(quit.items[quit._focus].id == "no", "QUIT asks first, NO lit")

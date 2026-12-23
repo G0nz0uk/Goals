@@ -9,6 +9,9 @@ extends RefCounted
 ##                             teams go into a round of 16; no third-place match.
 ##   Africa Cup of Nations     24 teams, as the Euros but with a third-place match (owner, 18 Dec:
 ##                             "add the African nations as an international tournament").
+##   Nations League            54 teams (owner, 23 Dec: "adding this international tournament as well"): the 2026/27 groups
+##                             and order of matches, home and away; then two-legged play-offs between the leagues and
+##                             League A's two-legged quarter-finals, semi-finals, third place, final. See NATIONS_GROUPS.
 ## Injuries and bans carry over to the next matches (owner, 18 Dec: "player got injured in the
 ## game ... but he was available for the next game"): see _after_match.
 ## Group matches: 3 points a win; ties split by points, goal difference, goals scored, then name
@@ -25,8 +28,28 @@ const KINDS := {
 	"world": {"name": "WORLD CUP", "teams": 48, "groups": 12, "thirds": 8, "third_place": true},
 	"euro": {"name": "EUROPEAN CHAMPIONSHIP", "teams": 24, "groups": 6, "thirds": 4, "third_place": false, "conf": "UEFA"},
 	"africa": {"name": "AFRICA CUP OF NATIONS", "teams": 24, "groups": 6, "thirds": 4, "third_place": true, "conf": "CAF"},
+	"nations": {"name": "NATIONS LEAGUE", "teams": 54, "groups": 14, "thirds": 0, "third_place": true, "conf": "UEFA"},
 }
-const STAGE_NAMES := {"group": "GROUP STAGE", "r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINALS",
+## The Nations League of 2026/27: each group's name, its teams (UEFA's order) and its matches, two a matchday (one in
+## League D's groups of three): home and away by their place in the list. From the official list of 12 February 2026
+## (rfef.es, "unl_2627_-_league_phase_fixture_list_per_matchday.pdf"; the places then open, as the owner's list has them).
+const NATIONS_GROUPS := [
+	["A1", ["France", "Italy", "Belgium", "Turkey"], "12 30 20 31 23 01 02 13 32 10 21 03"],
+	["A2", ["Germany", "Netherlands", "Serbia", "Greece"], "10 23 21 03 02 31 30 12 13 20 01 32"],
+	["A3", ["Spain", "Croatia", "England", "Czechia"], "31 20 32 01 12 03 10 23 30 21 13 02"],
+	["A4", ["Portugal", "Denmark", "Norway", "Wales"], "21 03 13 20 10 32 02 31 23 01 12 30"],
+	["B1", ["Scotland", "Switzerland", "Slovenia", "North Macedonia"], "20 31 01 23 30 12 02 13 03 21 32 10"],
+	["B2", ["Hungary", "Ukraine", "Georgia", "Northern Ireland"], "23 01 21 30 02 13 32 10 20 31 03 12"],
+	["B3", ["Israel", "Austria", "Rep. of Ireland", "Kosovo"], "10 32 13 02 03 21 31 20 30 12 01 23"],
+	["B4", ["Poland", "Bosnia-Herzegovina", "Romania", "Sweden"], "01 32 21 30 13 02 10 23 20 31 12 03"],
+	["C1", ["Albania", "Finland", "Belarus", "San Marino"], "31 02 12 30 10 23 03 21 01 32 20 13"],
+	["C2", ["Montenegro", "Armenia", "Cyprus", "Latvia"], "13 02 10 32 21 30 23 01 12 03 20 31"],
+	["C3", ["Kazakhstan", "Slovakia", "Faroe Islands", "Moldova"], "20 13 32 10 03 21 02 31 30 12 23 01"],
+	["C4", ["Iceland", "Bulgaria", "Estonia", "Luxembourg"], "13 02 12 30 23 01 20 31 10 32 21 03"],
+	["D1", ["Gibraltar", "Malta", "Andorra"], "21 02 10 12 20 01"],
+	["D2", ["Lithuania", "Azerbaijan", "Liechtenstein"], "20 01 12 10 21 02"]]
+const LEAGUES := "ABCD"
+const STAGE_NAMES := {"po": "PLAY-OFFS", "group": "GROUP STAGE", "r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINALS",
 	"sf": "SEMI-FINALS", "third": "THIRD-PLACE MATCH", "final": "FINAL"}
 const GROUP_LETTERS := "ABCDEFGHIJKL"
 ## Confederations by the nations' list (C26Teams.NATIONS titles).
@@ -110,6 +133,16 @@ static func default_field(k: String) -> Array:
 					best = by_name[nm]
 			if not best.is_empty():
 				out.append(best)
+	if k == "nations":   # in the groups' order; a nation missing from the lists: the strongest one not in them
+		var spare := pool.filter(func(n): return not NATIONS_GROUPS.any(func(g): return g[1].has(n.name)))
+		spare.sort_custom(func(a, b): return League._strength(a.spec) > League._strength(b.spec))
+		for g in NATIONS_GROUPS:
+			for nm in g[1]:
+				if by_name.has(nm):
+					out.append(by_name[nm])
+				elif not spare.is_empty():
+					out.append(spare.pop_front())
+		return out
 	var rest := pool.filter(func(n): return not out.has(n))
 	rest.sort_custom(func(a, b): return League._strength(a.spec) > League._strength(b.spec))
 	for n in rest:
@@ -159,6 +192,9 @@ func start(new_seed := 0) -> void:
 	last_index = -1
 	stats = {}
 	out = {}
+	if kind == "nations":
+		_start_nations()
+		return
 	var n_groups: int = KINDS[kind].groups
 	var order: Array = range(teams.size())
 	order.sort_custom(func(a, b): return League._strength(teams[a].spec) > League._strength(teams[b].spec))
@@ -179,6 +215,44 @@ func start(new_seed := 0) -> void:
 			for pair in md:
 				if groups[g].size() == 4:
 					fixtures.append(_fixture(groups[g][pair[0]], groups[g][pair[1]], "group", g, -1))
+
+
+func _start_nations() -> void:
+	var at := 0
+	for g in NATIONS_GROUPS:
+		groups.append(range(at, at + g[1].size()))
+		at += g[1].size()
+	for md in 6:
+		for g in groups.size():
+			var each := 2 if groups[g].size() == 4 else 1
+			var order: PackedStringArray = String(NATIONS_GROUPS[g][2]).split(" ")
+			for k in each:
+				var pair := order[md * each + k]
+				var f := _fixture(groups[g][int(pair.substr(0, 1))], groups[g][int(pair.substr(1, 1))], "group", g, -1)
+				f.md = md + 1
+				fixtures.append(f)
+
+
+## The Nations League's league (0 A ... 3 D) of a group, or of a nation by name (-1: in none).
+static func league_of(g: int) -> int:
+	return LEAGUES.find(String(NATIONS_GROUPS[g][0]).left(1))
+
+
+static func nations_group(nation: String) -> int:
+	for g in NATIONS_GROUPS.size():
+		if NATIONS_GROUPS[g][1].has(nation):
+			return g
+	return -1
+
+
+## "A", or the Nations League's "B3".
+func group_name(g: int) -> String:
+	return String(NATIONS_GROUPS[g][0]) if kind == "nations" else GROUP_LETTERS[g]
+
+
+## Whether fixture i is on neutral ground: all but the Nations League's before its semi-finals.
+func neutral(i: int) -> bool:
+	return kind != "nations" or String(fixtures[i].stage) in ["sf", "third", "final"]
 
 
 static func _fixture(home: int, away: int, stage: String, group: int, slot: int) -> Dictionary:
@@ -211,15 +285,21 @@ func human_in(i: int) -> bool:
 	return bool(teams[f.home].human) or bool(teams[f.away].human)
 
 
+## Whether match i must have a winner (extra time, penalties): not a group match nor a tie's first leg.
 func is_knockout(i: int) -> bool:
-	return String(fixtures[i].stage) != "group"
+	return String(fixtures[i].stage) != "group" and int(fixtures[i].get("leg", 0)) != 1
+
+
+## The goals match i's home and away sides bring from the tie's first leg.
+func carried(i: int) -> Array:
+	return fixtures[i].get("first", [0, 0])
 
 
 func stage_name(i: int) -> String:
 	var f: Dictionary = fixtures[i]
 	if String(f.stage) == "group":
-		return "GROUP " + GROUP_LETTERS[int(f.group)]
-	return STAGE_NAMES.get(String(f.stage), String(f.stage).to_upper())
+		return "GROUP " + group_name(int(f.group))
+	return STAGE_NAMES.get(String(f.stage), String(f.stage).to_upper()) + (", LEG %d" % int(f.leg) if f.has("leg") else "")
 
 
 ## The match as the walk-out announces it: "WORLD CUP GROUP C", "EUROS QUARTER-FINAL" ...
@@ -228,9 +308,9 @@ func occasion(i: int) -> String:
 	var f: Dictionary = fixtures[i]
 	var stage := String(f.stage)
 	if stage == "group":
-		return "%s GROUP %s" % [short, GROUP_LETTERS[int(f.group)]]
+		return "%s GROUP %s" % [short, group_name(int(f.group))]
 	var one := {"r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINAL", "sf": "SEMI-FINAL",
-		"third": "THIRD-PLACE MATCH", "final": "FINAL"}
+		"third": "THIRD-PLACE MATCH", "final": "FINAL", "po": "PLAY-OFF"}
 	return "%s %s" % [short, one.get(stage, stage.to_upper())]
 
 
@@ -242,8 +322,9 @@ func fixture_text(i: int) -> String:
 static func winner_of(f: Dictionary) -> int:
 	if not f.played:
 		return -1
-	if int(f.hg) != int(f.ag):
-		return int(f.home) if int(f.hg) > int(f.ag) else int(f.away)
+	var first: Array = f.get("first", [0, 0])   # a second leg: the tie's winner
+	if int(f.hg) + int(first[0]) != int(f.ag) + int(first[1]):
+		return int(f.home) if int(f.hg) + int(first[0]) > int(f.ag) + int(first[1]) else int(f.away)
 	var p: Array = f.pens
 	if p.size() == 2:
 		return int(f.home) if int(p[0]) > int(p[1]) else int(f.away)
@@ -274,8 +355,14 @@ func record(i: int, hg: int, ag: int, et := false, pens := [], details := {}, ft
 	last_index = i
 	MatchDetails.tally(stats, details, team_name(f.home), team_name(f.away))
 	_after_match(i, details, absent)
+	if int(f.get("leg", 0)) == 1:
+		for g in fixtures:
+			if g.stage == f.stage and g.slot == f.slot and int(g.leg) == 2:
+				g.first = [ag, hg]
 	last_result = "%s %d %s %d%s%s" % [team_name(f.home).to_upper(), hg, team_name(f.away).to_upper(), ag, " A.E.T." if et else "",
 		(" (PENS %d-%d)" % [int(pens[0]), int(pens[1])]) if pens.size() == 2 else ""]
+	if f.has("first"):
+		last_result += " (AGG %d-%d)" % [hg + int(f.first[0]), ag + int(f.first[1])]
 	_advance()
 
 
@@ -351,6 +438,8 @@ func absent_lines(ti: int) -> Array:
 ## apart 4.5 v 0.3. Figures v2's own (unverified, set to look like real finals).
 const MEANS_LEVEL := 1.2
 const MEANS_STEP := 0.07
+## At home (the Nations League): worth this many points of rating, about 1.4 v 1.0 between level teams (v2's figure).
+const HOME_EDGE := 2
 static func means(home_overall: int, away_overall: int) -> Vector2:
 	var gap := float(home_overall - away_overall) * MEANS_STEP
 	return Vector2(clampf(MEANS_LEVEL * exp(gap), 0.2, 4.5), clampf(MEANS_LEVEL * exp(-gap), 0.2, 4.5))
@@ -375,21 +464,22 @@ func quick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 	l.fixtures = [{"home": int(f.home), "away": int(f.away), "played": false, "home_goals": 0, "away_goals": 0}]
 	var g: Vector2i
 	if str(Settings.get_value("teams", "intl_results")) == "original":
-		g = l.quick_result(0, rng, true)   # neutral grounds
+		g = l.quick_result(0, rng, neutral(i))
 	else:
-		l.last_means = means(_overall(String(teams[f.home].spec)) - (out.get(str(f.home), {}) as Dictionary).size(),
+		l.last_means = means(_overall(String(teams[f.home].spec)) + (0 if neutral(i) else HOME_EDGE) - (out.get(str(f.home), {}) as Dictionary).size(),
 			_overall(String(teams[f.away].spec)) - (out.get(str(f.away), {}) as Dictionary).size())
 		g = Vector2i(League._goals(l.last_means.x, rng), League._goals(l.last_means.y, rng))
 	var hg := g.x
 	var ag := g.y
 	var et := false
 	var pens := []
-	if is_knockout(i) and hg == ag:
+	var first := carried(i)
+	if is_knockout(i) and hg + int(first[0]) == ag + int(first[1]):
 		et = true
 		var mean := l.last_means if l.last_means != Vector2.ZERO else Vector2(g.x + 0.6, g.y + 0.6)
 		hg += League._goals(mean.x / 3.0, rng)
 		ag += League._goals(mean.y / 3.0, rng)
-		if hg == ag:
+		if hg + int(first[0]) == ag + int(first[1]):
 			pens = C26Season.shootout(rng)
 	return {"hg": hg, "ag": ag, "et": et, "pens": pens, "ft": [g.x, g.y]}
 
@@ -400,9 +490,12 @@ func _advance() -> void:
 		return
 	var stage: String = fixtures[-1].stage
 	if stage == "group":
-		_draw_knockout()
+		if kind == "nations":
+			_draw_nations()
+		else:
+			_draw_knockout()
 		return
-	var round := fixtures.filter(func(f): return String(f.stage) == stage)
+	var round := fixtures.filter(func(f): return String(f.stage) == stage and int(f.get("leg", 0)) != 1)
 	if stage == "third":
 		round = fixtures.filter(func(f): return String(f.stage) == "sf")
 		stage = "sf"
@@ -425,7 +518,7 @@ func _advance() -> void:
 func group_table(g: int) -> Array:
 	var rows := {}
 	for t in groups[g]:
-		rows[t] = {"team": t, "name": team_name(t), "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0}
+		rows[t] = {"team": t, "name": team_name(t), "p": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0, "away_g": 0, "away_w": 0}
 	for f in fixtures:
 		if String(f.stage) != "group" or int(f.group) != g or not f.played:
 			continue
@@ -444,9 +537,47 @@ func group_table(g: int) -> Array:
 				r.pts += 1
 			else:
 				r.l += 1
+		a.away_g += int(f.ag)
+		a.away_w += int(int(f.ag) > int(f.hg))
 	var out := rows.values()
+	if kind == "nations":
+		return _split_level(out, g, true)
 	out.sort_custom(_better)
 	return out
+
+
+## The Nations League's order: points; between teams level, their own matches' points, goal difference and goals, again
+## for any still level; then the group's goal difference, goals, away goals, wins and away wins, and their place in the
+## draw (cards aren't counted: v2 simplification).
+func _split_level(rows: Array, g: int, all := false) -> Array:
+	var own := {}
+	for r in rows:
+		own[int(r.team)] = [int(r.pts), 0, 0] if all else [0, 0, 0]
+	if not all:
+		for f in fixtures:
+			if String(f.stage) == "group" and int(f.group) == g and f.played and own.has(int(f.home)) and own.has(int(f.away)):
+				for s in [[int(f.home), int(f.hg), int(f.ag)], [int(f.away), int(f.ag), int(f.hg)]]:
+					own[s[0]][0] += 3 if s[1] > s[2] else int(s[1] == s[2])
+					own[s[0]][1] += s[1] - s[2]
+					own[s[0]][2] += s[1]
+	var sorted := rows.duplicate()
+	sorted.sort_custom(func(a, b): return own[int(a.team)] > own[int(b.team)] if own[int(a.team)] != own[int(b.team)] else _overall_before(a, b))
+	var out := []
+	var i := 0
+	while i < sorted.size():
+		var j := i + 1
+		while j < sorted.size() and own[int(sorted[j].team)] == own[int(sorted[i].team)]:
+			j += 1
+		var level := sorted.slice(i, j)
+		out.append_array(_split_level(level, g) if level.size() > 1 and (all or level.size() < rows.size()) else level)
+		i = j
+	return out
+
+
+static func _overall_before(a: Dictionary, b: Dictionary) -> bool:
+	var x := [a.gf - a.ga, a.gf, a.away_g, a.w, a.away_w, -int(a.team)]
+	var y := [b.gf - b.ga, b.gf, b.away_g, b.w, b.away_w, -int(b.team)]
+	return x > y
 
 
 static func _better(a: Dictionary, b: Dictionary) -> bool:
@@ -505,6 +636,96 @@ func _draw_knockout() -> void:
 		fixtures.append(_fixture(pairs[k][0], pairs[k][1], stage, -1, k))
 
 
+# ---- the Nations League's leagues ----
+
+## Everyone who finished `place` (0 first) in league l's groups, best first (points, goal difference, goals).
+func _placed(l: int, place: int) -> Array:
+	var rows := []
+	for g in groups.size():
+		if league_of(g) == l:
+			rows.append(group_table(g)[place])
+	rows.sort_custom(_better)
+	return rows.map(func(r): return int(r.team))
+
+
+## What a place in group g's table means as it stands: "up" (League A: the quarter-finals), "playoff", "down" or "".
+## 2026/27's rules (the owner's list): A: two best thirds stay, two worst thirds and two best fourths play off, two worst
+## fourths go down. B: first up, second plays off for A, fourth to stay. C: first up, second plays off for B. D: all up.
+func zone(g: int, place: int) -> String:
+	if kind != "nations":
+		return "up" if place < 2 else ("playoff" if place == 2 and best_thirds().has(int(group_table(g)[2].team)) else "")
+	match league_of(g):
+		0:
+			if place < 2:
+				return "up"
+			var best := _placed(0, place).find(int(group_table(g)[place].team)) < 2
+			return ("" if best else "playoff") if place == 2 else ("playoff" if best else "down")
+		1: return ["up", "playoff", "", "playoff"][place]
+		2: return ["up", "playoff", "", ""][place]
+	return "up"
+
+
+## The ties, drawn with the tournament's own generator. The seeded side is at home in the second leg (UEFA): in the
+## quarter-finals the group winners, against a runner-up of another group; in the play-offs the higher league's (v2's
+## reading). Slots 0-3 play for League A, 4-7 for League B.
+func _draw_nations() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([draw_seed, "ties"])
+	var thirds := _placed(0, 2)
+	var fourths := _placed(0, 3)
+	var quarters := _pairs(_placed(0, 0), _placed(0, 1), r)
+	var offs := _pairs(thirds.slice(2) + fourths.slice(0, 2), _placed(1, 1), r) + _pairs(_placed(1, 3), _placed(2, 1), r)
+	for leg in [1, 2]:
+		for part in [["po", offs], ["qf", quarters]]:
+			for k in part[1].size():
+				var p: Array = part[1][k]
+				var f := _fixture(p[1] if leg == 1 else p[0], p[0] if leg == 1 else p[1], part[0], -1, k)
+				f.leg = leg
+				fixtures.append(f)
+
+
+## Each seeded team with one of the others, never from its own group.
+func _pairs(seeded: Array, others: Array, r: RandomNumberGenerator) -> Array:
+	var drawn := others.duplicate()
+	for go in 200:
+		for i in range(drawn.size() - 1, 0, -1):
+			var j := r.randi_range(0, i)
+			var x = drawn[i]
+			drawn[i] = drawn[j]
+			drawn[j] = x
+		if range(seeded.size()).all(func(i): return _group_of(seeded[i]) != _group_of(drawn[i])):
+			break
+	return range(seeded.size()).map(func(i): return [seeded[i], drawn[i]])
+
+
+## Where team ti will play next time: 1 a league up, -1 down, 0 the same; 9 when it isn't settled yet.
+func move_of(ti: int) -> int:
+	var g := _group_of(ti)
+	if kind != "nations" or g < 0 or fixtures.any(func(f): return String(f.stage) == "group" and not f.played):
+		return 9
+	var place := group_table(g).map(func(r): return int(r.team)).find(ti)
+	var l := league_of(g)
+	match zone(g, place):
+		"up": return 0 if l == 0 else 1
+		"down": return -1
+		"playoff":
+			for f in fixtures:
+				if String(f.stage) == "po" and int(f.leg) == 2 and ti in [int(f.home), int(f.away)]:
+					if not f.played:
+						return 9
+					var won := winner_of(f) == ti
+					return (0 if won else -1) if l == 0 or (l == 1 and place == 3) else (1 if won else 0)
+	return 0
+
+
+## "Go up to League A", "Stay in League B" ... or "" while it's open.
+func move_text(ti: int) -> String:
+	var m := move_of(ti)
+	if m == 9:
+		return ""
+	return "%s League %s" % [{1: "Go up to", 0: "Stay in", -1: "Go down to"}[m], LEAGUES[league_of(_group_of(ti)) - m]]
+
+
 func _group_of(team: int) -> int:
 	for g in groups.size():
 		if groups[g].has(team):
@@ -533,6 +754,11 @@ static func from_dict(d: Dictionary) -> Tournament:
 		x.ag = int(f.ag)
 		x.et = bool(f.et)
 		x.pens = (f.pens as Array).map(func(p): return int(p))
+		for k in ["md", "leg"]:
+			if f.has(k):
+				x[k] = int(f[k])
+		if f.has("first"):
+			x.first = (f.first as Array).map(func(p): return int(p))
 		if f.has("details"):
 			x.details = League._ints(f.details)
 		t.fixtures.append(x)

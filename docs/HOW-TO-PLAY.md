@@ -78,6 +78,16 @@ Save it while its replay is on (S, or X on a pad), then Replays > **Open folder*
 file on their game's window (at the menus) to watch it. S or X keeps it on their Replays page. Your teams' names, kits and players
 go in the file, so a career goal looks the same there; the disks' own teams don't.
 
+## International
+
+The World Cup, the Euros, the Africa Cup and the Nations League, with any nation that can enter. PLAY plays your matches; SKIP TO MY MATCH gives the others quick results.
+
+**The Nations League** has the 54 nations and the groups of 2026/27, in four leagues, A to D:
+- Everyone plays the others in their group at home and away.
+- League A's top two in each group go on to two-legged quarter-finals, then the semi-finals and the final. Only League A can win the trophy.
+- In the other leagues you play to go up. The colours in the tables show who goes up, who goes down and who has a two-legged play-off.
+- It is one season on its own: the next one you start has the same groups again.
+
 ## Playing over LAN
 
 **Extras > LAN friendly:** two computers on the same network, such as a PC and the Deck, one

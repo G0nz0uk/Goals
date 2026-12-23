@@ -16,7 +16,7 @@ game's authors or publishers. It was made for my own use, but anyone with their 
 - **The original's football**, with a modern look or the old one.
 - **Your own tactics:** put each player where you want him, with the ball and without it.
 - **A 2026/27 career:** transfers, contracts, cups, Europe and job offers, from non-league to the top.
-- **Leagues, cups and tournaments** of your own, with the World Cup, the Euros and the Africa Cup.
+- **Leagues, cups and tournaments** of your own, with the World Cup, the Euros, the Africa Cup and the Nations League.
 - **Two players** on one computer, or over LAN.
 - **A team editor** for every team and player.
 

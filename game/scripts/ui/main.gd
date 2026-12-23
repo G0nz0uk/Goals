@@ -1105,7 +1105,9 @@ func _intl_menu() -> Control:
 		{"text": "24 NATIONS IN 6 GROUPS OF 4: THE TOP TWO AND THE 4 BEST THIRDS GO THROUGH"},
 		{"text": "ROUND OF 16, QUARTER-FINALS, SEMI-FINALS, FINAL"},
 		{"text": "AFRICA CUP OF NATIONS", "heading": true},
-		{"text": "24 NATIONS IN 6 GROUPS OF 4, AS THE EUROS, WITH A MATCH FOR THIRD PLACE"}]
+		{"text": "24 NATIONS IN 6 GROUPS OF 4, AS THE EUROS, WITH A MATCH FOR THIRD PLACE"},
+		{"text": "NATIONS LEAGUE", "heading": true},
+		{"text": "54 NATIONS IN FOUR LEAGUES, HOME AND AWAY: PLAY-OFFS TO GO UP OR STAY UP, AND LEAGUE A'S FINALS"}]
 	if t:
 		var next := t.next_index()
 		list.rows.append({"text": "IN PROGRESS", "heading": true})
@@ -1113,7 +1115,7 @@ func _intl_menu() -> Control:
 	list.footer = [_intl_note if _intl_note != "" else ("THE NATIONAL TEAMS AREN'T IMPORTED: CHOOSE YOUR OPENSWOS FILE ON THE 2026/27 MENU" if missing
 		else "CHOOSE A TOURNAMENT, THEN YOUR NATION"), "KNOCKOUT MATCHES GO TO EXTRA TIME AND PENALTIES"]
 	_intl_note = ""
-	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"], ["africa", "AFRICA CUP"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
+	list.buttons = [["world", "WORLD CUP"], ["euro", "EUROS"], ["africa", "AFRICA CUP"], ["nations", "NATIONS LEAGUE"]] + ([["continue", "CONTINUE"]] if t else []) + [["exit", "EXIT"]]
 	list.chosen.connect(_intl_menu_choice)
 	return list
 
@@ -1193,13 +1195,17 @@ func _intl_table() -> Control:
 	var list = _c26_list()
 	if t == null:
 		list.title = "INTERNATIONAL"
-		list.rows = [{"text": "NO TOURNAMENT IN PROGRESS: CHOOSE THE WORLD CUP, THE EUROS OR THE AFRICA CUP"}]
+		list.rows = [{"text": "NO TOURNAMENT IN PROGRESS: CHOOSE ONE ON THE INTERNATIONAL PAGE"}]
 		list.buttons = [["exit", "EXIT"]]
 		list.chosen.connect(func(_id): _show("intl"))
 		return list
 	var next := t.next_index()
 	var knockout_on := t.fixtures.any(func(f): return String(f.stage) != "group")
 	var view := _intl_view if _intl_view != "" else ("knockout" if knockout_on else "groups")
+	if t.kind == "nations" and next >= 0 and String(t.fixtures[next].stage) == "po" and _intl_view == "":
+		view = "playoffs"
+	if view == "playoffs" and (not _modern() or t.kind != "nations"):
+		view = "knockout"   # the classic list has them all
 	# "results" (owner, 12 Dec: "you can't see the scores in the menu easily or who scored"): every
 	# match so far as result cards (score, scorers and minutes, cards, MOTM), for both styles.
 	if _modern() and view != "results":
@@ -1223,7 +1229,7 @@ func _intl_table() -> Control:
 			var f: Dictionary = t.fixtures[i]
 			if not bool(f.played):
 				continue
-			var h: String = ("GROUP " + Tournament.GROUP_LETTERS[int(f.group)]) if String(f.stage) == "group" else Tournament.STAGE_NAMES.get(String(f.stage), String(f.stage).to_upper())
+			var h := t.stage_name(i)
 			if h != heading:
 				heading = h
 				list.rows.append({"text": h, "heading": true})
@@ -1236,9 +1242,8 @@ func _intl_table() -> Control:
 			list.rows = [{"text": "NO MATCHES PLAYED YET"}]
 	elif view == "groups":
 		list.table = true
-		var thirds := t.best_thirds()
 		for g in t.groups.size():
-			list.rows.append({"cells": ["", "GROUP " + Tournament.GROUP_LETTERS[g], "", "", "", "", "", "", ""], "heading": true})
+			list.rows.append({"cells": ["", "GROUP " + t.group_name(g), "", "", "", "", "", "", ""], "heading": true})
 			var rows := t.group_table(g)
 			for k in rows.size():
 				var r: Dictionary = rows[k]
@@ -1246,16 +1251,16 @@ func _intl_table() -> Control:
 				if human:
 					mine = list.rows.size()
 				list.rows.append({"cells": [k + 1, t.team_name(r.team), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts], "mine": human,
-					"zone": "up" if k < 2 else ("playoff" if k == 2 and thirds.has(int(r.team)) else "")})
+					"zone": t.zone(g, k)})
 	else:
 		var stage := ""
 		for i in t.fixtures.size():
 			var f: Dictionary = t.fixtures[i]
 			if String(f.stage) == "group":
 				continue
-			if String(f.stage) != stage:
-				stage = String(f.stage)
-				list.rows.append({"text": Tournament.STAGE_NAMES.get(stage, stage.to_upper()), "heading": true})
+			if t.stage_name(i) != stage:
+				stage = t.stage_name(i)
+				list.rows.append({"text": stage, "heading": true})
 			var human := t.human_in(i)
 			if human and (mine == 0 or not f.played):
 				mine = list.rows.size()
@@ -1279,6 +1284,8 @@ func _intl_table() -> Control:
 	elif next >= 0:
 		next_text = "NEXT: " + t.fixture_text(next)
 	var human_team: int = ModernIntl._human_team(t)
+	if t.completed() and human_team >= 0 and t.move_text(human_team) != "":
+		next_text += "  ·  YOU " + t.move_text(human_team).to_upper()
 	var absent := t.absent_lines(human_team) if human_team >= 0 else []
 	if not absent.is_empty():
 		next_text += "  ·  " + "; ".join(absent)
@@ -1319,7 +1326,7 @@ func _intl_table_action(t: Tournament, id: String, view: String) -> void:
 			_intl_view = ""
 		"view":
 			_intl_view = "knockout" if view == "groups" else "groups"
-		"view:groups", "view:knockout", "view:results":
+		"view:groups", "view:knockout", "view:results", "view:playoffs":
 			_intl_view = id.substr(5)
 		"stats":
 			_comp_stats_of = "intl"
@@ -1341,6 +1348,7 @@ func _play_intl_match(t: Tournament, i: int) -> void:
 	var other: Dictionary = t.teams[f.home] if swapped else t.teams[f.away]
 	OriginalAssets.intl_match = i
 	OriginalAssets.intl_swapped = swapped
+	OriginalAssets.intl_away = swapped and not t.neutral(i)
 	var table := MatchFlow.speeds()
 	if table.size() == 5:
 		OriginalAssets.side_speed[0] = int(table[clampi(t.human_level, 0, 4)])

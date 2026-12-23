@@ -303,7 +303,7 @@ func _cup() -> void:
 # ---- the World Cup, the Euros, the Africa Cup of Nations ----
 
 func _intl() -> void:
-	var k: String = Tournament.KINDS.keys()[r.randi() % 3]
+	var k: String = Tournament.KINDS.keys()[r.randi() % 4]
 	Settings.set_value("teams", "intl_results", "original" if r.randf() < 0.2 else "v2")
 	var all := Tournament.eligible(k)
 	var mine: Dictionary = all[r.randi() % all.size()]
@@ -313,7 +313,7 @@ func _intl() -> void:
 	for x in t.teams:
 		specs[x.spec] = true
 	check(specs.size() == int(Tournament.KINDS[k].teams) and t.teams.filter(func(x): return x.human).size() == 1, "a tournament's teams: %s" % what)
-	check(t.groups.all(func(g): return g.size() == 4), "a tournament's groups: %s" % what)
+	check(t.groups.all(func(g): return g.size() == 4 or (k == "nations" and g.size() == 3)), "a tournament's groups: %s" % what)
 	var n := 0
 	var real := 3 if r.randf() < 0.4 else 0
 	while not t.completed() and n < 200:
@@ -322,7 +322,7 @@ func _intl() -> void:
 		var f: Dictionary = t.fixtures[i]
 		var out := [t.unavailable(int(f.home)), t.unavailable(int(f.away))]
 		var sp := [String(t.teams[f.home].spec), String(t.teams[f.away].spec)]
-		if real > 0 and (bool(t.human_in(i)) or r.randf() < 0.03):
+		if real > 0 and int(f.get("leg", 0)) != 2 and (bool(t.human_in(i)) or r.randf() < 0.03):
 			real -= 1
 			OriginalAssets.match_team = [null, null]
 			OriginalAssets.select_teams(sp[0], sp[1])
@@ -343,13 +343,13 @@ func _intl() -> void:
 			var back := Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
 			check(JSON.stringify(back.to_dict()) == JSON.stringify(t.to_dict()) and back.next_index() == t.next_index(), "a tournament saved and loaded differs: %s" % what)
 			t = back
-	var want: int = {"world": 104, "euro": 51, "africa": 52}[k]
+	var want: int = {"world": 104, "euro": 51, "africa": 52, "nations": 184}[k]
 	check(t.completed() and t.fixtures.size() == want and t.champion() >= 0, "a tournament's matches: %d, not %d, in %s" % [t.fixtures.size(), want, what])
 	for g in t.groups.size():
 		var tb := t.group_table(g)
-		check(tb.size() == 4 and tb.all(func(x): return int(x.p) == 3), "a group's table: %s" % what)
+		check(tb.size() == t.groups[g].size() and tb.all(func(x): return int(x.p) == (3 if k != "nations" else (tb.size() - 1) * 2)), "a group's table: %s" % what)
 	for f in t.fixtures:
-		if f.stage != "group":
+		if f.stage != "group" and int(f.get("leg", 0)) != 1:
 			check(Tournament.winner_of(f) >= 0, "a knockout match nobody won: %s" % what)
 	add(k)
 	add("fixtures", t.fixtures.size())

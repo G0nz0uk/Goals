@@ -829,6 +829,10 @@ func _ready() -> void:
 		flow.extra = 2 if tour and OriginalAssets.intl_match < tour.fixtures.size() and tour.is_knockout(OriginalAssets.intl_match) else 0
 		if tour and OriginalAssets.intl_match < tour.fixtures.size():
 			flow.occasion = tour.occasion(OriginalAssets.intl_match)
+			if int(tour.fixtures[OriginalAssets.intl_match].get("leg", 0)) == 2:   # the Nations League's ties
+				var first := tour.carried(OriginalAssets.intl_match)
+				flow.carried = [int(first[1]), int(first[0])] if OriginalAssets.intl_swapped else [int(first[0]), int(first[1])]
+				flow.second_leg = true
 	if not OriginalAssets.c26_match.is_empty():  # 2026/27 career: the tie's rule (C26Career.match_extra)
 		var setup := C26Career.match_extra(OriginalAssets.c26_match, OriginalAssets.c26_swapped)
 		flow.extra = int(setup.extra)
@@ -1092,6 +1096,7 @@ func _record_result() -> String:
 				p = [pens[1], pens[0]] if sw else pens
 			tour.record(i, goals[1] if sw else goals[0], goals[0] if sw else goals[1], flow.half >= 3, p, MatchDetails.from_flow(flow, sw))
 			tour.save()
+		OriginalAssets.intl_away = false
 		return "intl_table"
 	if not OriginalAssets.cup_match.is_empty():
 		var at: Array = OriginalAssets.cup_match

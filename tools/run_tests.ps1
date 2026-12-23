@@ -306,7 +306,7 @@ if ($grounds -match 'SCRIPT ERROR' -or $grounds -notmatch 'GROUNDS: \d+ checks, 
 # matched, missing players moved with their team-mates, ratings from the skills.
 $pfile = & $Godot --headless --path $game --quit-after 900000 --script res://tests/playerfile_probe.gd 2>&1 | Out-String
 if ($pfile -match 'SCRIPT ERROR' -or $pfile -notmatch 'PLAYER FILE: \d+ checks, 0 failures') { Write-Output "FAIL player file:`n$pfile"; $code = 1 } else { Write-Output 'player file: import, matching, team-mates, ratings OK' }
-# International (tests/intl_probe.gd): a World Cup and a European Championship played through,
+# International (tests/intl_probe.gd): a World Cup, a European Championship and Nations Leagues played through,
 # the human nation put in, groups, the knockout draw, saving.
 $intl = & $Godot --headless --path $game --quit-after 900000 --script res://tests/intl_probe.gd 2>&1 | Out-String
 if ($intl -match 'SCRIPT ERROR' -or $intl -notmatch 'INTL PROBE: \d+ checks, 0 failures') { Write-Output "FAIL international:`n$intl"; $code = 1 }

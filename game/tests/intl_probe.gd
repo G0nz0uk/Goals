@@ -8,6 +8,85 @@ func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		print("FAIL ", what)
+## The Nations League (owner, 23 Dec): 8 played through, their groups, ties, extra time and moves.
+func _nations() -> void:
+	var names := Tournament.nations().map(func(n): return n.name)
+	var all := []
+	for g in Tournament.NATIONS_GROUPS:
+		all += g[1]
+	check(all.size() == 54 and all.all(func(n): return n in names), "the 54 nations are in the lists")
+	var et := 0
+	var champions := {}
+	for s in 8:
+		var t := Tournament.create("nations", "", s + 1)
+		if s == 0:
+			for g in t.groups.size():
+				var seen := {}
+				for f in t.fixtures:
+					if int(f.group) == g:
+						check(f.home in t.groups[g] and f.away in t.groups[g], "a match in its own group")
+						seen["%d-%d" % [f.home, f.away]] = true
+				check(seen.size() == t.groups[g].size() * (t.groups[g].size() - 1), "group %s: everyone home and away" % t.group_name(g))
+			for md in range(1, 7):
+				var day := {}
+				for f in t.fixtures.filter(func(f): return int(f.md) == md):
+					check(not day.has(f.home) and not day.has(f.away), "nobody plays twice on matchday %d" % md)
+					day[f.home] = true
+					day[f.away] = true
+		var rng := RandomNumberGenerator.new()
+		rng.seed = s + 100
+		while t.next_index() >= 0:
+			var i := t.next_index()
+			var r := t.quick(i, rng)
+			var agg := t.carried(i)
+			var level: bool = int(r.ft[0]) + int(agg[0]) == int(r.ft[1]) + int(agg[1])
+			check(bool(r.et) == (t.is_knockout(i) and level), "extra time only when the tie is level")
+			et += int(bool(r.et) and t.fixtures[i].has("first"))
+			t.record(i, int(r.hg), int(r.ag), bool(r.et), r.pens, {}, r.ft)
+			if i == 160:
+				var back := Tournament.from_dict(JSON.parse_string(JSON.stringify(t.to_dict())))
+				check(JSON.stringify(back.to_dict()) == JSON.stringify(t.to_dict()), "saved and loaded between the legs")
+				t = back
+		check(t.completed() and t.fixtures.size() == 184, "184 matches (%d)" % t.fixtures.size())
+		champions[t.team_name(t.champion())] = true
+		check(Tournament.league_of(t._group_of(t.champion())) == 0, "a League A champion")
+		for stage in [["qf", 4], ["po", 8]]:
+			var ties := t.fixtures.filter(func(f): return f.stage == stage[0] and int(f.leg) == 2)
+			check(ties.size() == stage[1], "%d ties" % stage[1])
+			for f in ties:
+				check(t._group_of(f.home) != t._group_of(f.away), "no tie inside a group")
+				var one: Dictionary = t.fixtures.filter(func(x): return x.stage == f.stage and x.slot == f.slot and int(x.leg) == 1)[0]
+				check(one.home == f.away and one.away == f.home and f.first == [one.ag, one.hg], "the grounds change, the goals carry")
+		# Next time: three leagues of 18 and no League D, which is what UEFA has announced from 2028/29.
+		var next := [0, 0, 0, 0]
+		for ti in t.teams.size():
+			check(t.move_of(ti) != 9 and t.move_text(ti) != "", "everyone knows where they play next")
+			next[Tournament.league_of(t._group_of(ti)) - t.move_of(ti)] += 1
+		check(next == [18, 18, 18, 0], "the leagues after the moves %s" % [next])
+		if s == 0:
+			print("  nations: leagues next time ", next, ", champions ", t.team_name(t.champion()))
+	check(et > 3 and champions.size() > 2, "second legs into extra time (%d), %d different champions" % [et, champions.size()])
+	# Level on points: the teams' own matches first.
+	var t := Tournament.create("nations", "", 1)
+	for f in t.fixtures:
+		f.played = true
+	var a: Array = t.groups[0]
+	for f in t.fixtures.filter(func(f): return int(f.group) == 0):
+		if f.home == a[1] and f.away == a[0]:
+			f.hg = 1            # Italy beat France at home, France win big elsewhere
+		elif f.home == a[0] and f.away == a[2]:
+			f.hg = 5
+		elif f.home == a[1] and f.away == a[3]:
+			f.ag = 1
+	var tb := t.group_table(0)
+	var fr := tb.map(func(r): return r.name).find("France")
+	var it := tb.map(func(r): return r.name).find("Italy")
+	if tb[fr].pts == tb[it].pts:
+		check(it < fr, "Italy above France: they won the match between them")
+	else:
+		check(false, "France and Italy should be level (%d, %d)" % [tb[fr].pts, tb[it].pts])
+
+
 func _init() -> void:
 	C26Bundled.import_if_needed()
 	for k in ["world", "euro"]:
@@ -33,6 +112,7 @@ func _init() -> void:
 		var played := {"goals": [], "cards": [], "motm": [], "injuries": [[1, "A", true]]}
 		check(League._ints(JSON.parse_string(JSON.stringify(played))) == played, "a match's injuries load back")
 		print(k, " champion ", t.team_name(t.champion()), " in ", n, " matches")
+	_nations()
 	# Your nation: one outside the field takes the place of its confederation's weakest.
 	var sm: Array = Tournament.nations().filter(func(n): return n.name == "San Marino")
 	if not sm.is_empty():

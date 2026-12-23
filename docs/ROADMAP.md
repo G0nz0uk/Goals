@@ -120,11 +120,11 @@ each one came from. v1 bundles extracted assets in `game/assets/original`. v2 mu
    goal nets.
    New artwork must be original (not copied from SWOS or other games).
 
-## For a later release: the UEFA Nations League (the owner, 23 Dec 2026)
+## The UEFA Nations League, and managing a nation (the owner, 23 Dec 2026)
 
 A tournament like the World Cup and the Euros, but played through the season, with the players from the
-national teams already in the game. The facts below are from the owner's notes: **check them against UEFA's
-site before building**.
+national teams already in the game. Step 1 below is built.
+The facts are from the owner's notes; the groups, the order of matches and the two-legged quarter-finals were checked against the official fixture list and news.
 
 - **Every two years**, starting in even years (2026/27, 2028/29 ...). Only League A can win it.
 - **2026/27: 54 teams.** Leagues A, B and C: four groups of four, six matches each. League D: two groups of three, four matches each.
@@ -141,5 +141,9 @@ site before building**.
 - **Level on points:** between the teams level (points, goal difference, goals), then in the whole group: goal difference, goals, away goals, wins, away wins, cards, ranking.
 - **Into the Euros and World Cup:** good group results give a second chance through the qualifying play-offs. The game has no qualifying yet, so that comes after.
 
-In steps: (1) on its own under International, as the World Cup is; (2) in a career, played on international breaks, with call-ups as for the
-January Africa Cup (C26Winter); (3) promotion, relegation and the 2028/29 format; (4) qualifying for the Euros and World Cup.
+In steps:
+1. **Done:** on its own under International, as the World Cup is.
+2. In a career, played on international breaks, with call-ups as for the January Africa Cup (C26Winter).
+3. Qualifying for the Euros and World Cup; leagues that carry over from one Nations League to the next, and the 2028/29 format.
+4. **Managing a nation in a career.** The owner: it is rare to be offered it. It comes only after many successful seasons, at one club or several; you can say no;
+   saying yes means leaving your club. Smaller nations ask first and put much less pressure on you; the big ones expect results and can sack you.

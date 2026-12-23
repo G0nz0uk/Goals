@@ -13,7 +13,8 @@ extends Control
 ##    meets at the final.
 ## Flags are NationFlags' (v2's drawings). chosen(id) carries the choice; main.gd acts on it:
 ## menu "world", "euro", "africa", "continue", "exit"; pick "nation:<spec>", "watch", "back";
-## hub "play", "skip", "stats", "exit", "view:groups", "view:knockout", "view:results".
+## hub "play", "skip", "stats", "exit", "view:groups", "view:knockout", "view:results", and "view:playoffs" in the Nations
+## League (owner, 23 Dec), whose groups are shown a league at a time.
 ## Mouse, keys and pad: the arrows move the focus to the nearest choice that way; fire chooses;
 ## Escape (B) goes back; on "pick" typing searches and Page Up / Page Down (L1 / R1) change tab.
 
@@ -23,23 +24,27 @@ var view := "menu"
 var note := ""
 var tournament: Tournament
 var kind := "world"            # pick: the tournament being started
-var hub_view := "groups"       # hub: "groups" or "knockout"
+var hub_view := "groups"       # hub: "groups" or "knockout" (and the Nations League's "playoffs")
+var _league := 0               # hub: the Nations League's league shown in "groups"
 
 const CONFS := ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC"]
 const TROPHY_GOLD := Color8(0xe8, 0xbf, 0x4a)
 const TROPHY_SILVER := Color8(0xd8, 0xe0, 0xe8)
 const KIND_COLOURS := {"world": [Color8(0x7a, 0x5a, 0x10), Color8(0x1d, 0x4d, 0x2e)],
 	"euro": [Color8(0x1a, 0x3a, 0x8a), Color8(0x10, 0x1c, 0x44)],
-	"africa": [Color8(0x9a, 0x3c, 0x12), Color8(0x1c, 0x4a, 0x22)]}
-const KIND_NAMES := {"world": ["World Cup", "The best of every continent"], "euro": ["European Championship", "Europe's finest"],
-	"africa": ["Africa Cup of Nations", "The champions of Africa"]}
+	"africa": [Color8(0x9a, 0x3c, 0x12), Color8(0x1c, 0x4a, 0x22)],
+	"nations": [Color8(0x5a, 0x1e, 0x7a), Color8(0x14, 0x3a, 0x5a)]}
+const KIND_NAMES := {"world": ["World Cup", "The best of every continent"], "euro": ["Euros", "Europe's finest"],
+	"africa": ["Africa Cup", "Africa's champions"], "nations": ["Nations League", "Up or down"]}
 const KIND_TEXT := {
 	"world": ["48 nations in 12 groups of four", "The top two and the eight best thirds go through",
 		"Round of 32 to the final: 104 matches"],
 	"euro": ["24 nations in 6 groups of four", "The top two and the four best thirds go through",
 		"Round of 16 to the final: 51 matches"],
 	"africa": ["24 nations in 6 groups of four", "The top two and the four best thirds go through",
-		"Round of 16, third place, final: 52 matches"]}
+		"Round of 16, third place, final: 52 matches"],
+	"nations": ["54 nations in four leagues, A to D", "Everyone at home and away in the group",
+		"Two-legged ties, then the finals: 184 matches"]}
 
 static var _ratings := {}      # spec -> rating
 static var _teams := {}        # spec -> TeamFile.Team
@@ -84,7 +89,10 @@ func _ready() -> void:
 			_layer.draw_rect(j[1], Color(1, 1, 1, 0.18), false, maxf(_u, 1.0)))
 	add_child(_layer)
 	if view == "pick":
-		_tabs = [["field", "In the tournament"], ["all", {"world": "All nations", "euro": "All of Europe", "africa": "All of Africa"}[kind]]]
+		_tabs = [["field", "In the tournament"], ["all", {"world": "All nations", "euro": "All of Europe", "africa": "All of Africa", "nations": "All of Europe"}[kind]]]
+		if kind == "nations":
+			for l in 4:
+				_tabs.append(["league:%d" % l, "League " + Tournament.LEAGUES[l]])
 		if kind == "world":
 			for c in CONFS:
 				_tabs.append([c, c])
@@ -93,6 +101,8 @@ func _ready() -> void:
 	elif view == "menu":
 		_focus = "continue" if tournament else "world"
 	else:
+		if tournament and tournament.kind == "nations":
+			_league = Tournament.league_of(maxi(tournament._group_of(_human_team(tournament)), 0))
 		_focus = "play" if tournament and tournament.next_index() >= 0 else "view:" + ("knockout" if hub_view == "groups" else "groups")
 	queue_redraw()
 
@@ -143,7 +153,16 @@ func _load() -> void:
 			continue
 		elif tab in CONFS and n.conf != tab:
 			continue
-		_list.append({"spec": n.spec, "name": n.name, "conf": n.conf, "in_field": inside})
+		var conf := String(n.conf)
+		if kind == "nations" and inside:   # its group instead: they are all UEFA's
+			var g := Tournament.nations_group(n.name)
+			if _query == "" and tab.begins_with("league:") and (g < 0 or Tournament.league_of(g) != int(tab.get_slice(":", 1))):
+				continue
+			if g >= 0:
+				conf = "Group " + String(Tournament.NATIONS_GROUPS[g][0])
+		elif _query == "" and tab.begins_with("league:"):
+			continue
+		_list.append({"spec": n.spec, "name": n.name, "conf": conf, "in_field": inside})
 	_list.sort_custom(func(a, b): return rating(a.spec) > rating(b.spec) if rating(a.spec) != rating(b.spec) else String(a.name) < String(b.name))
 	_scroll = 0
 	_shown = 0
@@ -202,6 +221,15 @@ func _trophy(k: String, c: Vector2, h: float) -> void:
 		draw_arc(p.call(0, -30), 11 * s, PI * 0.1, PI * 0.9, 16, dark, 1.5 * s, true)
 		draw_line(p.call(-19, -30), p.call(19, -30), dark, 1.5 * s, true)
 		draw_circle(p.call(-6, -38), 4 * s, Color(1, 1, 1, 0.45))
+	elif k == "nations":   # v2's own: a tall silver cup of four bands, one for each league
+		var dark := TROPHY_SILVER.darkened(0.45)
+		draw_rect(Rect2(p.call(-20, 40), Vector2(40, 10) * s), Color8(0x24, 0x1a, 0x36))
+		for i in 4:
+			var y := 38.0 - i * 21.0
+			var w := 9.0 + i * 5.0
+			draw_colored_polygon(PackedVector2Array([p.call(-w, y), p.call(w, y), p.call(w + 5, y - 19), p.call(-w - 5, y - 19)]), TROPHY_SILVER.darkened(0.08 * (3 - i)))
+			draw_line(p.call(-w - 4, y - 19), p.call(w + 4, y - 19), dark, 1.5 * s, true)
+		draw_colored_polygon(PackedVector2Array([p.call(-20, -40), p.call(-13, -40), p.call(-5, 36), p.call(-7, 36)]), Color(1, 1, 1, 0.35))
 	elif k == "africa":   # v2's own: a round golden bowl on a tall foot
 		var gold := Color8(0xd9, 0x9a, 0x2e)
 		var dark := gold.darkened(0.4)
@@ -254,7 +282,7 @@ func _draw() -> void:
 
 func _draw_menu() -> void:
 	var m := 40 * _u
-	_title("International", "The World Cup, the European Championship and the Africa Cup of Nations")
+	_title("International", "The World Cup, the European Championship, the Africa Cup of Nations and the Nations League")
 	var top := 124 * _u
 	var bottom := size.y - 96 * _u
 	var progress_h := 132 * _u if tournament else 0.0
@@ -306,7 +334,7 @@ func _kind_card(k: String, r: Rect2) -> void:
 	y += 6 * _u
 	ModernStyle.text(self, Rect2(r.position.x + 24 * _u, y, 300 * _u, 20 * _u), "THE FAVOURITES", 13 * _u, ModernStyle.DIM, 0)
 	y += 24 * _u
-	var n := 6
+	var n := 5   # six until there were four cards (23 Dec)
 	var gap := 10 * _u
 	var fw := minf((r.size.x - 48 * _u - gap * (n - 1)) / n, 72 * _u)
 	var fh := fw * 2.0 / 3.0
@@ -346,7 +374,7 @@ func _progress_card(r: Rect2) -> void:
 
 
 static func _kind_name(k: String) -> String:
-	return {"world": "World Cup", "africa": "Africa Cup"}.get(k, "Euros")
+	return {"world": "World Cup", "africa": "Africa Cup", "nations": "Nations League"}.get(k, "Euros")
 
 
 static func _human_team(t: Tournament) -> int:
@@ -365,12 +393,12 @@ static func _stage_text(t: Tournament, i: int) -> String:
 	var f: Dictionary = t.fixtures[i]
 	if String(f.stage) == "group":
 		var per_day := maxi(t.groups.size() * 2, 1)
-		return "Group %s, matchday %d" % [Tournament.GROUP_LETTERS[int(f.group)], i / per_day + 1]
-	return stage_title(String(f.stage))
+		return "Group %s, matchday %d" % [t.group_name(int(f.group)), int(f.get("md", i / per_day + 1))]
+	return stage_title(String(f.stage)) + (", leg %d" % int(f.leg) if f.has("leg") else "")
 
 
 const STAGE_TITLES := {"group": "Group stage", "r32": "Round of 32", "r16": "Round of 16", "qf": "Quarter-finals",
-	"sf": "Semi-finals", "third": "Third place", "final": "Final"}
+	"sf": "Semi-finals", "third": "Third place", "final": "Final", "po": "Play-offs"}
 static func stage_title(stage: String) -> String:
 	return STAGE_TITLES.get(stage, stage.capitalize())
 
@@ -379,7 +407,8 @@ static func stage_title(stage: String) -> String:
 
 func _draw_pick() -> void:
 	var m := 40 * _u
-	_title("%s: choose your nation" % _kind_name(kind), "The strongest first.  A nation from outside the %d takes the place of the weakest of its confederation." % field(kind).size())
+	_title("%s: choose your nation" % _kind_name(kind), "The strongest first.  League A plays for the trophy, the others to go up." if kind == "nations" else
+		"The strongest first.  A nation from outside the %d takes the place of the weakest of its confederation." % field(kind).size())
 	var panel_w := 360 * _u
 	var search := Rect2(size.x - m - panel_w, 44 * _u, panel_w, 46 * _u)
 	ModernStyle.field(self, search, _query, "Type a nation's name to search", _u, _query != "")
@@ -528,23 +557,28 @@ func _draw_hub() -> void:
 	if mine >= 0:
 		_flag(flag(t.team_name(mine), String(t.teams[mine].spec)), Rect2(m, 30 * _u, 84 * _u, 56 * _u))
 		tx = m + 100 * _u
-	ModernStyle.text(self, Rect2(tx, 26 * _u, size.x * 0.5, 44 * _u), "%s%s" % [_kind_name(t.kind), (": " + t.team_name(mine)) if mine >= 0 else ""], 34 * _u, ModernStyle.TEXT, 0)
+	var views := ["groups", "playoffs", "knockout", "results"] if t.kind == "nations" else ["groups", "knockout", "results"]
+	var tw := (130 if t.kind == "nations" else 150) * _u
+	if t.completed() and mine >= 0 and t.move_text(mine) != "":
+		stage = t.move_text(mine)
+	ModernStyle.text(self, Rect2(tx, 26 * _u, minf(size.x * 0.5, size.x - m - views.size() * (tw + 8 * _u) - tx), 44 * _u), "%s%s" % [_kind_name(t.kind), (": " + t.team_name(mine)) if mine >= 0 else ""], 34 * _u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, 68 * _u, size.x * 0.5, 22 * _u), stage, 17 * _u, ModernStyle.DIM, 0)
 	# GROUPS / KNOCKOUT / RESULTS (results: main.gd's list of every match with its scorers).
-	var tw := 150 * _u
-	for k in 3:
-		var v: String = ["groups", "knockout", "results"][k]
-		var r := Rect2(size.x - m - (3 - k) * (tw + 8 * _u) + 8 * _u, 40 * _u, tw, 42 * _u)
+	for k in views.size():
+		var v: String = views[k]
+		var r := Rect2(size.x - m - (views.size() - k) * (tw + 8 * _u) + 8 * _u, 40 * _u, tw, 42 * _u)
 		var on := hub_view == v
 		_hotspot("view:" + v, r)
 		ModernStyle.box(self, r, ModernStyle.ACCENT if on else (ModernStyle.BUTTON_HOVER if _lit("view:" + v) else ModernStyle.BUTTON), r.size.y / 2.0,
 			Color(1, 1, 1, 0.5) if _lit("view:" + v) and not on else Color(0, 0, 0, 0), 1.5 * _u)
-		ModernStyle.text(self, r, v.to_upper(), 16 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
+		ModernStyle.text(self, r, "PLAY-OFFS" if v == "playoffs" else v.to_upper(), 16 * _u, ModernStyle.DARK_TEXT if on else ModernStyle.TEXT, 1)
 	var banner := Rect2(m, 108 * _u, size.x - 2 * m, 132 * _u)
 	_banner(banner)
 	var area := Rect2(m, banner.end.y + 14 * _u, size.x - 2 * m, size.y - 96 * _u - banner.end.y - 20 * _u)
 	if hub_view == "groups":
 		_groups(area)
+	elif hub_view == "playoffs":
+		_playoffs(area)
 	else:
 		_bracket(area)
 	var y := size.y - 72 * _u
@@ -659,23 +693,43 @@ func _last_match(r: Rect2, i: int) -> void:
 	var note := "AET" if bool(f.et) else ""
 	if (f.pens as Array).size() == 2:
 		note = "%d-%d PENS" % [int(f.pens[0]), int(f.pens[1])]
+	elif f.has("first"):
+		note = ("AET  " if bool(f.et) else "") + "AGG %d-%d" % [int(f.hg) + int(f.first[0]), int(f.ag) + int(f.first[1])]
 	if note != "":
 		ModernStyle.text(self, Rect2(mid.x - gap, fy + fh + 6 * _u, gap * 2, 24 * _u), note, 14 * _u, TROPHY_GOLD, 1)
 
 
 func _groups(area: Rect2) -> void:
 	var t := tournament
-	var n := t.groups.size()
-	var cols := 4 if n > 6 else 3
+	var shown: Array = range(t.groups.size())
+	if t.kind == "nations":   # a league at a time
+		shown = shown.filter(func(g): return Tournament.league_of(g) == _league)
+		for l in 4:
+			var lr := Rect2(area.position.x + l * 118 * _u, area.position.y, 110 * _u, 32 * _u)
+			var id := "league:%d" % l
+			_hotspot(id, lr)
+			ModernStyle.box(self, lr, ModernStyle.ACCENT if l == _league else (ModernStyle.BUTTON_HOVER if _lit(id) else ModernStyle.BUTTON), lr.size.y / 2.0,
+				Color(1, 1, 1, 0.5) if _lit(id) and l != _league else Color(0, 0, 0, 0), 1.5 * _u)
+			ModernStyle.text(self, lr, "League " + Tournament.LEAGUES[l], 15 * _u, ModernStyle.DARK_TEXT if l == _league else ModernStyle.TEXT, 1)
+		var key: String = ["Green: quarter-finals   ·   amber: play-off to stay up   ·   red: down to League B", "Green: up to League A   ·   amber: a play-off, second to go up, fourth to stay up",
+			"Green: up to League B   ·   amber: a play-off to go up", "All six go up: there is no League D next time"][_league]
+		var kr := Rect2(area.position.x + 484 * _u, area.position.y, area.size.x - 484 * _u, 32 * _u)
+		ModernStyle.box(self, kr, ModernStyle.CARD, 10 * _u)
+		ModernStyle.text(self, kr.grow_individual(-12 * _u, 0, -12 * _u, 0), key, 14 * _u, ModernStyle.TEXT, 1)
+		area = area.grow_individual(0, -42 * _u, 0, 0)
+	var n := shown.size()
+	var cols := 2 if t.kind == "nations" else (4 if n > 6 else 3)
 	var rows := ceili(n / float(cols))
 	var gap := 12 * _u
 	var cw := (area.size.x - gap * (cols - 1)) / cols
 	var gh := (area.size.y - gap * (rows - 1)) / rows
-	var thirds := t.best_thirds()
+	if n <= 2:
+		gh = minf(gh, area.size.y * 0.55)
 	var wide := cw > 340 * _u
-	for g in n:
-		var r := Rect2(area.position.x + (g % cols) * (cw + gap), area.position.y + (g / cols) * (gh + gap), cw, gh)
-		var a := ModernStyle.enter(g, _born)
+	for at in n:
+		var g: int = shown[at]
+		var r := Rect2(area.position.x + (at % cols) * (cw + gap), area.position.y + (at / cols) * (gh + gap), cw, gh)
+		var a := ModernStyle.enter(at, _born)
 		r.position.y += (1.0 - a) * 20 * _u
 		var has_me := false
 		for ti in t.groups[g]:
@@ -686,7 +740,7 @@ func _groups(area: Rect2) -> void:
 		var heads := ["P", "W", "D", "L", "GD", "PTS"] if wide else ["P", "GD", "PTS"]
 		var col_w := 30 * _u
 		var cx := r.end.x - 10 * _u - col_w * heads.size()
-		ModernStyle.text(self, Rect2(r.position.x + 12 * _u, r.position.y + 4 * _u, 120 * _u, head_h), "GROUP " + Tournament.GROUP_LETTERS[g], 14 * _u, ModernStyle.ACCENT, 0)
+		ModernStyle.text(self, Rect2(r.position.x + 12 * _u, r.position.y + 4 * _u, 120 * _u, head_h), "GROUP " + t.group_name(g), 14 * _u, ModernStyle.ACCENT, 0)
 		for k in heads.size():
 			ModernStyle.text(self, Rect2(cx + k * col_w, r.position.y + 4 * _u, col_w, head_h), heads[k], 11 * _u, ModernStyle.DIM, 1)
 		var table := t.group_table(g)
@@ -697,9 +751,9 @@ func _groups(area: Rect2) -> void:
 			var human := bool(t.teams[row.team].human)
 			if human:
 				ModernStyle.box(self, lr, ModernStyle.MINE, 6 * _u)
-			var through: bool = k < 2 or (k == 2 and thirds.has(int(row.team)))
-			if through and int(row.p) > 0:
-				draw_rect(Rect2(lr.position.x, lr.position.y + 3 * _u, 3 * _u, lr.size.y - 6 * _u), ModernStyle.ZONES.up if k < 2 else ModernStyle.ZONES.playoff)
+			var zone := t.zone(g, k)
+			if zone != "" and int(row.p) > 0:
+				draw_rect(Rect2(lr.position.x, lr.position.y + 3 * _u, 3 * _u, lr.size.y - 6 * _u), ModernStyle.ZONES[zone])
 			var fh := minf(lr.size.y - 6 * _u, 20 * _u)
 			var fr := Rect2(lr.position.x + 10 * _u, lr.get_center().y - fh / 2, fh * 1.5, fh)
 			_flag(flag(String(row.name), String(t.teams[row.team].spec)), fr)
@@ -711,12 +765,32 @@ func _groups(area: Rect2) -> void:
 					ModernStyle.TEXT if c == vals.size() - 1 else Color(1, 1, 1, 0.75), 1)
 
 
+## The Nations League's play-offs: the ties for the places in League A on the left, in League B on the right.
+func _playoffs(area: Rect2) -> void:
+	var t := tournament
+	var by := {}
+	for i in t.fixtures.size():
+		if String(t.fixtures[i].stage) == "po":
+			by[int(t.fixtures[i].slot)] = i   # the second leg comes later in the list
+	ModernStyle.box(self, area, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
+	var gap := 24 * _u
+	var cw := (area.size.x - 3 * gap) / 2.0
+	for half in 2:
+		var x := area.position.x + gap + half * (cw + gap)
+		ModernStyle.text(self, Rect2(x, area.position.y + 12 * _u, cw, 24 * _u), "FOR A PLACE IN LEAGUE " + ["A", "B"][half], 15 * _u, ModernStyle.ACCENT, 1)
+		var h := (area.size.y - 80 * _u) / 4.0
+		for k in 4:
+			_tie(Rect2(x, area.position.y + 44 * _u + k * h, cw, minf(h - 10 * _u, 72 * _u)), by.get(half * 4 + k, -1), true)
+	ModernStyle.text(self, Rect2(area.position.x, area.end.y - 32 * _u, area.size.x, 24 * _u),
+		"Drawn when the groups are over" if by.is_empty() else "Two legs, the goals added up; the higher league's team is at home in the second", 14 * _u, ModernStyle.DIM, 1)
+
+
 ## The knockout as a bracket: the first round's two halves on the left and right, meeting at the
 ## final in the middle (Tournament._advance: round r+1's slot k is the winners of slots 2k, 2k+1).
 func _bracket(area: Rect2) -> void:
 	var t := tournament
-	var stages: Array = ["r32", "r16", "qf", "sf"] if t.kind == "world" else ["r16", "qf", "sf"]
-	var first_n := 16 if t.kind == "world" else 8
+	var stages: Array = {"world": ["r32", "r16", "qf", "sf"], "nations": ["qf", "sf"]}.get(t.kind, ["r16", "qf", "sf"])
+	var first_n := 1 << stages.size()
 	var by := {}
 	for i in t.fixtures.size():
 		var f: Dictionary = t.fixtures[i]
@@ -765,7 +839,7 @@ func _bracket(area: Rect2) -> void:
 	_trophy(t.kind, Vector2(fx + fw / 2, c.y - 92 * _u), 80 * _u)
 	ModernStyle.text(self, Rect2(fx, c.y - 52 * _u, fw, 20 * _u), "FINAL", 14 * _u, TROPHY_GOLD, 1)
 	_tie(Rect2(fx, c.y - 30 * _u, fw, 60 * _u), by.get("final:0", -1), true)
-	if t.kind == "world":
+	if t.kind in ["world", "nations"]:
 		ModernStyle.text(self, Rect2(fx, c.y + 56 * _u, fw, 18 * _u), "Third place", 12 * _u, ModernStyle.DIM, 1)
 		_tie(Rect2(fx + (fw - cw) / 2, c.y + 76 * _u, cw, 44 * _u), by.get("third:0", -1))
 	if by.is_empty():
@@ -777,7 +851,8 @@ func _tie(r: Rect2, i: int, big := false) -> void:
 	var t := tournament
 	var f: Dictionary = t.fixtures[i] if i >= 0 else {}
 	var human := i >= 0 and t.human_in(i)
-	var next := i >= 0 and i == t.next_index()
+	var first: Array = f.get("first", [])      # a second leg: both legs' goals are shown
+	var next := i >= 0 and (i == t.next_index() or (int(f.get("leg", 0)) == 2 and first.is_empty() and _same_tie(i, t.next_index())))
 	ModernStyle.box(self, r, Color(1, 1, 1, 0.07) if i >= 0 else Color(1, 1, 1, 0.03), 6 * _u,
 		ModernStyle.ACCENT if next else (Color(ModernStyle.ACCENT, 0.5) if human else Color(1, 1, 1, 0.06)), (2.0 if next else 1.0) * _u)
 	var lh := r.size.y / 2.0
@@ -798,10 +873,16 @@ func _tie(r: Rect2, i: int, big := false) -> void:
 		var pens_w := (24 if pens else 0) * _u
 		var px := minf((16 if big else 13) * _u, lh * 0.62)
 		ModernStyle.text(self, Rect2(fr.end.x + 5 * _u, lr.position.y, lr.size.x - fr.size.x - score_w - pens_w - 16 * _u, lh), t.team_name(ti), px, colour, 0)
-		if bool(f.played):
-			ModernStyle.text(self, Rect2(lr.end.x - score_w - pens_w - 4 * _u, lr.position.y, score_w, lh), str(int(f.hg) if side == 0 else int(f.ag)), px, colour, 2)
+		if bool(f.played) or not first.is_empty():
+			var goals := int(f.hg if side == 0 else f.ag) + (int(first[side]) if not first.is_empty() else 0)
+			ModernStyle.text(self, Rect2(lr.end.x - score_w - pens_w - 4 * _u, lr.position.y, score_w, lh), str(goals), px, colour, 2)
 			if pens:
 				ModernStyle.text(self, Rect2(lr.end.x - pens_w - 2 * _u, lr.position.y, pens_w, lh), "(%d)" % int(f.pens[side]), px * 0.75, Color(colour, colour.a * 0.8), 1)
+
+
+func _same_tie(i: int, j: int) -> bool:
+	var t := tournament
+	return j >= 0 and t.fixtures[i].stage == t.fixtures[j].stage and t.fixtures[i].slot == t.fixtures[j].slot
 
 
 # ---- input ----
@@ -948,6 +1029,10 @@ func _activate(id: String) -> void:
 		_query = ""
 		_load()
 		_focus = "card:0"
+		return
+	if id.begins_with("league:"):
+		_league = int(id.get_slice(":", 1))
+		_born = ModernStyle.clock()
 		return
 	if id.begins_with("card:"):
 		var i := int(id.get_slice(":", 1))

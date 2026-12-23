@@ -58,6 +58,7 @@ static var c26_swapped := false
 ## team is its away side (the human is always side 0).
 static var intl_match := -1
 static var intl_swapped := false
+static var intl_away := false   # the human side is at the other nation's own ground (the Nations League, not the finals)
 
 
 ## v2: a league, cup, tournament or career match (not a single match).
@@ -144,6 +145,8 @@ static var single_swapped := false
 ## The simulation side that is the home team: 1 when a league, cup, career or single match has
 ## the human side playing away.
 static func home_side() -> int:
+	if intl_match >= 0 and intl_swapped and intl_away:
+		return 1   # the Nations League: away from home
 	if (league_swapped and league_fixture >= 0) or (c26_swapped and not c26_match.is_empty()) 			or (cup_swapped and not cup_match.is_empty()) or single_swapped:
 		return 1
 	return 0

@@ -15,6 +15,15 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 23 December 2026: the Nations League (committed, not pushed or released yet)
+- **International > Nations League** (the owner: "give it a try"; step 1 of docs/ROADMAP.md): 54 nations in the real groups of 2026/27, the official order of matches (the Spanish federation's
+  copy of the list), home and away; then play-offs and quarter-finals over two legs, semi-finals, third place, final: 184 matches. Tournament.NATIONS_GROUPS, zone, move_of; tests/intl_probe.gd.
+- An away match there is at the other nation's ground, with their fans (OriginalAssets.intl_away). The other tournaments, and its finals, are as they were.
+- **v2's own readings, not confirmed:** the higher league's team at home in a play-off's second leg, and who can meet whom (drawn at random, never from the same group); cards don't
+  separate teams level on everything; home advantage in quick results is 2 rating points.
+- The International cards say Euros and Africa Cup, and five favourites, not six, now there are four of them.
+- [ ] The owner to try: a Nations League with a smaller nation, a two-legged tie to extra time.
+
 ## 23 December 2026: 1.3.28
 - **Keeping the teams up to date together** (the owner: "the best way for all of us to keep the databases of teams and players up to date?"): one master teams.csv, kept by the owner; others
   send corrections. A form on GitHub (.github/ISSUE_TEMPLATE; docs/GITHUB.md says what to do with them), and Extras > Import and export > EXPORT ONLY MY CHANGES (TeamCsv.export_changes):
