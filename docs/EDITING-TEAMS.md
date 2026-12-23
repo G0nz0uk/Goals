@@ -52,6 +52,8 @@ Found a wrong rating, or a player at the wrong club? You need a free GitHub acco
 Corrections are checked first. The ones accepted go into a later version, for new careers. Please don't copy figures from other games or
 paid databases.
 
+How they get into the game: [Keeping the teams up to date](UPDATING-TEAMS.md).
+
 **Using somebody else's file:** import their `my-changes.csv` as you would a spreadsheet. It holds only what they changed, with a dash (`-`) for
 everything else, so your own other changes stay.
 

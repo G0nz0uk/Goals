@@ -346,6 +346,8 @@ was removed this way; Claude did it, the owner asking.
 
 ### Corrections to teams and players
 
+All the steps, from reading one to releasing it: [Keeping the teams up to date](UPDATING-TEAMS.md). The commands for the issues:
+
 People send these with the form on the Issues page (New issue > Player or team correction). The form is
 `.github/ISSUE_TEMPLATE/team-or-player-correction.yml`; GitHub shows it once that file has been pushed.
 
