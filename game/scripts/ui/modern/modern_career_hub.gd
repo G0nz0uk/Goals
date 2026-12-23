@@ -366,7 +366,7 @@ func _items() -> Array:
 		items.append([C26Ballon.news(c), GOLD])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
-	for t in C26Winter.news(c):
+	for t in C26Winter.news(c) + C26Nations.news(c):
 		items.append([t, ModernStyle.ACCENT])
 	var banned: Dictionary = c.suspensions.get(c.club, {})
 	for name in banned:

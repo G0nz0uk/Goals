@@ -26,8 +26,8 @@ const DEFENCE := [10.0, 7.0, 3.0, 0.0]   # voters forget those who don't score; 
 const TITLE := 7.0
 const CUP := 2.5
 const EUROPE := {"UCL": [12.0, 4.0], "UEL": [4.0, 1.0], "UECL": [2.0, 0.5]}   # won, lost in the final
-const NATIONS := {"world": 14.0, "euro": 11.0, "africa": 4.0}
-const NATION_GOAL := {"world": 2.0, "euro": 1.8, "africa": 0.7}
+const NATIONS := {"world": 14.0, "euro": 11.0, "africa": 4.0, "nations": 3.0}
+const NATION_GOAL := {"world": 2.0, "euro": 1.8, "africa": 0.7, "nations": 0.8}
 
 
 static func _award(points: Dictionary, club: String, n: float, why: String) -> void:

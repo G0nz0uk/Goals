@@ -32,6 +32,10 @@ club to ask. See **Jobs** in the career (Options > Teams and career > **Job offe
 **Summer tournaments:** the World Cup and the Euros are played between seasons, for you to follow, and so is the Africa Cup of 2027. The
 results stay under **Nations** (Options > Teams and career > **Summer tournaments**).
 
+**The Nations League:** every other season (2026/27, 2028/29 ...) it is played on the international breaks in September, October, November and March, with the finals in
+the summer. The news says which of your players are called up and how their countries did. They miss no club matches, but now and then one comes back hurt. Countries go up
+and down from one to the next; NATIONS has the tables and results. Off: **Options > Teams > Nations League**.
+
 **The Africa Cup in January:** from 2028 the Africa Cup is played in the winter, and the players picked for it, yours too, miss their clubs'
 matches until their country is out. Your career page says who is going, two match days before (Options > Teams and career >
 **Africa Cup in the winter**).

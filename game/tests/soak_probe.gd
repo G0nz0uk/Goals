@@ -303,7 +303,8 @@ func _cup() -> void:
 # ---- the World Cup, the Euros, the Africa Cup of Nations ----
 
 func _intl() -> void:
-	var k: String = Tournament.KINDS.keys()[r.randi() % 4]
+	var a := OS.get_cmdline_user_args()
+	var k: String = a[3] if a.size() > 3 and Tournament.KINDS.has(a[3]) else Tournament.KINDS.keys()[r.randi() % 4]
 	Settings.set_value("teams", "intl_results", "original" if r.randf() < 0.2 else "v2")
 	var all := Tournament.eligible(k)
 	var mine: Dictionary = all[r.randi() % all.size()]
@@ -315,24 +316,46 @@ func _intl() -> void:
 	check(specs.size() == int(Tournament.KINDS[k].teams) and t.teams.filter(func(x): return x.human).size() == 1, "a tournament's teams: %s" % what)
 	check(t.groups.all(func(g): return g.size() == 4 or (k == "nations" and g.size() == 3)), "a tournament's groups: %s" % what)
 	var n := 0
-	var real := 3 if r.randf() < 0.4 else 0
+	var many := "--many" in a   # all of your nation's matches in the engine, and one in twenty of the others
+	var real := 100 if many else (3 if r.randf() < 0.4 else 0)
 	while not t.completed() and n < 200:
 		n += 1
 		var i := t.next_index()
 		var f: Dictionary = t.fixtures[i]
 		var out := [t.unavailable(int(f.home)), t.unavailable(int(f.away))]
 		var sp := [String(t.teams[f.home].spec), String(t.teams[f.away].spec)]
-		if real > 0 and int(f.get("leg", 0)) != 2 and (bool(t.human_in(i)) or r.randf() < 0.03):
+		if real > 0 and (bool(t.human_in(i)) or r.randf() < (0.05 if many else 0.03)):
 			real -= 1
 			OriginalAssets.match_team = [null, null]
+			# As the menu does it: your nation is side 0, away too, and brings its goals from the first leg.
+			var sw := bool(t.teams[f.away].human)
+			OriginalAssets.intl_match = i
+			OriginalAssets.intl_swapped = sw
+			OriginalAssets.intl_away = sw and not t.neutral(i)
+			var first := t.carried(i).duplicate()
+			if sw:
+				sp.reverse()
+				out.reverse()
+				first.reverse()
 			OriginalAssets.select_teams(sp[0], sp[1])
 			for side in 2:
 				if not out[side].is_empty():
 					BestLineup.leave_out(OriginalAssets.match_team_copy(side), out[side])
-			var m := _play("%s %s v %s" % [t.name, sp[0], sp[1]], 0, 2 if t.is_knockout(i) else 0)
+			var m := _play("%s %s v %s" % [t.name, sp[0], sp[1]], 0, 2 if t.is_knockout(i) else 0, first)
+			add("away", int(sw))
+			add("second legs", int(f.has("first")))
 			for x in m.ratings:
 				check(not out[int(x.side)].has(String(x.name).to_upper()), "an absent man played: %s, %s" % [what, x.name])
-			t.record(i, m.score[0], m.score[1], m.et, m.pens, MatchDetails.from_flow(flow, false))
+			OriginalAssets.intl_match = -1
+			OriginalAssets.intl_swapped = false
+			OriginalAssets.intl_away = false
+			if sw:
+				sp.reverse()
+				out.reverse()
+				m.score.reverse()
+				m.pens.reverse()
+			t.record(i, m.score[0], m.score[1], m.et, m.pens, MatchDetails.from_flow(flow, sw))
+			_details(what, f.details, m.score[0], m.score[1], sp)
 		else:
 			var q := t.quick(i, r)
 			t.record(i, q.hg, q.ag, q.et, q.pens, {}, q.ft)
@@ -379,7 +402,7 @@ func _career(country: String) -> void:
 		if not more() and year > 0:
 			break
 		var t0 := Time.get_ticks_msec()
-		var real := 3
+		var real := 12 if "--many" in OS.get_cmdline_user_args() else 3
 		var guard := 0
 		var each := r.randi_range(6, 20)
 		while not c.season.finished() and guard < 1500:

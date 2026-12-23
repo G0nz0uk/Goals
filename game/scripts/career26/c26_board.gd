@@ -8,6 +8,8 @@ extends RefCounted
 ##  - How happy the board are (mood()): the league place against the place expected from the club's
 ##    strength when the season began. GOOD: first, or GOOD_BY places or more above it; POOR:
 ##    POOR_BY or more below; else STEADY. Before MIN_PLAYED league matches it is last season's.
+##  - They remember (23 Dec: Arsenal's went down four years running, the squad left to rot, and the board were content every time):
+##    a season's expected place is at most EASE below the last one's, and after going down it is among the top third.
 ##  - Players (allowance()): at each window the board set aside a share of the money (SHARE by
 ##    mood) for fees, loan fees included, once the wages to the season's end are kept back (C26Money, 19 Dec); every sale in the window adds its whole fee to it. Money
 ##    under LOW of the squad's value is low: nothing is set aside, so you must sell first.
@@ -15,13 +17,14 @@ extends RefCounted
 ##    cost up to the same share of the money, and must leave the club above the low line.
 ##
 ## C26Career.board: {window, base, low: this window's decision; season, expected: the place
-## expected; last: last season's mood}.
+## expected; last: last season's mood; past: [the place expected last season, its outcome]}.
 
 const SHARE := {"good": 0.8, "steady": 0.6, "poor": 0.35}
 const LOW := 0.04          # of the squad's value (a club starts with a fifth of it)
 const GOOD_BY := 3
 const POOR_BY := 4
 const MIN_PLAYED := 5
+const EASE := 3
 const WORDS := {"good": "DELIGHTED", "steady": "SATISFIED", "poor": "UNHAPPY"}
 
 
@@ -39,6 +42,11 @@ static func expected(c: C26Career) -> int:
 			for id in c.season.s.divisions[di].teams:
 				if id != c.club and float(c.strength.get(id, 0.0)) > float(c.strength.get(c.club, 0.0)):
 					place += 1
+			var past: Array = c.board.get("past", [])
+			if past.size() == 2 and String(past[1]) == "relegated":
+				place = mini(place, ceili(c.season.s.divisions[di].teams.size() / 3.0))
+			elif past.size() == 2 and String(past[1]) == "":
+				place = mini(place, int(past[0]) + EASE)
 		c.board["season"] = label
 		c.board["expected"] = place
 	return int(c.board.expected)
@@ -73,6 +81,7 @@ static func mood(c: C26Career) -> String:
 static func season_end(c: C26Career, outcome: String) -> void:
 	var now := standing(c)
 	var m := judge(int(now.place), expected(c)) if int(now.place) > 0 else "steady"
+	c.board["past"] = [expected(c), outcome]
 	c.board["last"] = "good" if outcome == "promoted" else ("poor" if outcome == "relegated" else m)
 
 

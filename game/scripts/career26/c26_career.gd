@@ -34,6 +34,7 @@ var strength := {}             # id -> float
 var strength_base := {}
 var jobs := {}                # your reputation, clubs, offers (C26Jobs)
 var winter := {}              # January's Africa Cup and who is away at it (C26Winter)
+var nations := {}             # the Nations League being played, and who is called up (C26Nations)
 var tournaments: Array = []   # the summers' World Cups and Euros (C26Summers)
 var curve := []              # [a, k]: a club's strength by its eleven's average rating, e ^ (a + k x rating) (fit_curve)
 var scale := []              # careers outside England: C26Europe.world_scale, as it was at the start
@@ -335,6 +336,7 @@ func _market_day() -> void:
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Ages.january(self)
 	C26Winter.day(self)   # v2: January's Africa Cup (23 Dec)
+	C26Nations.day(self)   # v2: the Nations League's breaks (23 Dec)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
 	C26Contracts.free_day(self)
@@ -1042,7 +1044,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "pack_id": pack_id, "club": club, "year": year, "rules": rules, "clubs": clubs,
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
-		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
+		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "nations": nations, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
 		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
@@ -1091,6 +1093,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.curve = d.get("curve", [])
 	c.jobs = d.get("jobs", {})
 	c.winter = d.get("winter", {})
+	c.nations = d.get("nations", {})
 	c.tournaments = d.get("tournaments", [])
 	c.strength_power = float(d.get("strength_power", SQUAD_POWER))
 	# Careers saved before the market (2 Dec) start with the starting budget.

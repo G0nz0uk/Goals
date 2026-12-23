@@ -2,13 +2,15 @@ extends Node
 ## Plays a whole match as a person does (the owner, 21 Dec: "play some full matches and test play"): from the menu's PLAY, through
 ## the match screen, with the real keys, to full time and back, then checks the result went where it should. The player here runs
 ## at the ball, dribbles upfield, passes now and then and shoots near goal. APPDATA must be a copy of the player's folder.
-##   godot --headless --fixed-fps 50 --audio-driver Dummy --path game res://tests/play_through.tscn -- <single|career|league|cup|intl> <length 0-4> <seed> [folder for pictures] --length=<the same>
+##   godot --headless --fixed-fps 50 --audio-driver Dummy --path game res://tests/play_through.tscn -- <single|career|league|cup|intl|nations_away|nations_leg2|nations_final> <length 0-4> <seed> [folder for pictures] --length=<the same>
 ## --any-teams (single): two teams from any of the lists, by the seed. --slow-ok: no complaint when the computer is busy.
 ## Prints "PLAY <what>: n checks, m failures" and the match's figures.
 
 var checks := 0
 var failures := 0
 var what := ""
+var nations := ""   # the Nations League match wanted: away, leg2 or final
+var at := -1        # its number
 var length := 1
 var shots := ""
 var step := 0
@@ -41,6 +43,9 @@ func check(ok: bool, text: String) -> void:
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	what = a[0]
+	if what.begins_with("nations_"):
+		nations = what.get_slice("_", 1)
+		what = "intl"
 	length = int(a[1])
 	r.seed = int(a[2])
 	shots = a[3] if a.size() > 3 and not a[3].begins_with("--") else ""
@@ -94,6 +99,22 @@ func _open(main: Node) -> String:
 			c.start(5)
 			c.save()
 			return "cup_table"
+		"intl" when nations != "":
+			var t: Tournament
+			for go in 400:
+				t = Tournament.create("nations", String(Tournament.eligible("nations").filter(func(x): return nations != "final" or x.name == "Spain")[0 if nations != "away" else r.randi() % 54].spec), r.randi() % 100000)
+				while t.next_index() >= 0:
+					at = t.next_index()
+					var f: Dictionary = t.fixtures[at]
+					if t.human_in(at) and {"away": f.stage == "group" and bool(t.teams[f.away].human), "leg2": f.has("first"), "final": f.stage == "final"}[nations]:
+						break
+					var q := t.quick(at, r)
+					t.record(at, q.hg, q.ag, q.et, q.pens, {}, q.ft)
+				if t.next_index() >= 0:
+					break
+			print("NATIONS ", nations, ": ", t.fixture_text(at), ", first leg ", t.carried(at))
+			t.save()
+			return "intl_table"
 		"intl":
 			var t := Tournament.create("world", String(Tournament.eligible("world")[0].spec), 7)
 			while not t.human_in(t.next_index()):
@@ -183,6 +204,18 @@ func _process(_d: float) -> void:
 		if what != "single":
 			check(after != before, "the result wasn't recorded")
 			check(now._current == {"career": "c26", "league": "league_table", "cup": "cup_table", "intl": "intl_table"}[what], "back on another page: %s" % now._current)
+		if nations != "":
+			var t := Tournament.load_from()
+			var f: Dictionary = t.fixtures[at]
+			var got := [0, 0]
+			for g in flow.goals:
+				if not bool(g.get("shootout", false)):
+					got[int(g.side)] += 1
+			if bool(t.teams[f.away].human):
+				got.reverse()
+			check(bool(f.played) and got == [int(f.hg), int(f.ag)], "the score was recorded the right way round: %s, %s" % [got, [f.hg, f.ag]])
+			check(not t.is_knockout(at) or Tournament.winner_of(f) >= 0, "the tie has a winner")
+			print("NATIONS result: ", t.last_result)
 		print("recorded: ", after.right(120) if what != "career" else after)
 		_end()
 

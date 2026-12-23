@@ -23,6 +23,12 @@
   separate teams level on everything; home advantage in quick results is 2 rating points.
 - The International cards say Euros and Africa Cup, and five favourites, not six, now there are four of them.
 - [ ] The owner to try: a Nations League with a smaller nation, a two-legged tie to extra time.
+- **In a career** (the owner: "see how the career plays for years with the nations league"): C26Nations, option teams/nations_league. Breaks before 30 Sept, 7 Oct, 18 Nov and
+  31 March; call-ups by the Africa Cup's rules; nobody misses a club match; 1 in 100 comes back hurt (v2's figure). From 2028/29 Tournament.edition 1: three leagues of 18 in groups of six, six
+  matches, one opponent twice (UEFA, 2026). **v2's own**: that edition's order of matches, who goes up, down and to the quarter-finals.
+- **The board remember** (C26Board EASE): the place they expect was only the squad's strength that season, so a manager who let his squad rot was never in trouble (Arsenal down four years
+  running, no sack; his reputation even rose). Now at most 3 places lower than last season's, and the top third after going down.
+- tests/career_years.gd: a career's years as a diary (tournaments, reputation, offers, sackings), with a sensible or an idle manager. soak_probe `--many`, `intl ... nations`; play_through nations_away, nations_leg2, nations_final.
 
 ## 23 December 2026: 1.3.28
 - **Keeping the teams up to date together** (the owner: "the best way for all of us to keep the databases of teams and players up to date?"): one master teams.csv, kept by the owner; others

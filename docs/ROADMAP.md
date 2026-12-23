@@ -143,7 +143,7 @@ The facts are from the owner's notes; the groups, the order of matches and the t
 
 In steps:
 1. **Done:** on its own under International, as the World Cup is.
-2. In a career, played on international breaks, with call-ups as for the January Africa Cup (C26Winter).
-3. Qualifying for the Euros and World Cup; leagues that carry over from one Nations League to the next, and the 2028/29 format.
+2. **Done:** in a career (C26Nations), played on international breaks with call-ups; the leagues carry over from one to the next, and from 2028/29 there are three of 18.
+3. Qualifying for the Euros and World Cup.
 4. **Managing a nation in a career.** The owner: it is rare to be offered it. It comes only after many successful seasons, at one club or several; you can say no;
    saying yes means leaving your club. Smaller nations ask first and put much less pressure on you; the big ones expect results and can sack you.

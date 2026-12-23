@@ -2464,7 +2464,7 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.rows.append({"text": "YOUR BIDS", "heading": true})
 		for b in answers:
 			hub.rows.append({"text": String(b.text), "mine": true})
-	for t in C26Winter.news(c):
+	for t in C26Winter.news(c) + C26Nations.news(c):
 		hub.rows.append({"text": t, "mine": true})
 	var banned: Dictionary = c.suspensions.get(c.club, {})
 	for name in banned:

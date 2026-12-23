@@ -22,6 +22,7 @@ static func play(c: C26Career) -> Array:
 	var players: Array = c.winter.get("players", [])   # January's Africa Cup counts too
 	C26Winter.show(c)
 	c.winter = {}
+	players.append_array(C26Nations.finish(c))   # begun with the option on, or in the season before
 	if not bool(Settings.get_value("teams", "internationals")):
 		return players
 	for kind in kinds(c.year):
@@ -69,26 +70,35 @@ static func _players(t: Tournament, kind: String) -> Dictionary:
 
 
 static func _line(t: Tournament, f: Dictionary) -> String:
+	if not bool(f.played):
+		return ("%s V %s" % [t.team_name(int(f.home)), t.team_name(int(f.away))]).to_upper()
 	var out := "%s %d %s %d" % [t.team_name(int(f.home)), int(f.hg), t.team_name(int(f.away)), int(f.ag)]
 	if bool(f.et):
 		out += " AET"
 	if not (f.pens as Array).is_empty():
 		out += " (%d-%d P)" % [int(f.pens[0]), int(f.pens[1])]
+	if f.has("first"):
+		out += " (AGG %d-%d)" % [int(f.hg) + int(f.first[0]), int(f.ag) + int(f.first[1])]
 	return out.to_upper()
 
 
 static func _rows(t: Tournament) -> Array:
-	var out := [{"text": "CHAMPIONS: %s" % t.team_name(t.champion()).to_upper(), "heading": true}]
-	for stage in ["final", "third", "sf", "qf", "r16", "r32"]:
+	var nations := t.kind == "nations"
+	var out := [{"text": "CHAMPIONS: %s" % t.team_name(t.champion()).to_upper() if t.completed() else "IN PROGRESS", "heading": true}]
+	for stage in ["final", "third", "sf", "qf", "po", "r16", "r32"]:
 		var games := t.fixtures.filter(func(f): return String(f.stage) == stage)
 		if not games.is_empty():
 			out.append({"text": Tournament.STAGE_NAMES[stage], "heading": true})
 		for f in games:
 			out.append({"text": _line(t, f)})
 	for g in t.groups.size():
-		out.append({"text": "GROUP %s" % Tournament.GROUP_LETTERS[g], "heading": true})
-		for x in t.group_table(g):
-			out.append({"text": "%s  %d PTS  ·  W%d D%d L%d  ·  %d-%d" % [t.team_name(int(x.team)).to_upper(), int(x.pts), int(x.w), int(x.d), int(x.l), int(x.gf), int(x.ga)]})
+		out.append({"text": "GROUP %s" % t.group_name(g), "heading": true})
+		var tb := t.group_table(g)
+		for x in tb:
+			var z := ""   # the Nations League's: where a place leads
+			if nations and int(x.p) > 0:
+				z = {"up": "  ·  QUARTER-FINALS" if t.league(g) == 0 else "  ·  UP", "playoff": "  ·  PLAY-OFF", "down": "  ·  DOWN", "": ""}[t.zone(g, tb.find(x))]
+			out.append({"text": "%s  %d PTS  ·  W%d D%d L%d  ·  %d-%d%s" % [t.team_name(int(x.team)).to_upper(), int(x.pts), int(x.w), int(x.d), int(x.l), int(x.gf), int(x.ga), z]})
 		for f in t.fixtures.filter(func(f): return String(f.stage) == "group" and int(f.group) == g):
 			out.append({"small": true, "text": _line(t, f)})
 	return out

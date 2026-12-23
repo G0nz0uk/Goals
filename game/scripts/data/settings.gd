@@ -151,6 +151,8 @@ const DEFAULTS := {
 		"jobs": true, "internationals": true,
 		# winter_africa (owner, 23 Dec): from 2028 the Africa Cup is in January and its players miss club matches (C26Winter).
 		"winter_africa": true,
+		# nations_league (owner, 23 Dec): the Nations League through every other season, your players called up (C26Nations).
+		"nations_league": true,
 		# career_edits (owner's list, 5 Dec): new 2026/27 careers start from the squads as edited
 		# in the team editor or a CSV (C26Squads.with_edits); off: the imported squads.
 		"career_edits": true},
