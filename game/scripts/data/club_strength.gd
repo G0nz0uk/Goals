@@ -37,7 +37,8 @@ static func refs() -> Dictionary:
 
 ## The reference points of a league ("Premier League", "Spain 1" ...): {club name -> points}.
 static func points(league: String) -> Dictionary:
-	return refs().get("leagues", {}).get(league, {}).get("points", {})
+	var key = C26World.CALLED.find_key(league)
+	return refs().get("leagues", {}).get(league if key == null else key, {}).get("points", {})
 
 
 ## A player's reference value, or -1.

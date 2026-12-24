@@ -4,6 +4,8 @@ extends Control
 ## attack"): the player's own tactics (TacticList.MINE). Two pitches, both attacking up the page: where each man is while his side has
 ## the ball and while the other side has it, the ball in the middle. He keeps as far from his old place wherever the ball goes.
 ## Mouse: drag a man. Pad and keys: choose one, fire to pick him up, move him, fire to put him down (B or Esc: back where he was).
+## ONE SHAPE (owner, 23 Dec: "do we need one for offence and defence or just the one as the game changes so fast"): one pitch, and he is
+## moved by as much from the tactic's own place when the other side has the ball. A new tactic starts so; ATTACK AND DEFENCE gives both.
 ## Used in both menu styles, from PICK/VIEW TEAMS, the career's TEAM & TACTICS and TEAM CHANGES at half time.
 
 signal closed(ti: int)   # the tactic kept, or -1
@@ -17,6 +19,8 @@ var eleven: Array = []               # who has each match slot now (empty: the t
 var base := 2
 var slot := TacticList.MINE          # where it's kept
 var spots := {"with": [], "without": []}
+var one := true                      # one pitch for both
+var _two := []                       # the second pitch's places, kept while there is one
 var _at := "with0"
 var _held := ""                      # the one being moved
 var _drag := false                   # by the mouse
@@ -48,6 +52,7 @@ func _ready() -> void:
 				slot = TacticList.MINE + i
 				break
 	_read(from)
+	one = bool(TacticList._record(from).get("one", false)) if TacticList.is_mine(from) else true
 	grab_focus.call_deferred()
 
 
@@ -60,7 +65,7 @@ func _read(ti: int) -> void:
 
 
 func record() -> Dictionary:
-	var out := {"base": base}
+	var out := {"base": base, "one": one}
 	for k in PHASES:
 		out[k] = spots[k].map(func(p: Vector2): return [roundi(p.x), roundi(p.y)])
 	return out
@@ -87,7 +92,19 @@ func _spot(id: String) -> Vector2:
 func _put(id: String, p: Vector2) -> void:
 	var k := _phase(id)
 	spots[k][int(id.trim_prefix(k))] = p.clamp(Vector2(30, 12), Vector2(882, TacticList.DEEP - 12))
+	if one:
+		_follow(int(id.trim_prefix(k)))
 	queue_redraw()
+
+
+## Where he stands when they have the ball, from where he was put: as far from the tactic's own place.
+func _follow(i: int) -> void:
+	var own: PackedVector2Array = TacticList.roles(base)[i]
+	spots.without[i] = (own[TacticList.WITHOUT] + spots.with[i] - own[TacticList.WITH]).clamp(Vector2(30, 12), Vector2(882, TacticList.DEEP - 12))
+
+
+func _shown() -> Array:
+	return ["with"] if one else PHASES
 
 
 func _on_screen(k: String, p: Vector2) -> Vector2:
@@ -108,13 +125,15 @@ func _lay_out() -> void:
 	var high := size.y - top - 116 * u
 	var wide := minf(high * 0.95, (size.x - 120 * u) / 2.0)   # wider than it is, so the men have room
 	_pitches = {"with": Rect2(size.x / 2.0 - 20 * u - wide, top, wide, high), "without": Rect2(size.x / 2.0 + 20 * u, top, wide, high)}
+	if one:
+		_pitches.with = Rect2(size.x / 2.0 - wide * 0.65, top, wide * 1.3, high)
 	if spots.with.size() == TacticFile.ROLES:
-		for k in PHASES:
+		for k in _shown():
 			for i in TacticFile.ROLES:
 				_areas.append([Rect2(_on_screen(k, spots[k][i]) - Vector2(15, 15) * u, Vector2(30, 30) * u), k + str(i)])
 	var y := size.y - 74 * u
-	var x := size.x / 2.0 - 500 * u
-	for b in [["slot", 330], ["reset", 200], ["delete", 130], ["cancel", 130], ["save", 170]]:
+	var x := size.x / 2.0 - 528 * u
+	for b in [["slot", 320], ["shape", 230], ["reset", 158], ["delete", 112], ["cancel", 100], ["save", 136]]:
 		_areas.append([Rect2(x, y, (int(b[1]) - 10) * u, 50 * u), b[0]])
 		x += (int(b[1]) + 0) * u
 
@@ -147,7 +166,7 @@ func _draw() -> void:
 		hint = "Moving %s: fire puts him down, B or Esc puts him back" % _name(int(_held.trim_prefix(_phase(_held)))).capitalize()
 	ModernStyle.text(self, Rect2(40 * u, 70 * u, size.x - 80 * u, 24 * u), _said if _said != "" else hint, 18 * u, ModernStyle.ACCENT if _said != "" or _held != "" else ModernStyle.DIM, 0)
 	draw_rect(Rect2(40 * u, 100 * u, 64 * u, 3 * u), ModernStyle.ACCENT)
-	for k in PHASES:
+	for k in _shown():
 		_draw_pitch(k)
 	var held_by := TacticList.mine().has(slot)
 	var r := _rect("slot")
@@ -156,6 +175,7 @@ func _draw() -> void:
 	for d in [-1, 1]:
 		ModernStyle._triangle(self, Vector2(r.position.x + 20 * u if d < 0 else r.end.x - 20 * u, r.get_center().y), 7 * u, d, ModernStyle.TEXT)
 	ModernStyle.text(self, r.grow_individual(-36 * u, 0, -36 * u, 0), "Keep as MY TACTIC %d%s" % [slot - TacticList.MINE + 1, (" (replaces it)" if held_by and slot != from else "") if held_by else " (new)"], 18 * u, ModernStyle.TEXT, 1)
+	ModernStyle.button(self, _rect("shape"), "ATTACK AND DEFENCE" if one else "ONE SHAPE", u, _at == "shape")
 	ModernStyle.button(self, _rect("reset"), "START AGAIN", u, _at == "reset")
 	if held_by:
 		ModernStyle.button(self, _rect("delete"), "DELETE", u, _at == "delete")
@@ -166,7 +186,7 @@ func _draw() -> void:
 func _draw_pitch(k: String) -> void:
 	var u := _u
 	var r: Rect2 = _pitches[k]
-	ModernStyle.text(self, Rect2(r.position.x, r.position.y - 32 * u, r.size.x, 26 * u), "ATTACK: WE HAVE THE BALL" if k == "with" else "DEFENCE: THEY HAVE THE BALL", 18 * u, ModernStyle.ACCENT, 1)
+	ModernStyle.text(self, Rect2(r.position.x, r.position.y - 32 * u, r.size.x, 26 * u), "YOUR SHAPE: THE LINE SHOWS WHERE HE GOES WITHOUT THE BALL" if one else "ATTACK: WE HAVE THE BALL" if k == "with" else "DEFENCE: THEY HAVE THE BALL", 18 * u, ModernStyle.ACCENT, 1)
 	for i in 12:
 		draw_rect(Rect2(r.position.x, r.position.y + r.size.y * i / 12.0, r.size.x, r.size.y / 12.0 + 0.5), Color8(0x1f, 0x5a, 0x2c) if i % 2 else Color8(0x24, 0x66, 0x32))
 	var c := Color(1, 1, 1, 0.6)
@@ -323,6 +343,18 @@ func press(id: String) -> void:
 	match id:
 		"slot":
 			_step(1)
+		"shape":
+			one = not one
+			if one:
+				_two = spots.without.duplicate()
+				for i in TacticFile.ROLES:
+					_follow(i)
+				_said = "One shape: everyone keeps it, further back without the ball"
+			else:
+				if not _two.is_empty():
+					spots.without = _two
+				_said = "Two pitches: where each man is with the ball, and without it"
+			_two = _two if one else []
 		"reset":
 			_read(base)
 			_said = "Everyone back as in %s" % TacticList.name_of(base)

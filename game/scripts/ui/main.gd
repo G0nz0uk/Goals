@@ -2381,8 +2381,10 @@ var _c26_summer := 0
 func _c26_intl(c: C26Career) -> Control:
 	var list = _c26_list()
 	var fresh := C26Summers.unseen(c)
-	if fresh:
+	if fresh:   # the newest one not seen yet: one still being played may come after it in the list
 		_c26_summer = 0
+		while bool(c.tournaments[-1 - _c26_summer].get("seen", true)):
+			_c26_summer += 1
 	if c.tournaments.is_empty():
 		list.title = "INTERNATIONALS"
 		list.rows = [{"text": "THE FIRST TOURNAMENT COMES AFTER THIS SEASON OR THE NEXT"}]
@@ -2656,7 +2658,12 @@ func _c26_stadium(c: C26Career) -> Control:
 	C26Pyramid.grounds(c)
 	var now := C26Stadium.capacity(c)
 	var building := int(c.stadium.get("building", 0))
-	if "picture" in list:
+	# The job chosen, as it would look when done (owner, 23 Dec: "does it show what the next upgrade might look like?").
+	var seen := C26Stadium.plans(c).filter(func(p): return p.id == _c26_plan) if building <= 0 else []
+	if "picture" in list and not seen.is_empty():
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)), C26Stadium.jobs(c) + [_c26_plan], "", int(c.stadium.get("extra", 0)) + int(seen[0].seats), C26Stadium.base(c))
+		list.picture_note = "How it would look: %s seats. Orange: what you'd have built" % C26View.thousands(now + int(seen[0].seats))
+	elif "picture" in list:
 		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
 		list.picture_note = "Orange: what you have built" if not C26Stadium.jobs(c).is_empty() else ""
 		if building > 0:
@@ -2666,7 +2673,15 @@ func _c26_stadium(c: C26Career) -> Control:
 	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(now * Stadiums.usual_share(now, C26Stadium.overall(c)) / 100.0) * 100)})
 	if int(c.stadium.get("extra", 0)) > 0:
 		list.rows.append({"text": "SEATS YOU BUILT: %s" % C26View.thousands(int(c.stadium.extra))})
-		list.rows.append({"small": true, "text": "They take about %s a home match, %s this season" % [C26Market.money(C26Stadium.gate(c)), C26Market.money(int(c.stadium.get("earned", 0)))]})
+		list.rows.append({"small": true, "text": "They take about %s a home match" % C26Market.money(C26Stadium.gate(c))})
+	if not C26Stadium.led(c).is_empty():
+		list.rows.append({"text": "LED BOARDS ON %d SIDE%s" % [C26Stadium.led(c).size(), "" if C26Stadium.led(c).size() == 1 else "S"]})
+	if bool(c.stadium.get("heat", false)):
+		list.rows.append({"text": "A HEATED PITCH"})
+	if C26Stadium.extras_earn(c) > 0:
+		list.rows.append({"small": true, "text": "Advertisers and guests pay about %s a home match" % C26Market.money(C26Stadium.extras_earn(c))})
+	if int(c.stadium.get("earned", 0)) > 0:
+		list.rows.append({"text": "ALL YOUR WORK HAS EARNED %s THIS SEASON" % C26Market.money(int(c.stadium.earned))})
 	list.rows.append({"text": "BUDGET %s" % C26Market.money(c.budget)})
 	list.rows.append({"text": "BUILDING WORK", "heading": true})
 	if building > 0:
@@ -2678,11 +2693,21 @@ func _c26_stadium(c: C26Career) -> Control:
 			var no := C26Board.ground_refusal(c, int(p.cost)) if enough else "TOO DEAR"
 			enough = no == ""
 			list.rows.append({"text": "%s: %s SEATS, %s" % [p.text, C26View.thousands(int(p.seats)), C26Market.money(int(p.cost))], "mine": p.id == _c26_plan})
-			if not enough:
-				list.rows.append({"small": true, "text": "Too dear for the budget" if no == "TOO DEAR" else "The board say no: %s" % no.to_lower()})
 			if enough:
-				list.top_buttons.append([p.id, "AGREE: %s" % C26Market.money(int(p.cost)) if p.id == _c26_plan else String(p.text)])
-	list.footer = ["Paid at once from the budget, open from next season: bigger crowds, more noise and more money at home matches"]
+				list.rows.append({"small": true, "text": "Should bring in about %s more a home match" % C26Market.money(int(p.earns))})
+			else:
+				list.rows.append({"small": true, "text": "Too dear for the budget" if no == "TOO DEAR" else "The board say no: %s" % no.to_lower()})
+			list.top_buttons.append([p.id, ("AGREE: %s" % C26Market.money(int(p.cost)) if enough else "AS IT IS NOW") if p.id == _c26_plan else "SEE: " + String(p.text)])
+	if not C26Stadium.extras(c).is_empty():
+		list.rows.append({"text": "READY FOR THE NEXT HOME MATCH", "heading": true})
+	for p in C26Stadium.extras(c):
+		var no := C26Board.ground_refusal(c, int(p.cost), false) if c.budget >= int(p.cost) else "TOO DEAR"
+		list.rows.append({"text": "%s: %s" % [p.text, C26Market.money(int(p.cost))], "mine": p.id == _c26_plan})
+		list.rows.append({"small": true, "text": ("Should bring in about %s more a home match" % C26Market.money(int(p.earns))) + ("; snow won't settle on it" if p.id == "heat" else "")
+			if no == "" else ("Too dear for the budget" if no == "TOO DEAR" else "The board say no: %s" % no.to_lower())})
+		if no == "":
+			list.top_buttons.append([p.id, "AGREE: %s" % C26Market.money(int(p.cost)) if p.id == _c26_plan else String(p.text)])
+	list.footer = ["Choose a job to see how it would look. Paid at once from the budget; new seats open next season: bigger crowds, more noise and more money at home matches"]
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(id: String):
 		if id == "exit":
@@ -2690,7 +2715,8 @@ func _c26_stadium(c: C26Career) -> Control:
 			_show("c26")
 			return
 		if id == _c26_plan:
-			C26Stadium.build(c, id)
+			if not C26Stadium.build(c, id):   # nothing if the board say no
+				C26Stadium.fit(c, id)
 			_c26_plan = ""
 			c.save(C26Career.slot)
 		else:
@@ -2718,7 +2744,7 @@ func _c26_table(c: C26Career) -> Control:
 		if r.team == c.club:
 			mine = i
 	list.footer = ["GREEN UP, GOLD PLAY-OFFS, RED DOWN"]
-	list.buttons = [["division", "OTHER DIVISION"]] + ([["graph", "YOUR SEASON GRAPH"]] if c.club != "" else []) + [["exit", "EXIT"]]
+	list.buttons = [["division", "OTHER DIVISION"], ["scorers", "TOP SCORERS"], ["form", "IN FORM"]] + ([["graph", "YOUR SEASON GRAPH"]] if c.club != "" else []) + [["exit", "EXIT"]]
 	if list is ModernList:   # a drop-down of the divisions (owner, 13 Dec)
 		list.drops["division"] = {"options": _c26_table_names(s), "current": _c26_division}
 	list.ready.connect(func(): list.show_row(mine))
@@ -2741,6 +2767,17 @@ func _c26_table_chosen(id: String) -> void:
 	elif id == "division":
 		_c26_division += 1
 		_show("c26_table")
+	elif id == "scorers" or id == "form":   # of the league shown (owner, 23 Dec)
+		var c := C26Career.current(C26Career.slot)
+		var own: int = c.season.s.divisions.size()
+		_c26_lists_back = "c26_table"
+		if id == "form":
+			_c26_stats_view = _C26_STATS_VIEWS.find("IN FORM")
+			_c26_stats_div = _c26_division
+			_show("c26_stats")
+		else:
+			_c26_scorer_comp = _c26_division if _c26_division < own else _c26_division + c.season.s.cups.keys().filter(func(x): return x != "CS").size()
+			_show("c26_scorers")
 	elif id == "graph":   # owner, 22 Dec: "where is the graph for the clubs league position over the season?"
 		var c := C26Career.current(C26Career.slot)
 		if c != null:
@@ -2766,7 +2803,7 @@ func _c26_abroad_table(c: C26Career, i: int) -> Control:
 		list.rows.append({"cells": [k + 1, String(lg.names.get(r.team, r.team)).to_upper(), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts],
 			"mine": false, "zone": europe, "form": r.form})
 	list.footer = ["%s: QUICK RESULTS, GREEN THE TOP FOUR" % String(lg.country).to_upper()]
-	list.buttons = [["division", "OTHER DIVISION"], ["exit", "EXIT"]]
+	list.buttons = [["division", "OTHER DIVISION"], ["scorers", "TOP SCORERS"], ["form", "IN FORM"], ["exit", "EXIT"]]
 	if list is ModernList:
 		list.drops["division"] = {"options": _c26_table_names(s), "current": _c26_division}
 	list.chosen.connect(_c26_table_chosen)
@@ -2910,12 +2947,16 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	var other: String = m.away if m.home == c.club else m.home
 	OriginalAssets.c26_match = m
 	OriginalAssets.c26_swapped = m.away == c.club
+	OriginalAssets.c26_televised = Stadiums.televised(c, String(m.home))
 	OriginalAssets.league_fixture = -1
 	OriginalAssets.career_match = false
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
-	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), "rebuild" in C26Stadium.jobs(c), C26Stadium.jobs(c)]}
+	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), Stadiums.rebuilt(C26Stadium.jobs(c)), C26Stadium.jobs(c)]}
+	var own_ground: bool = m.home == c.club
+	OriginalAssets.c26_led = C26Stadium.led(c) if own_ground else []
+	OriginalAssets.c26_heated = own_ground and C26Stadium.heated(c)
 	C26Pyramid.grounds(c)
 	for k in 2:
 		var id: String = c.club if k == 0 else other
@@ -3876,8 +3917,11 @@ func _c26_player(c: C26Career) -> Control:
 		else:
 			list.rows.append({"text": "ON THE TRANSFER LIST: ASKING %s  ·  %s  ·  %s" % [C26Market.money(int(on_list.price)), C26Deals.worth_text(c, p),
 				C26Deals.appeal_text(c, p, int(on_list.price))], "mine": true})
-	var said := C26Deals.reply(c, String(p.name)) if not mine else {}
+	var said := C26Deals.reply(c, String(p.name), club) if not mine else {}
 	var sent := C26Deals.waiting(c, String(p.name)) if not mine else {}
+	var asked := not mine and C26Approach.waiting(c, club, String(p.name))
+	if asked:
+		list.rows.append({"text": "YOU'VE ASKED %s ABOUT HIM: THEY'LL ANSWER IN A FEW DAYS" % c.name_of(club), "mine": true})
 	if not sent.is_empty():
 		list.rows.append({"text": "YOUR BID OF %s IS WITH %s: THEY'LL ANSWER AFTER TODAY'S MATCHES" % [C26Market.money(int(sent.fee)), c.name_of(club)], "mine": true})
 	elif not said.is_empty():
@@ -3942,6 +3986,8 @@ func _c26_player(c: C26Career) -> Control:
 			list.top_buttons.append(["loan_jan", "LOAN TO JAN"])
 		list.top_buttons.append(["loan_end", "LOAN TO MAY"])
 	if not mine:
+		if C26Approach.refusal(c, club, index) == "":
+			list.buttons.insert(list.buttons.size() - 1, ["ask", "ASK HIS CLUB"])
 		list.buttons.insert(list.buttons.size() - 1, ["watch", "UNWATCH" if C26Moves.watched(c, String(p.name)) else "WATCH"])
 	list.buttons.insert(list.buttons.size() - 1, ["seasons", "HISTORY"])
 	if mine and not selling:   # a second press can't sign or sell anyone: contracts are under CONTRACTS
@@ -4011,7 +4057,7 @@ func _c26_player(c: C26Career) -> Control:
 				_c26_note = String(C26Deals.keep(c, String(p.name)).text)
 				c.save(C26Career.slot)
 			"their_price":
-				var r := C26Deals.pay_their_price(c, String(p.name))
+				var r := C26Deals.pay_their_price(c, String(p.name), club)
 				_c26_note = String(r.text)
 				c.save(C26Career.slot)
 				if r.ok:
@@ -4043,6 +4089,9 @@ func _c26_player(c: C26Career) -> Control:
 					_show(back if back != "c26_clubview" else "c26_transfers")
 					return
 				_c26_note = String(r.error)
+			"ask":   # would they talk about him? (owner, 23 Dec)
+				_c26_note = String(C26Approach.send(c, club, index).text)
+				c.save(C26Career.slot)
 			"watch":
 				var on := C26Moves.toggle_watch(c, String(p.name))
 				_c26_note = "%s %s YOUR WISH LIST" % [p.name, "ADDED TO" if on else "TAKEN OFF"]
@@ -4186,6 +4235,10 @@ func _c26_wishlist(c: C26Career) -> Control:
 			note = "AT YOUR CLUB"
 		elif C26Moves.wants_to_leave(c, at.club, p):
 			note += ", WANTS TO LEAVE"
+		if C26Approach.waiting(c, String(at.club), String(p.name)):
+			note = "ASKED: NO ANSWER YET"
+		elif int(C26Approach.answer(c, String(at.club), String(p.name)).get("wanted", 0)) > 0:
+			note = "THEY'LL TALK: %s" % C26Market.money(int(C26Approach.answer(c, String(at.club), String(p.name)).wanted))
 		_c26_shown = C26Market.squad(c, String(at.club))
 		list.rows.append({"text": _c26_player_line(p, "  %s  %s" % [c.name_of(at.club), note]), "mine": at.club == c.club,
 			"cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
@@ -4237,9 +4290,14 @@ func _c26_stats(c: C26Career) -> Control:
 	var list = _c26_list()
 	var s := c.season.s
 	_c26_stats_view = posmod(_c26_stats_view, _C26_STATS_VIEWS.size())
-	_c26_stats_div = posmod(_c26_stats_div, s.divisions.size())
 	var view: String = _C26_STATS_VIEWS[_c26_stats_view]
-	var dname := String(s.divisions[_c26_stats_div].name)
+	var div_names: Array = _c26_table_names(s) if view != "MONTHLY AWARDS" else s.divisions.map(func(x): return String(x.name))   # the leagues abroad too (owner, 23 Dec)
+	_c26_stats_div = posmod(_c26_stats_div, div_names.size())
+	var far: int = _c26_stats_div - s.divisions.size()   # 0 and up: a league abroad
+	if far >= 0:
+		C26Stats.abroad(c, far, 99)
+	var played: Dictionary = s.divisions[_c26_stats_div] if far < 0 else s.abroad[far]
+	var dname := String(played.name) if far < 0 else String(div_names[_c26_stats_div])
 	var by_div := view in ["IN FORM", "BEST THIS SEASON", "MONTHLY AWARDS"]
 	list.title = "%s%s" % [view, (": " + dname.to_upper()) if by_div else ""]
 	var by_pos := view in ["YOUR PLAYERS", "IN FORM", "BEST THIS SEASON"]
@@ -4281,13 +4339,13 @@ func _c26_stats(c: C26Career) -> Control:
 			if years.is_empty():
 				list.rows.append({"text": "THE WORLD'S BEST PLAYER, NAMED EACH OCTOBER FOR THE SEASON BEFORE. THE FIRST IS IN OCTOBER %d" % (int(c.ballon[0].year) if not c.ballon.is_empty() else c.year + 1)})
 		"IN FORM":
-			var top := C26Stats.form(c, dname, 30, C26Stats.FORM_APPS, true, _c26_stats_pos - 1)
+			var top := C26Stats.form(c, dname if far < 0 else "", 30, C26Stats.FORM_APPS, true, _c26_stats_pos - 1, far)
 			_c26_rated_rows(c, list, cols, top, picks)
 			if top.is_empty():
 				list.rows.append({"text": "PLAYERS SHOW HERE AFTER %d MATCHES" % C26Stats.FORM_APPS})
 		"BEST THIS SEASON":
-			var need := maxi(roundi(s.divisions[_c26_stats_div].rounds.filter(func(r): return r.matches.any(func(x): return bool(x.get("played", false)))).size() * C26Stats.MIN_SHARE), C26Stats.FORM_APPS)
-			var best := C26Stats.form(c, dname, 30, need, false, _c26_stats_pos - 1)
+			var need := maxi(roundi(played.rounds.filter(func(r): return r.matches.any(func(x): return bool(x.get("played", false)))).size() * C26Stats.MIN_SHARE), C26Stats.FORM_APPS)
+			var best := C26Stats.form(c, dname if far < 0 else "", 30, need, false, _c26_stats_pos - 1, far)
 			_c26_rated_rows(c, list, cols, best, picks)
 			if best.is_empty():
 				list.rows.append({"text": "NO MATCHES YET"})
@@ -4317,15 +4375,13 @@ func _c26_stats(c: C26Career) -> Control:
 						int(se[0]), int(se[1]), int(se[2]), int(ca[0]), int(ca[1]), int(ca[2])]})
 			if refs.is_empty():
 				list.rows.append({"text": "NO MATCHES YET"})
-	list.footer = {"IN FORM": ["THE BEST AVERAGE MATCH RATING (OUT OF 10) OVER THE LAST %d MATCHES" % C26Stats.RECENT], "YOUR PLAYERS": ["BEST AVERAGE MATCH RATING (OUT OF 10) FIRST, EVERY COMPETITION  ·  CHOOSE A PLAYER FOR HIS HISTORY"],
-		"REFEREES": ["CARDS: HOW STRICT HE IS WITH THEM  ·  FOULS: HOW MANY IN 100 HE GIVES"]}.get(view, [])
+	list.footer = {"IN FORM": ["THE BEST AVERAGE MATCH RATING (OUT OF 10) OVER THE LAST %d MATCHES  ·  CHOOSE A PLAYER TO WATCH HIM OR ASK HIS CLUB" % C26Stats.RECENT], "YOUR PLAYERS": ["BEST AVERAGE MATCH RATING (OUT OF 10) FIRST, EVERY COMPETITION  ·  CHOOSE A PLAYER FOR HIS HISTORY"],
+		"BEST THIS SEASON": ["CHOOSE A PLAYER TO WATCH HIM, ASK HIS CLUB ABOUT HIM OR SEE HIS HISTORY"], "REFEREES": ["CARDS: HOW STRICT HE IS WITH THEM  ·  FOULS: HOW MANY IN 100 HE GIVES"]}.get(view, [])
 	if not picks.is_empty():
 		list.selectable = true
 		list.row_chosen.connect(func(r: int):
 			if r < picks.size() and String(picks[r][1]) != "":
-				_c26_seasons_of = picks[r]
-				_c26_seasons_back = "c26_stats"
-				_show("c26_seasons"))
+				_c26_open_named(c, String(picks[r][0]), String(picks[r][1]), "c26_stats"))
 	list.top_buttons = [["view", "OTHER VIEW"]] + ([["div", "OTHER DIVISION"]] if by_div else []) + ([["pos", "POSITION"]] if by_pos else []) + list.top_buttons + [["scorers", "TOP SCORERS"], ["deals", "DEALS"]]
 	list.buttons = [["exit", "EXIT"]]
 	if list is ModernList:   # drop-downs (owner, 13 Dec)
@@ -4333,7 +4389,7 @@ func _c26_stats(c: C26Career) -> Control:
 		if by_pos:
 			list.drops["pos"] = {"options": _C26_STATS_POS, "current": _c26_stats_pos}
 		if by_div:
-			list.drops["div"] = {"options": s.divisions.map(func(x): return String(x.name)), "current": _c26_stats_div}
+			list.drops["div"] = {"options": div_names, "current": _c26_stats_div}
 	list.chosen.connect(func(id: String):
 		if id.begins_with("view:"):
 			_c26_stats_view = int(id.get_slice(":", 1))
@@ -4358,16 +4414,33 @@ func _c26_stats(c: C26Career) -> Control:
 				_c26_stats_div += 1
 			"scorers":
 				_c26_scorer_comp = maxi(c.division_index(), 0)
+				_c26_lists_back = "c26_stats"
 				_show("c26_scorers")
 				return
 			"deals":
 				_show("c26_deals")
 				return
 			_:
-				_show("c26")
+				var back := _c26_lists_back if _c26_lists_back == "c26_table" else "c26"
+				_c26_lists_back = "c26"
+				_show(back)
 				return
 		_show("c26_stats"))
 	return list
+
+
+## A player from the lists of form and scorers: his page, to watch him or ask his club about him; yours, or one who can't be found, his
+## seasons (owner, 23 Dec).
+var _c26_lists_back := "c26"   # where TOP SCORERS and IN FORM go back to
+func _c26_open_named(c: C26Career, club: String, name: String, back: String) -> void:
+	var players: Array = C26Market.squad(c, club).get("players", []) if club != c.club and c.club != "" and C26Market._tier_of(c, club) < 9 else []
+	for i in players.size():
+		if String(players[i].name) == name:
+			_c26_open_player(c, club, i, back)
+			return
+	_c26_seasons_of = [club, name]
+	_c26_seasons_back = back
+	_show("c26_seasons")
 
 
 ## The rows of the players' ratings (C26Stats._item's), best first; picks: each row's [club, name].
@@ -4399,10 +4472,14 @@ func _c26_scorers(c: C26Career) -> Control:
 	for id in c.season.s.cups:
 		if id != "CS":
 			comps.append(String(c.season.s.cups[id].name))
+	var own := comps.size()
+	comps.append_array(_c26_table_names(c.season.s).slice(c.season.s.divisions.size()))   # the leagues abroad (owner, 23 Dec)
 	_c26_scorer_comp = posmod(_c26_scorer_comp, comps.size())
 	var comp: String = comps[_c26_scorer_comp]
 	list.title = "TOP SCORERS: %s" % comp.to_upper()
-	var top := c.top_scorers(comp, 30)
+	if _c26_scorer_comp >= own:
+		C26Stats.abroad(c, _c26_scorer_comp - own, 99)
+	var top := c.top_scorers(comp, 30) if _c26_scorer_comp < own else C26Stats.abroad_scorers(c, _c26_scorer_comp - own)
 	var cols := _c26_cols(list, [{"title": "", "px": 44, "align": 1}, {"title": "PLAYER", "w": 2.6}, {"title": "CLUB", "w": 2.6}, {"title": "GOALS", "px": 100, "align": 1}])
 	for i in top.size():
 		if cols:
@@ -4413,8 +4490,14 @@ func _c26_scorers(c: C26Career) -> Control:
 			list.rows.append({"text": "%d  %s  %s  %d" % [i + 1, top[i].name, c.name_of(top[i].club), int(top[i].goals)], "mine": top[i].club == c.club})
 	if top.is_empty():
 		list.rows.append({"text": "NO GOALS YET"})
+	else:
+		list.selectable = true
+		list.row_chosen.connect(func(r: int):
+			if r < top.size():
+				_c26_open_named(c, String(top[r].club), String(top[r].name), "c26_scorers"))
+	list.footer = ["CHOOSE A PLAYER TO WATCH HIM, ASK HIS CLUB ABOUT HIM OR SEE HIS HISTORY"]
 	list.top_buttons = [["next", "OTHER COMPETITION"]]
-	list.buttons = [["exit", "EXIT"]]
+	list.buttons = [["exit", "BACK" if _c26_lists_back != "c26" else "EXIT"]]
 	if list is ModernList:
 		list.drops["next"] = {"options": comps, "current": _c26_scorer_comp}
 	list.chosen.connect(func(id: String):
@@ -4425,7 +4508,9 @@ func _c26_scorers(c: C26Career) -> Control:
 			_c26_scorer_comp += 1
 			_show("c26_scorers")
 		else:
-			_show("c26"))
+			var back := _c26_lists_back
+			_c26_lists_back = "c26"
+			_show(back))
 	return list
 
 

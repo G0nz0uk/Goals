@@ -104,6 +104,7 @@ func _half_time_tactic(v: Node) -> void:
 	page.press("edit")
 	await _frames(20)
 	var editor: Control = v._break_layer.get_child(2)
+	editor.press("shape")   # both pitches
 	editor._put("without8", Vector2(300, 1200))
 	editor.press("save")
 	await _frames(20)

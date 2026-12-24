@@ -116,6 +116,13 @@ func renew() -> void:
 	rust_from = 72.0
 
 
+var snow := false               # snow lies on the roofs (24 Dec)
+## A roof under snow: thinner here and there.
+func snowed(c: int, x: int, y: int) -> int:
+	var f := sin(x * 0.11 + 1.7 * sin(y * 0.043)) * sin(y * 0.071 + 1.3 * sin(x * 0.09))
+	return _mix(0xf2f5fa, c, 0.02 + 0.16 * maxf(f, 0.0))
+
+
 ## The pitch picture with this ground. horizontal: the picture is the horizontal view's.
 func apply(img: Image, horizontal: bool) -> Image:
 	if kind == Kind.ORIGINAL:
@@ -123,7 +130,7 @@ func apply(img: Image, horizontal: bool) -> Image:
 	img = img.duplicate()
 	img.convert(Image.FORMAT_RGBA8)
 	# A quarter to half a second to build: kept for the session (switching views, the next match here).
-	var key := "%s|%s|%d|%s|%s|%d|%s|%d|%s|%d|%d" % [tiny, horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, shadow_px, int(rust_from)]
+	var key := "%s|%s|%s|%d|%s|%s|%d|%s|%d|%s|%d|%d" % [snow, tiny, horizontal, kind, attendance, roof_style, tiers, club_colour.to_html(), hash(img.get_data()), weathered, shadow_px, int(rust_from)]
 	if _cache.has(key):
 		depth = _cache[key][1]
 		roofs = _cache[key][2].duplicate()
@@ -502,6 +509,8 @@ func _rebuild(band: Image, info: Dictionary, donor: Image, dinfo: Dictionary) ->
 						c = FRAME
 			if weathered and x < _roof - 3:
 				c = _weather_roof(c, x, y)
+			if snow and x < _roof - 3:
+				c = snowed(c, x, y)
 			if x == _roof - 1:
 				c = ROOF_EDGE
 			elif x >= _roof - 3:

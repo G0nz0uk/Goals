@@ -557,7 +557,9 @@ func _manage(c: C26Career, tag: String) -> void:
 					got = C26Contracts.release(c, i)
 			9:
 				var plans := C26Stadium.plans(c)
-				if not plans.is_empty():
+				if r.randf() < 0.4 and not C26Stadium.extras(c).is_empty():
+					got = {"ok": C26Stadium.fit(c, C26Stadium.extras(c)[-1 if r.randf() < 0.2 else 0].id)}
+				elif not plans.is_empty():
 					got = {"ok": C26Stadium.build(c, plans[r.randi() % plans.size()].id)}
 			10:
 				var j := r.randi() % ps.size()

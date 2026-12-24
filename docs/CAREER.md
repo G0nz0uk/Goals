@@ -22,6 +22,10 @@ summer. Options > Teams and career > **Wages** and **Players age and retire** tu
 **Finding players:** Transfers > **View clubs** goes through the clubs a division or a league abroad at a time. **Skills & filters** looks for
 players by any skill, age, price and more. Choose a player to see all his skills and make a bid.
 
+**Scorers and form everywhere:** every league table, abroad too, has **Top scorers** and **In form**. Choose a player there to put him on your wish list
+(**Watch**) or to **Ask his club** whether they'd talk about him. They answer two to four match days later. If it's yes, they name the price they'd take, and that holds
+until the end of the season. Now and then a club that wasn't selling changes its mind, for a lot more money. You can ask when the transfer window is closed, but only buy when it's open.
+
 **Clubs abroad:** Transfers also lists the strongest leagues abroad, ten more countries, and the second divisions of Spain, Germany, Italy and France. You and the other clubs can buy from them and sell to
 them (Options > Teams and career > **Transfers abroad**). The very best players rarely join a rival in their own league.
 
@@ -37,13 +41,28 @@ results stay under **Nations** (Options > Teams and career > **Summer tournament
 
 **The Nations League:** every other season (2026/27, 2028/29 ...) it is played on the international breaks in September, October, November and March, with the finals in
 the summer. The news says which of your players are called up and how their countries did. They miss no club matches, but now and then one comes back hurt. Countries go up
-and down from one to the next; NATIONS has the tables and results. Off: **Options > Teams and career > Nations League**.
+and down from one to the next; NATIONS has the tables and results.
+
+**Qualifying:** Europe's countries have to qualify for the Euros and the World Cup, from the March after a Nations League to the March before the tournament: twelve groups,
+then the play-offs. Big countries can miss out. The rest of the world's places at a World Cup are drawn, the stronger countries likelier. **Options > Teams and career >
+Nations League and qualifying** turns both off.
 
 **The Africa Cup in January:** from 2028 the Africa Cup is played in the winter, and the players picked for it, yours too, miss their clubs'
 matches until their country is out. Your career page says who is going, two match days before (Options > Teams and career >
 **Africa Cup in the winter**).
 
-**New seats are rare:** a board won't pay for ground work in your first two seasons, or within five seasons of the last.
+**Building up your ground** (the **Stadium** page): the smaller the ground, the easier it is. Every job brings in more money at home
+matches, and the page says about how much. New seats open next season, one job at a time.
+- **Under 35,000 seats** you build one stand at a time (left, right, top end, bottom end), or fill in one corner. Under 12,000 the board
+  agree every season if you have the money; under 20,000 every two seasons, and under 40,000 every five.
+- **LED boards**, one side at a time, for clubs of 4,000 to 35,000 seats. They're ready for the next home match, and advertisers pay for each side. The other sides
+  keep their painted boards. The top divisions of England, Spain, Germany, Italy and France have them all round already.
+- **A heated pitch**, also ready at once: snow falls and lies on the stand roofs, but not on the grass. The top divisions of those five countries
+  and grounds of 40,000 seats have one.
+- **Big grounds** are already good, so the board seldom agree: from 40,000 seats, after six seasons and then every ten. No ground grows past 90,000.
+
+Prices and earnings go by the league you play in, so a small club in a small league pays far less.
+Choose a job to see how the ground would look before you agree to it.
 
 **Corners:** most big grounds have seats in all four corners, some smaller ones are open there. In a career, "Fill in a
 corner" builds one, and you see it in your matches. The fans follow the corner round; most big grounds have a
@@ -52,7 +71,8 @@ curve, and some grounds go straight across.
 **From non-league to the top:** an English career can start in the National League, National League North or National League
 South. The players there are made-up part-timers on small wages, and the clubs sign only free players; your league place, the gate
 and cup runs pay for better ones (Options > Teams and career turns these divisions off for new careers).
-Careers in France, Germany, Italy, the Netherlands and Spain have their divisions down to the fourth level in the same way.
+Careers in France, Germany, the Netherlands and Spain have their divisions down to the fourth level in the same way. Italy has Serie A, Serie B and
+one Serie C of 20 clubs; its smaller clubs are in the Coppa Italia.
 
 **Contracts:** every player has one to five years. The more he has left, the dearer he is; when it ends he can leave for nothing.
 **Squad > Contracts** shows whose end and lets you offer new ones. **Transfers > Free players** lists those without a club, who can

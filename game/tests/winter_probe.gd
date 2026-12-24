@@ -109,7 +109,7 @@ func _init() -> void:
 		_to(c, int(c.season.s.day) + 1)
 	c.next_season()
 	var kinds := c.tournaments.map(func(t): return "%s %d" % [t.kind, int(t.year)])
-	check(kinds == ["africa 2028", "euro 2028"], "no second one in the summer: %s" % [kinds])
+	check(kinds == ["africa 2028", "qual 2028", "euro 2028"], "no second one in the summer: %s" % [kinds])
 	check(c.winter.is_empty(), "over by the next season")
 	# Off: in the summer as before.
 	Settings.set_value("teams", "winter_africa", false)
@@ -118,7 +118,20 @@ func _init() -> void:
 	check(off.winter.is_empty() and C26Winter.clubs(off).is_empty(), "off: nobody is away")
 	off.year = 2028
 	C26Summers.play(off)
-	check(off.tournaments.map(func(t): return t.kind) == ["euro", "africa"], "off: both in the summer")
+	check(off.tournaments.map(func(t): return t.kind) == ["qual", "euro", "africa"], "off: both in the summer: %s" % [off.tournaments.map(func(t): return t.kind)])
+	# "Nations League and qualifying" switched off after a season with it: nothing left over is played or used.
+	var q := C26Qualifying.create(off, 2028, null, [])
+	var left := Tournament.nations().slice(0, 24).map(func(n): return n.name)
+	off.nations = {"year": 2026, "done": 5, "news": {}, "called": {}, "next": [], "field": [], "q": q.to_dict()}
+	off.year = 2028
+	check(C26Nations.finish(off).is_empty() and int(off.nations.year) == 2026, "switched off: the old qualifying isn't played on")
+	off.nations = {"year": 2027, "done": 5, "news": {}, "called": {}, "next": [], "field": left}
+	off.year = 2032
+	off.tournaments = []
+	C26Summers.play(off)
+	var plain := C26Summers.play_one(off, "euro", 2032)
+	var euro: Array = off.tournaments.filter(func(t): return t.kind == "euro")
+	check(euro.size() == 1 and euro[0].rows == plain.entry.rows, "nor are Euro 2028's teams at Euro 2032")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.PATH = real
 	Settings.reread()

@@ -96,7 +96,7 @@ func _init() -> void:
 	var money := C26Market.budget_of(c, to)
 	var had := c.budget
 	check(C26Jobs.take(c, to) and c.club == to and c.budget == money and C26Market.budget_of(c, club) == had, "%s: their money (%s), the old club keeps its own" % [c.name_of(to), C26Market.money(money)])
-	check(C26Stadium.wait(c) == C26Stadium.SETTLE and C26Board.allowance(c) >= 0 and C26Market.squad(c, to).players.size() >= 16, "a new board, ground and squad")
+	check(C26Stadium.wait(c) == int(C26Stadium.pace(c)[1]) and C26Board.allowance(c) >= 0 and C26Market.squad(c, to).players.size() >= 16, "a new board, ground and squad")
 	check(C26Jobs.was_mine(c, club, c.season.s.label, 0) and C26Jobs.was_mine(c, to, "2030/31", 5) and not C26Jobs.was_mine(c, club, "2030/31", 5), "your record knows which club was yours when")
 	c.board["last"] = "good"
 	c.jobs.rep = 100

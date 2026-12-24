@@ -10,10 +10,11 @@ extends RefCounted
 ##   plastic  on the normal pitch's: an artificial pitch, even bright green with crisp stripes.
 ## Which physics each uses and the colours are v2's choices.
 
-const BASE := {"snow": "muddy", "dry": "wembl", "plastic": "norm"}
-const NAMES := {"snow": "SNOW", "dry": "DRY", "plastic": "ARTIFICIAL"}
+##   thaw     snow on a heated pitch (24 Dec): the wet pitch's play, the normal picture as it is.
+const BASE := {"thaw": "wet", "snow": "muddy", "dry": "wembl", "plastic": "norm"}
+const NAMES := {"thaw": "SNOW", "snow": "SNOW", "dry": "DRY", "plastic": "ARTIFICIAL"}
 ## The disk pitch whose picture is recoloured (where it isn't the physics one).
-const PICTURE := {"snow": "norm", "dry": "wembl", "plastic": "norm"}
+const PICTURE := {"thaw": "norm", "snow": "norm", "dry": "wembl", "plastic": "norm"}
 
 
 static func is_v2(surface: String) -> bool:
@@ -34,7 +35,7 @@ static func picture(surface: String) -> String:
 ## change; lines, boards, stands and crowd stay. Each grass pixel keeps its brightness against
 ## the grass's average (texture and mowing stripes carry over, a little stronger).
 static func recolour(img: Image, surface: String) -> Image:
-	if img == null or not BASE.has(surface):
+	if img == null or not BASE.has(surface) or surface == "thaw":
 		return img
 	var out := img.duplicate() as Image
 	var w := out.get_width()
@@ -84,6 +85,8 @@ static func orange_ball(img: Image) -> Image:
 ## The ball's shadow in a darker shade of the new surface (the original's is dark green, drawn
 ## for its green pitches).
 static func shadow(img: Image, surface: String) -> Image:
+	if surface == "thaw":
+		return img
 	var out := img.duplicate() as Image
 	out.convert(Image.FORMAT_RGBA8)
 	var c: Color = {"snow": Color(0.55, 0.60, 0.70), "dry": Color(0.36, 0.32, 0.15), "plastic": Color(0.04, 0.30, 0.10)}.get(surface, Color(0.1, 0.2, 0.1))

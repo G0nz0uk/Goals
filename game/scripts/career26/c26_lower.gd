@@ -5,7 +5,7 @@ extends RefCounted
 ## "lower"; a saved career stays as it was). Options "Non-league football" (Settings teams/non_league), as England's (C26Pyramid).
 ##
 ##  - The clubs are the lists the national cups already drew on (data/non_league.json: names, with made-up players), and Italy's
-##    Serie C and D from the world file, with their own players. Divisions side by side share a level; each has as many clubs as
+##    Serie C from the world file, with its own players (ITALY). Divisions side by side share a level; each has as many clubs as
 ##    the list has, so some are short of the real number.
 ##  - UP: how many go up from each division of a level; as many come down, shared equally between the divisions above. v2's
 ##    figures, near the real ones; no play-offs. Nobody goes down from the fourth level: there is nothing below it here.
@@ -15,8 +15,11 @@ extends RefCounted
 ##  - Every club is in the national cup, the strongest with byes. Clubs here pay fees and wages as those above do (C26Money).
 
 const FROM := 3
-const UP := {"France": {3: 2, 4: 1}, "Spain": {3: 2, 4: 2}, "Germany": {4: 1}, "Netherlands": {3: 1, 4: 1}, "Italy": {3: 1, 4: 1}}
-const ITALY := {3: ["Serie C", 3, 5], 4: ["Serie D", 6, 14]}   # level -> name, the world file's first and last list
+const UP := {"France": {3: 2, 4: 1}, "Spain": {3: 2, 4: 2}, "Germany": {4: 1}, "Netherlands": {3: 1, 4: 1}, "Italy": {3: 3}}
+## Italy (owner, 23 Dec: "the Itanlian league has too many leagues, just have 1 ... Serie C"): one Serie C of SERIE_C clubs, the strongest
+## in the world file's three groups. The rest of them, and Serie D's, are only in the cup (C26NonLeague), as clubs below the divisions.
+const ITALY := [3, 5]          # the world file's first and last Serie C list
+const SERIE_C := 20
 const VILLAGE := 57            # an eleven under this plays on a village ground, as in the cups (C26NonLeague.others)
 
 
@@ -34,16 +37,16 @@ static func groups(country: String) -> Array:
 		return _groups[key]
 	var out := []
 	if country == "Italy":
-		for tier in ITALY:
-			var n := 0
-			for k in range(int(ITALY[tier][1]), int(ITALY[tier][2]) + 1):
-				for l in C26World._lists():
-					if String(l.title).get_slice(" (", 0) == "Italy %d" % k:
-						var clubs := []
-						for j in l.squads.size():
-							clubs.append([String(l.squads[j].name), 0, [String(l.file), j]])
-						out.append({"name": "%s Group %s" % [ITALY[tier][0], "ABCDEFGHI"[n]], "tier": tier, "clubs": clubs})
-						n += 1
+		var all := []
+		for k in range(ITALY[0], ITALY[1] + 1):
+			for l in C26World._lists():
+				if String(l.title).get_slice(" (", 0) == "Italy %d" % k:
+					for j in l.squads.size():
+						if not C26Seconds.SIDES.has(String(l.squads[j].name)):
+							all.append([C26Moves.eleven_average(l.squads[j]), String(l.squads[j].name), [String(l.file), j]])
+		all.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+		if all.size() >= SERIE_C:
+			out.append({"name": "Serie C", "tier": 3, "clubs": all.slice(0, SERIE_C).map(func(x): return [x[1], 0, x[2]])})
 	else:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(C26NonLeague.LIST))
 		for l in (d.get("countries", {}).get(country, []) if d is Dictionary else []):
@@ -51,6 +54,20 @@ static func groups(country: String) -> Array:
 				l.names.map(func(n): return [String(n), C26NonLeague._spread(String(n), int(l.rating)), []])})
 	_groups[key] = out
 	return out
+
+
+## The groups an Italian career begun before 1.3.30 still plays in (Serie C's three and D's nine), for _share.
+static var _old := []
+static func _began_in(country: String) -> Array:
+	if country != "Italy":
+		return groups(country)
+	if _old.is_empty():
+		for k in range(3, 15):
+			for l in C26World._lists():
+				if String(l.title).get_slice(" (", 0) == "Italy %d" % k:
+					_old.append({"name": "Serie %s Group %s" % ["C" if k < 6 else "D", "ABCDEFGHI"[k - (3 if k < 6 else 6)]],
+						"clubs": l.squads.map(func(q): return [String(q.name)])})
+	return _old
 
 
 static func _at(country: String, tier: int) -> Array:
@@ -183,12 +200,12 @@ static func _share(c: C26Career, here: Array, coming: Array, was: Array, out: Ar
 	var middle := func(k: int) -> Vector2: return Vector2(known.groups[String(was[k].name)][0], known.groups[String(was[k].name)][1])
 	var at := coming.map(func(id):
 		var name := String(c.clubs[id].name)
-		for g in groups(country):   # its own group, for one that began there
+		for g in _began_in(country):   # its own group, for one that began there
 			if known.groups.has(String(g.name)) and here.any(func(k): return String(was[k].name) == String(g.name)) and g.clubs.any(func(x): return String(x[0]) == name):
 				return Vector2(known.groups[g.name][0], known.groups[g.name][1])
 		var p: Array = known.clubs.get(name, [])
 		if p.is_empty():   # it began in a level below these: that group's middle
-			for g in groups(country):
+			for g in _began_in(country):
 				if known.groups.has(String(g.name)) and g.clubs.any(func(x): return String(x[0]) == name):
 					p = known.groups[g.name]
 		return Vector2(p[0], p[1]) if p.size() == 2 else middle.call(here[0]))

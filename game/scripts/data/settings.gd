@@ -77,6 +77,7 @@ const DEFAULTS := {
 		"tired_effects": true,
 		"career_tiredness": true,   # v2 (22 Dec): a career match's tiredness lasts into the next (C26Fitness)
 		"rough_play": true,   # v2 (owner, 13 Dec): tired players, and some sides well behind, slide in more (V2AiSlide._rough_slides)   # v2 (owner, 13 Dec): very tired players stray, can pull up injured; the computer subs them (MatchFlow.tired_effects)
+		"heated_pitches": true, "weather_pitch": true,   # v2 (24 Dec): Stadiums.heated; MatchView._wet_now
 		"career_pitches": true,   # v2 (7 Dec): career pitches by month and country (C26Career.pitch_for)   # v2 (7 Dec): "original" or "stronger" (MatchFlow.fatigue_rate)
 		"condition_marks": true,
 		"keeper_touch_scorer": true,   # v2 (7 Dec): a shot that goes in off the keeper is the shooter's goal (MatchFlow.shooter_credit)   # v2 (7 Dec): injured cross and tired bar above players

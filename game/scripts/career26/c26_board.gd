@@ -143,26 +143,27 @@ static func _up(v: int) -> int:
 
 
 ## Whether the board agree to building work at this cost: "" yes, else what they say.
-static func ground_refusal(c: C26Career, cost: int) -> String:
+## seats false: LED boards or a heated pitch, which needn't wait for the ground's turn (24 Dec).
+static func ground_refusal(c: C26Career, cost: int, seats := true) -> String:
 	if not on():
 		return ""
-	var years := C26Stadium.wait(c)
+	var years := C26Stadium.wait(c) if seats else 0
 	if years > 0:
-		return "NO MORE WORK ON THE GROUND FOR %s" % ("ANOTHER SEASON" if years == 1 else "%d SEASONS" % years)
+		return ("THE GROUND IS ALREADY A GOOD ONE: NO WORK FOR %s" if C26Stadium.pace(c) == C26Stadium.PACE[-1] else "NO MORE WORK ON THE GROUND FOR %s") % ("ANOTHER SEASON" if years == 1 else "%d SEASONS" % years)
 	var line := low_line(c)
 	if c.budget < line:
 		return "MONEY IS LOW: SELL PLAYERS FIRST"
 	var m := mood(c)
 	if m == "poor":
 		return "RESULTS MUST IMPROVE FIRST"
-	if cost > ground_limit(c):
-		return "TOO DEAR: THEY'D AGREE TO %s" % C26Market.money(ground_limit(c))
+	if cost > ground_limit(c, seats):
+		return "TOO DEAR: THEY'D AGREE TO %s" % C26Market.money(ground_limit(c, seats))
 	return ""
 
 
-static func ground_limit(c: C26Career) -> int:
+static func ground_limit(c: C26Career, seats := true) -> int:
 	var line := low_line(c)
-	if c.budget < line or mood(c) == "poor" or C26Stadium.wait(c) > 0:
+	if c.budget < line or mood(c) == "poor" or (seats and C26Stadium.wait(c) > 0):
 		return 0
 	return maxi(mini(int(c.budget * float(SHARE[mood(c)])), c.budget - line), 0)
 

@@ -516,6 +516,10 @@ func _ready() -> void:
 		if arg.begins_with("--intl-file="): Tournament.CURRENT = arg.substr(12)   # screenshots: a test tournament
 		if arg.begins_with("--intl-match="): OriginalAssets.intl_match = int(arg.get_slice("=", 1))
 		if arg.begins_with("--motion-log="): motion_log_path = arg.get_slice("=", 1)
+	OriginalAssets.snow_melts = false
+	if Settings.get_value("match", "heated_pitches") and not Lan.active() and not bool(Settings.get_value("match", "original_look")) and OriginalAssets.practice == "" and OriginalAssets.surface() == "snow":
+		var host := OriginalAssets.side_team(OriginalAssets.home_side())
+		OriginalAssets.snow_melts = Stadiums.heated(host, OriginalAssets.c26_heated and not OriginalAssets.c26_match.is_empty() or _televised())
 	for key in ["s1a", "s1b", "s2a", "s2b", "ball", "shadow"]:
 		tex[key] = OriginalAssets.texture("res://assets/original/%s.png" % key)
 	if OriginalAssets.surface() == "snow" and tex["ball"] and not bool(Settings.get_value("match", "original_look")):
@@ -548,7 +552,7 @@ func _ready() -> void:
 	var flag_home := OriginalAssets.side_team(OriginalAssets.home_side())
 	var flag_away := OriginalAssets.side_team(1 - OriginalAssets.home_side())
 	V2Crowd.scarves = [flag_home.name if flag_home else "", flag_away.name if flag_away else ""] if not original_look else ["", ""]
-	V2Crowd.winter = OriginalAssets.surface() == "snow"
+	V2Crowd.winter = OriginalAssets.surface() in ["snow", "thaw"]
 	V2Crowd.nations = ["", ""]
 	for k in 2:   # the home end, then the away end
 		var spec := OriginalAssets.side_spec(OriginalAssets.home_side() if k == 0 else 1 - OriginalAssets.home_side())
@@ -2286,6 +2290,7 @@ func _setup_ground() -> void:
 		colour = pal[kit.main & 15].colour
 	var ground_seats := 80000 if OriginalAssets.intl_match >= 0 else (int(Stadiums.crowd(home_team, OriginalAssets.side_team(1 - OriginalAssets.home_side())).capacity) if home_team else 0)
 	_ground.choose(home_team.name if home_team else "ground", level, colour, ground_seats)
+	_ground.snow = OriginalAssets.surface() in ["snow", "thaw"]
 	# A career club that has rebuilt its two sides: no rust on them (18 Dec, as StadiumPicture shows).
 	if level > 0 and home_team and not OriginalAssets.c26_match.is_empty():
 		var built: Array = Stadiums.bonus.get(home_team.name, [])
@@ -2619,7 +2624,7 @@ func _load_pitch() -> void:
 	_led = null
 	var led_forced := "--led-boards" in OS.get_cmdline_user_args()
 	var led_setting = Settings.get_value("match", "led_boards")
-	var led_here: bool = led_forced or (led_setting is String and led_setting == "all") or (led_setting is bool and led_setting and _ground_level == 0)
+	var led_here: bool = led_forced or (led_setting is String and led_setting == "all") or (led_setting is bool and led_setting and (_ground_level == 0 or _televised()))
 	var printed_here: bool = not led_here and (Settings.get_value("match", "ground_adverts") and smoke_frames == 0 or "--printed-boards" in OS.get_cmdline_user_args())
 	if not original_look and tex["pitch"] and _ground != null and _ground.kind != _ground.Kind.TRAINING and _village.is_empty() and (led_here or printed_here):
 		_led = preload("res://scripts/match/v2_led_boards.gd").new(_ground_language(), randi() % 100000 if smoke_frames == 0 else 0)
@@ -2629,6 +2634,12 @@ func _load_pitch() -> void:
 		if not led_here:
 			var club := OriginalAssets.side_team(OriginalAssets.home_side())
 			_led.print_boards(clampi(_ground_level - 1, 0, 2), hash(club.name if club else "ground"))
+			var lit: Array = OriginalAssets.c26_led if OriginalAssets.side_spec(OriginalAssets.home_side()).begins_with("c26:") else []
+			for a in OS.get_cmdline_user_args():   # screenshots: --led-sides=w,n
+				if a.begins_with("--led-sides="):
+					lit = Array(a.get_slice("=", 1).split(","))
+			if not (led_setting is bool and not led_setting):
+				_led.light(lit, horizontal, tex["pitch"].get_size())
 		var pal := Kits.palette(OriginalBinary.file("master.dex"))
 		for side in 2:
 			var team := OriginalAssets.side_team(side)
@@ -2650,6 +2661,14 @@ func _load_pitch() -> void:
 			whole.save_png(a.get_slice("=", 1))
 	if _marks_on:
 		_marks_new_overlay()  # the marks on the new view's picture
+
+
+func _televised() -> bool:
+	if OriginalAssets.intl_match >= 0 or not _village.is_empty():
+		return false
+	if not OriginalAssets.c26_match.is_empty() or OriginalAssets.side_spec(OriginalAssets.home_side()).begins_with("c26:"):   # a kept replay has only the team
+		return OriginalAssets.c26_televised
+	return OriginalAssets.side_spec(OriginalAssets.home_side()).get_slice(":", 0) in Stadiums.TELEVISED
 
 
 ## The stands behind the goals, or the whole of a non-league ground, and the pitch's worn patches, on the
@@ -2709,7 +2728,7 @@ func _make_stands() -> void:
 			parts["corners" if a.begins_with("--corners=") else "fresh"] = what
 	var worn_key := [_worn.look, _worn.wet, _worn.spots] if _worn != null else []
 	var corners: String = "round" if OriginalAssets.intl_match >= 0 else preload("res://scripts/match/v2_stands.gd").corner_style(club, _ground.kind == _ground.Kind.STADIUM)
-	var key := str([horizontal, _village, parts, corners, worn_key, _ground.kind, _ground.roof_style, _ground.tiers, _ground.club_colour, _ground.weathered, _ground.rust_from, _ground.fronts, _ground.roofs, hash(img.get_data())])
+	var key := str([horizontal, _village, parts, corners, worn_key, _ground.kind, _ground.roof_style, _ground.tiers, _ground.club_colour, _ground.weathered, _ground.rust_from, _ground.snow, _ground.fronts, _ground.roofs, hash(img.get_data())])
 	if not _stands_kept.has(key):
 		if _stands_kept.size() >= 4:
 			_stands_kept.erase(_stands_kept.keys()[0])
@@ -2752,10 +2771,28 @@ func _test_shot() -> void:
 
 ## Ball physics come from the displayed pitch's header, as in the original ($9c82 copies
 ## bounce, friction and bump from the loaded .pit). reset() replaces ball_motion, so reapply.
+## How far the match has gone: 0 at kick-off, 1 at full time.
+func _match_share() -> float:
+	if _weather_at >= 0.0:
+		return _weather_at
+	var period := maxf(float(flow.period_length()), 1.0)
+	var elapsed := period - float(flow.clock.get("elapsed_counter", period))
+	return clampf((float(mini(flow.half, 2) - 1) + clampf(elapsed / period, 0.0, 1.0)) / 2.0, 0.0, 1.0)
+
+
+## Whether the ball skids now: a wet pitch, or one the weather has made wet or dried since kick-off (option match/weather_pitch, 24 Dec;
+## with match/pitch_effects). Mud, snow and plastic play as they are.
+func _wet_now() -> bool:
+	var surface := OriginalAssets.surface()
+	if flow == null or not Settings.get_value("match", "weather_pitch") or not surface in ["norm", "wembl", "dry", "wet"]:
+		return surface in ["wet", "thaw"]
+	return _weather.wetness(_match_share()) > 0.5
+
+
 func _apply_pitch() -> void:
 	if pitch and pitch.ok():
 		var play := [pitch.bounce_multiplier, pitch.friction_shift]
-		if _effects and OriginalAssets.surface() == "wet":
+		if _effects and _wet_now():
 			play = preload("res://scripts/match/v2_pitch.gd").WET   # v2 (19 Dec): the disks' wet pitch plays as the dry one
 		model.ball_motion.bounce_multiplier = play[0]
 		model.ball_motion.friction_shift = play[1]
@@ -3831,7 +3868,7 @@ const KEEP_NOTE := "  S OR X: KEEP IT"
 func _save_replay() -> String:
 	return ReplayStore.save(history, OriginalAssets.side_spec(0), OriginalAssets.side_spec(1), OriginalAssets.surface(), flow.score, {
 		"teams": [ReplayStore.team_data(OriginalAssets.side_spec(0), OriginalAssets.side_team(0)), ReplayStore.team_data(OriginalAssets.side_spec(1), OriginalAssets.side_team(1))],
-		"swapped": _ends_swapped, "home_side": OriginalAssets.home_side(), "country": OriginalAssets.side_country(OriginalAssets.home_side())})
+		"swapped": _ends_swapped, "home_side": OriginalAssets.home_side(), "country": OriginalAssets.side_country(OriginalAssets.home_side()), "televised": _televised()})
 
 
 ## Another saved goal dropped on the window while watching one.
@@ -3922,6 +3959,14 @@ func _draw_frame() -> void:
 	if _marks_on and _marks_tex:
 		draw_texture(_marks_tex, _pitch_offset())
 	_lap("pitch")
+	if flow and not original_look:   # the pitch wetter or drier than at kick-off (24 Dec)
+		var tint: Color = _weather.grass_tint(_match_share())
+		if tint.a > 0.004:
+			var grass: PackedVector2Array = _weather.clip
+			if grass.is_empty():
+				var f := Vector2(1392, 912) if horizontal else Vector2(912, 1392)
+				grass = PackedVector2Array([Vector2.ZERO, Vector2(f.x, 0), f, Vector2(0, f.y)])
+			draw_colored_polygon(grass, tint)
 	_draw_crowd(Rect2(cam, view))
 	for poly in _weather.crowd_polygons(horizontal):   # before the LED boards, which are lit
 		draw_colored_polygon(poly[0], Color(0.02, 0.04, 0.10, float(poly[1])))
@@ -4072,10 +4117,7 @@ func _draw_frame() -> void:
 	_lap("players and ball")
 	# v2: the stand's shadow over the pitch and the players in it (v2_weather.gd), and the weather as the match goes on (it may change).
 	if flow:
-		var period := maxf(float(flow.period_length()), 1.0)
-		var elapsed := period - float(flow.clock.get("elapsed_counter", period))
-		var at := clampf((float(mini(flow.half, 2) - 1) + clampf(elapsed / period, 0.0, 1.0)) / 2.0, 0.0, 1.0)
-		_weather.progress(_weather_at if _weather_at >= 0.0 else at)
+		_weather.progress(_match_share())
 		if _rain_sound:
 			_rain_sound.level(_weather.amount)
 	for poly in _weather.shadow_polygons(horizontal):

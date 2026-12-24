@@ -82,6 +82,7 @@ Corrections are checked, and the ones accepted go into a later version.
   [their notes](https://worldofswos.com/static/openswos/README.txt) say, they draw on Transfermarkt (squads, values,
   coaches), the EA SPORTS FC ratings (skills), Wikipedia's contributors (kits,
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and Wikidata (CC0).
+- Ground sizes: mostly from [Wikipedia](https://en.wikipedia.org)'s league pages and lists of stadiums, December 2026.
 - Players' birth years: [Wikidata](https://www.wikidata.org), public domain (CC0).
 - More crowd recordings in the builds, from Freesound, cut, layered, faded and changed in volume and speed for the game:
   - [Football-crowd-near-miss-from-freekick](https://freesound.org/s/196464/),

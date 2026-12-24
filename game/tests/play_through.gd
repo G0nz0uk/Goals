@@ -80,6 +80,13 @@ func _teams(count: int) -> Array:
 func _open(main: Node) -> String:
 	match what:
 		"career":
+			if C26Career.load_slot(C26Career.slot) == null:   # a copy with no career: a new one, up to its first match
+				var ids := C26Pack.installed().keys()
+				ids.sort()
+				var made := C26Career.start(C26Pack.load_pack(ids[0]), "grimsby_town" if r.randf() < 0.5 else "arsenal", r.randi() % 1000 + 1, C26Squads.load_squads(ids[0]))
+				while made.pending().is_empty() and made.season.s.day < 60:
+					made.advance()
+				made.save(C26Career.slot)
 			return "c26"
 		"league":
 			var l := League.new()

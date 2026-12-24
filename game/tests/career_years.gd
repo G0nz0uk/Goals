@@ -47,6 +47,47 @@ func _look_after(c: C26Career) -> int:
 	return n
 
 
+## The draw's rules: everyone once, the quarter-final winners in fours, at most one team with a March tie in a five, and it rested.
+func _draw(q: Tournament, t: Tournament, label: String) -> void:
+	var seen := {}
+	for g in q.groups:
+		for x in g:
+			seen[x] = true
+	check(seen.size() == 54 and q.groups.map(func(g): return g.size()) == [5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4], "%s: 12 groups of 54" % label)
+	var busy := {}
+	for f in t.fixtures:
+		if String(f.stage) in ["qf", "po"]:
+			busy[int(f.home)] = true
+			busy[int(f.away)] = true
+			if String(f.stage) == "qf" and int(f.leg) == 2:
+				check(q._group_of(Tournament.winner_of(f)) >= 6 and q._group_of(Tournament.loser_of(f)) < 6, "%s: a quarter-final winner in a group of four, the loser in a five" % label)
+	for g in 6:
+		check(q.groups[g].filter(func(x): return busy.has(x)).size() <= 1, "%s: one busy team at most in a five" % label)
+	for md in range(1, 11):
+		var day := {}
+		for f in q.fixtures.filter(func(f): return String(f.stage) == "group" and int(f.md) == md):
+			check(not day.has(f.home) and not day.has(f.away) and (md > 2 or not busy.has(f.home) and not busy.has(f.away)), "%s: nobody twice on matchday %d, nor with a tie to play" % [label, md])
+			day[f.home] = true
+			day[f.away] = true
+	check(q.fixtures.filter(func(f): return bool(f.played)).size() == 24, "%s: March's qualifiers were played" % label)
+
+
+func _qualified(q: Tournament, names: Array, label: String) -> void:
+	var euro := String(q.extra.target) == "euro"
+	var once := {}
+	for n in names:
+		once[n] = true
+	check(once.size() == names.size() and names.size() == (24 if euro else 48), "%s: %d go to the %s" % [label, names.size(), q.extra.target])
+	for g in 12:
+		var tb := q.group_table(g)
+		check(tb.all(func(x): return int(x.p) == (tb.size() - 1) * 2) and String(tb[0].name) in names, "%s: a group played out, its winner through" % label)
+	for h in C26Qualifying.HOSTS.get(int(q.extra.year), []) if not euro else []:
+		check(h in names, "%s: %s are hosts" % [label, h])
+	var out: Array = q.extra.rank.slice(0, 12).map(func(x): return q.team_name(int(x))).filter(func(n): return not n in names)
+	print("   QUALIFYING for the %s %d: missing from the best twelve %s; play-offs %s" % [q.extra.target, q.extra.year, out,
+		"  ".join(q.fixtures.filter(func(f): return String(f.stage) == "pofi" or (String(f.stage) == "po" and int(f.leg) == 2)).map(func(f): return C26Summers._line(q, f)))])
+
+
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var seed := int(a[0]) if a.size() > 0 else 1
@@ -74,6 +115,7 @@ func _init() -> void:
 	var signed := 0
 	var was := {}   # nation -> its league the last time
 	var calls := 0
+	var field := []
 	var hurt := 0
 	var tally := {"sacked": 0, "jobs": 0, "idle": 0}
 	for y in years:
@@ -130,10 +172,15 @@ func _init() -> void:
 				for ti in t.groups[g]:
 					if not was.is_empty():
 						check(int(was[t.team_name(ti)]) == t.league(g), "%s: %s are in the league they went to" % [label, t.team_name(ti)])
+			_draw(Tournament.from_dict(n.q), t, label)
 			check(t.fixtures.filter(func(f): return not f.played).size() == 2, "only the finals are left (%d)" % t.fixtures.filter(func(f): return not f.played).size())
 			calls += called_now
 		else:
-			check(called_now == 0, "%s: none this season" % label)
+			var q := Tournament.from_dict(n.q)
+			check(int(n.done) == 4 and C26Qualifying.over(q) and q.next_index() < 0, "%s: qualifying is over (%d through)" % [label, q.extra.through.size()])
+			_qualified(q, n.field, label)
+			field = n.field
+			calls += called_now
 		var place := ""
 		var di := c.division_index()
 		if di >= 0:
@@ -141,17 +188,29 @@ func _init() -> void:
 			place = "%s in %s" % [C26View.ordinal(tb.map(func(x): return x.team).find(c.club) + 1), c.season.s.divisions[di].name]
 		var wanted := str(c.board.get("expected", "-"))
 		var t0 := Time.get_ticks_msec()
+		# The ground: what the board let the club afford, and what it all earned (24 Dec).
+		var built := []
+		for p in C26Stadium.extras(c) + C26Stadium.plans(c):
+			if c.budget > int(p.cost) * 2 and (C26Stadium.fit(c, p.id) or C26Stadium.build(c, p.id)):
+				built.append("%s %s" % [p.id, C26Market.money(int(p.cost))])
+		if not built.is_empty() or int(c.stadium.get("earned", 0)) > 0:
+			print("      the ground: %d seats, earned %s this season; ordered %s" % [C26Stadium.capacity(c), C26Market.money(int(c.stadium.get("earned", 0))), built])
+		check(C26Stadium.capacity(c) <= C26Stadium.MOST, "%d seats" % C26Stadium.capacity(c))
+		print("      budget %s, a job from %s" % [C26Market.money(c.budget), C26Stadium.plans(c).map(func(p): return C26Market.money(int(p.cost)))])
 		c.next_season()
 		var got := c.tournaments.filter(func(x): return int(x.year) == year + 1)
 		var kinds := got.map(func(x): return String(x.kind))
 		kinds.sort()
-		var want: Array = C26Summers.kinds(year + 1) + (["nations"] if year % 2 == 0 else [])
+		var want: Array = C26Summers.kinds(year + 1) + (["nations"] if year % 2 == 0 else ["qual"])
 		want.sort()
+		if year % 2 == 1 and not field.is_empty():
+			var main: Array = got.filter(func(x): return x.kind in ["euro", "world"])
+			check(main.size() == 1 and String(main[0].winner) in field, "%s: the champions had qualified" % label)
 		check(kinds == want, "%s: the tournaments %s, not %s" % [label, kinds, want])
-		check(got.all(func(x): return String(x.winner) != "" and x.rows.size() > 60), "each has its winner and results")
+		check(got.all(func(x): return (String(x.winner) != "" or x.kind == "qual") and x.rows.size() > 60), "each has its winner and results")
 		if year % 2 == 0:
 			var next: Array = c.nations.next
-			check(next.size() == 54 and not c.nations.has("t"), "the next one's order is kept, the matches aren't")
+			check(next.size() == 54 and not c.nations.has("t") and c.nations.has("q"), "the next one's order is kept, the matches aren't; qualifying goes on")
 			was = {}
 			for i in 54:
 				was[next[i]] = i / 18

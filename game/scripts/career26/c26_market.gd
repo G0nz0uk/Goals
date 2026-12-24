@@ -579,18 +579,27 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	elif first and (hash("stance:%s:%s" % [club, c.season.s.label]) & 0x7fffffff) % 5 == 0:
 		out.for_sale = false
 		out.reason = "%s AREN'T SELLING THEIR FIRST TEAM THIS SEASON" % c.name_of(club)
+		out.soft = true
 	elif star and C26Abroad.strength(c, club) > C26Abroad.strength(c, c.club):
 		out.for_sale = false
 		out.reason = "A KEY PLAYER: %s WON'T SELL HIM TO A SMALLER CLUB" % c.name_of(club)
+		out.soft = true
 	elif c.club != "" and C26Moves.rival_sale(c, club, c.club, p) != "":
 		out.for_sale = false
 		out.reason = C26Moves.rival_sale(c, club, c.club, p)
 	elif c.club != "" and keeps(c, club, p, c.club):
 		out.for_sale = false
 		out.reason = "HE'S PLAYING WELL: %s WON'T SELL HIM" % c.name_of(club)
+		out.soft = true
 	elif C26Contracts.january_refusal(c, club, p) != "":
 		out.for_sale = false
 		out.reason = C26Contracts.january_refusal(c, club, p)
+	if out.get("soft", false) and not c.answers.is_empty():   # asked, and they said they'd talk (C26Approach)
+		var said := C26Approach.answer(c, club, String(p.name))
+		if int(said.get("wanted", 0)) > 0:
+			out.for_sale = true
+			out.reason = ""
+			out.asking = int(said.wanted)
 	return out
 
 

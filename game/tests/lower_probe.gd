@@ -3,7 +3,7 @@ extends SceneTree
 ## the divisions, the moves between them, the cup, grounds, saving, the option off, nobody ruined or made rich.
 ##   godot --headless --path game --script res://tests/lower_probe.gd -- [country ...]
 const SIZES := {"France": [18, 18, 18, 16, 15, 15], "Spain": [20, 22, 18, 17, 14, 13, 13, 14, 14], "Germany": [18, 18, 20, 14, 16, 12, 14, 15],
-	"Netherlands": [18, 20, 16, 18, 18], "Italy": [20, 20, 20, 20, 20, 17, 17, 17, 18, 17, 18, 17, 17, 18]}
+	"Netherlands": [18, 20, 16, 18, 18], "Italy": [20, 20, 20]}
 var checks := 0
 var failures := 0
 
@@ -61,15 +61,20 @@ func _divisions(country: String) -> void:
 	check(ids.size() == pack.teams.size(), "%s: an id each" % country)
 	var same := names.keys().filter(func(n): return names[n] > 1)
 	check(same.is_empty(), "%s: no club twice (%s)" % [country, same])
-	var lowest: Array = pack.teams.filter(func(t): return int(t.tier) == 4)
+	var levels: int = int(pack.divisions[-1].tier)
+	check(levels == (3 if country == "Italy" else 4), "%s: %d levels" % [country, levels])
+	var lowest: Array = pack.teams.filter(func(t): return int(t.tier) == levels)
+	if country == "Italy":
+		check(pack.divisions.map(func(d): return d.name) == ["Serie A", "Serie B", "Serie C"], "Serie A, B and C")
+		check(range(20).all(func(i): return not C26Seconds.SIDES.has(String(lowest[i].name))), "no second teams in Serie C")
 	var club: String = lowest[3].id
 	var c := C26Career.start(plain, club, 6)
 	var sizes: Array = c.season.s.divisions.map(func(d): return d.teams.size())
 	check(sizes == SIZES[country], "%s: the divisions %s" % [country, sizes])
-	check(c.season.s.minnows.is_empty() and c.season.s.cups.CUP.rounds[0].entrants.size() + c.season.s.cups.CUP.rounds[0].byes.size()
-		== ids.size() - pack.teams.filter(func(t): return C26Seconds.SIDES.has(String(t.name))).size(), "%s: everybody in the cup but the second teams" % country)
-	var first := range(1, 5).map(func(t): return _level(c, t))
-	check(first[0] > first[1] and first[1] > first[2] and first[2] > first[3], "%s: each level weaker than the one above (%s)" % [country, first])
+	check(c.season.s.minnows.is_empty() != (country == "Italy") and c.season.s.minnows.all(func(id): return not ids.has(id)) and c.season.s.cups.CUP.rounds[0].entrants.size() + c.season.s.cups.CUP.rounds[0].byes.size()
+		- c.season.s.minnows.size() == ids.size() - pack.teams.filter(func(t): return C26Seconds.SIDES.has(String(t.name))).size(), "%s: everybody in the cup but the second teams" % country)
+	var first := range(1, levels + 1).map(func(t): return _level(c, t))
+	check(range(1, levels).all(func(i): return first[i - 1] > first[i]), "%s: each level weaker than the one above (%s)" % [country, first])
 	for id in c.squads:
 		var called := {}
 		for p in c.squads[id].players:
@@ -124,8 +129,8 @@ func _divisions(country: String) -> void:
 		var again := C26Career.load_slot("p")
 		check(JSON.stringify(JSON.parse_string(JSON.stringify(again.to_dict()))) == JSON.stringify(JSON.parse_string(JSON.stringify(c.to_dict()))), "%s: the same after saving and loading" % country)
 		c = again
-	var last := range(1, 5).map(func(t): return _level(c, t))
-	check(range(4).all(func(i): return absf(last[i] - first[i]) < 4.0), "%s: the levels hold (%s, %s)" % [country, first, last])
+	var last := range(1, levels + 1).map(func(t): return _level(c, t))
+	check(range(levels).all(func(i): return absf(last[i] - first[i]) < 4.0), "%s: the levels hold (%s, %s)" % [country, first, last])
 	print("  %s: levels %s, then %s; your money %d" % [country, first.map(func(x): return "%.1f" % x), last.map(func(x): return "%.1f" % x), c.budget])
 	Settings.set_value("teams", "non_league", false)
 	var o := C26Career.start(plain, plain.teams[0].id, 5)

@@ -49,6 +49,10 @@ static var cup_swapped := false
 ## v2 2026/27 career (scripts/career26): the player's match (C26Season.matches_on's entry) and
 ## whether the club is its away side (the club is always side 0). {} when not one.
 static var c26_match := {}
+static var c26_led := []            # the sides ("w", "e", "n", "s") of the career's own ground with LED boards bought (C26Stadium.led)
+static var c26_heated := false      # and its pitch heated
+static var snow_melts := false      # this match's pitch is heated: snow falls, but doesn't settle (MatchView; Stadiums.heated)
+static var c26_televised := false   # the career match's home club is in a top division (Stadiums.TELEVISED)
 ## v2 (owner, 13 Dec): the Practice menu's choice for the next match ("" a normal match): "keeper",
 ## "penalty", "free_kick", "corner" or "throw_in" (MatchView, MatchFlow.practice).
 static var practice := ""
@@ -121,8 +125,8 @@ static func match_length() -> int:
 static func surface() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pitch="):
-			return a.substr(8)
-	return pitch_surface
+			return "thaw" if snow_melts and a.substr(8) == "snow" else a.substr(8)
+	return "thaw" if snow_melts and pitch_surface == "snow" else pitch_surface
 
 
 static func pitch_file() -> String:

@@ -137,6 +137,10 @@ else { Write-Output ([regex]::Match($jobsp, 'JOBS: .*').Value.Trim()) }
 $winter = & $Godot --headless --path $game --quit-after 900000 --script res://tests/winter_probe.gd 2>&1 | Out-String
 if ($winter -match 'SCRIPT ERROR' -or $winter -notmatch 'WINTER: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL winter:`n$winter"; $code = 1 }
 else { Write-Output ([regex]::Match($winter, 'WINTER: .*').Value.Trim()) }
+# Asking a club about a player, the leagues abroad's scorers, LED boards by league, work on big and small grounds (tests/scout_probe.gd).
+$scout = & $Godot --headless --path $game --quit-after 900000 --script res://tests/scout_probe.gd 2>&1 | Out-String
+if ($scout -match 'SCRIPT ERROR' -or $scout -notmatch 'SCOUT: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL scout:`n$scout"; $code = 1 }
+else { Write-Output ([regex]::Match($scout, 'SCOUT: .*').Value.Trim()) }
 # Three seasons of a career with the Nations League, the World Cup and the Euros (tests/career_years.gd).
 $years = & $Godot --headless --path $game --quit-after 900000 --script res://tests/career_years.gd -- 1 3 Scotland strongest 2>&1 | Out-String
 if ($years -match 'SCRIPT ERROR' -or $years -notmatch 'YEARS: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL career years:`n$years"; $code = 1 }
@@ -335,6 +339,11 @@ foreach ($way in 'continue', 'report', 'tactic') {
     if ($ft -match 'SCRIPT ERROR' -or $ft -notmatch 'FULL TIME: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL full time ($way):`n$ft"; $code = 1 }
     else { Write-Output "full time ($way): back to the career, the result kept OK" }
 }
+
+# The ball goes with the weather as it changes (tests/weather_play_probe.gd).
+$wp = & $Godot --headless --audio-driver Dummy --quit-after 60000 --path $game res://tests/weather_play_probe.tscn -- --pitch-effects 2>&1 | Out-String
+if ($wp -match 'SCRIPT ERROR' -or $wp -notmatch 'WEATHER PLAY: 0 failures') { Write-Output "FAIL weather play:`n$wp"; $code = 1 }
+else { Write-Output 'weather: the pitch soaks and dries, and the ball with it OK' }
 
 # Saved replay round trip (in a test folder, so the player's replays are untouched).
 $save = & $Godot --headless --fixed-fps 50 --quit-after 60000 --audio-driver Dummy --path $game res://scenes/match.tscn -- --smoke=150 --save-replay-at=120 --replay-dir=user://replays_test 2>&1 | Out-String

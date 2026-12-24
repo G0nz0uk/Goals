@@ -53,7 +53,7 @@ const LEAGUES := "ABCD"
 ## three a matchday, by the teams' places in the draw; three at home and three away each. The order, and who goes up,
 ## down and through (zone), are v2's: UEFA hadn't said by December 2026.
 const SIXES := "05 14 23 01 42 53 20 51 34 30 12 45 04 13 25 50 41 32"
-const STAGE_NAMES := {"po": "PLAY-OFFS", "group": "GROUP STAGE", "r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINALS",
+const STAGE_NAMES := {"posf": "PLAY-OFF SEMI-FINALS", "pofi": "PLAY-OFF FINALS", "po": "PLAY-OFFS", "group": "GROUP STAGE", "r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINALS",
 	"sf": "SEMI-FINALS", "third": "THIRD-PLACE MATCH", "final": "FINAL"}
 const GROUP_LETTERS := "ABCDEFGHIJKL"
 ## Confederations by the nations' list (C26Teams.NATIONS titles).
@@ -82,6 +82,7 @@ var groups: Array = []      # [[team index x4]]
 var fixtures: Array = []
 var computer_level := 0
 var human_level := 2
+var extra := {}           # what a kind keeps of its own (C26Qualifying)
 var draw_seed := 0
 var edition := 0          # the Nations League's rules: 0 2026/27's, 1 from 2028/29 (SIXES)
 var last_result := ""
@@ -160,11 +161,14 @@ static func default_field(k: String) -> Array:
 ## A new tournament: the default field, with `mine` (a nation's spec, or "" to watch) in it as
 ## the human team: if it isn't in the field it takes the place of the weakest team of its
 ## confederation (else the weakest of all).
-static func create(k: String, mine: String, seed := 0) -> Tournament:
+static func create(k: String, mine: String, seed := 0, names := []) -> Tournament:
 	var t := Tournament.new()
 	t.kind = k
 	t.name = KINDS[k].name
 	var field := default_field(k)
+	if not names.is_empty():   # who qualified (a career's)
+		var known := eligible(k).filter(func(n): return n.name in names)
+		field = known if known.size() == int(KINDS[k].teams) else field
 	if mine != "" and not field.any(func(n): return n.spec == mine):
 		var me: Array = eligible(k).filter(func(n): return n.spec == mine)
 		if not me.is_empty():
@@ -284,7 +288,7 @@ func group_name(g: int) -> String:
 
 ## Whether fixture i is on neutral ground: all but the Nations League's before its semi-finals.
 func neutral(i: int) -> bool:
-	return kind != "nations" or String(fixtures[i].stage) in ["sf", "third", "final"]
+	return not kind in ["nations", "qual"] or String(fixtures[i].stage) in ["sf", "third", "final"]
 
 
 static func _fixture(home: int, away: int, stage: String, group: int, slot: int) -> Dictionary:
@@ -342,7 +346,7 @@ func occasion(i: int) -> String:
 	if stage == "group":
 		return "%s GROUP %s" % [short, group_name(int(f.group))]
 	var one := {"r32": "ROUND OF 32", "r16": "ROUND OF 16", "qf": "QUARTER-FINAL", "sf": "SEMI-FINAL",
-		"third": "THIRD-PLACE MATCH", "final": "FINAL", "po": "PLAY-OFF"}
+		"third": "THIRD-PLACE MATCH", "final": "FINAL", "po": "PLAY-OFF", "posf": "PLAY-OFF SEMI-FINAL", "pofi": "PLAY-OFF FINAL"}
 	return "%s %s" % [short, one.get(stage, stage.to_upper())]
 
 
@@ -518,7 +522,7 @@ func quick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 
 ## After a result: the next knockout round once a stage is over.
 func _advance() -> void:
-	if next_index() >= 0 or fixtures.is_empty():
+	if next_index() >= 0 or fixtures.is_empty() or kind == "qual":
 		return
 	var stage: String = fixtures[-1].stage
 	if stage == "group":
@@ -572,7 +576,7 @@ func group_table(g: int) -> Array:
 		a.away_g += int(f.ag)
 		a.away_w += int(int(f.ag) > int(f.hg))
 	var out := rows.values()
-	if kind == "nations":
+	if kind in ["nations", "qual"]:
 		return _split_level(out, g, true)
 	out.sort_custom(_better)
 	return out
@@ -684,6 +688,10 @@ func _placed(l: int, place: int) -> Array:
 ## 2026/27's rules (the owner's list): A: two best thirds stay, two worst thirds and two best fourths play off, two worst
 ## fourths go down. B: first up, second plays off for A, fourth to stay. C: first up, second plays off for B. D: all up.
 func zone(g: int, place: int) -> String:
+	if kind == "qual":
+		if place != 1:
+			return "up" if place == 0 else ""
+		return "up" if extra.target == "euro" and C26Qualifying.seconds(self).find(int(group_table(g)[1].team)) < 8 else "playoff"
 	if kind != "nations":
 		return "up" if place < 2 else ("playoff" if place == 2 and best_thirds().has(int(group_table(g)[2].team)) else "")
 	if edition == 1:   # three up, three down and three play-offs between each two leagues
@@ -762,6 +770,17 @@ func move_of(ti: int) -> int:
 	return 0
 
 
+## Every team by its group's finish: the leagues, then the places, the points, the goals.
+func ranking() -> Array:
+	var rows := []
+	for g in groups.size():
+		var tb := group_table(g)
+		for place in tb.size():
+			rows.append([league(g), place, -int(tb[place].pts), int(tb[place].ga) - int(tb[place].gf), -int(tb[place].gf), int(tb[place].team)])
+	rows.sort()
+	return rows.map(func(x): return x[5])
+
+
 ## Everyone's name for the next one, best league first; in it those who came down, then who stayed, then who came up.
 func next_order() -> Array:
 	var rows := []
@@ -793,7 +812,7 @@ func _group_of(team: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {"kind": kind, "name": name, "teams": teams, "groups": groups, "fixtures": fixtures, "computer_level": computer_level,
-		"human_level": human_level, "seed": draw_seed, "edition": edition, "last_result": last_result, "last_details": last_details, "last_index": last_index, "stats": stats, "out": out}
+		"human_level": human_level, "seed": draw_seed, "edition": edition, "extra": extra, "last_result": last_result, "last_details": last_details, "last_index": last_index, "stats": stats, "out": out}
 
 
 static func from_dict(d: Dictionary) -> Tournament:
@@ -802,6 +821,7 @@ static func from_dict(d: Dictionary) -> Tournament:
 	t.name = String(d.get("name", KINDS.get(t.kind, KINDS.world).name))
 	t.teams = d.get("teams", [])
 	t.edition = int(d.get("edition", 0))
+	t.extra = d.get("extra", {})
 	for g in d.get("groups", []):
 		t.groups.append((g as Array).map(func(x): return int(x)))
 	for f in d.get("fixtures", []):

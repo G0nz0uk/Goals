@@ -4,7 +4,12 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.29 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.30 on the PC and the Steam Deck and check:
+  - [ ] Weather: does it change often enough, can you see the grass get wetter or drier, and is the ball right when it does?
+  - [ ] A career's STADIUM page at a small club: the prices, what each job earns, LED boards on one side in a match.
+  - [ ] Snow at a top ground (single match, pitch SNOW, home side Arsenal): green pitch, white roofs. At a small one: white pitch.
+  - [ ] An Italian career: Serie A, B and C. Grounds that still look the wrong size (game/data/grounds.json; "guess" are the unsure ones).
+  - [ ] Qualifying for the Euros or World Cup in a career, ASK HIS CLUB, scorers abroad, and MOVE PLAYERS with one shape.
   - [ ] Both: the career's new pages (SQUAD, TEAM & TACTICS, TRANSFERS > YOUR SQUAD, FIXTURES), and good keepers coming out earlier: too early?
   - [ ] Both: CONTINUE at full time, after the match report too; injuries (too many still?); MOVE PLAYERS (your own tactics) with the pad and in a match.
   - [ ] A career's January 2028: is about a month without the players at the Africa Cup right?
@@ -14,6 +19,48 @@
   - [ ] Both: the referee's figures before a match, his arm with a card, and a few career matches (tired players, substitutes).
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
+
+## 24 December 2026: 1.3.30: every ground checked, Italy, building by sides, snow and weather
+- **Every ground** (the owner: "this tiny club in spain, it has 70000 capcity!!"): a word of a bigger club's name used to be enough, so 23 clubs had a giant's ground (eight called Atletico).
+  Now only the whole name counts. game/data/grounds.json has about 1,300 clubs and countries: most from Wikipedia's league pages and lists of stadiums, read on 23 December 2026; some from memory
+  (unverified); "guess" is v2's own for about 180 small clubs with no figure. A club in no list gets 25,000 at most. tests/grounds_probe.gd checks every club.
+- **Teams**: every club's division was compared with the 2026/27 league pages, and all were right. Players weren't touched, as the owner asked.
+- **Italy** (the owner: "too many leagues"): Serie A, B and one C, of the 20 strongest of the file's 60 clubs; three up and three down between B and C, nobody down from C. The other clubs are only in the
+  Coppa Italia. Careers already begun keep their divisions. C26Lower.ITALY, C26World.CALLED.
+- **Building** (C26Stadium): under 35,000 seats a side or a corner at a time (SIDES, ONE_CORNER), little clubs every season (PACE); LED boards by the side and a heated pitch (extras, fit), at once.
+  Everything earns; the page says how much. Prices and earnings go by the usual wages in the club's division (C26Stadium.local); all v2's own.
+  Found by careers of several seasons: at the first prices the smallest clubs never built, and then a bigger ground could earn less. Both put right.
+- **Snow** (Stadiums.heated, surface "thaw"): on a heated pitch it falls and lies on the roofs, the grass stays green and plays wet. Option match/heated_pitches. Not over LAN.
+- **Weather** (V2Weather): changes in about half the matches (was a third), muddy days too; the grass gets wetter or dries over some minutes, the sun comes out after rain, and the ball goes with it
+  (MatchView._wet_now, option match/weather_pitch, not over LAN). tests/weather_play_probe.tscn.
+
+- **How 1.3.30 was tested**: the whole suite on the finished code; 17 careers of 4 to 6 seasons in England, Spain, Germany, Italy, France and the Netherlands (4 of them on the finished code);
+  6 long runs of a manager doing everything at random; 9 whole matches played by a script with the keys (single, career, league, cup, World Cup, Nations League); about 7,000 random presses in the menus; a Euros
+  match by match, and a World Cup as far as the round of 32 (stopped by a time limit). Pictures seen: STADIUM, a shower, LED boards on one side, snow at Arsenal. Not played by hand.
+- [ ] Next, if the owner wants it: managing a country in a career (rare offers after many good seasons, small countries first; docs/ROADMAP.md).
+- [ ] docs/images/move-players.png still shows the two pitches.
+
+## 23 December 2026: the owner's list: grounds, LED boards, leagues abroad, asking a club, one shape (in 1.3.30)
+- **Grounds**: none was over 100,000 seats (the biggest listed 87,000; building stops at 90,000). The board agree by size (C26Stadium.PACE): under 20,000 after 1 season then every 3, under 40,000
+  2 and 5, bigger 6 and 10. The STADIUM page shows a job as it would look when done, before you agree, also when the board say no.
+- **LED boards** at every ground in the top divisions of England, Spain, Germany, Italy and France (Stadiums.TELEVISED, televised), however small; elsewhere still by size. Kept in replays.
+- **Leagues abroad** have scorers, form and ratings (C26Stats.abroad, in lg.stats: about 300 KB of a save by October; a save from before catches up). TOP SCORERS and IN FORM on every
+  table; a player chosen there opens his page.
+- **ASK HIS CLUB** (C26Approach): an answer 2 to 4 match days later, with the least they'd take; one in three who won't sell for a reason they can change will at 1.5 times the price. Figures are v2's.
+- **MOVE PLAYERS** starts with one shape for both; ATTACK AND DEFENCE gives the two pitches. Tactics made before keep their two.
+- tests/scout_probe.gd.
+- [ ] The owner: is one in three too many who change their mind? Are the top clubs' waits right?
+
+## 23 December 2026: qualifying (in 1.3.30)
+- **Qualifying for the Euros and World Cup in a career** (step 3 of docs/ROADMAP.md): C26Qualifying, played by C26Nations on the breaks after a Nations League. UEFA's rules for Euro 2028: 12 groups
+  (6 of five from March, 6 of four from September), pots by the Nations League, its quarter-final winners in fours, a five has at most one team with a tie in March; 12 winners and 8 runners-up,
+  up to 2 hosts, play-offs. The real draw (6 December 2026) isn't used: it rests on real results the career hasn't had.
+- **v2's own**: World Cups after 2026 keep 2026's European rules (UEFA has announced others from 2030's qualifying); a European World Cup host who misses out takes a play-off place; the other
+  continents have no matches, their 32 are drawn by strength; play-off places go down the Nations League's whole order; hosts after 2034 aren't known.
+- Found by the tests and fixed: an error the summer after the option was switched off, and an old Euros' teams used again in later ones (C26Nations.this_season; tests/winter_probe.gd).
+- Tests: eight careers of 6 to 12 seasons, no failures. The suite: 64 of 65 parts; in "run through" one Godot process crashed in Windows as it started (0xc06d007f in the event log);
+  that match run again 7 times and the whole set once: passes.
+- NATIONS opened on the wrong tournament when one being played was newer than the one just finished.
 
 ## 23 December 2026: 1.3.29, the Nations League
 - **International > Nations League** (the owner: "give it a try"; step 1 of docs/ROADMAP.md): 54 nations in the real groups of 2026/27, the official order of matches (the Spanish federation's

@@ -503,11 +503,11 @@ static func waiting(c: C26Career, name: String) -> Dictionary:
 
 
 ## The club's last word on him to you: {text, wanted, club} or {}.
-static func reply(c: C26Career, name: String) -> Dictionary:
+static func reply(c: C26Career, name: String, club := "") -> Dictionary:   # club: two players can have one name
 	for b in c.replies:
-		if String(b.player) == name:
+		if String(b.player) == name and (club == "" or String(b.club) == club):
 			return b
-	return {}
+	return C26Approach.answer(c, club, name)
 
 
 ## You bid for him. {ok, text}: sent (or at once on the window's last day), or why not.
@@ -592,8 +592,8 @@ static func _answer_bid(c: C26Career, b: Dictionary) -> Dictionary:
 
 
 ## You pay what they said they'd take. {ok, text}.
-static func pay_their_price(c: C26Career, name: String) -> Dictionary:
-	var b := reply(c, name)
+static func pay_their_price(c: C26Career, name: String, club := "") -> Dictionary:
+	var b := reply(c, name, club)
 	if b.is_empty() or int(b.wanted) <= 0:
 		return {"ok": false, "text": "THEY HAVEN'T NAMED A PRICE"}
 	var players: Array = C26Market.squad(c, String(b.club)).get("players", [])
@@ -602,6 +602,7 @@ static func pay_their_price(c: C26Career, name: String) -> Dictionary:
 			var r := C26Market.buy_agreed(c, String(b.club), i, int(b.wanted), int(b.years))
 			if r.ok:
 				c.replies.erase(b)
+				c.answers.erase("%s|%s" % [b.club, name])
 				return {"ok": true, "text": "%s SIGNED FROM %s FOR %s" % [name, c.name_of(String(b.club)), C26Market.money(int(r.fee))]}
 			return {"ok": false, "text": String(r.error)}
 	return {"ok": false, "text": "%s HAS GONE ELSEWHERE" % name}

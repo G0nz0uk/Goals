@@ -79,6 +79,8 @@ var kept: Array = []            # v2 (owner, 22 Dec): your players no club may b
 var youth: Array = []           # v2 (owner, 22 Dec): your under 21s who've been up and gone back (C26Youth)
 var bids: Array = []
 var replies: Array = []
+var asks: Array = []       # clubs asked about a player, and their answers (C26Approach)
+var answers := {}
 ## v2 (owner, 7 Dec: "2 yellows in the same game and you get a red and miss the next match, a
 ## straight red and you miss the next 3 matches"): club id -> {player name -> matches still to
 ## miss}. Sent off after two yellow cards in one match: SECOND_YELLOW_BAN matches; a straight red:
@@ -283,7 +285,7 @@ static func _strength_for(id: String, tier: int) -> float:
 ## The clubs below the divisions played (the National League's pool, and the cup's from lower down), for their grounds (Stadiums.is_village):
 ## the match team's name -> the whole one.
 func _village_ground(id: String) -> bool:
-	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.capacity(club_name(id)) <= 0
+	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.proper(club_name(id)) <= 0
 		and (id != club or int(stadium.get("extra", 0)) == 0))
 
 
@@ -343,6 +345,8 @@ func _market_day() -> void:
 	if int(season.s.day) == int(C26Market.WINDOWS[1][1]):
 		C26Contracts.january(self)
 	C26Deals.day(self)
+	C26Approach.day(self)   # v2: clubs asked about a player (23 Dec)
+	C26Stats.abroad(self)   # v2: who scored in the leagues abroad (23 Dec)
 	C26Market.make_offer(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Jobs.look(self)
@@ -1045,7 +1049,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "nations": nations, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
+		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -1076,6 +1080,8 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.youth = d.get("youth", [])
 	c.bids = d.get("bids", [])
 	c.replies = d.get("replies", [])
+	c.asks = d.get("asks", [])
+	c.answers = d.get("answers", {})
 	c.rng.seed = String(d.get("rng_seed", "0")).to_int()
 	c.rng.state = String(d.get("rng_state", "0")).to_int()
 	c._pack = d.get("pack", {})

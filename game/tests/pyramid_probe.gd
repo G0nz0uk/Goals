@@ -41,7 +41,7 @@ func _init() -> void:
 	check(level.call(3) > level.call(4) + 2.0 and level.call(4) > level.call(5) + 5.0 and absf(level.call(5) - level.call(6)) < 2.0, "each division weaker than the one above")
 	check(c.budget >= 20000 and c.budget <= 100000 and C26Money.bill(c, club) < 5000, "small money: %d, wages %d a week" % [c.budget, C26Money.bill(c, club)])
 	# Grounds: a village one for a club whose own isn't known, the same on your Stadium page and in the match; a proper one once up.
-	var w := C26Career.start(plain, pack.teams.filter(func(t): return t.name == "Worthing")[0].id, 6, C26Squads.load_squads("england-2026-27"))
+	var w := C26Career.start(plain, pack.teams.filter(func(t): return t.name == "Hampton & Richmond Borough" or Stadiums.capacity(String(t.name)) == 0)[0].id, 6, C26Squads.load_squads("england-2026-27"))
 	var ground := func() -> int: return Stadiums.seats_of(C26Squads.team_for(w.club, w.name_of(w.club), C26Market.all_squads(w)))
 	C26Pyramid.grounds(w)
 	check(C26Stadium.base(w) == ground.call() and ground.call() <= 2400, "a village ground: %d, %d" % [C26Stadium.base(w), ground.call()])

@@ -98,6 +98,66 @@ static func _item(key: String, e: Dictionary) -> Dictionary:
 		"avg": roundi(float(e.r) / maxf(float(e.a), 1.0)), "recent": roundi(float(recent) / last.size()) if not last.is_empty() else 0}
 
 
+## The leagues abroad (owner, 23 Dec: "I could not see the top scores or in form players for that league"): their matches are only a score
+## (C26Season.play_abroad), so who scored and how they played is worked out here, as for any quick result, a round at a time, and kept
+## in the league: lg.stats, as pstats above without the months, and lg.counted, the rounds done. A save from before catches up.
+static func abroad(c: C26Career, only := -1, most := 2) -> void:
+	var all: Array = c.season.s.get("abroad", [])
+	for i in all.size():
+		if only >= 0 and i != only:
+			continue
+		var lg: Dictionary = all[i]
+		var table: Dictionary = lg.get_or_add("stats", {})
+		var n := 0
+		while n < most and int(lg.get("counted", 0)) < lg.rounds.size():
+			var ms: Array = lg.rounds[int(lg.get("counted", 0))].matches
+			if not ms.all(func(m): return bool(m.played)):
+				break
+			for m in ms:
+				_abroad_match(c, String(lg.name), table, m)
+			lg.counted = int(lg.get("counted", 0)) + 1
+			n += 1
+
+
+static func _abroad_match(c: C26Career, div: String, table: Dictionary, m: Dictionary) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(["abroad stats", str(c.rng.seed), String(c.season.s.label), m.home, m.away])
+	var elevens := [c._eleven(m.home), c._eleven(m.away)]
+	if elevens[0].is_empty() or elevens[1].is_empty():
+		return
+	var events := []
+	for side in 2:
+		for g in int(m.hg if side == 0 else m.ag):
+			var n := C26Career._pick_scorer(elevens[side], r)
+			if n != "":
+				var t: Vector2i = MatchDetails.goal_time(r, false, 0, true)
+				events.append([side, n, t.x, t.y, false])
+	for x in MatchRating.quick_match(elevens, int(m.hg), int(m.ag), events, MatchRating.assists(elevens, events, r), [], r):
+		var side := int(x.side)
+		var e: Dictionary = table.get_or_add("%s|%s" % [m.home if side == 0 else m.away, String(x.name)], {"a": 0, "g": 0, "r": 0, "mo": 0, "d": div})
+		var rt := clampi(roundi(float(x.rating) * 10.0), 30, 100)
+		for k in [["a", 1], ["g", x.goals], ["r", rt], ["s", x.assists], ["t", x.won], ["k", x.passes], ["c", int(int(m.ag if side == 0 else m.hg) == 0)], ["mo", int(bool(x.motm))]]:
+			e[k[0]] = int(e.get(k[0], 0)) + int(k[1])
+		for p in elevens[side]:
+			if String(p.name) == String(x.name):
+				e.q = int(p.position)
+		var last: Array = e.get_or_add("l", [])
+		last.append(rt)
+		if last.size() > RECENT:
+			last.pop_front()
+
+
+## A league abroad's scorers, as C26Career.top_scorers.
+static func abroad_scorers(c: C26Career, i: int, n := 30) -> Array:
+	var out := []
+	for key in c.season.s.abroad[i].get("stats", {}):
+		var e: Dictionary = c.season.s.abroad[i].stats[key]
+		if int(e.g) > 0:
+			out.append({"club": String(key).get_slice("|", 0), "name": String(key).get_slice("|", 1), "goals": int(e.g)})
+	out.sort_custom(func(a, b): return a.goals > b.goals or (a.goals == b.goals and a.name < b.name))
+	return out.slice(0, n)
+
+
 ## Everyone who has played for a club this season, the best average first.
 static func club_players(c: C26Career, id: String) -> Array:
 	var out := []
@@ -105,6 +165,18 @@ static func club_players(c: C26Career, id: String) -> Array:
 	for key in table:
 		if String(key).begins_with(id + "|") and int(table[key].a) > 0:
 			out.append(_item(String(key), table[key]))
+	for lg in c.season.s.get("abroad", []):   # his own league's, with any European matches of his that are in the career
+		if not lg.teams.has(id):
+			continue
+		for key in lg.get("stats", {}):
+			if not String(key).begins_with(id + "|"):
+				continue
+			var e: Dictionary = lg.stats[key].duplicate(true)
+			var more: Dictionary = table.get(key, {})
+			for k in ["a", "g", "r", "s", "t", "k", "c", "mo", "o"]:
+				e[k] = int(e.get(k, 0)) + int(more.get(k, 0))
+			out = out.filter(func(x): return x.name != String(key).get_slice("|", 1))
+			out.append(_item(String(key), e))
 	out.sort_custom(func(a, b): return a.avg > b.avg or (a.avg == b.avg and (a.apps > b.apps or (a.apps == b.apps and a.name < b.name))))
 	return out
 
@@ -112,9 +184,9 @@ static func club_players(c: C26Career, id: String) -> Array:
 ## The form table: [{club, name, apps, goals, avg (tenths, the season), recent (tenths, the last
 ## RECENT matches), motm}], the best season's average first (by_recent: the best recent); div ""
 ## for every club; pos: G D M F as 0 to 3, -1 everyone.
-static func form(c: C26Career, div: String, n := 30, min_apps := FORM_APPS, by_recent := false, pos := -1) -> Array:
+static func form(c: C26Career, div: String, n := 30, min_apps := FORM_APPS, by_recent := false, pos := -1, league := -1) -> Array:
 	var out := []
-	var table: Dictionary = c.season.s.get("pstats", {})
+	var table: Dictionary = c.season.s.get("pstats", {}) if league < 0 else c.season.s.abroad[league].get("stats", {})   # league: one abroad
 	for key in table:
 		var e: Dictionary = table[key]
 		if (div != "" and String(e.d) != div) or int(e.a) < min_apps:

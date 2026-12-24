@@ -96,8 +96,8 @@ func _money(pack: Dictionary, squads: Dictionary, divs: Array) -> void:
 	check(s.ok and C26Board.allowance(c) == int(s.get("fee", 0)), "then the sale can be spent")
 	# The ground.
 	c = _fresh(pack, squads, divs[0].teams[0])
-	check(C26Board.ground_limit(c) == 0 and C26Board.ground_refusal(c, 1000).contains("2 SEASONS"), "no building in the first two seasons")
-	c.stadium["ordered"] = -C26Stadium.GAP
+	check(C26Board.ground_limit(c) == 0 and C26Board.ground_refusal(c, 1000).contains("SEASON"), "no building in the first seasons, by the size of the ground")
+	c.stadium["ordered"] = -int(C26Stadium.pace(c)[2])
 	var limit := C26Board.ground_limit(c)
 	check(limit > 0 and C26Board.ground_refusal(c, limit) == "" and C26Board.ground_refusal(c, limit + 1000) != "", "building up to %s" % C26Market.money(limit))
 	c.board["last"] = "poor"

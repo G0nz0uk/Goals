@@ -305,6 +305,18 @@ func print_boards(wear: int, seed: int) -> void:
 		_printed.append(ImageTexture.create_from_image(img))
 
 
+## LED boards on some sides only (owner, 23 Dec: "adding LED boards 1 one side only as you can only afford that"): the printed ones there
+## taken away. sides: "w" the main stand's touchline, "e" the other, "n" the top goal in the upright view, "s" the bottom one.
+func light(sides: Array, across: bool, size: Vector2i) -> void:
+	for i in mini(boards.size(), _printed.size()):
+		var at: Vector2i = (boards[i].rect as Rect2i).get_center()
+		var side := ("n" if at.y < size.y / 2 else "s") if boards[i].along_x else ("w" if at.x < size.x / 2 else "e")
+		if across:
+			side = ("e" if at.y < size.y / 2 else "w") if boards[i].along_x else ("s" if at.x < size.x / 2 else "n")
+		if side in sides:
+			_printed[i] = null
+
+
 ## Paint gone pale (share of a dull grey) and, with a seed of 0 or more, runs of damp.
 func _paint_age(img: Image, pale: float, seed: int) -> void:
 	for y in img.get_height():
@@ -367,7 +379,7 @@ func draw(ci: CanvasItem, offset: Vector2, seen: Rect2, base: Transform2D) -> vo
 			local = Transform2D(PI / 2.0, Vector2(r.end.x, r.position.y)) if right_side \
 				else Transform2D(-PI / 2.0, Vector2(r.position.x, r.end.y))
 		ci.draw_set_transform_matrix(base * local)
-		if bi < _printed.size():
+		if bi < _printed.size() and _printed[bi] != null:
 			ci.draw_texture_rect(_printed[bi], Rect2(0, 0, length, thick), false)
 			continue
 		if evening:

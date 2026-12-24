@@ -40,6 +40,12 @@ var _base := Weather.CLEAR
 var _change := {}              # {kind: "shower"/"stop", from, to (progress; to -1: for good)}
 var amount := 1.0              # how much of the sky's rain or snow falls now (0-1)
 var sun := 1.0                 # how strong the shadows are now (0-1)
+## 24 Dec (owner: "I've yet to see the weather change during a game so wet to dry or dry to wet"): more often (was 30 and 35 in 100), a
+## muddy day too, and the pitch goes with it: wetness() soaks it in a shower and dries it after; the sun comes out when the rain stops.
+const SHOWER := 0.45
+const STOPS := 0.5
+const SOAK := 0.06             # of the match, from the first drops to a wet pitch
+const DRY := 0.2               # and from the last to a dry one
 const CHANGE_EASE := 0.04      # progress over which it starts or stops
 
 
@@ -48,9 +54,10 @@ func setup(surface: String, weather_on: bool, shadow_on: bool, seed := 0, change
 	sky = Weather.CLEAR
 	if weather_on and surface == "wet":
 		sky = Weather.RAIN
-	elif weather_on and surface == "snow":
+	elif weather_on and surface in ["snow", "thaw"]:
 		sky = Weather.SNOW
 	shadow = shadow_on and surface in ["norm", "wembl", "dry", "plastic"]
+	_wet = 1.0 if surface in ["wet", "thaw"] else 0.0
 	_base = sky
 	_change = {}
 	amount = 1.0 if sky != Weather.CLEAR else 0.0
@@ -58,12 +65,33 @@ func setup(surface: String, weather_on: bool, shadow_on: bool, seed := 0, change
 	if not (changes and weather_on):
 		return
 	var r := _hash(seed, 11)
-	var at := 0.2 + 0.5 * _hash(seed, 12)
-	if sky == Weather.CLEAR and surface in ["norm", "wembl", "dry", "plastic"] and r < 0.3:
+	var at := 0.12 + 0.48 * _hash(seed, 12)
+	if sky == Weather.CLEAR and surface in ["norm", "wembl", "dry", "plastic", "muddy"] and r < SHOWER:
 		_change = {"kind": "shower", "from": at, "to": at + 0.1 + 0.2 * _hash(seed, 13)}
 		sky = Weather.RAIN   # drawn with amount 0 until it starts
-	elif sky != Weather.CLEAR and r < 0.35:
+	elif sky != Weather.CLEAR and r < STOPS:
 		_change = {"kind": "stop", "from": at, "to": -1.0}
+		if surface == "wet":
+			shadow = shadow_on
+			sun = 0.0
+
+
+var _wet := 0.0
+## How wet the pitch is at this point of the match, 0-1. Worked out from the match's own time alone, as the ball goes by it.
+func wetness(p: float) -> float:
+	if _change.is_empty() or _wet > 0.0 and sky == Weather.SNOW:
+		return _wet
+	var f := float(_change.from)
+	if _change.kind == "stop":
+		return clampf(1.0 - (p - f) / DRY, 0.0, 1.0) if _wet > 0.0 else 0.0
+	var t := float(_change.to)
+	return clampf((p - f) / SOAK, 0.0, 1.0) if p <= t else clampf(1.0 - (p - t) / DRY, 0.0, 1.0)
+
+
+## The grass a little darker as it gets wet, or lighter as a wet pitch dries; clear when it's as it was at kick-off.
+func grass_tint(p: float) -> Color:
+	var by := wetness(p) - _wet
+	return Color(0.02, 0.07, 0.10, 0.20 * by) if by >= 0.0 else Color(0.80, 0.86, 0.35, -0.10 * by)
 
 
 ## The weather at this point of the match (0 kick-off ... 1 full time).
@@ -80,6 +108,7 @@ func progress(p: float) -> void:
 		sun = 1.0 - on
 	else:
 		amount = 1.0 - on
+		sun = on if _base == Weather.RAIN else 1.0
 
 
 ## True when a change of weather is set for this match (tests, the rain's sound).

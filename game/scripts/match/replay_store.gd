@@ -21,7 +21,7 @@ static var return_screen := ""
 static var offered := ""
 const MOST_BYTES := 8_000_000    # a file bigger than this isn't a replay (they're under 1 MB)
 const MOST_UPDATES := 5000
-const PITCHES := ["norm", "wet", "muddy", "wembl", "snow", "dry", "plastic"]
+const PITCHES := ["norm", "wet", "muddy", "wembl", "snow", "dry", "plastic", "thaw"]
 
 
 ## The folder in use: --replay-dir= (tests) or DIR.
@@ -144,6 +144,10 @@ static func select(d: Dictionary) -> void:
 			OriginalAssets.match_team[k] = team_from(teams[k])
 	OriginalAssets.single_swapped = int(d.get("home_side", 0)) == 1
 	OriginalAssets.c26_country = String(d.get("country", ""))
+	OriginalAssets.c26_televised = d.get("televised") == true
+	var led = d.get("led", [])
+	OriginalAssets.c26_led = led.filter(func(x): return x in ["w", "e", "n", "s"]) if led is Array else []
+	OriginalAssets.c26_heated = false
 	OriginalAssets.pitch_surface = d.pitch
 
 

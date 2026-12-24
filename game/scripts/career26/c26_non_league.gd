@@ -128,12 +128,18 @@ static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 		if bool(c.clubs[id].get("minnow", false)):
 			for what in [c.squads, c.strength, c.strength_base, c.injuries, c.suspensions]:
 				what.erase(id)
-	if C26Lower.has(c):
+	if C26Lower.has(c) and c.country() != "Italy":
 		return []   # they play in the divisions
 	var abroad := c.pack_id.begins_with(C26World.PREFIX)
 	var places := _places(c, feeder)
 	var left: Array = (others(c.country()) if abroad else all()).duplicate()
 	left = left.filter(func(x): return not C26Seconds.SIDES.has(String(x[0])))
+	if C26Lower.has(c):   # Italy: those not in Serie C or above
+		var plays := {}
+		for d in divisions if not divisions.is_empty() else (c.season.s.divisions if c.season != null else []):
+			for id in d.teams:
+				plays[c.club_name(id)] = true
+		left = left.filter(func(x): return not plays.has(String(x[0])))
 	if C26Pyramid.has(c):   # the leagues below those that play
 		var below := C26Pyramid.pool(c, divisions)
 		left = below.keys()

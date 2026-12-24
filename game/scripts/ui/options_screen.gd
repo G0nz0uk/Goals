@@ -76,7 +76,7 @@ func _ready() -> void:
 	_check(team_lists, "Job offers and the sack (v2: in the 2026/27 career your results make your reputation: bigger clubs may ask you to manage them, and a long bad run or relegation can cost you your job; off: you stay at your club)", "teams", "jobs")
 	_check(team_lists, "Summer tournaments (v2: the World Cup, the Euros and the Africa Cup are played between the 2026/27 career's seasons, for you to follow)", "teams", "internationals")
 	_check(team_lists, "Africa Cup in the winter (v2: from 2028 the 2026/27 career's Africa Cup is played in January, and the players picked for it, yours too, miss their clubs' matches until their country is out; off: in the summer, nobody misses a match)", "teams", "winter_africa")
-	_check(team_lists, "Nations League (v2: every other season of the 2026/27 career, the Nations League is played on the international breaks and your players are called up: they miss no club matches, but one may come back hurt; off: none)", "teams", "nations_league")
+	_check(team_lists, "Nations League and qualifying (v2: on the 2026/27 career's international breaks the Nations League, and qualifying for the Euros and the World Cup, are played and your players are called up: they miss no club matches, but one may come back hurt; off: none)", "teams", "nations_league")
 	_check(team_lists, "Wages (v2: in the 2026/27 career every club pays its players each week; prize money then only counts your place and the cups; off: wages are only shown)", "teams", "wages")
 	_check(team_lists, "Players age and retire (v2: each summer the career's players get a year older, better or worse, and the old ones retire; young players take their places. Those who hardly play lose rating and value)", "teams", "ageing")
 	_check(team_lists, "Transfers abroad (v2: in the 2026/27 career you and the computer clubs can buy from and sell to clubs in the strongest leagues abroad, ten more countries, and the second divisions of Spain, Germany, Italy and France)", "teams", "abroad")
@@ -154,7 +154,7 @@ func _ready() -> void:
 	# LED advertising boards: off, at the big clubs' grounds, or at every ground (owner, 14 Dec).
 	var led_now = Settings.get_value("match", "led_boards")
 	_choice(grounds_box, "LED advertising boards (animated adverts, the score, GOAL!)",
-		PackedStringArray(["Off (printed boards)", "Big clubs' grounds", "Every ground"]),
+		PackedStringArray(["Off (printed boards)", "Big grounds and the top divisions", "Every ground"]),
 		2 if (led_now is String and led_now == "all") else (1 if (led_now is bool and led_now) else 0),
 		func(i): Settings.set_value("match", "led_boards", [false, true, "all"][i]))
 	_check(grounds_box, "Printed adverts (at the grounds without LED boards: made-up shops and firms)", "match", "ground_adverts")
@@ -166,7 +166,9 @@ func _ready() -> void:
 	_check(looks, "Referee on the pitch (keeps up with play; the original's referee isn't seen)", "match", "referee_on_pitch")
 	_check(grounds_box, "Weather (rain falls on a wet pitch, snow on a snow pitch)", "match", "weather")
 	_check(grounds_box, "Stadium shadow (on a dry day the main stand shades one side of the pitch)", "match", "stadium_shadow")
-	_check(grounds_box, "Weather changes during a match (a passing shower, rain or snow stopping; the pitch plays as it started)", "match", "weather_changes")
+	_check(grounds_box, "Weather changes during a match (a passing shower, rain or snow stopping; the grass gets wetter or dries)", "match", "weather_changes")
+	_check(grounds_box, "And the ball goes with it: quicker once the rain has soaked the pitch, as normal once it has dried (not over LAN)", "match", "weather_pitch")
+	_check(grounds_box, "Heated pitches at the top grounds: snow falls and lies on the stand roofs, but not on the grass", "match", "heated_pitches")
 	_check(grounds_box, "Animated crowd (the crowd moves, in lots of colours, and goes wild after a goal)", "match", "animated_crowd")
 	_graphics_pack(looks)
 	var grounds := ["by_club", "no_track", "original"]

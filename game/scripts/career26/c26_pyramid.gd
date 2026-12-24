@@ -222,7 +222,7 @@ static func moves(c: C26Career, finals: Array, errors: Array) -> Array:
 ## The League's clubs need a proper ground: a club up from a village one has at least this many seats, and keeps them.
 const GROUNDS := [15000, 10000, 7000, 5000]   # by tier; v2's figures
 static func _grow(c: C26Career, id: String, di: int) -> void:
-	if c.clubs[id].has("nl") and Stadiums.capacity(String(c.clubs[id].name)) <= 0:
+	if c.clubs[id].has("nl") and Stadiums.capacity(String(c.clubs[id].name)) < GROUNDS[mini(di, GROUNDS.size() - 1)]:
 		c.clubs[id].seats = maxi(int(c.clubs[id].get("seats", 0)), GROUNDS[mini(di, GROUNDS.size() - 1)])
 
 
@@ -234,7 +234,7 @@ static func grounds(c: C26Career) -> void:
 		if not c.clubs[id].has("nl"):
 			continue
 		# A known one by its whole name too: the match team's is cut to 19 letters. And yours, with a stand built.
-		var seats := maxi(int(c.clubs[id].get("seats", 0)), Stadiums.capacity(c.club_name(id)))
+		var seats := maxi(int(c.clubs[id].get("seats", 0)), Stadiums.proper(c.club_name(id)))
 		if seats <= 0 and id == c.club and not Stadiums.non_league.has(c.name_of(id).substr(0, 19)):
 			seats = C26Stadium.base(c)
 		if seats > 0:
@@ -248,10 +248,12 @@ static func pack_grounds(p: Dictionary) -> void:
 	for t in p.get("teams", []) if p.get("pyramid", false) or p.get("lower", false) else []:
 		if int(t.tier) >= FIRST or (t.has("rating") and C26Moves.eleven_average(squads(p).get(t.id, {})) < C26Lower.VILLAGE):
 			var key := String(t.name).to_upper().substr(0, 19)
-			if Stadiums.capacity(String(t.name)) <= 0:
+			if Stadiums.proper(String(t.name)) <= 0:
 				Stadiums.non_league[key] = String(t.name).to_upper()
 			else:
 				Stadiums.grown[key] = Stadiums.capacity(String(t.name))
+		elif t.has("rating") and Stadiums.capacity(String(t.name)) <= 0:   # as it will be in the career (C26Lower.begin)
+			Stadiums.grown[String(t.name).to_upper().substr(0, 19)] = GROUNDS[int(t.tier) - 1]
 
 
 static func _forget(c: C26Career, id: String) -> void:

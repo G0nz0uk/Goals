@@ -25,10 +25,11 @@ static func play(c: C26Career) -> Array:
 	players.append_array(C26Nations.finish(c))   # begun with the option on, or in the season before
 	if not bool(Settings.get_value("teams", "internationals")):
 		return players
+	var names: Array = c.nations.get("field", []) if C26Nations.this_season(c) else []   # who qualified
 	for kind in kinds(c.year):
 		if kind == "africa" and C26Winter.played(c, c.year):
 			continue
-		var done := play_one(c, kind, c.year)
+		var done := play_one(c, kind, c.year, names if kind != "africa" else [])
 		if not done.is_empty():
 			c.tournaments.append(done.entry)
 			players.append_array(done.players)
@@ -36,8 +37,8 @@ static func play(c: C26Career) -> Array:
 
 
 ## One tournament: {tournament, entry, players}, {} when the nations aren't imported.
-static func play_one(c: C26Career, kind: String, year: int) -> Dictionary:
-	var t := Tournament.create(kind, "", maxi(hash([kind, str(c.rng.seed), year]) & 0x7fffffff, 1))
+static func play_one(c: C26Career, kind: String, year: int, names := []) -> Dictionary:
+	var t := Tournament.create(kind, "", maxi(hash([kind, str(c.rng.seed), year]) & 0x7fffffff, 1), names)
 	if t.teams.size() < int(Tournament.KINDS[kind].teams):
 		return {}
 	var r := RandomNumberGenerator.new()
@@ -83,9 +84,16 @@ static func _line(t: Tournament, f: Dictionary) -> String:
 
 
 static func _rows(t: Tournament) -> Array:
-	var nations := t.kind == "nations"
-	var out := [{"text": "CHAMPIONS: %s" % t.team_name(t.champion()).to_upper() if t.completed() else "IN PROGRESS", "heading": true}]
-	for stage in ["final", "third", "sf", "qf", "po", "r16", "r32"]:
+	var nations := t.kind in ["nations", "qual"]
+	var qual := t.kind == "qual"
+	var out := [{"text": "CHAMPIONS: %s" % t.team_name(t.champion()).to_upper() if t.completed() and not qual else "IN PROGRESS", "heading": true}]
+	if qual and not t.extra.through.is_empty():
+		var over := C26Qualifying.over(t)
+		out = [{"text": "THROUGH TO THE %s: %d%s" % ["EUROS" if String(t.extra.target) == "euro" else "WORLD CUP", t.extra.through.size(), "" if over else ", MORE FROM THE PLAY-OFFS"], "heading": true}]
+		var names: Array = t.extra.through.map(func(x): return t.team_name(int(x)).to_upper())
+		for at in range(0, names.size(), 6):
+			out.append({"text": ", ".join(names.slice(at, at + 6))})
+	for stage in ["final", "third", "sf", "qf", "pofi", "posf", "po", "r16", "r32"]:
 		var games := t.fixtures.filter(func(f): return String(f.stage) == stage)
 		if not games.is_empty():
 			out.append({"text": Tournament.STAGE_NAMES[stage], "heading": true})
@@ -97,7 +105,7 @@ static func _rows(t: Tournament) -> Array:
 		for x in tb:
 			var z := ""   # the Nations League's: where a place leads
 			if nations and int(x.p) > 0:
-				z = {"up": "  ·  QUARTER-FINALS" if t.league(g) == 0 else "  ·  UP", "playoff": "  ·  PLAY-OFF", "down": "  ·  DOWN", "": ""}[t.zone(g, tb.find(x))]
+				z = {"up": "  ·  QUALIFY" if qual else "  ·  QUARTER-FINALS" if t.league(g) == 0 else "  ·  UP", "playoff": "  ·  PLAY-OFF", "down": "  ·  DOWN", "": ""}[t.zone(g, tb.find(x))]
 			out.append({"text": "%s  %d PTS  ·  W%d D%d L%d  ·  %d-%d%s" % [t.team_name(int(x.team)).to_upper(), int(x.pts), int(x.w), int(x.d), int(x.l), int(x.gf), int(x.ga), z]})
 		for f in t.fixtures.filter(func(f): return String(f.stage) == "group" and int(f.group) == g):
 			out.append({"small": true, "text": _line(t, f)})

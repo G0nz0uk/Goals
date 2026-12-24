@@ -422,7 +422,7 @@ func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
 ## Words as the modern style shows them: headings and buttons in capitals, other rows in
 ## title case ("ARSENAL 2 BARNET 1" -> "Arsenal 2 Barnet 1"); abbreviations (FA, EFL, AET, AFC,
 ## H/A ...) stay in capitals, small words (of, v, from, pts ...) go lower case.
-const KEEP := ["FA", "EFL", "AET", "AFC", "FC", "H", "A", "P", "MK", "QPR", "EFC", "II", "III"]
+const KEEP := ["FA", "EFL", "AET", "LED", "AFC", "FC", "H", "A", "P", "MK", "QPR", "EFC", "II", "III"]
 const SMALL := ["OF", "V", "FROM", "AND", "IN", "AT", "PTS", "THE", "TO", "ON"]
 
 

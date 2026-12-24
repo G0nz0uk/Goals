@@ -61,12 +61,12 @@ static func for_team(team: TeamFile.Team, jobs := [], job := "", extra := 0, bas
 
 func setup(club: String, seats: int, look: int, kit: Color, jobs: Array, job: String, base := 0, village := "", overall := 0) -> void:
 	title = Led.clean((StadiumNames.of(club) if StadiumNames.of(club) != "" else club).to_upper()).left(24)
-	level = mini(look, 2) if "rebuild" in jobs else look
+	level = mini(look, 2) if Stadiums.rebuilt(jobs) else look
 	colour = kit
 	share = Stadiums.usual_share(seats, overall)
 	ground = Ground.new()
 	ground.choose(club, look, kit, seats)
-	if "rebuild" in jobs:
+	if Stadiums.rebuilt(jobs):
 		ground.renew()
 	tiers = ground.tiers
 	var main := 0

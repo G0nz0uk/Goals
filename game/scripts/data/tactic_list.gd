@@ -62,7 +62,7 @@ static func _checked(rec: Variant) -> Variant:
 		return null
 	if int(rec.base) < 0 or int(rec.base) >= count():
 		return null
-	var out := {"base": int(rec.base)}
+	var out := {"base": int(rec.base), "one": bool(rec.get("one", false))}   # one: moved on one pitch (TacticEditor), for its next time
 	for k in ["with", "without"]:
 		if not rec.get(k) is Array or rec[k].size() != TacticFile.ROLES:
 			return null

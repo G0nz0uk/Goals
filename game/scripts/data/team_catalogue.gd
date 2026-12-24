@@ -36,6 +36,10 @@ static func countries(files: Array) -> Array:
 				if last.is_valid_int():
 					country = base.trim_suffix(" " + last)
 					division = "Top Division" if int(last) == 1 else "Division %s" % last
+					if country == "Italy":   # Serie A, B and one C, its three groups together; D isn't played (owner, 23 Dec)
+						if int(last) > 5:
+							continue
+						division = ["Serie A", "Serie B", "Serie C"][mini(int(last), 3) - 1]
 				else:
 					country = base
 					division = "League"

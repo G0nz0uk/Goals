@@ -335,7 +335,7 @@ static func history_rows(c: C26Career) -> Array:
 				var name: String = _short_cup(String(c.rules.cups.get(id, {}).get("name", id)))
 				rows.append({"text": "%s: %s" % [name, c.name_of(h.cups[id])], "heading": false, "mine": h.cups[id] == mine})
 		for t in c.tournaments:
-			if int(t.year) == int(String(h.season).get_slice("/", 0)) + 1:
+			if int(t.year) == int(String(h.season).get_slice("/", 0)) + 1 and String(t.winner) != "":
 				rows.append({"text": "%s: %s" % [t.name, String(t.winner).to_upper()], "heading": false, "mine": false})
 		for comp in h.get("scorers", {}):
 			var e: Dictionary = h.scorers[comp]

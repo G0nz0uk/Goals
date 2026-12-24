@@ -351,7 +351,7 @@ static func add_leagues(c: C26Career) -> void:
 		var mean := 0.0
 		for id in power:
 			mean += float(power[id]) / power.size()
-		s.abroad.append({"name": String(lg.name), "country": String(lg.country), "teams": lg.teams.duplicate(),
+		s.abroad.append({"name": C26World.called(String(lg.name)), "country": String(lg.country), "teams": lg.teams.duplicate(),
 			"names": names, "power": power, "rounds": out, "mean": mean})
 	# The MAX_ABROAD strongest leagues only (the world file has about 50 countries: a long list and
 	# a big save), strongest first.

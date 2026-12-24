@@ -444,43 +444,54 @@ static func _plain(s: String) -> String:
 
 
 static var _clubs := {}
-static var _names := {}
 
 
-## Clubs with a word of a bigger club's name, which aren't it (19 Dec: Inter Turku had Inter's 80,000 seats): not in
-## the lists, so estimated. Reserve sides play at a small ground of their own (v2's figure).
-const NOT_THEM := ["Bromsgrove Sporting", "Racing Club Warwick", "Inter D'escaldes", "Inter Turku", "Dynamo Brest", "Sparta Praha",
-	"Fortuna Koln", "Viktoria Koln", "Virtus Verona", "Atletico Ascoli", "Athletic Palermo"]
+## Every club's own ground (24 Dec 2026, the owner: "stadiums need checking everywhere look at this tiny club in spain, it has 70000
+## capcity"): data/grounds.json, by the whole name in the squad files, this file's lists after it. Only a whole name counts: a word of a
+## bigger club's name used to do, so every "Atletico" had Atletico Madrid's 70,000. guess: no figure found, so by the others in its league.
+const GROUNDS := "res://data/grounds.json"
 const RESERVES := [" ii", " b", " u21", " u23", " ng", " futuro"]
 const RESERVE_SEATS := 4000
-static var _not_them := {}
+const NO_FIGURE := 25000          # the most a club nobody has a figure for can have
+static var _guesses := {}
 
 
-## A club's ground capacity, or 0 if neither list has it.
+static func _read_grounds() -> void:
+	if not _clubs.is_empty():
+		return
+	for k in NAMES:
+		_clubs[_plain(k)] = NAMES[k]
+	var d = JSON.parse_string(FileAccess.get_file_as_string(GROUNDS))
+	if d is Dictionary:
+		for k in d.get("seats", {}):
+			_clubs[k] = int(d.seats[k])
+		_guesses = d.get("guess", {})
+	for k in CLUBS:
+		_clubs[_plain(k)] = CLUBS[k]
+	for k in SHORT:
+		_clubs[_plain(k)] = CLUBS[SHORT[k]]
+
+
+## A club's ground capacity, or 0 if no list has it.
 static func capacity(team_name: String) -> int:
-	if _clubs.is_empty():
-		for k in CLUBS:
-			_clubs[_plain(k)] = CLUBS[k]
-		for k in SHORT:
-			_clubs[_plain(k)] = CLUBS[SHORT[k]]
-		for k in NAMES:
-			_names[_plain(k)] = NAMES[k]
-		for k in NOT_THEM:
-			_not_them[_plain(k)] = true
+	_read_grounds()
 	var n := _plain(team_name)
-	if _clubs.has(n):
-		return int(_clubs[n])
 	if RESERVES.any(func(r): return n.ends_with(r)):
 		return RESERVE_SEATS
-	if _not_them.has(n):
-		return 0
-	# The longest listed word in the name ("Atletico Madrid": atletico, not madrid).
-	var best := ""
-	var padded := " " + n.replace("-", " ") + " "
-	for k in _names:
-		if k.length() > best.length() and padded.contains(" " + k.replace("-", " ") + " "):
-			best = k
-	return int(_names[best]) if best != "" else 0
+	return int(_clubs.get(n, 0))
+
+
+## The same for a club known to be small enough for the village ground: 0 (Stadiums.is_village).
+const PROPER := 4000
+static func proper(team_name: String) -> int:
+	var seats := capacity(team_name)
+	return seats if seats >= PROPER else 0
+
+
+## The guess for a club without a figure (0: none).
+static func guess(team_name: String) -> int:
+	_read_grounds()
+	return int(_guesses.get(_plain(team_name), 0))
 
 
 ## The crowd for a match at `home`'s ground against `away`.
@@ -520,6 +531,23 @@ static func corners(club: String, seats: int) -> Array:
 
 ## {corners: the parts filled in, fresh: those the career's player built, work: those being built now}. seats: the
 ## ground as it was; jobs and job: C26Stadium's. A corner job fills the first one open (all filled: builds one up).
+## A side by itself (C26Stadium.SIDES).
+const SIDE_JOBS := {"side_w": Part.W, "side_e": Part.E, "side_n": Part.N, "side_s": Part.S}
+const LEVELS := 35000      # seats: two levels and up (v2_ground.gd choose())
+const HEATED := 40000      # and a pitch heated from below
+
+
+## Both long sides are new: no rust or old brick (C26Stadium).
+static func rebuilt(jobs: Array) -> bool:
+	return "rebuild" in jobs or ("side_w" in jobs and "side_e" in jobs)
+
+
+## Snow doesn't settle on this pitch (owner, 23 Dec: "top grounds won't have snow on the pitch as they have under soil heating, but you can
+## still see snow coming down"): the top divisions LED boards go with, grounds of HEATED seats, and a career's own that has bought it.
+static func heated(team: TeamFile.Team, top: bool) -> bool:
+	return top or OriginalAssets.intl_match >= 0 or (team != null and seats_of(team) >= HEATED)
+
+
 static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary:
 	var out := {"corners": {}, "fresh": {}, "work": {}}
 	for p in corners(club, seats):
@@ -543,6 +571,9 @@ static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary
 				now = [[Part.N, Part.S][ends % 2]]
 				ends += 1
 			"rebuild": now = [Part.W, Part.E]
+			_:
+				if SIDE_JOBS.has(String(todo[i])):
+					now = [SIDE_JOBS[String(todo[i])]]
 		for p in now:
 			if job != "" and i == todo.size() - 1:
 				out.work[p] = true
@@ -553,6 +584,16 @@ static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary
 	return out
 
 
+## LED boards whatever the ground's size (owner, 23 Dec: "the top leagues should have led advertising due to tv rights"): the top divisions
+## of C26Jobs.MAJOR's five countries, by their team lists outside a career, by the club's division this season in one.
+const TELEVISED := ["c26_premier_league.tms", "c26_w_spain_1.tms", "c26_w_germany_1.tms", "c26_w_italy_1.tms", "c26_w_france_1.tms"]
+static func televised(c: C26Career, id: String) -> bool:
+	for d in c.season.s.divisions:
+		if d.teams.has(id):
+			return c.country() in C26Jobs.MAJOR and C26Market._tier_of(c, id) == 1
+	return c.season.s.get("abroad", []).any(func(l): return String(l.country) in C26Jobs.MAJOR and l.teams.has(id))
+
+
 ## v2 (owner, 19 Dec: "in fa cup games in the early rounds you can get drawn against teams in the national league
 ## or much much lower ... the really low ones you need to make a very small stadium for them"): a 2026/27
 ## career's clubs below its divisions: the name of the match team -> the whole name (C26Career.non_league). Those whose ground
@@ -560,7 +601,7 @@ static func parts(club: String, seats: int, jobs := [], job := "") -> Dictionary
 static var non_league := {}
 static var grown := {}        # a career's clubs up from non-league: the name of the match team -> seats (C26Pyramid.grounds)
 static func is_village(team: TeamFile.Team) -> bool:
-	return team != null and (team.small_club != "" or non_league.has(team.name.to_upper())) and (listed_seats(team) <= 0 or PlayerRating.team_overall(team) < 50)
+	return team != null and (team.small_club != "" or non_league.has(team.name.to_upper())) and (listed_seats(team) < PROPER or PlayerRating.team_overall(team) < 50)
 
 
 ## Half of them green (the owner, 19 Dec: "not every non league club pitch should be muddy, many should have green pitches").
@@ -576,20 +617,30 @@ static func village(club: String) -> Dictionary:
 
 ## The list's seats, by the whole name (a match team's is cut at 19 letters).
 static func listed_seats(team: TeamFile.Team) -> int:
+	if team.name.to_upper() == "RED STAR" and _french(team):
+		return RED_STAR_PARIS
 	return capacity(team.small_club if team.small_club != "" else String(non_league.get(team.name.to_upper(), team.name)))
+
+
+## Two clubs of one name: Belgrade's in the list, and Paris's, in France's second division, known by its players.
+const RED_STAR_PARIS := 5600
+static func _french(team: TeamFile.Team) -> bool:
+	return team.players.filter(func(p): return Nations.name_of(p) == "France").size() > team.players.filter(func(p): return Nations.name_of(p) == "Serbia").size()
 
 
 ## A ground's seats, listed or not.
 static func seats_of(team: TeamFile.Team) -> int:
-	if is_village(team):
-		return int(village(team.name).seats)
 	var listed := listed_seats(team)
+	if is_village(team):
+		return listed if listed > 0 else int(village(team.name).seats)
 	return listed if listed > 0 else int(grown.get(team.name.to_upper(), estimate(team)))
 
 
-## A ground not listed: from the side's overall (v2 estimate): about 5,000 at 55, 60,000 at 85.
+## A ground not listed: the guess for its league (grounds.json); else, for a club from a file of the player's own, from the side's
+## overall (v2 estimate): about 5,000 at 55, never over NO_FIGURE.
 static func estimate(team: TeamFile.Team) -> int:
-	return int(clampf(5000.0 + (PlayerRating.team_overall(team) - 55) * 1830.0, 3000.0, 80000.0))
+	var known := guess(team.name)
+	return known if known > 0 else int(clampf(5000.0 + (PlayerRating.team_overall(team) - 55) * 1000.0, 3000.0, NO_FIGURE))
 
 
 ## The look of a home ground of `cap` seats: 0 big, 1 middling, 2 small, 3 tiny and run down.

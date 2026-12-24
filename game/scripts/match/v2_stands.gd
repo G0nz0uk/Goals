@@ -564,7 +564,8 @@ func _roof_colour(t: int, run: int, deep: int, rusty: bool, tint: int) -> int:
 		_:
 			if run % 96 < 2:
 				c = 0x484c55
-	return ground._weather_roof(c, deep, run) if rusty else c
+	c = ground._weather_roof(c, deep, run) if rusty else c
+	return ground.snowed(c, deep, run) if ground.snow else c
 
 
 ## How a stand's rows of seats bend round its corners, for V2Crowd.band: which 0 and 1 the side stands, 2 and 3 those behind

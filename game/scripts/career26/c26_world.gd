@@ -25,6 +25,10 @@ extends RefCounted
 const PREFIX := "w_"
 const MAX_DIVISIONS := {"Italy": 2}
 const DEFAULT_MAX_DIVISIONS := 4
+## What a league is called where the file only has "Italy 1" (owner, 23 Dec: "Serie A, Serie B, Serie C").
+const CALLED := {"Italy 1": "Serie A", "Italy 2": "Serie B"}
+static func called(title: String) -> String:
+	return String(CALLED.get(title, title))
 ## Clubs moving between divisions 1-2, 2-3 ... (reported: the automatic places, 2025/26).
 const EXCHANGE := {"Spain": [3], "Italy": [3], "France": [2], "Germany": [2, 2], "Netherlands": [1],
 	"Portugal": [2], "Scotland": [1, 1, 1], "Turkey": [3]}
@@ -128,12 +132,12 @@ static func pack_for(country: String) -> Dictionary:
 				while seen.has(tid):
 					tid += "_2"
 				seen[tid] = true
-				teams.append({"id": tid, "name": String(sq.name), "division": d.name, "tier": di + 1})
+				teams.append({"id": tid, "name": String(sq.name), "division": called(d.name), "tier": di + 1})
 				count += 1
 		biggest = maxi(biggest, count)
 		var up_n := 0 if di == 0 else _moves(exchange, di - 1)
 		var down_n := 0 if di == info.divisions.size() - 1 else _moves(exchange, di)
-		divisions.append({"name": d.name, "tier": di + 1, "clubs": count, "matches": 2 * (count - 1),
+		divisions.append({"name": called(d.name), "tier": di + 1, "clubs": count, "matches": 2 * (count - 1),
 			"points": [3, 1, 0], "up": range(1, up_n + 1), "playoff": [], "playoff_winners": 0,
 			"down": range(count - down_n + 1, count + 1), "notes": "v2 from the OpenSWOS world file"})
 	var cup := _cup_rounds(teams.size() + int(CUP_MORE.get(country, 0)))

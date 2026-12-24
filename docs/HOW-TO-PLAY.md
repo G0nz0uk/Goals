@@ -64,12 +64,13 @@ Set fire button changes the fire button.
 - **Penalties:** a tap of the stick during the run-up puts the ball towards a corner (holding it
   all the way sends it wide). Saving one, push the stick the way you want the keeper to dive.
 - **Your own tactics:** press **Move players** on Pick/View Teams, the career's Team & Tactics or Team Changes at half time, and
-  put each player where you want him: one pitch for when you have the ball, one for when the other side has it. You can keep four.
+  put each player where you want him. One shape does for both attack and defence: everyone drops back by himself when the other side has
+  the ball. Press **Attack and defence** for two pitches, to place each man with the ball and without it. You can keep four.
 - **Substitutions and tactics:** press Start (U) at a stoppage. Pressed while the ball is in
   play, the change waits for the next stoppage. Stick left and right on the first page changes
   the tactic. When one of your players is injured, the game stops and asks who comes on.
 
-![Move players: one pitch for attack, one for defence](images/move-players.png)
+![Move players with two pitches: attack and defence](images/move-players.png)
 
 ## Sharing a saved goal
 

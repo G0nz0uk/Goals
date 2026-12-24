@@ -187,23 +187,27 @@ func _career() -> void:
 	c.budget = 0
 	check(not C26Stadium.build(c, "stand"), "no building without the money")
 	c.budget = 50000000
-	check(C26Stadium.wait(c) == 2 and not C26Stadium.build(c, "stand"), "no building in the first two seasons")
-	c.stadium["ordered"] = -C26Stadium.GAP
-	var plan: Dictionary = C26Stadium.plans(c).filter(func(p): return p.id == "stand")[0]
-	check(C26Stadium.build(c, "stand") and c.budget == 50000000 - int(plan.cost) and C26Stadium.capacity(c) == before, "a new stand is paid for and not open yet")
-	check(not C26Stadium.build(c, "corner"), "one job at a time")
+	check(C26Stadium.wait(c) == int(C26Stadium.pace(c)[1]), "no building before the board are ready")
+	var small := C26Stadium.plans(c).map(func(p): return p.id)
+	check(small.filter(func(id): return id.begins_with("side_")).size() == 4 and not "stand" in small, "a ground of one level goes a side at a time (%s)" % [small])
+	c.stadium["ordered"] = -int(C26Stadium.pace(c)[2])
+	var plan: Dictionary = C26Stadium.plans(c).filter(func(p): return p.id == "side_n")[0]
+	check(int(plan.earns) > 0 and C26Stadium.build(c, "side_n") and c.budget == 50000000 - int(plan.cost) and C26Stadium.capacity(c) == before, "a new stand is paid for and not open yet")
+	check(not C26Stadium.build(c, "side_s"), "one job at a time")
 	c = C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	C26Stadium.new_season(c)
 	check(C26Stadium.capacity(c) == before + int(plan.seats), "open next season, after saving and loading (%d seats)" % C26Stadium.capacity(c))
-	check(C26Stadium.wait(c) == C26Stadium.GAP and not C26Stadium.build(c, "corner"), "and then not for five seasons")
+	check(C26Stadium.wait(c) == int(C26Stadium.pace(c)[2]) and not C26Stadium.build(c, "side_s"), "and then not at once")
+	check(C26Stadium.plans(c).all(func(p): return p.id != "side_n"), "the other sides next")
 	var money := c.budget
 	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": c.club, "away": div.teams[1]}, 1, 0)
 	check(c.budget - money == C26Stadium.gate(c) and c.budget > money, "a home match earns %s from the new seats" % C26Market.money(c.budget - money))
 	money = c.budget
 	c._on_result({"kind": "league", "ref": [0, 0, 0], "home": div.teams[1], "away": c.club}, 1, 0)
 	check(c.budget == money, "an away match doesn't")
-	check(C26Stadium.seat_cost(6000) == 1200 and C26Stadium.seat_cost(25000) == 4000 and C26Stadium.seat_cost(62850) == 11000, "a seat costs a big club far more")
+	check(C26Stadium.seat_cost(1500) == 200 and C26Stadium.seat_cost(10000) == 1200 and C26Stadium.seat_cost(25000) == 4000 and C26Stadium.seat_cost(62850) == 11000, "a seat costs a big club far more")
 	var years := float(plan.cost) / (C26Stadium.gate(c) * 23.0)
+	_boards_and_heating(C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict()))))
 	print("  %s: %d seats, a stand of %d for %s pays back in %.1f seasons" % [c.name_of(c.club), before, int(plan.seats), C26Market.money(int(plan.cost)), years])
 	C26Pyramid.grounds(c)
 	for d in c.season.s.divisions:
@@ -232,11 +236,11 @@ func _career() -> void:
 	var t := C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c))
 	# The ground's picture (18 Dec): the jobs are remembered in order, shown as new or being built, and a
 	# career from before they were written down is judged by its seats.
-	check(C26Stadium.jobs(c) == ["stand"] and C26Stadium.job(c) == "", "the stand is remembered (%s)" % [C26Stadium.jobs(c)])
+	check(C26Stadium.jobs(c) == ["side_n"] and C26Stadium.job(c) == "", "the stand is remembered (%s)" % [C26Stadium.jobs(c)])
 	var old := C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
 	old.stadium.erase("jobs")
 	old.stadium.erase("job")
-	check(C26Stadium.jobs(old) == ["stand"], "an older career's stand is known by its seats (%s)" % [C26Stadium.jobs(old)])
+	check(C26Stadium.jobs(old) == ["corner"], "an older career's stand is known by its seats (%s)" % [C26Stadium.jobs(old)])
 	var pic := StadiumPicture.new()
 	pic.setup("Testham", 9000, 2, Color.RED, ["corner", "stand"], "stand")
 	check(pic.fresh.has(StadiumPicture.NW) and pic.fresh.has(StadiumPicture.N) and pic.work.has(StadiumPicture.S) and not pic.fresh.has(StadiumPicture.W), "new seats and building work in their places")
@@ -247,7 +251,8 @@ func _career() -> void:
 			sized.choose(club, q[1], Color.RED, q[0])
 			check(sized.tiers == q[2], "%d seats: %d levels" % [q[0], q[2]])
 	for name in ["Inter Turku", "Inter D'escaldes", "Atletico Ascoli", "Fortuna Koln", "Bromsgrove Sporting"]:
-		check(Stadiums.capacity(name) == 0, "%s isn't given a bigger club's ground" % name)
+		check(Stadiums.capacity(name) < 15000, "%s isn't given a bigger club's ground" % name)
+	_every_ground()
 	for name in ["Milan Futuro", "Inter U23", "Benfica B", "Stuttgart II", "Ajax U21", "Juventus NG"]:
 		check(Stadiums.capacity(name) == Stadiums.RESERVE_SEATS, "%s: a reserve side's small ground" % name)
 	for name in ["Inter", "Milan", "Atletico Madrid", "Athletic Bilbao", "Real Madrid", "Ajax Amsterdam", "Manchester United", "Arsenal"]:
@@ -266,3 +271,101 @@ func _career() -> void:
 	check(int(Stadiums.crowd(t, null).capacity) == C26Stadium.capacity(c), "the match's crowd counts the new seats")
 	OriginalAssets.c26_match = {}
 	check(int(Stadiums.crowd(t, null).capacity) < C26Stadium.capacity(c), "and only in the career (%d of %d)" % [int(Stadiums.crowd(t, null).capacity), C26Stadium.capacity(c)])
+
+
+## Every club in the squad files and the divisions below them (owner, 24 Dec: "stadiums need checking everywhere"): none over 100,000,
+## nobody small with a giant's ground.
+func _every_ground() -> void:
+	check(Stadiums.capacity("Atletico Tordesillas") == 3500 and Stadiums.capacity("Celtic") > 60000 and Stadiums.capacity("Eibar") < 10000, "Tordesillas, Celtic and Eibar have their own grounds")
+	check(Stadiums.capacity("Atletico Nowhere") == 0 and Stadiums.capacity("Newport Corinthians") == 0, "part of a name isn't enough")
+	var biggest := {}
+	for l in C26World._lists():
+		var title := String(l.title).get_slice(" (", 0)
+		var most := 100000
+		if title.begins_with("Italy ") and int(title.get_slice(" ", 1)) > 5:
+			most = 30000
+		elif title in ["Andorra", "San Marino", "Gibraltar", "Liechtenstein", "Faroe Islands", "Malta", "Luxembourg", "Wales"]:
+			most = 10000
+		for t in C26Teams.teams(String(l.file)):
+			var seats := Stadiums.seats_of(t)
+			check(seats >= 200 and seats <= most, "%s (%s): %d seats" % [t.name, title, seats])
+			if seats > int(biggest.get(title, [0])[0]):
+				biggest[title] = [seats, t.name]
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/non_league.json")).countries
+	for country in d:
+		for l in d[country]:
+			for n in l.names:
+				var most := 32000 if int(l.tier) <= 4 else 10000
+				check(Stadiums.capacity(String(n)) <= most, "%s (%s): %d seats" % [n, l.league, Stadiums.capacity(String(n))])
+	if not biggest.is_empty():
+		check(biggest["Spain 1"][1] == "Real Madrid" and biggest["Germany 1"][1] == "Dortmund" and biggest["Scotland 1"][1] == "Celtic" and biggest["Turkey 1"][1] == "Galatasaray",
+			"each country's biggest ground is the right club's %s" % [biggest])
+
+
+## LED boards a side at a time and a heated pitch at a small club, and all of them pay (owner, 23 Dec: "all upgrades bring in more revenue").
+func _boards_and_heating(c: C26Career) -> void:
+	c.budget = 50000000
+	var had := C26Stadium.gate(c)
+	for side in ["led_w", "led_e", "led_n", "led_s"]:
+		var x: Dictionary = C26Stadium.extras(c)[0]
+		var pays := C26Stadium.extras_earn(c)
+		check(x.id == side and C26Stadium.fit(c, side) and C26Stadium.extras_earn(c) == pays + int(x.earns) and int(x.earns) > 0, "%s for %s, earning %s a match" % [side, C26Market.money(int(x.cost)), C26Market.money(int(x.earns))])
+	check(C26Stadium.led(c) == ["w", "e", "n", "s"] and not C26Stadium.heated(c), "all four sides")
+	check(C26Stadium.fit(c, "heat") and C26Stadium.heated(c) and C26Stadium.extras(c).is_empty() and not C26Stadium.fit(c, "heat"), "a heated pitch, once")
+	c = C26Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	var money := c.budget
+	C26Stadium.home_match(c)
+	check(C26Stadium.led(c).size() == 4 and c.budget - money == had + C26Stadium.extras_earn(c), "kept with the career, and paid at a home match")
+	# Every side, corner after corner, up to a ground of two levels: each job adds seats and money.
+	var seen := {}
+	for i in 60:
+		c.stadium["ordered"] = -100
+		c.budget = 500000000
+		var plans := C26Stadium.plans(c)
+		if plans.is_empty() or C26Stadium.capacity(c) >= Stadiums.LEVELS:
+			break
+		var before := [C26Stadium.capacity(c), C26Stadium.gate(c)]
+		var p: Dictionary = plans[-1]
+		check(C26Stadium.build(c, p.id), "%s built at %d seats" % [p.id, before[0]])
+		C26Stadium.new_season(c)
+		seen[p.id] = true
+		check(C26Stadium.capacity(c) == before[0] + int(p.seats) and C26Stadium.gate(c) > before[1] - 1, "bigger and earning more")
+	check(seen.has("side_w") and seen.has("side_e") and seen.has("side_n") and seen.has("side_s"), "every side has its turn (%s)" % [seen.keys()])
+	check(C26Stadium.capacity(c) >= Stadiums.LEVELS and C26Stadium.plans(c).any(func(p): return p.id == "rebuild"), "then the big ground's jobs (%d seats)" % C26Stadium.capacity(c))
+	check(Stadiums.rebuilt(["side_w", "side_e"]) and not Stadiums.rebuilt(["side_w"]), "both sides new: no rust")
+	_weather()
+
+
+func _weather() -> void:
+	var W = preload("res://scripts/match/v2_weather.gd")
+	var got := {}
+	for seed in 400:
+		for surface in ["norm", "wet", "snow", "thaw", "muddy"]:
+			var w = W.new()
+			w.setup(surface, true, true, seed, true)
+			if w.changes():
+				got[surface] = int(got.get(surface, 0)) + 1
+			var last := -1.0
+			for k in 51:
+				var x: float = w.wetness(k / 50.0)
+				if x < 0.0 or x > 1.0 or (last >= 0.0 and absf(x - last) > 0.4):
+					check(false, "%s %d: the pitch gets wet and dries bit by bit" % [surface, seed])
+				last = x
+			if surface == "norm" and w.changes():
+				check(w.wetness(0.0) == 0.0 and w.wetness((float(w._change.from) + float(w._change.to)) / 2.0 + 0.0) > 0.5, "a shower soaks it")
+			if surface == "wet" and w.changes():
+				check(w.wetness(0.0) == 1.0 and w.wetness(1.0) < 0.1, "a wet pitch dries once the rain stops (%s)" % w.wetness(1.0))
+	check(got.norm > 140 and got.wet > 160 and got.snow > 160, "the weather changes in about half the matches (%s of 400)" % got)
+	# One side's LED boards: the others stay painted, in both views.
+	for across in [false, true]:
+		var size := Vector2i(1864, 1360) if across else Vector2i(1360, 1864)
+		var at := {"w": [Rect2i(200, 1180, 1400, 14), true], "e": [Rect2i(200, 180, 1400, 14), true], "s": [Rect2i(180, 200, 14, 900), false], "n": [Rect2i(1660, 200, 14, 900), false]} if across \
+			else {"w": [Rect2i(180, 200, 14, 1400), false], "e": [Rect2i(1160, 200, 14, 1400), false], "n": [Rect2i(200, 160, 900, 14), true], "s": [Rect2i(200, 1690, 900, 14), true]}
+		for side in at:
+			var leds = Led.new("en", 0)
+			for k in at:
+				leds.boards.append({"rect": at[k][0], "along_x": at[k][1]})
+				leds._printed.append(at[k])
+			leds.light([side], across, size)
+			check(leds._printed.count(null) == 1 and leds._printed[at.keys().find(side)] == null, "%s side's boards lit (across: %s)" % [side, across])
+	check(V2Surfaces.base("thaw") == "wet" and V2Surfaces.recolour(null, "thaw") == null, "a heated pitch plays wet")
