@@ -70,8 +70,13 @@ func _country(country: String) -> void:
 			for tie in r.ties:
 				won += int(tie.winner in small)
 				if (tie.a in small) != (tie.b in small):
+					if bool(r.neutral):   # a final, or a semi-final of one match: nobody's at home (24 Dec: this counted them)
+						print("    %s: %s v %s on neutral ground" % [r.name, c.name_of(tie.a), c.name_of(tie.b)])
+						continue
 					mixed += 1
 					home += int(tie.a in small)
+					if not tie.a in small and country in C26World.SMALL_HOSTS:
+						print("    %s: %s at home to %s" % [r.name, c.name_of(tie.a), c.name_of(tie.b)])
 		if country in C26World.SMALL_HOSTS:
 			check(home == mixed, "%s: small clubs at home (%d of %d)" % [country, home, mixed])
 		print("    %s: they won %d ties, %d of %d at home to bigger clubs; the cup: %s" % [c.season.s.label, won, home, mixed, c.name_of(C26Career._cup_winner(c.season.s.cups.CUP))])

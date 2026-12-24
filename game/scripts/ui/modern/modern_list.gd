@@ -24,7 +24,8 @@ var table := false
 ## columns. Each {title, w (share of the width) or px (fixed, at 1x), align 0 left 1 centre 2
 ## right}; each row's "cells" one per column: a String, or a Dictionary with "text" (and
 ## "colour", "dim", "bold"), "pos" (a position badge: G D M F), "rating" (a coloured chip),
-## "icon" (a texture before the text: a shirt or a flag) or "bar" (0-1, a strength bar).
+## "icon" (a texture before the text: a shirt or a flag), "who" (PlayerFaces.who: his head and his country's flag before the
+## text) or "bar" (0-1, a strength bar).
 var columns: Array = []
 ## v2 (owner, 13 Dec: "make this a drop down selection" for OTHER DIVISION): a button whose id
 ## is a key here opens a list of its options over the page; choosing one emits chosen("id:n").
@@ -38,6 +39,7 @@ var footer: Array = []
 ## v2 (owner, 18 Dec): a picture beside the rows (a club's ground, StadiumPicture), with a line under it.
 var picture: Texture2D = null
 var picture_note := ""
+var who := {}   # v2 (owner, 24 Dec): the player the page is about (PlayerFaces.who), his head at the right of the title
 var chart := {}   # v2 (owner, 21 Dec): a club's places through the season in the picture's spot (ModernChart)
 var _mouse := Vector2(-1, -1)
 var _picture := Rect2()
@@ -187,6 +189,14 @@ func _draw() -> void:
 	# Title bar.
 	var wide := _card.size.x if not _beside() else _picture.end.x - _card.position.x
 	ModernStyle.text(self, Rect2(_card.position.x, 22 * _u, wide, 44 * _u), title, 36 * _u, ModernStyle.TEXT, 0)
+	if not who.is_empty():
+		var head := PlayerFaces.of(who)
+		var right := _card.position.x + wide
+		if head:
+			draw_texture_rect(head, Rect2(right - 96 * _u, 18 * _u, 96 * _u, 78 * _u), false)
+			right -= 112 * _u
+		if String(who.nation) != "":
+			Nations.draw_flag(self, Rect2(right - 60 * _u, 38 * _u, 60 * _u, 40 * _u), String(who.nation))
 	if subtitle != "":
 		ModernStyle.text(self, Rect2(_card.position.x, 64 * _u, _card.size.x, 24 * _u), _nice(subtitle, false), 18 * _u, ModernStyle.DIM, 0)
 	draw_rect(Rect2(_card.position.x, 94 * _u, 64 * _u, 3 * _u), ModernStyle.ACCENT)
@@ -525,6 +535,16 @@ func _draw_cell(cell, r: Rect2, align: int, heading: bool) -> void:
 			draw_rect(Rect2(ir.position + Vector2(2, 2) * _u, ir.size), Color(0, 0, 0, 0.35))
 		draw_texture_rect(tex, ir, false)
 		x += iw + 10 * _u
+	if d.has("who"):
+		var w: Dictionary = d.who
+		var head := PlayerFaces.of(w)
+		var hh := r.size.y - 2 * _u
+		if head:
+			draw_texture_rect(head, Rect2(x, r.position.y + 1 * _u, hh * 16.0 / 13.0, hh), false)
+		x += hh * 16.0 / 13.0 + 6 * _u
+		if String(w.nation) != "":
+			Nations.draw_flag(self, Rect2(x, r.position.y + (r.size.y - 16 * _u) / 2.0, 24 * _u, 16 * _u), String(w.nation))
+		x += 32 * _u   # the names in line, whether his country is known or not
 	var tr := Rect2(x, r.position.y, r.end.x - x, r.size.y)
 	if d.has("bar"):
 		var f := clampf(float(d.bar), 0.0, 1.0)

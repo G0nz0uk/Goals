@@ -2118,6 +2118,11 @@ func _test_career26_stats() -> void:
 	_check(MatchRating.of(1, d) > MatchRating.of(3, {"against": 1}) + 1.0 and MatchRating.of(2, {"assists": 1}) > MatchRating.of(2, {}) + 0.5
 		and MatchRating.of(1, {"goals": 1, "against": 1}) > MatchRating.of(3, {"goals": 1, "against": 1})
 		and MatchRating.of(2, {"won": 40, "passes": 60}, 0.15) < 9.5, "ratings: tackles, passes and assists count, a long match doesn't make everyone 10")
+	# The owner's match of 24 Dec (Barcelona 6-0 Juventus): it was 9.5 and 9.8, the midfielder the man of the match.
+	var four := MatchRating.of(3, {"goals": 4, "shots": 7, "passes": 2, "missed": 2, "won": 1, "result": 1, "margin": 6, "extra": 0.217})
+	var two := MatchRating.of(2, {"goals": 2, "assists": 1, "shots": 2, "passes": 4, "missed": 2, "result": 1, "margin": 6, "extra": 0.138})
+	_check(four > two and snappedf(two, 0.1) == 9.8 and is_equal_approx(four, 10.0), "ratings: four goals beat two and an assist (%.2f, %.2f)" % [four, two])
+	_check(is_equal_approx(MatchRating.of(3, {"goals": 2}), MatchRating.of(3, {}) + 0.75 * 1.8), "ratings: one and two goals as before")
 	_check(MatchRating.motm([{"side": 1, "rating": 8.5}, {"side": 0, "rating": 8.0}], 0) == 1 and MatchRating.motm([{"side": 1, "rating": 9.2}, {"side": 0, "rating": 8.0}], 0) == 0
 		and MatchRating.motm([], 0) == -1, "ratings: the man of the match is a winner, unless a loser was far better")
 	_check(ok and goal_more > 50 * 10 and clean_more > 50 * 5 and lo >= 30 and hi <= 100 and C26Stats.avg_text(76) == "7.6",

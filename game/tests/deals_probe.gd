@@ -69,6 +69,9 @@ func _init() -> void:
 		check(bad_watch.is_empty(), "no rival or own club watches: %s" % [bad_watch])
 		var someone := String(w.values()[0]) if not w.is_empty() else ""
 		var text := C26Deals.watch_text(c, someone)
+		var tag := C26Deals.watch_tag(c, someone)
+		var many := C26Deals.watchers(c, someone).size()
+		check(tag.begins_with("INTEREST: " + c.name_of(C26Deals.watchers(c, someone)[0])) and tag.ends_with("+%d" % (many - 1)) == (many > 1), tag)
 		check(text.begins_with("WATCHED BY ") and text.contains(c.name_of(C26Deals.watchers(c, someone)[0])), text)
 		var news := C26Deals.watch_news(c)
 		check(news.size() >= 1 and String(news[0]).contains("WATCHING"), "the career page: %s" % [news])

@@ -679,6 +679,7 @@ func _career_2026() -> void:
 	_check(_cup_ties_won(again) == played, "cup results load back")
 	# Transfers: SEARCH, type a name, the list narrows; a player opens with his stats and a bid.
 	var tr := await _show("c26_transfers")
+	_faces_in(tr, c)
 	var all_rows: int = tr.rows.size()
 	tr.chosen.emit("search")
 	await _frames(1)
@@ -1172,3 +1173,26 @@ func _rating_is_skills() -> bool:
 		return true
 	var t: TeamFile.Team = teams[0]
 	return TeamCatalogue.rating(t, "c26_premier_league.tms:" + t.name) == TeamCatalogue.skills_rating(t)
+
+
+## v2 (owner, 24 Dec): the players for sale have their faces and countries, the same face as on the pitch; his page too.
+func _faces_in(tr, c: C26Career) -> void:
+	var men: Array = tr.rows.filter(func(r): return r.has("who"))
+	_check(men.size() > 50 and men.size() == tr.rows.filter(func(r): return String(r.get("text", "")).contains("ASKING")).size(), "every player for sale has a face to show (%d)" % men.size())
+	_check(men.all(func(r): return r.cells[1].get("who") == r.who and String(r.who.player.name) == String(r.cells[1].text)), "his own")
+	var known := men.filter(func(r): return String(r.who.nation) != "").size()
+	_check(known > men.size() * 0.9, "nearly all have a country (%d of %d)" % [known, men.size()])
+	_check(men.slice(0, 40).all(func(r): return PlayerFaces.of(r.who) != null), "the faces are drawn")
+	var same := 0
+	var tried := 0
+	for e in C26Market.for_sale(c, -1, -1).slice(0, 60):
+		var sq := C26Market.squad(c, e.club)
+		var team := C26Squads.to_team(sq)
+		var w := PlayerFaces.who(e.player, sq)
+		var there: Array = team.players.filter(func(q): return q.name == String(e.player.name))
+		tried += 1
+		if int(e.player.position) == 0:
+			same += int(there[0].look == w.player.look and w.team == team.name)
+		else:
+			same += int(PlayerFaces.head(there[0], PlayerFaces.shirt_of(team), team.name) == PlayerFaces.of(w))
+	_check(tried == 60 and same == tried, "the face and shirt of the match squad (%d of %d)" % [same, tried])

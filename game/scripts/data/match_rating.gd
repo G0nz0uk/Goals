@@ -9,7 +9,10 @@ extends RefCounted
 const PASSING := 4        # in a player's eight skills (C26Market.SKILLS)
 const TACKLING := 6
 const BASE := 6.15
-const GOAL := [1.0, 1.2, 1.0, 0.75]       # by position (G D M F); a second counts 0.8 of it, any more 0.6
+const GOAL := [1.0, 1.2, 1.0, 0.75]       # by position (G D M F); a second counts 0.8 of it
+## v2 (owner, 24 Dec: a forward with four goals got 9.5, a midfielder with two and an assist 9.8 and the man of the match): the
+## third goal and any more count in full (they were 0.6 of one).
+const HAT_TRICK := 1.0
 const ASSIST := 0.6
 const PASS := 0.13                         # a completed pass, up to PASS_MOST
 const PASS_MOST := 1.0
@@ -26,7 +29,7 @@ static func of(position: int, f: Dictionary, scale := 1.0) -> float:
 	var pos := clampi(position, 0, 3)
 	var x := BASE + float(f.get("extra", 0.0))
 	for k in int(f.get("goals", 0)):
-		x += float(GOAL[pos]) * (1.0 if k == 0 else (0.8 if k == 1 else 0.6))
+		x += float(GOAL[pos]) * (1.0 if k == 0 else (0.8 if k == 1 else HAT_TRICK))
 	x += ASSIST * int(f.get("assists", 0)) - 0.5 * int(f.get("own", 0))
 	x += minf(float(f.get("passes", 0)) * PASS * scale, PASS_MOST) - minf(float(f.get("missed", 0)) * 0.05 * scale, 0.4)
 	x += minf(float(f.get("won", 0)) * float(TACKLE[pos]) * scale, TACKLE_MOST) - minf(float(f.get("lost", 0)) * 0.04 * scale, 0.3)

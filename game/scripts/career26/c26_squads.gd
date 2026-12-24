@@ -297,23 +297,27 @@ static func to_team(squad: Dictionary) -> TeamFile.Team:
 	t.default_tactic = int(squad.get("tactic", 2))
 	t.kit = PackedByteArray(squad.kit.map(func(v): return int(v)))
 	for p in squad.players:
-		var pl := TeamFile.Player.new()
-		pl.name = String(p.name)
-		pl.position = int(p.position)
-		pl.shirt = int(p.shirt)
-		pl.role = int(p.role)
-		pl.skills = PackedByteArray(p.skills.map(func(v): return int(v)))
-		pl.price = int(p.get("price", -1))
-		pl.overall = int(p.get("overall", 0))
-		pl.born = int(p.get("born", 0))
-		pl.value_set = int(p.get("value_set", 0))
-		pl.nation = int(p.get("nat", -1))
-		if p.has("look") and p.look is Dictionary:   # set in the team editor or a CSV (with_edits)
-			pl.look = Looks.clean(p.look)
-		elif p.has("face"):
-			pl.look = Looks.from_face(int(p.face), pl.name)
-		t.players.append(pl)
+		t.players.append(to_player(p))
 	return t
+
+
+static func to_player(p: Dictionary) -> TeamFile.Player:
+	var pl := TeamFile.Player.new()
+	pl.name = String(p.name)
+	pl.position = int(p.position)
+	pl.shirt = int(p.shirt)
+	pl.role = int(p.role)
+	pl.skills = PackedByteArray(p.skills.map(func(v): return int(v)))
+	pl.price = int(p.get("price", -1))
+	pl.overall = int(p.get("overall", 0))
+	pl.born = int(p.get("born", 0))
+	pl.value_set = int(p.get("value_set", 0))
+	pl.nation = int(p.get("nat", -1))
+	if p.has("look") and p.look is Dictionary:   # set in the team editor or a CSV (with_edits)
+		pl.look = Looks.clean(p.look)
+	elif p.has("face"):
+		pl.look = Looks.from_face(int(p.face), pl.name)
+	return pl
 
 
 ## The match team for a club: its imported squad, else (clubs with no squad: the National League

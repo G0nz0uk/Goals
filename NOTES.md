@@ -4,7 +4,7 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.31 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.32 on the PC and the Steam Deck and check:
   - [ ] Weather: does it change often enough, can you see the grass get wetter or drier, and is the ball right when it does?
   - [ ] A career's STADIUM page at a small club: the prices, what each job earns, LED boards on one side in a match.
   - [ ] Snow at a top ground (single match, pitch SNOW, home side Arsenal): green pitch, white roofs. At a small one: white pitch.
@@ -19,6 +19,26 @@
   - [ ] Both: the referee's figures before a match, his arm with a card, and a few career matches (tired players, substitutes).
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
+
+## 24 December 2026: hat-tricks in the ratings (in 1.3.32)
+
+- The owner's Barcelona 6-0 Juventus: Raphinha, four goals, 9.5; De Jong, two and an assist, 9.8 and the man of the match. A forward's goal counts 0.75 (a midfielder's 1.0), and
+  every goal after the second counted 0.6 of that. The third and later goals now count in full (MatchRating.HAT_TRICK): Raphinha 10.0. One or two goals rate as before.
+- The match is now a check in tests/run_tests.gd.
+
+## 24 December 2026: faces and flags in the transfer search (in 1.3.32)
+
+- The owner noticed the search shows neither what players look like nor their country. Transfers, free players, the wish list and the squads now show the face and flag, and a player's
+  page has them larger with "From Scotland" (PlayerFaces.who, C26Squads.to_player). In the original-style menus: the lists, and the country in words on his page.
+- The face is the one from matches (tested for 60 players in tests/menu_flow.gd, five new checks). Keepers are all in green in the lists; free players are in white.
+- A country not known shows no flag; one with no drawing shows its first three letters.
+- small_clubs_probe counted a one-match semi-final on neutral ground as a small club not being at home (France). The test was wrong, not the draw; corrected.
+
+## 24 December 2026: who's interested in your players (in 1.3.32)
+
+- The owner asked who the interest is from. The squad list only said INTEREST; it now names the club, and how many more ("Interest: Lillestrom +1"). C26Deals.watch_tag.
+- A player opened from Squad says who's watching him too; before, only one opened from Transfers did. Three clubs are named, then "and 2 more".
+- The Status column is wider, so the names can be read at 1280x800. Seen on screen on the PC, not on the Steam Deck.
 
 ## 24 December 2026: the other clubs' boards act (in 1.3.31)
 - The owner said "carry on" to the next idea: C26Boards, option teams/other_boards (on, also in careers already begun). All figures v2's own.

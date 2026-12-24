@@ -117,7 +117,15 @@ func draw_screen() -> void:
 			else:
 				var lit := selectable and i + scroll == _hover_row
 				_box(r, BLACK if row.get("mine", false) else (SLATE.lightened(0.2) if lit else SLATE), TOP, NAVY)
-				label(Rect2(r.position.x + 3, r.position.y, r.size.x - 3, r.size.y + 2), String(row.text).to_upper(),
+				var x := r.position.x + 3
+				if row.has("who"):   # v2 (owner, 24 Dec): his head and his country's flag (PlayerFaces.who)
+					var head := PlayerFaces.of(row.who)
+					if head:
+						draw_texture_rect(head, Rect2(x, y - 0.5, 9.8, 8), false)
+					if String(row.who.nation) != "":
+						Nations.draw_flag(self, Rect2(x + 11, y + 0.5, 9, 6), String(row.who.nation))
+					x += 22
+				label(Rect2(x, r.position.y, r.end.x - x, r.size.y + 2), String(row.text).to_upper(),
 					GoalFont.Style.SMALL_SILVER if row.get("small", false) else GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
 	# Scroll bar.
 	fill_rect(Rect2(292, 47, 16, 143), SKY)

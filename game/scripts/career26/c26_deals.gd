@@ -461,6 +461,14 @@ static func _order(c: C26Career, ids: Array) -> void:
 	ids.sort_custom(func(a, b): return home[a] and not home[b] or (home[a] == home[b] and C26Abroad.strength(c, a) > C26Abroad.strength(c, b)))
 
 
+## For the squad list (owner, 24 Dec: "it shows interest can we see who from?"): the first club and how many more, "" for none.
+static func watch_tag(c: C26Career, name: String) -> String:
+	var w := watchers(c, name)
+	if w.is_empty():
+		return ""
+	return "INTEREST: %s%s" % [c.name_of(w[0]), " +%d" % (w.size() - 1) if w.size() > 1 else ""]
+
+
 static func watch_text(c: C26Career, name: String) -> String:
 	if is_kept(c, name):
 		return "NOT FOR SALE AT ANY PRICE: NO CLUB WILL BID FOR HIM"

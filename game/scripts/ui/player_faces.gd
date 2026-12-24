@@ -30,6 +30,33 @@ static func head(p: TeamFile.Player, shirt: Color, team_name := "", _side := 0) 
 	return tex
 
 
+## v2 (owner, 24 Dec: "when searching for players in the transfer it doesn't show what they look like or what country they are
+## from"): what the career's lists need to draw player p (a squad's dictionary) of squad sq ({} for none): {player, shirt, team,
+## nation}. The head itself is only made for the rows on show (of).
+static func who(p: Dictionary, sq: Dictionary) -> Dictionary:
+	var pl := C26Squads.to_player(p)
+	var shirt := Color.WHITE
+	if pl.position == 0:
+		shirt = KEEPER
+	elif not (sq.get("kit", []) as Array).is_empty():
+		shirt = _main_colour(int(sq.kit[0]))
+	return {"player": pl, "shirt": shirt, "team": String(sq.get("name", "")), "nation": Nations.name_of(pl)}
+
+
+const KEEPER := Color8(0x33, 0x99, 0x55)   # the lists' keepers, all alike: in a match it depends on the other side's shirts
+
+
+static func of(w: Dictionary) -> Texture2D:
+	return head(w.player, w.shirt, String(w.team)) if w.get("player") != null else null
+
+
+static var _pal := []
+static func _main_colour(i: int) -> Color:
+	if _pal.is_empty():
+		_pal = Kits.palette(OriginalBinary.file("master.dex"))
+	return _pal[i & 15].colour if _pal.size() == Kits.COLOURS else Color.WHITE
+
+
 ## The name a player's look is picked from (Looks.look_for), the same in matches (MatchView)
 ## and menus, so his head on a menu is the player on the pitch: his club and his name.
 static func look_key(team_name: String, player_name: String) -> String:
