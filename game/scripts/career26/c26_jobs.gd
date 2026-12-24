@@ -206,6 +206,7 @@ static func leave(c: C26Career, why: String) -> void:
 	if c.squads.has(old):
 		c.squads[old] = C26Market.best_eleven(c.squads[old], {})
 		C26Market._restrength(c, old)
+	C26Boards.you_left(c, old)
 	c.stadium = {}
 	c.board = {}
 	c.offers = []
@@ -245,6 +246,7 @@ static func take(c: C26Career, id: String) -> bool:
 	c.budgets.erase(id)
 	c.stadium = c.jobs.get("grounds", {}).get(id, {"since": c.history.size()})
 	C26Market._own(c, id)
+	C26Boards.you_came(c, id)
 	c.seated = true
 	c.jobs.offers = []
 	c.jobs.idle = 0
@@ -263,6 +265,8 @@ static func wait(c: C26Career) -> void:
 	else:
 		c.advance()
 	c.jobs.idle = int(c.jobs.idle) + 1
+	if not c.jobs.offers.is_empty():
+		return   # a club whose manager has gone (C26Boards)
 	var r := _rng(c, "idle")
 	if r.randf() >= IDLE_OFFER and int(c.jobs.idle) < IDLE_MOST:
 		return
@@ -388,4 +392,5 @@ static func rows(c: C26Career) -> Array:
 		out.append({"text": "%s  %s%s" % [c.name_of(String(s.club)), "FROM THE START" if String(s.from[0]) == "" else "FROM " + String(s.from[0]), (" TO %s" % s.to[0]) if s.has("to") else " TO NOW"]})
 		if s.has("why"):
 			out.append({"small": true, "text": String(s.why).capitalize()})
+	out.append_array(C26Boards.rows(c))
 	return out

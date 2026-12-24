@@ -59,6 +59,14 @@ matches until their country is out. Your career page says who is going, two matc
   Money made on transfers is left for you to spend the next summer; what you still haven't used a year later counts as spare. They leave enough for the wages, and the board's page says what they'd take. Options has a switch for it (**Your owners take money out**).
 - Clubs in the leagues abroad only have their transfers followed. A career you've already started is counted from the day you open it in this version.
 
+**The other clubs' boards** make decisions of their own (Options > Teams and career > **The other clubs' boards act** turns this off):
+- **Managers:** a club well below where its squad should be, and in a bad run, may sack its manager, and so may one that goes down. The job stays open for a few days, then goes to
+  somebody out of work, a smaller club's manager or a new name. If your reputation is right, they may ask you.
+  A club that changes during the season plays a little better for its next five matches (its own switch: **A new manager's lift**).
+- **Money short:** a club that can't pay its wages to the season's end sells a player in the window. Its players are cheaper for you too, and it won't refuse to sell its best ones.
+- **Grounds:** a club with money to spare and a well-filled ground may build, with the same jobs and prices as you. You see the new seats when you play there.
+- **Jobs** lists the latest, your career page has your own division's, and each club's Finances page has its own.
+
 **Building up your ground** (the **Stadium** page): the smaller the ground, the easier it is. Every job brings in more money at home
 matches, and the page says about how much. New seats open next season, one job at a time.
 - **Under 35,000 seats** you build one stand at a time (left, right, top end, bottom end), or fill in one corner. Under 12,000 the board

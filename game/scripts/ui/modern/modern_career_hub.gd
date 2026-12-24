@@ -364,6 +364,8 @@ func _items() -> Array:
 		items.append([t, ModernStyle.ACCENT])
 	if C26Ballon.news(c) != "":
 		items.append([C26Ballon.news(c), GOLD])
+	for t in C26Boards.news(c):
+		items.append([t, ModernStyle.TEXT])
 	for name in c.unhappy:
 		items.append(["UNHAPPY: %s %s" % [name, String(c.unhappy[name])], ModernStyle.ACCENT])
 	for t in C26Winter.news(c) + C26Nations.news(c):

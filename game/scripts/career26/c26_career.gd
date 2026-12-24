@@ -52,6 +52,7 @@ var board := {}     # what the club's board have decided (C26Board, 18 Dec)
 var wages := {"weeks": 0}
 var sponsors := {}
 var books := {}   # v2 (24 Dec): every club's accounts (C26Books)
+var boards := {}  # v2 (24 Dec): what the other clubs' boards do (C26Boards)
 var summer := {}
 var free: Array = []   # players without a club (C26Contracts)
 var abroad := {}    # the clubs abroad (C26Abroad): {since, net}
@@ -287,7 +288,7 @@ static func _strength_for(id: String, tier: int) -> float:
 ## the match team's name -> the whole one.
 func _village_ground(id: String) -> bool:
 	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.proper(club_name(id)) <= 0
-		and (id != club or int(stadium.get("extra", 0)) == 0))
+		and int(C26Stadium._ground(self, id).get("extra", 0)) == 0)
 
 
 func non_league() -> Dictionary:
@@ -343,6 +344,7 @@ func _market_day() -> void:
 	C26Nations.day(self)   # v2: the Nations League's breaks (23 Dec)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
 	C26Market.computer_deals(self)
+	C26Boards.day(self)
 	C26Contracts.free_day(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][1]):
 		C26Contracts.january(self)
@@ -352,6 +354,7 @@ func _market_day() -> void:
 	C26Market.make_offer(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Jobs.look(self)
+	C26Boards.ask_you(self)
 
 
 ## Whether quick results use the original's formula (Settings teams/career_results).
@@ -372,7 +375,7 @@ func figures_for(matches: Array) -> Dictionary:
 		for id in [m.home, m.away]:
 			if out.has(id):
 				continue
-			var sq := C26Market.match_squad(self, id)
+			var sq := C26Boards.lift_squad(self, id, C26Market.match_squad(self, id))
 			var key := str(hash(sq)) if not sq.is_empty() else "stand-in"
 			if not _figures.has(id) or _figures[id][0] != key:
 				var t := C26Squads.to_team(sq) if not sq.is_empty() else C26Squads.team_for(id, name_of(id), {})
@@ -501,12 +504,12 @@ func run_to_next() -> int:
 	while not season.finished() and n < 400:
 		if not pending().is_empty():
 			break
-		var offered := offers.size() + replies.size()
+		var offered: int = offers.size() + replies.size() + jobs.get("offers", []).size()
 		advance()
 		n += 1
 		if String(jobs.get("sack", "")) != "":
 			break
-		if offers.size() + replies.size() > offered:
+		if offers.size() + replies.size() + jobs.get("offers", []).size() > offered:
 			break   # an offer for one of his players: he answers it on the hub
 	return n
 
@@ -595,6 +598,7 @@ func next_season() -> Dictionary:
 	C26Ages.summer(self)
 	C26Contracts.summer(self)
 	C26Contracts.youth_keeper(self)
+	C26Boards.summer(self, finals)
 	C26Money.summer(self)
 	if club != "":
 		entry.club.owners = -int(C26Books.sums(self, club).k.get("owner_out", 0))
@@ -693,7 +697,11 @@ func _on_tie(cup_id: String, ri: int, t: Dictionary) -> void:
 func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	if club != "" and String(m.get("home", "")) == club:
 		C26Stadium.home_match(self)
+	else:
+		C26Boards.home_match(self, String(m.get("home", "")))
 	C26Jobs.result(self, m, hg, ag)
+	for id in [m.home, m.away]:
+		C26Boards.played(self, String(id))
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([str(rng.seed), String(season.s.label), String(m.kind), m.ref, hg, ag])
 	var comp := competition_of(m)
@@ -991,6 +999,10 @@ func injured_for(id: String, name: String) -> int:
 ## The strengths for today's quick results: a club with injured first-eleven players plays
 ## with them replaced (C26Market.match_squad), its strength scaled as a transfer would.
 func match_strength() -> Dictionary:
+	return C26Boards.lift_strengths(self, _fit_strength())
+
+
+func _fit_strength() -> Dictionary:
 	var called := C26Winter.clubs(self)
 	if injuries.is_empty() and suspensions.is_empty() and called.is_empty():
 		return strength
@@ -1058,7 +1070,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "nations": nations, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "wages": wages, "sponsors": sponsors, "books": books, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
+		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "wages": wages, "sponsors": sponsors, "books": books, "boards": boards, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -1122,6 +1134,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.wages = d.get("wages", {"weeks": 0})
 	c.sponsors = d.get("sponsors", {})
 	c.books = d.get("books", {"since": [String(c.season.s.get("label", "")), int(c.wages.get("weeks", 0))]} if c.season else {})
+	c.boards = d.get("boards", {})
 	c.summer = d.get("summer", {})
 	c.rusty = d.get("rusty", {})
 	c.abroad = d.get("abroad", {"since": c.year, "net": 0})

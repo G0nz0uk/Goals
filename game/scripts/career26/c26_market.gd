@@ -568,6 +568,9 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	var first := int(p.shirt) >= 1 and int(p.shirt) <= 11
 	var star := index in stars(sq)
 	var price := int(asking(p, C26Contracts.factor(c, club, p)) * (1.3 if star else 1.0) / 1000) * 1000
+	var needy := C26Boards.must_sell(c, club)
+	if needy:
+		price = int(price * C26Boards.SALE / 1000) * 1000
 	var out := {"for_sale": true, "reason": "", "asking": price, "star": star}
 	if C26Moves.on_loan(p):
 		out.for_sale = false
@@ -596,6 +599,10 @@ static func stance(c: C26Career, club: String, index: int) -> Dictionary:
 	elif C26Contracts.january_refusal(c, club, p) != "":
 		out.for_sale = false
 		out.reason = C26Contracts.january_refusal(c, club, p)
+	if needy and out.get("soft", false):   # the board want the money
+		out.for_sale = true
+		out.reason = ""
+		out.soft = false
 	if out.get("soft", false) and not c.answers.is_empty():   # asked, and they said they'd talk (C26Approach)
 		var said := C26Approach.answer(c, club, String(p.name))
 		if int(said.get("wanted", 0)) > 0:
@@ -1163,6 +1170,7 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 		var players: Array = sq.get("players", [])
 		var club_hit := search != "" and c.name_of(id).to_upper().contains(search)
 		var top := stars(sq)
+		var needy := C26Boards.must_sell(c, id)
 		for i in players.size():
 			var p: Dictionary = players[i]
 			if position >= 0 and int(p.position) != position:
@@ -1186,6 +1194,8 @@ static func for_sale(c: C26Career, position := -1, division := -1, search := "",
 			var ask := asking(p, C26Contracts.factor(c, id, p))
 			if i in top:
 				ask = int(ask * 1.3 / 1000) * 1000
+			if needy:
+				ask = int(ask * C26Boards.SALE / 1000) * 1000
 			if max_price >= 0 and ask > max_price:
 				continue
 			if available and not stance(c, id, i).for_sale:

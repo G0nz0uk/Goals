@@ -175,7 +175,7 @@ In the order they seem worth doing:
 3. **Gate money at every home match**, by the crowd, instead of inside the sponsors' sum: form, derbies and a cup draw at home would then matter.
 4. **Sponsors that follow success:** up with promotion, trophies and reputation. Now they rest on the squad of the day the career began.
 5. **Prize money for each round** of the EFL Cup and Europe, as in the FA Cup. Now only the last four are paid.
-6. **Boards that act at other clubs too:** build grounds, order sales when money is short, change managers. Now they only keep wages back, limit fees, and put money in or take it out.
+6. **Done: boards act at other clubs too** (C26Boards, option teams/other_boards): they build, sell when money is short and change managers. A new manager gives a small lift for five matches (teams/manager_lift).
 7. **Done: your own owners take their share** each summer (C26Money.owners_take, option teams/owners). Before, a great club piled it up: Paris had £1.2 billion after six seasons.
 Left out unless the owner wants them: monthly bills by kind, agents' fees, loans, ticket prices. More to read, little to decide.
 

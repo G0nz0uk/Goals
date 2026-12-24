@@ -39,24 +39,39 @@ const HEAT_COST := 25.0
 const HEAT_EARNS := 0.3
 
 
+## id, here and below: another club (C26Boards), "" yours. Theirs are with those of the clubs you have left.
+static func _id(c: C26Career, id: String) -> String:
+	return id if id != "" else c.club
+
+
+static func _ground(c: C26Career, id: String) -> Dictionary:
+	return c.stadium if id == "" or id == c.club else c.jobs.get("grounds", {}).get(id, {})
+
+
 ## The ground as it was when the career began, in seats (Stadiums; estimated if not listed).
-static func base(c: C26Career) -> int:
-	var name := c.name_of(c.club)
+static func base(c: C26Career, id := "") -> int:
+	var club := _id(c, id)
+	var g := _ground(c, id)
+	var name := c.name_of(club)
 	var listed := Stadiums.capacity(name) if name.to_upper() != "RED STAR" or c.country() != "France" else Stadiums.RED_STAR_PARIS
 	if listed > 0:   # and as big as it has had to grow (C26Pyramid._grow)
-		return maxi(listed, int(c.clubs.get(c.club, {}).get("seats", 0)))
-	if c.clubs.get(c.club, {}).has("nl"):   # a village ground, or the one it has had since it went up (C26Pyramid)
-		return int(c.clubs[c.club].get("seats", Stadiums.village(name.substr(0, 19)).seats))
+		return maxi(listed, int(c.clubs.get(club, {}).get("seats", 0)))
+	if c.clubs.get(club, {}).has("nl"):   # a village ground, or the one it has had since it went up (C26Pyramid)
+		return int(c.clubs[club].get("seats", Stadiums.village(name.substr(0, 19)).seats))
 	if Stadiums.guess(name) > 0:
 		return Stadiums.guess(name)
 	# Estimated from the side's overall once, then kept: the squad changes, the ground doesn't.
-	if int(c.stadium.get("base", 0)) <= 0:
-		c.stadium["base"] = Stadiums.estimate(C26Squads.team_for(c.club, name, C26Market.all_squads(c)))
-	return int(c.stadium.base)
+	if int(g.get("base", 0)) <= 0:
+		g["base"] = Stadiums.estimate(C26Squads.team_for(club, name, C26Market.all_squads(c)))
+	return int(g.base)
 
 
-static func capacity(c: C26Career) -> int:
-	return base(c) + int(c.stadium.get("extra", 0))
+static func capacity(c: C26Career, id := "") -> int:
+	return base(c, id) + int(_ground(c, id).get("extra", 0))
+
+
+static func building(c: C26Career, id := "") -> int:
+	return int(_ground(c, id).get("building", 0))
 
 
 static func seat_cost(size: int) -> int:
@@ -71,26 +86,26 @@ static func seat_cost(size: int) -> int:
 
 
 ## [{id, text, seats, cost}] the jobs on offer now (none past MOST).
-static func plans(c: C26Career) -> Array:
+static func plans(c: C26Career, id := "") -> Array:
 	var out := []
-	var now := capacity(c)
-	for p in (PLANS if now >= Stadiums.LEVELS else _one_level(c)):
+	var now := capacity(c, id)
+	for p in (PLANS if now >= Stadiums.LEVELS else _one_level(c, id)):
 		var seats := mini(maxi(int(roundf(now * float(p[2]) / 100.0)) * 100, int(p[3])), int((MOST - now) / 100.0) * 100)
 		if seats >= 100:
 			var text := String(p[1])
-			if p[0] == "corner" and Stadiums.parts(c.name_of(c.club), base(c), jobs(c)).corners.size() == 4:
+			if p[0] == "corner" and Stadiums.parts(c.name_of(_id(c, id)), base(c, id), jobs(c, id)).corners.size() == 4:
 				text = "BUILD UP A CORNER"   # all four are there (19 Dec)
-			out.append({"id": p[0], "text": text, "seats": seats, "cost": _round(seats * seat_cost(now) * _cheap(c), 1000), "earns": _takes(c, now + seats, int(c.stadium.get("extra", 0)) + seats) - gate(c)})
+			out.append({"id": p[0], "text": text, "seats": seats, "cost": _round(seats * seat_cost(now) * _cheap(c, id), 1000), "earns": _takes(c, now + seats, int(_ground(c, id).get("extra", 0)) + seats, id) - gate(c, id)})
 	return out
 
 
 ## The sides not done yet (all done: round again) and the next open corner.
-static func _one_level(c: C26Career) -> Array:
-	var done := jobs(c)
-	var times := func(id: String) -> int: return done.count(id)
+static func _one_level(c: C26Career, id := "") -> Array:
+	var done := jobs(c, id)
+	var times := func(what: String) -> int: return done.count(what)
 	var least: int = SIDES.map(func(p): return times.call(p[0])).min()
 	var out := SIDES.filter(func(p): return times.call(p[0]) == least)
-	if Stadiums.parts(c.name_of(c.club), base(c), done).corners.size() < 4:
+	if Stadiums.parts(c.name_of(_id(c, id)), base(c, id), done).corners.size() < 4:
 		out.append(ONE_CORNER)
 	return out
 
@@ -124,15 +139,15 @@ static func heat_earns(c: C26Career) -> int:
 ## What building costs and brings in where the club plays, 1 or less: by what a week's wages usually are in its division against half of
 ## USUAL's for a ground this size (24 Dec: a German fourth-division club with 15,000 seats and £27,000 could never have built at English prices).
 const USUAL := [[2000, 4000], [5000, 20000], [10000, 55000], [20000, 250000], [60000, 1730000]]
-static func _cheap(c: C26Career) -> float:   # the cost falls faster than the earnings: "smaller grounds will be more easier"
-	return local(c) * local(c)
+static func _cheap(c: C26Career, id := "") -> float:   # the cost falls faster than the earnings: "smaller grounds will be more easier"
+	return local(c, id) * local(c, id)
 
 
-static func local(c: C26Career) -> float:
-	var wages := C26Money._usual(c, c.club) if C26Money.on() else 0
+static func local(c: C26Career, id := "") -> float:
+	var wages := C26Money._usual(c, _id(c, id)) if C26Money.on() else 0
 	if wages <= 0:
 		return 1.0
-	var size := base(c)   # not as it grows: every job must earn more, not less
+	var size := base(c, id)   # not as it grows: every job must earn more, not less
 	var of := float(USUAL[-1][1])
 	for i in USUAL.size():
 		if size <= int(USUAL[i][0]):
@@ -181,8 +196,8 @@ static func wait(c: C26Career) -> int:
 	return maxi((int(c.stadium.ordered) + int(p[2]) if c.stadium.has("ordered") else int(c.stadium.get("since", 0)) + int(p[1])) - c.history.size(), 0)
 
 
-static func pace(c: C26Career) -> Array:
-	var now := capacity(c)
+static func pace(c: C26Career, id := "") -> Array:
+	var now := capacity(c, id)
 	for p in PACE:
 		if now < int(p[0]):
 			return p
@@ -208,48 +223,51 @@ static func build(c: C26Career, id: String) -> bool:
 
 ## A new season: the seats being built open, and the season's gate money starts again.
 static func new_season(c: C26Career) -> void:
-	var done := jobs(c)
-	if int(c.stadium.get("building", 0)) > 0:
-		done.append(job(c))
-	c.stadium["jobs"] = done
-	c.stadium["job"] = ""
-	c.stadium["extra"] = int(c.stadium.get("extra", 0)) + int(c.stadium.get("building", 0))
-	c.stadium["building"] = 0
+	open(c.stadium, jobs(c), job(c))
 	c.stadium["earned"] = 0
 
 
+static func open(g: Dictionary, done: Array, job_done: String) -> void:
+	if int(g.get("building", 0)) > 0:
+		done.append(job_done)
+	g["jobs"] = done
+	g["job"] = ""
+	g["extra"] = int(g.get("extra", 0)) + int(g.get("building", 0))
+	g["building"] = 0
+
+
 ## The jobs done, by id. A career from before they were written down: judged by its new seats.
-static func jobs(c: C26Career) -> Array:
-	if c.stadium.has("jobs"):
-		return (c.stadium.jobs as Array).duplicate()
-	return [] if int(c.stadium.get("extra", 0)) <= 0 else [_judge(c, int(c.stadium.extra))]
+static func jobs(c: C26Career, id := "") -> Array:
+	if _ground(c, id).has("jobs"):
+		return (_ground(c, id).jobs as Array).duplicate()
+	return [] if int(_ground(c, id).get("extra", 0)) <= 0 else [_judge(c, int(_ground(c, id).extra), id)]
 
 
-static func job(c: C26Career) -> String:
-	var seats := int(c.stadium.get("building", 0))
+static func job(c: C26Career, id := "") -> String:
+	var seats := int(_ground(c, id).get("building", 0))
 	if seats <= 0:
 		return ""
-	return String(c.stadium.job) if String(c.stadium.get("job", "")) != "" else _judge(c, seats)
+	return String(_ground(c, id).job) if String(_ground(c, id).get("job", "")) != "" else _judge(c, seats, id)
 
 
-static func _judge(c: C26Career, seats: int) -> String:
-	var part := float(seats) / maxf(base(c), 1.0)
+static func _judge(c: C26Career, seats: int, id := "") -> String:
+	var part := float(seats) / maxf(base(c, id), 1.0)
 	return "rebuild" if part >= 0.4 else ("stand" if part >= 0.18 else "corner")
 
 
-static func overall(c: C26Career) -> int:
-	return PlayerRating.team_overall(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)))
+static func overall(c: C26Career, id := "") -> int:
+	return PlayerRating.team_overall(C26Squads.team_for(_id(c, id), c.name_of(_id(c, id)), C26Market.all_squads(c)))
 
 
 ## What the new seats take at a home match, as full as a ground that size usually is.
-static func gate(c: C26Career) -> int:
-	return _takes(c, capacity(c), int(c.stadium.get("extra", 0)))
+static func gate(c: C26Career, id := "") -> int:
+	return _takes(c, capacity(c, id), int(_ground(c, id).get("extra", 0)), id)
 
 
-static func _takes(c: C26Career, seats: int, extra: int) -> int:
+static func _takes(c: C26Career, seats: int, extra: int, id := "") -> int:
 	if extra <= 0:
 		return 0
-	return int(extra * Stadiums.usual_share(seats, overall(c)) * clampf(remap(seats, 2000, 10000, LOW_TICKET, TICKET), LOW_TICKET, TICKET) * local(c) / 100.0) * 100
+	return int(extra * Stadiums.usual_share(seats, overall(c, id)) * clampf(remap(seats, 2000, 10000, LOW_TICKET, TICKET), LOW_TICKET, TICKET) * local(c, id) / 100.0) * 100
 
 
 static func home_match(c: C26Career) -> void:

@@ -4,7 +4,7 @@
 **The owner**
 - [ ] Provide a .wav for the menu music. It goes in as `game/audio/music/menu.wav` (kept out of git until its licence is known; MenuMusic plays it when it is there). Needed with it: who made it and
   whether it may be shared, for the credits and before it goes in a public build.
-- [ ] Play 1.3.30 on the PC and the Steam Deck and check:
+- [ ] Play 1.3.31 on the PC and the Steam Deck and check:
   - [ ] Weather: does it change often enough, can you see the grass get wetter or drier, and is the ball right when it does?
   - [ ] A career's STADIUM page at a small club: the prices, what each job earns, LED boards on one side in a match.
   - [ ] Snow at a top ground (single match, pitch SNOW, home side Arsenal): green pitch, white roofs. At a small one: white pitch.
@@ -20,14 +20,28 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
-## 24 December 2026: your owners take money out (after 1.3.30, not released yet)
+## 24 December 2026: the other clubs' boards act (in 1.3.31)
+- The owner said "carry on" to the next idea: C26Boards, option teams/other_boards (on, also in careers already begun). All figures v2's own.
+- **Managers**: sacked when well below the squad's place and in a bad run, or after going down. The job is open 4 match days; somebody out of work, a smaller club's man or a made-up name
+  gets it, or they ask you (C26Boards.ask_you). The owner wanted "a small lift": one rating point for five matches, in quick results and when you play them (LIFT, LIFTED;
+  option teams/manager_lift), about 0.1 points a match against an equal side. Not for your club, nor after a summer's change. Unverified. Real coaches' names from the squad file move between clubs.
+- **Money short**: a club more than 4 weeks' wages short for the season sells in the window, at 85% of value; its players cost you 15% less and none is refused as a key player.
+- **Grounds**: C26Stadium's functions take another club's id; what they build is kept with the grounds of clubs you have left (c.jobs.grounds), so it is yours if you go there. In the match too.
+- With the option off, careers in England and Germany came out the same as with the version before, in every part of the save.
+- In the lower Dutch divisions many clubs are short each season (33 to 47 of them): their wages are more than their sponsors pay. That was so before; now it shows.
+- **Tested** (the owner: "lots more career testing and other tournaments"): 79 runs, 526,644 checks. Careers in all 55 countries, six of them of six years through the Euros, the World Cup, the
+  Africa Cup and the Nations League; seven busy managers with random options; 268 made-up cups, 178 made-up leagues, and tournaments one after another. The only failures were 19 from two slips in the new test.
+  tests/run_tests.gd found one real mistake: a club without a squad was given half of one. Put right.
+- [ ] The owner: do managers go too often (sackings: about 1 for every 3 clubs a season in England, 5 a season in the Premier League)?
+
+## 24 December 2026: your owners take money out (in 1.3.31)
 - The owner: "owners should take money as they are doing it to earn a profit ... it's a business". Each summer at your club: a fifth of the profit, and three quarters of what is over a quarter of
   the squad's value (C26Money.PROFIT, SPARE; v2's own). They leave the wages' shortfall and the board's low line. Option teams/owners, on, also in careers already begun; needs Wages.
 - Money made on transfers is no profit and is left for one summer: at first they took most of a star's fee before he could be replaced.
 - Tested: 57 seasons in six countries, 106,208 checks, no failures. Paris ended six seasons with £235M (£838M without owners).
 - [ ] The owner: do the sums feel right at a big club and at a small one?
 
-## 24 December 2026: every club's finances (after 1.3.30, not released yet)
+## 24 December 2026: every club's finances (in 1.3.31)
 - The owner: "each club in the game should have a finance page showing all their details and graphs". FINANCES on the career page, the board's page and every club's page; ALL CLUBS lists a division.
 - **C26Books** writes down every payment by kind (C26Market.add_budget's last argument) and the boards' decisions; it changes nothing. Anything new that pays or charges a club must go through
   add_budget with a kind, or tests/finance_probe.gd fails ("money nobody explained"). ModernMoneyChart draws the three graphs.
@@ -37,9 +51,9 @@
 - The owner's money notes and what to do next: docs/ROADMAP.md, "Club money in England".
 - [ ] The owner: look at the page on the PC and the Deck. Not played by hand.
 
-## 24 December 2026: weather changes less often (after 1.3.30, not released yet)
+## 24 December 2026: weather changes less often (in 1.3.31)
 - The owner: half the matches "is probably too frequent". Now 25 in 100 on a dry or muddy day and 30 on a wet or snowy one, about one match in four (was 45 and 50; before 1.3.30, 30 and 35).
-  V2Weather.SHOWER, STOPS; v2's own figures. tests/grounds_probe.gd checks it. For the next release notes: 1.3.30's say "about half".
+  V2Weather.SHOWER, STOPS; v2's own figures. tests/grounds_probe.gd checks it.
 
 ## 24 December 2026: 1.3.30: every ground checked, Italy, building by sides, snow and weather
 - **Every ground** (the owner: "this tiny club in spain, it has 70000 capcity!!"): a word of a bigger club's name used to be enough, so 23 clubs had a giant's ground (eight called Atletico).

@@ -93,6 +93,10 @@ static func close(c: C26Career, finals: Array) -> void:
 			if id == c.club:
 				e["log"] = b.log + ([{"what": "verdict", "mood": String(c.board.get("last", "steady")), "place": i + 1, "wanted": int(c.board.get("expected", 0))}] if C26Board.on() else [])
 				e["cash"] = b.cash
+			else:
+				var did := (b.log as Array).filter(func(x): return String(x.what) != "window")
+				if not did.is_empty():
+					e["did"] = did
 			var list: Array = past.get_or_add(id, [])
 			list.append(e)
 			var others := list.filter(func(x): return not x.has("log"))
@@ -170,7 +174,7 @@ static func _kinds(k: Dictionary, names: Array, sign: int) -> Array:   # [[words
 const WINDOW := ["SUMMER WINDOW", "JANUARY WINDOW"]
 
 
-static func _decision(x: Dictionary) -> String:
+static func _decision(x: Dictionary, c: C26Career) -> String:
 	match String(x.what):
 		"window":
 			var w: String = WINDOW[clampi(int(x.w), 0, 1)]
@@ -183,6 +187,15 @@ static func _decision(x: Dictionary) -> String:
 			return "%s: UP TO %s FOR A PLAYER" % [w, C26Market.money(int(x.may))] + (", %s KEPT FOR WAGES" % C26Market.money(int(x.keep)) if int(x.keep) > 0 else "")
 		"ground":
 			return "AGREED TO WORK ON THE GROUND: %s, %s" % [String(x.text), C26Market.money(int(x.cost))]
+		"sold":
+			return "SHORT OF MONEY: SOLD %s TO %s, %s" % [String(x.who).to_upper(), c.name_of(String(x.to)), C26Market.money(int(x.fee))]
+		"sacked":
+			var who := C26Boards._called(String(x.who)).replace("THEIR", "THE")
+			return "SACKED %s AFTER GOING DOWN" % who if int(x.wanted) <= 0 else "SACKED %s: %s, WITH A SQUAD FOR %s" % [who, C26View.ordinal(int(x.place)), C26View.ordinal(int(x.wanted))]
+		"manager":
+			return "%s IS THE NEW MANAGER%s" % [String(x.who), ", FROM %s" % c.name_of(String(x.from)) if String(x.from) != "" else ""]
+		"lost":
+			return "%s LEFT TO MANAGE %s" % [String(x.who), c.name_of(String(x.to))]
 		"verdict":
 			return "THE SEASON'S END: %s, %s WHEN THEY EXPECTED %s" % [C26Board.WORDS[x.mood], C26View.ordinal(int(x.place)), C26View.ordinal(int(x.wanted))]
 	return ""
@@ -239,7 +252,7 @@ static func rows(c: C26Career, id: String) -> Array:
 			var e: Dictionary = past[i]
 			var x := _sums(e, int(e.c))
 			out.append({"text": "%s  %s IN %s:  %s %s, ENDED WITH %s" % [e.s, C26View.ordinal(int(e.p)), String(e.d).to_upper(), "MADE" if int(x.made) >= 0 else "LOST", m.call(absi(int(x.made))), m.call(e.c)]})
-			for y in e.get("log", []).map(_decision):
+			for y in e.get("log", e.get("did", [])).map(_decision.bind(c)):
 				out.append({"small": true, "text": "The board: " + String(y)})
 	return out
 
@@ -247,7 +260,7 @@ static func rows(c: C26Career, id: String) -> Array:
 static func _board(c: C26Career, id: String, s: Dictionary, out: Array) -> void:
 	var said := []
 	for x in _now(c).get(id, {}).get("log", []):
-		said.append(_decision(x))
+		said.append(_decision(x, c))
 	if int(s.k.get("owner_in", 0)) > 0:
 		said.append("THE OWNERS HAD TO PUT IN %s" % C26Market.money(int(s.k.owner_in)))
 	var past := history(c, id)

@@ -260,6 +260,7 @@ static func _forget(c: C26Career, id: String) -> void:
 	for what in [c.squads, c.strength, c.strength_base, c.injuries, c.suspensions, c.sponsors, c.budgets, c._bills]:
 		what.erase(id)
 	C26Books.forget(c, id)
+	C26Boards.forget(c, id)
 
 
 ## A club that goes down out of the North or South: no more than a name for the cup's draw.

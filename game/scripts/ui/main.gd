@@ -82,6 +82,9 @@ func _ready() -> void:
 			_c26_stats_view = int(a.substr(12))
 		if a.begins_with("--c26-graph="):  # screenshots: the finances page's graph
 			_c26_money_graph = int(a.substr(12))
+		if a.begins_with("--c26-other="):  # screenshots: the other club on its ground and finances pages
+			_c26_ground_id = a.substr(12)
+			_c26_money_of = a.substr(12)
 		if a.begins_with("--c26-comp="):  # screenshots: the competition on the cups screen
 			_c26_comp = int(a.substr(11))
 		if a.begins_with("--c26-country="):  # screenshots: the club choice in another country
@@ -2445,6 +2448,8 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.rows.append({"text": C26Contracts.news(c), "mine": true})
 	if C26Ballon.news(c) != "":
 		hub.rows.append({"text": C26Ballon.news(c)})
+	for t in C26Boards.news(c):
+		hub.rows.append({"text": t})
 	for t in C26View.summer_lines(c):
 		hub.rows.append({"text": t, "mine": true})
 	var offer: Dictionary = c.offers[0] if not c.offers.is_empty() else {}
@@ -2735,7 +2740,7 @@ func _c26_ground(c: C26Career) -> Control:
 	var name := c.name_of(_c26_ground_id)
 	_c26_ground_title(list, name)
 	C26Pyramid.grounds(c)
-	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.all_squads(c)))
+	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.all_squads(c)), c, _c26_ground_id)
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(_id: String): _show("c26_clubview"))
 	return list
@@ -2753,16 +2758,21 @@ func _c26_ground_title(list: Control, club: String) -> void:
 		list.title = "%s, %s" % [ground.to_upper(), club.to_upper()]
 
 
-func _c26_ground_rows(list: Control, team: TeamFile.Team) -> void:
+func _c26_ground_rows(list: Control, team: TeamFile.Team, c: C26Career = null, id := "") -> void:
 	if team == null:
 		return
-	var seats := Stadiums.seats_of(team)
+	var extra := int(C26Stadium._ground(c, id).get("extra", 0)) if c != null else 0   # what they have built (C26Boards)
+	var seats := Stadiums.seats_of(team) + extra
 	var listed := Stadiums.listed_seats(team) > 0
 	if "picture" in list:
-		list.picture = StadiumPicture.for_team(team)
+		list.picture = StadiumPicture.for_team(team) if extra <= 0 else StadiumPicture.for_team(team, C26Stadium.jobs(c, id), "", extra, C26Stadium.base(c, id))
 	list.rows.append({"text": "THE GROUND", "heading": true})
 	list.rows.append({"text": "CAPACITY %s%s SEATS" % ["" if listed else "ABOUT ", C26View.thousands(seats)]})
 	list.rows.append({"text": "USUAL CROWD ABOUT %s" % C26View.thousands(int(seats * Stadiums.usual_share(seats, PlayerRating.team_overall(team)) / 100.0) * 100)})
+	if extra > 0:
+		list.rows.append({"text": "%s OF THEM BUILT SINCE THE CAREER BEGAN" % C26View.thousands(extra)})
+	if c != null and C26Stadium.building(c, id) > 0:
+		list.rows.append({"text": "BUILDING %s MORE, OPEN NEXT SEASON" % C26View.thousands(C26Stadium.building(c, id))})
 
 
 ## The 2026/27 career's STADIUM page (v2, the owner, 18 Dec; C26Stadium): the ground now, the jobs on
@@ -3061,6 +3071,8 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.c26_country = c.country()
 	var squads := C26Market.all_squads(c)  # the career's own squads (transfers, line-up)
 	var other: String = m.away if m.home == c.club else m.home
+	if squads.has(other):
+		squads[other] = C26Boards.lift_squad(c, other, squads[other])
 	OriginalAssets.c26_match = m
 	OriginalAssets.c26_swapped = m.away == c.club
 	OriginalAssets.c26_televised = Stadiums.televised(c, String(m.home))
@@ -3070,6 +3082,9 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
 	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
 	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), Stadiums.rebuilt(C26Stadium.jobs(c)), C26Stadium.jobs(c)]}
+	var theirs := int(C26Stadium._ground(c, other).get("extra", 0))
+	if theirs > 0:   # what they have built (C26Boards)
+		Stadiums.bonus[OriginalAssets.match_team[1].name] = [C26Stadium.base(c, other), theirs, Stadiums.rebuilt(C26Stadium.jobs(c, other)), C26Stadium.jobs(c, other)]
 	var own_ground: bool = m.home == c.club
 	OriginalAssets.c26_led = C26Stadium.led(c) if own_ground else []
 	OriginalAssets.c26_heated = own_ground and C26Stadium.heated(c)

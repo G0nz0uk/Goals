@@ -194,6 +194,12 @@ static func to_come(c: C26Career, id: String) -> int:
 	return maxi((bill(c, id) - sponsors(c, id)) * (WEEKS - int(c.wages.get("weeks", 0))), 0)
 
 
+## What a computer club's owners leave in it.
+static func most(c: C26Career, id: String) -> int:
+	var m := int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000
+	return maxi(m, PART_CASH) if C26Pyramid.amateur(c, id) else m
+
+
 ## Each summer a computer club keeps MOST_CASH of its squad's value at most (it began with a fifth of it);
 ## the rest goes to its owners. Without this the best clubs had £600M after two seasons.
 static func summer(c: C26Career) -> void:
@@ -204,8 +210,7 @@ static func summer(c: C26Career) -> void:
 	for d in c.season.s.divisions:
 		for id in d.teams:
 			if id != c.club:
-				var most := int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000
-				var over := C26Market.budget_of(c, id) - (maxi(most, PART_CASH) if C26Pyramid.amateur(c, id) else most)
+				var over := C26Market.budget_of(c, id) - most(c, id)
 				if over > 0:
 					C26Market.add_budget(c, id, -over, "owner_out")
 

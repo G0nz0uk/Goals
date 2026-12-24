@@ -149,6 +149,12 @@ else { Write-Output ([regex]::Match($years, 'YEARS: .*').Value.Trim()) }
 $money = & $Godot --headless --path $game --quit-after 900000 --script res://tests/finance_probe.gd -- 1 1 England middle 2>&1 | Out-String
 if ($money -match 'SCRIPT ERROR' -or $money -notmatch 'FINANCES: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL finances:`n$money"; $code = 1 }
 else { Write-Output ([regex]::Match($money, 'FINANCES: .*').Value.Trim()) }
+# The other clubs' boards: managers, money short, grounds (tests/boards_probe.gd).
+foreach ($how in 'plain', 'idle', 'off') {
+    $boards = & $Godot --headless --path $game --quit-after 900000 --script res://tests/boards_probe.gd -- 1 1 Scotland $how 2>&1 | Out-String
+    if ($boards -match 'SCRIPT ERROR' -or $boards -notmatch 'BOARDS: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL other boards ($how):`n$boards"; $code = 1 }
+    else { Write-Output ("other boards ($how): " + [regex]::Match($boards, 'BOARDS: .*').Value.Trim()) }
+}
 # The career's board and who'd join whom (tests/board_probe.gd).
 $board = & $Godot --headless --path $game --quit-after 900000 --script res://tests/board_probe.gd 2>&1 | Out-String
 if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }
