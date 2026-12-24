@@ -198,6 +198,8 @@ static func leave(c: C26Career, why: String) -> void:
 	C26Youth.season_end(c)
 	c.jobs.grounds = c.jobs.get("grounds", {})
 	c.jobs.grounds[old] = c.stadium
+	if c.budget < 0:
+		C26Books.note(c, old, "owner_in", -c.budget)
 	c.club = ""
 	c.budgets[old] = maxi(c.budget, 0)
 	c.budget = 0

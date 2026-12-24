@@ -323,6 +323,8 @@ static func history_rows(c: C26Career) -> Array:
 				t += ", " + String(club.outcome).to_upper()
 			if club.has("prize"):
 				t += ", PRIZE " + C26Market.money(int(club.prize) + int(club.get("cup_prize", 0)))
+			if int(club.get("owners", 0)) > 0:
+				t += ", OWNERS TOOK OUT " + C26Market.money(int(club.owners))
 			rows.append({"text": t, "heading": false, "mine": true})
 		for d in h.divisions:
 			rows.append({"text": "%s CHAMPIONS: %s" % [String(d.name).to_upper(), c.name_of(d.champions)], "heading": false, "mine": d.champions == mine})

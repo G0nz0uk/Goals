@@ -51,6 +51,7 @@ var board := {}     # what the club's board have decided (C26Board, 18 Dec)
 ## v2 (19 Dec): wages and sponsors (C26Money), and what last summer did to your squad (C26Ages).
 var wages := {"weeks": 0}
 var sponsors := {}
+var books := {}   # v2 (24 Dec): every club's accounts (C26Books)
 var summer := {}
 var free: Array = []   # players without a club (C26Contracts)
 var abroad := {}    # the clubs abroad (C26Abroad): {since, net}
@@ -333,6 +334,7 @@ func _market_day() -> void:
 		return
 	market_done = key
 	C26Money.pay(self, C26Money.week(self))
+	C26Books.window(self)
 	if club != "":
 		C26Board.allowance(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
@@ -559,10 +561,14 @@ func next_season() -> Dictionary:
 		entry.wages = {"paid": int(wages.get("paid", 0)), "sponsors": int(wages.get("sponsors", 0))}
 	# Prize money for every club: the league place, then the cups (C26Market.cup_prize).
 	var cup_money := C26Market.cup_prize(s.cups, C26Money.cup_share(self))
+	var in_europe := C26Europe.prizes(s.cups)
 	for di in finals.size():
 		for pos in finals[di].order.size():
 			var id: String = finals[di].order[pos]
-			C26Market.add_budget(self, id, C26Money.place_prize(self, s.divisions[di], pos + 1) + int(cup_money.get(id, 0)))
+			var abroad_cups := int(in_europe.get(id, 0))
+			C26Market.add_budget(self, id, C26Money.place_prize(self, s.divisions[di], pos + 1), "prize")
+			C26Market.add_budget(self, id, int(cup_money.get(id, 0)) - abroad_cups, "cups")
+			C26Market.add_budget(self, id, abroad_cups, "europe")
 	if club != "":
 		entry.club = _club_record(finals)
 		entry.club_id = club
@@ -590,6 +596,9 @@ func next_season() -> Dictionary:
 	C26Contracts.summer(self)
 	C26Contracts.youth_keeper(self)
 	C26Money.summer(self)
+	if club != "":
+		entry.club.owners = -int(C26Books.sums(self, club).k.get("owner_out", 0))
+	C26Books.close(self, finals)
 	C26Abroad.summer(self)
 	wages = {"weeks": 0}
 	_bills = {}
@@ -1049,7 +1058,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "nations": nations, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "wages": wages, "sponsors": sponsors, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
+		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "wages": wages, "sponsors": sponsors, "books": books, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -1112,6 +1121,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c._count_own_goals()
 	c.wages = d.get("wages", {"weeks": 0})
 	c.sponsors = d.get("sponsors", {})
+	c.books = d.get("books", {"since": [String(c.season.s.get("label", "")), int(c.wages.get("weeks", 0))]} if c.season else {})
 	c.summer = d.get("summer", {})
 	c.rusty = d.get("rusty", {})
 	c.abroad = d.get("abroad", {"since": c.year, "net": 0})

@@ -20,6 +20,27 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 24 December 2026: your owners take money out (after 1.3.30, not released yet)
+- The owner: "owners should take money as they are doing it to earn a profit ... it's a business". Each summer at your club: a fifth of the profit, and three quarters of what is over a quarter of
+  the squad's value (C26Money.PROFIT, SPARE; v2's own). They leave the wages' shortfall and the board's low line. Option teams/owners, on, also in careers already begun; needs Wages.
+- Money made on transfers is no profit and is left for one summer: at first they took most of a star's fee before he could be replaced.
+- Tested: 57 seasons in six countries, 106,208 checks, no failures. Paris ended six seasons with £235M (£838M without owners).
+- [ ] The owner: do the sums feel right at a big club and at a small one?
+
+## 24 December 2026: every club's finances (after 1.3.30, not released yet)
+- The owner: "each club in the game should have a finance page showing all their details and graphs". FINANCES on the career page, the board's page and every club's page; ALL CLUBS lists a division.
+- **C26Books** writes down every payment by kind (C26Market.add_budget's last argument) and the boards' decisions; it changes nothing. Anything new that pays or charges a club must go through
+  add_budget with a kind, or tests/finance_probe.gd fails ("money nobody explained"). ModernMoneyChart draws the three graphs.
+- **C26Market.budget_of settles a club's money the first time it's asked**, from its squad that day: a page or a log that asks sooner changes the career. C26Books._money only looks.
+  Found by playing the same careers with the old code and the new; one-season careers in England and Italy now end the same in every part of the save.
+- Tested: 12 careers, 76 seasons, 7 countries, a manager who buys, sells, lends, builds and changes clubs: 148,601 checks, no failures. The accounts were 276 KB of a 5.7 MB save after 12 seasons.
+- The owner's money notes and what to do next: docs/ROADMAP.md, "Club money in England".
+- [ ] The owner: look at the page on the PC and the Deck. Not played by hand.
+
+## 24 December 2026: weather changes less often (after 1.3.30, not released yet)
+- The owner: half the matches "is probably too frequent". Now 25 in 100 on a dry or muddy day and 30 on a wet or snowy one, about one match in four (was 45 and 50; before 1.3.30, 30 and 35).
+  V2Weather.SHOWER, STOPS; v2's own figures. tests/grounds_probe.gd checks it. For the next release notes: 1.3.30's say "about half".
+
 ## 24 December 2026: 1.3.30: every ground checked, Italy, building by sides, snow and weather
 - **Every ground** (the owner: "this tiny club in spain, it has 70000 capcity!!"): a word of a bigger club's name used to be enough, so 23 clubs had a giant's ground (eight called Atletico).
   Now only the whole name counts. game/data/grounds.json has about 1,300 clubs and countries: most from Wikipedia's league pages and lists of stadiums, read on 23 December 2026; some from memory

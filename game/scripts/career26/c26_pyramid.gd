@@ -259,6 +259,7 @@ static func pack_grounds(p: Dictionary) -> void:
 static func _forget(c: C26Career, id: String) -> void:
 	for what in [c.squads, c.strength, c.strength_base, c.injuries, c.suspensions, c.sponsors, c.budgets, c._bills]:
 		what.erase(id)
+	C26Books.forget(c, id)
 
 
 ## A club that goes down out of the North or South: no more than a name for the cup's draw.
@@ -275,18 +276,18 @@ static func tie_over(c: C26Career, cup_id: String, ri: int, t: Dictionary) -> vo
 		return
 	var cup: Dictionary = c.season.s.cups[cup_id]
 	var prizes: Dictionary = c.rules.cups.get(cup_id, {}).get("round_prizes", {})
-	_pay(c, String(t.winner), int(prizes.get(String(cup.rounds[ri].name), 0)))
+	_pay(c, String(t.winner), int(prizes.get(String(cup.rounds[ri].name), 0)), "cups")
 	if cup_id == "FA" and not bool(t.neutral):
 		var home := clampi(C26Market._tier_of(c, String(t.a)), 1, CROWD.size())
 		var money := int(int(CROWD[home - 1]) * TICKET * GATE_SHARE / 100.0) * 100
 		for id in [t.a, t.b]:
 			if amateur(c, String(id)):
-				_pay(c, String(id), money)
+				_pay(c, String(id), money, "gates")
 
 
-static func _pay(c: C26Career, id: String, amount: int) -> void:
+static func _pay(c: C26Career, id: String, amount: int, kind: String) -> void:
 	if amount <= 0 or bool(c.clubs.get(id, {}).get("minnow", false)):
 		return
-	C26Market.add_budget(c, id, amount)
+	C26Market.add_budget(c, id, amount, kind)
 	if id == c.club:
 		c.wages.cups = int(c.wages.get("cups", 0)) + amount

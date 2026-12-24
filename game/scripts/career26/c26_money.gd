@@ -25,6 +25,30 @@ const PLACE := [4400000, 600000, 130000, 60000, 14000, 6000]   # the last two th
 const PART_CASH := 150000    # what a part-timers' club may keep
 
 
+## Your own club's owners (owner, 24 Dec: "owners should take money as they are doing it to earn a profit and take some of it out of the
+## club ... it's a business"; Paris had £1.2 billion after six seasons). Each summer: PROFIT of what the season made, and SPARE of whatever
+## is then over MOST_CASH of the squad's value (the other clubs' owners take all of that). What the season's sales brought in over what was
+## spent on players is no profit, and is left for one summer to buy with (in the first tries they took a star's fee before he could be replaced). They always leave what next season's wages need
+## and the board's low line (C26Board.low_line). Option teams/owners, with wages on. v2's own figures.
+const PROFIT := 0.2
+const SPARE := 0.75
+
+
+## What your owners would take out if the season ended now; s: the season's accounts (C26Books.sums).
+static func owners_take(c: C26Career, s: Dictionary) -> int:
+	if c.club == "" or not on() or not bool(Settings.get_value("teams", "owners")):
+		return 0
+	var players := maxi(C26Books.players_net(s.k), 0)
+	var made := int(s.made) - players
+	var short := maxi((bill(c, c.club) - sponsors(c, c.club)) * WEEKS, 0)
+	var least := maxi(C26Board.low_line(c), short)
+	if C26Pyramid.amateur(c, c.club):
+		least = maxi(least, PART_CASH)
+	var share := clampi(int(maxi(made, 0) * PROFIT), 0, maxi(c.budget - least, 0))
+	var most := maxi(int(C26Market.squad_value(C26Market.squad(c, c.club)) * MOST_CASH), least) + players
+	return int((share + maxi(c.budget - share - most, 0) * SPARE) / 1000) * 1000
+
+
 static func on() -> bool:
 	return bool(Settings.get_value("teams", "wages"))
 
@@ -145,17 +169,22 @@ static func pay(c: C26Career, to_week: int) -> void:
 		return
 	c.wages.weeks = to_week
 	if not on():
+		for d in c.season.s.divisions:
+			for id in d.teams:
+				C26Books.mark(c, id, to_week)
 		return
 	for d in c.season.s.divisions:
 		for id in d.teams:
 			var out := bill(c, id) * due
 			var into := sponsors(c, id) * due
-			C26Market.add_budget(c, id, into - out)
+			C26Market.add_budget(c, id, into, "sponsors")
+			C26Market.add_budget(c, id, -out, "wages")
 			if id == c.club:
 				c.wages.paid = int(c.wages.get("paid", 0)) + out
 				c.wages.sponsors = int(c.wages.get("sponsors", 0)) + into
 			elif int(c.budgets[id]) < 0:
-				c.budgets[id] = 0
+				C26Market.add_budget(c, id, -int(c.budgets[id]), "owner_in")
+			C26Books.mark(c, id, to_week)
 
 
 ## What a club still has to find for wages this season, the sponsors' money taken off.
@@ -170,11 +199,15 @@ static func to_come(c: C26Career, id: String) -> int:
 static func summer(c: C26Career) -> void:
 	if not on():
 		return
+	if c.club != "":
+		C26Market.add_budget(c, c.club, -owners_take(c, C26Books.sums(c, c.club)), "owner_out")
 	for d in c.season.s.divisions:
 		for id in d.teams:
 			if id != c.club:
 				var most := int(C26Market.squad_value(C26Market.squad(c, id)) * MOST_CASH / 1000) * 1000
-				c.budgets[id] = mini(C26Market.budget_of(c, id), maxi(most, PART_CASH) if C26Pyramid.amateur(c, id) else most)
+				var over := C26Market.budget_of(c, id) - (maxi(most, PART_CASH) if C26Pyramid.amateur(c, id) else most)
+				if over > 0:
+					C26Market.add_budget(c, id, -over, "owner_out")
 
 
 ## The league's prize for a place: all of it, or with wages on only the part for the place.

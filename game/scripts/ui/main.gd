@@ -80,6 +80,8 @@ func _ready() -> void:
 			C26Career.slot = a.substr(11)
 		if a.begins_with("--c26-stats="):  # screenshots: the stats view shown
 			_c26_stats_view = int(a.substr(12))
+		if a.begins_with("--c26-graph="):  # screenshots: the finances page's graph
+			_c26_money_graph = int(a.substr(12))
 		if a.begins_with("--c26-comp="):  # screenshots: the competition on the cups screen
 			_c26_comp = int(a.substr(11))
 		if a.begins_with("--c26-country="):  # screenshots: the club choice in another country
@@ -1973,16 +1975,22 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_stadium(c)
 		"c26_ground":
 			return _c26_ground(c)
+		"c26_finances":
+			return _c26_finances(c)
+		"c26_money":
+			return _c26_money(c)
 		"c26_board":
 			var b = _c26_list()
 			b.title = "%s BOARD" % c.name_of(c.club)
 			b.rows = C26Board.rows(c)
 			c.save(C26Career.slot)
-			b.buttons = [["stadium", "STADIUM"], ["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["exit", "BACK"]]
+			b.buttons = [["finances", "FINANCES"], ["stadium", "STADIUM"], ["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["exit", "BACK"]]
 			b.chosen.connect(func(id: String):
 				_c26_plan = ""
 				_c26_sel = -1
 				_c26_note = ""
+				_c26_money_of = c.club
+				_c26_money_back = "c26_board"
 				_show("c26" if id == "exit" else "c26_" + id))
 			return b
 		"c26_history":
@@ -2529,6 +2537,7 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.top_buttons = [["play", "PLAY MATCH"], ["quick", "QUICK RESULT"]]
 	hub.buttons = [["squad", "SQUAD"], ["transfers", "TRANSFERS"], ["table", "TABLES"], ["cups", "CUPS"], ["results", "RESULTS"],
 		["stats", "STATS"], ["stadium", "STADIUM"], ["history", "HISTORY"], ["exit", "EXIT"]]
+	hub.buttons.insert(7, ["finances", "FINANCES"])
 	if C26Board.on():
 		hub.buttons.insert(7, ["board", "BOARD"])
 	if C26Jobs.on():
@@ -2584,6 +2593,9 @@ func _c26_hub(c: C26Career) -> Control:
 			"board":
 				_show("c26_board")
 				return
+			"finances":
+				_c26_open_finances(c.club, "c26")
+				return
 			"jobs", "intl":
 				_show("c26_" + id)
 				return
@@ -2610,6 +2622,110 @@ func _c26_hub(c: C26Career) -> Control:
 		c.save(C26Career.slot)
 		_show("c26"))
 	return hub
+
+
+## A club's finances (v2, the owner, 24 Dec; C26Books): its accounts, what its board and manager decided, and three graphs.
+var _c26_money_of := ""
+var _c26_money_graph := 0
+var _c26_money_back := "c26"
+var _c26_money_div := 0
+var _c26_money_sort := 0
+func _c26_open_finances(id: String, back: String) -> void:
+	_c26_money_of = id
+	_c26_money_back = back
+	_show("c26_finances")
+
+
+func _c26_finances(c: C26Career) -> Control:
+	var list = _c26_list()
+	var id := _c26_money_of if _c26_money_of != "" else c.club
+	list.title = "%s FINANCES" % c.name_of(id)
+	list.rows = C26Books.rows(c, id)
+	if "chart" in list:
+		_c26_money_graph = posmod(_c26_money_graph, C26Books.GRAPHS.size())
+		list.chart = C26Books.chart(c, id, _c26_money_graph)
+		list.top_buttons.append(["graph", "OTHER GRAPH"])
+		list.drops["graph"] = {"options": C26Books.GRAPHS.map(func(x): return String(x).capitalize()), "current": _c26_money_graph}
+	list.buttons = [["league", "ALL CLUBS"], ["squad", "SQUAD"], ["season", "SEASON"], ["ground", "STADIUM"], ["exit", "BACK"]]
+	if id == c.club and C26Board.on():
+		list.buttons.insert(1, ["board", "BOARD"])
+	list.chosen.connect(func(b: String):
+		if b.begins_with("graph"):
+			_c26_money_graph = int(b.get_slice(":", 1)) if b.contains(":") else _c26_money_graph + 1
+			_show("c26_finances")
+			return
+		match b:
+			"league":
+				for i in c.season.s.divisions.size():
+					if c.season.s.divisions[i].teams.has(id):
+						_c26_money_div = i
+				_show("c26_money")
+			"board":
+				_show("c26_board")
+			"squad":
+				if id == c.club:
+					_c26_sel = -1
+					_show("c26_squad")
+				else:
+					_c26_open_club(id, "c26_clubs")
+			"season":
+				_c26_club_stats_of = id
+				_c26_club_stats_season = 0
+				_c26_club_stats_back = "c26_finances"
+				_show("c26_club_season")
+			"ground":
+				_c26_plan = ""
+				_c26_club_shown = id
+				_c26_ground_id = id
+				_show("c26_stadium" if id == c.club else "c26_ground")
+			_:
+				_show(_c26_money_back)
+		pass)
+	return list
+
+
+## A whole division's money, a club to a row; choose one to see its finances.
+const _C26_MONEY_SORTS := ["IN TABLE ORDER", "MOST MONEY", "HIGHEST WAGES", "MOST FROM TRANSFERS", "MOST MADE"]
+func _c26_money(c: C26Career) -> Control:
+	var list = _c26_list()
+	var divs: Array = c.season.s.divisions
+	_c26_money_div = posmod(_c26_money_div, divs.size())
+	_c26_money_sort = posmod(_c26_money_sort, _C26_MONEY_SORTS.size())
+	list.title = "%s FINANCES" % String(divs[_c26_money_div].name).to_upper()
+	_c26_cols(list, [{"title": "", "px": 44, "align": 1}, {"title": "CLUB", "w": 2.2}, {"title": "MONEY NOW", "px": 130, "align": 2}, {"title": "WAGES A WEEK", "px": 140, "align": 2},
+		{"title": "SPONSORS A WEEK", "px": 160, "align": 2}, {"title": "TRANSFERS", "px": 130, "align": 2}, {"title": "MADE OR LOST", "px": 140, "align": 2}])
+	var clubs := C26Books.league(c, _c26_money_div, _c26_money_sort)
+	var signed := func(v: int) -> String: return C26Books.signed(v, true)
+	for e in clubs:
+		list.rows.append({"text": "%d  %s  MONEY %s  WAGES %s  TRANSFERS %s  %s %s" % [e.place, c.name_of(e.id), C26Market.money(e.now), C26Market.money(e.wages), signed.call(e.players), "MADE" if e.made >= 0 else "LOST", C26Market.money(absi(e.made))],
+			"mine": e.id == c.club, "cells": [{"text": str(e.place), "dim": true}, {"text": c.club_name(e.id), "icon": _c26_shirt(C26Market.squad(c, e.id)), "bold": true}, C26Books.signed(e.now), C26Market.money(e.wages),
+				C26Market.money(e.sponsors), signed.call(e.players), signed.call(e.made)]})
+	list.selectable = true
+	list.footer = ["CHOOSE A CLUB TO SEE ITS FINANCES.  MADE OR LOST: THIS SEASON, THE OWNERS' MONEY NOT COUNTED"]
+	list.top_buttons = [["div", "OTHER DIVISION"], ["sort", "OTHER ORDER"]]
+	if list is ModernList:
+		list.drops["div"] = {"options": divs.map(func(d): return String(d.name)), "current": _c26_money_div}
+		list.drops["sort"] = {"options": _C26_MONEY_SORTS.map(func(x): return String(x).capitalize()), "current": _c26_money_sort}
+	list.buttons = [["mine", "YOUR FINANCES"], ["exit", "BACK"]] if c.club != "" else [["exit", "BACK"]]
+	_c26_at_row(list, "c26_money")
+	list.row_chosen.connect(func(r: int):
+		if r < clubs.size():
+			_c26_rows["c26_money"] = r
+			_c26_open_finances(String(clubs[r].id), "c26_money"))
+	list.chosen.connect(func(b: String):
+		if b.begins_with("div"):
+			_c26_money_div = int(b.get_slice(":", 1)) if b.contains(":") else _c26_money_div + 1
+			_c26_rows.erase("c26_money")
+			_show("c26_money")
+		elif b.begins_with("sort"):
+			_c26_money_sort = int(b.get_slice(":", 1)) if b.contains(":") else _c26_money_sort + 1
+			_c26_rows.erase("c26_money")
+			_show("c26_money")
+		elif b == "mine":
+			_c26_open_finances(c.club, "c26")
+		else:
+			_show("c26"))
+	return list
 
 
 ## Another club's ground (v2, the owner, 18 Dec), from its page.
@@ -4186,7 +4302,7 @@ func _c26_clubview(c: C26Career) -> Control:
 		list.rows.append({"text": "NO SQUAD IMPORTED FOR THIS CLUB"})
 	list.selectable = true
 	list.footer = ["YOUR BUDGET %s  ·  %s" % [C26Market.money(c.budget), C26Market.window_text(c)], "CHOOSE A PLAYER TO SEE ALL HIS SKILLS AND MAKE A BID"]
-	list.buttons = [["back", "BACK"], ["clubs", "CLUBS"], ["players", "ALL PLAYERS"], ["season", "SEASON"], ["ground", "STADIUM"], ["exit", "EXIT"]]
+	list.buttons = [["back", "BACK"], ["clubs", "CLUBS"], ["players", "ALL PLAYERS"], ["season", "SEASON"], ["finances", "FINANCES"], ["ground", "STADIUM"], ["exit", "EXIT"]]
 	_c26_at_row(list, "c26_clubview")
 	list.row_chosen.connect(func(r: int):
 		if r < map.size() and int(map[r]) >= 0:
@@ -4205,6 +4321,8 @@ func _c26_clubview(c: C26Career) -> Control:
 				_c26_club_stats_season = 0
 				_c26_club_stats_back = "c26_clubview"
 				_show("c26_club_season")
+			"finances":
+				_c26_open_finances(id, "c26_clubview")
 			"ground":
 				_c26_ground_id = id
 				_show("c26_stadium" if id == c.club else "c26_ground")

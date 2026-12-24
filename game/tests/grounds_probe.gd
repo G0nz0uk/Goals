@@ -355,7 +355,7 @@ func _weather() -> void:
 				check(w.wetness(0.0) == 0.0 and w.wetness((float(w._change.from) + float(w._change.to)) / 2.0 + 0.0) > 0.5, "a shower soaks it")
 			if surface == "wet" and w.changes():
 				check(w.wetness(0.0) == 1.0 and w.wetness(1.0) < 0.1, "a wet pitch dries once the rain stops (%s)" % w.wetness(1.0))
-	check(got.norm > 140 and got.wet > 160 and got.snow > 160, "the weather changes in about half the matches (%s of 400)" % got)
+	check(got.values().all(func(n): return n > 70 and n < 150) and got.size() == 5, "the weather changes in about one match in four (%s of 400)" % got)
 	# One side's LED boards: the others stay painted, in both views.
 	for across in [false, true]:
 		var size := Vector2i(1864, 1360) if across else Vector2i(1360, 1864)

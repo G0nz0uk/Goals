@@ -113,6 +113,8 @@ static func _decide(c: C26Career) -> void:
 	c.board["window"] = key
 	c.board["low"] = low
 	c.board["base"] = 0 if low else int(maxi(had - C26Money.to_come(c, c.club), 0) * float(SHARE[mood(c)]) / 1000) * 1000
+	if on():
+		C26Books.decided(c, c.club, {"what": "window", "w": C26Market.window_of(int(c.season.s.day)), "mood": mood(c), "low": low, "may": int(c.board.base)})
 
 
 ## What the board let you spend on players now (the whole budget with the board off or no window).
@@ -206,6 +208,9 @@ static func rows(c: C26Career) -> Array:
 			out.append({"text": "CUP TIES HAVE PAID %s THIS SEASON" % C26Market.money(int(c.wages.cups))})
 		if C26Money.sponsors(c, c.club) > 0:
 			out.append({"text": "SPONSORS AND TELEVISION PAY %s A WEEK" % C26Market.money(C26Money.sponsors(c, c.club))})
+	var take := C26Money.owners_take(c, C26Books.sums(c, c.club))
+	if take > 0:
+		out.append({"text": "THE OWNERS WOULD TAKE OUT %s IF THE SEASON ENDED NOW" % C26Market.money(take)})
 	var low := c.budget < low_line(c)
 	if low:
 		out.append({"text": "MONEY IS LOW (UNDER %s): SELL PLAYERS BEFORE YOU BUY OR BUILD" % C26Market.money(low_line(c)), "mine": true})

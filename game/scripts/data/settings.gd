@@ -143,7 +143,7 @@ const DEFAULTS := {
 		"board": true,
 		# wages, ageing (owner, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
 		# older, better or worse, and retire (C26Ages).
-		"wages": true, "ageing": true, "abroad": true,
+		"wages": true, "owners": true, "ageing": true, "abroad": true,
 		# non_league, contracts (owner, 19 Dec, for 1.3.8; new careers only): the National League, North and South are played
 		# (C26Pyramid); players are under contract for 1 to 5 years and can leave free when it ends (C26Contracts).
 		"non_league": true, "contracts": true,

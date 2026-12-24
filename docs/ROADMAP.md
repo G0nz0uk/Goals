@@ -147,3 +147,42 @@ In steps:
 3. **Done:** qualifying for the Euros and World Cup, in a career (C26Qualifying).
 4. **Managing a nation in a career.** The owner: it is rare to be offered it. It comes only after many successful seasons, at one club or several; you can say no;
    saying yes means leaving your club. Smaller nations ask first and put much less pressure on you; the big ones expect results and can sack you.
+
+## Club money in England (the owner's notes, 24 Dec 2026; step 1 is built, the rest are ideas)
+
+The owner gave a breakdown of English clubs' finances, Premier League to National League. Its figures are a mix of published totals, estimates and
+values suggested for a game; none has been checked against its sources (Deloitte, the Independent Football Regulator).
+
+What an average club has now (Wages on; sponsors, and the prize for a middle place) against the notes (revenue less the middle of their running costs, as
+the game takes those off already):
+
+| Division | Wages a season now | Income now | The notes' wages | The notes' income |
+|---|---|---|---|---|
+| Premier League | £90M | £114M | £130M | £194M |
+| Championship | £13M | £17M | £18M | £18M |
+| League One | £2.9M | £3.8M | £4.7M | £8.1M |
+| League Two | £1.0M | £1.5M | £2.1M | £4.1M |
+
+- The steps between divisions are already about right (Premier League wages are 7 times the Championship's in both). 
+  Measured with transfers counted, over 30 seasons of English careers: 36% of Premier League clubs lost money in a season, 41 to 43% in the other three, 11% in the
+  National League. The average still made a profit (£25M, £5.6M, £1.7M, £340,000). The notes say 94% of real clubs lose money.
+- Lower-division money was cut on purpose in December (the owner: "alot of money for such a poor small club"), so the notes' bigger sums shouldn't just be copied in.
+- Any of this changes careers: it needs an option, and careers of several seasons run before and after.
+
+In the order they seem worth doing:
+1. **Done: a finances page for every club** (C26Books), with graphs and what the board and the manager decided.
+2. **Parachute payments:** a club that goes down from the Premier League gets less each year for up to three years.
+3. **Gate money at every home match**, by the crowd, instead of inside the sponsors' sum: form, derbies and a cup draw at home would then matter.
+4. **Sponsors that follow success:** up with promotion, trophies and reputation. Now they rest on the squad of the day the career began.
+5. **Prize money for each round** of the EFL Cup and Europe, as in the FA Cup. Now only the last four are paid.
+6. **Boards that act at other clubs too:** build grounds, order sales when money is short, change managers. Now they only keep wages back, limit fees, and put money in or take it out.
+7. **Done: your own owners take their share** each summer (C26Money.owners_take, option teams/owners). Before, a great club piled it up: Paris had £1.2 billion after six seasons.
+Left out unless the owner wants them: monthly bills by kind, agents' fees, loans, ticket prices. More to read, little to decide.
+
+**The owner's finance database (24 Dec 2026, football_finance_database_2026-27.zip; kept out of this project).** 156 leagues and 1,486 clubs in 40 countries, in euros.
+Its own README says the figures are estimates for a game, not accounts: 1,291 clubs are their league's figure varied a little by formula, 59 are reserve teams, 136 were set by hand.
+Only nine figures are published ones: the average revenue of a top-division club in 2024 (UEFA's, through the Italian federation's report), not checked here.
+- **Useful:** those nine, to compare countries; how income divides between television, gates and sponsors in each division; its rules for going up (keep the
+  bank balance, contracts and ground; sponsors and wages follow over time) and for not paying a cup or a prize twice.
+- **Not to copy:** no English club in it loses money before transfers, against the 94% in the first notes; and places below the Premier League pay almost
+  nothing (£250,000 for winning League One, where the game pays £2.99M), so a good season would hardly matter.

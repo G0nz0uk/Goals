@@ -369,8 +369,8 @@ static func _lend(c: C26Career, index: int, to: String, until: String, fee: int,
 	p.role = 1 if int(p.position) == 0 else 0
 	p.name = C26Market.own_name(theirs, String(p.name))
 	theirs.players.append(p)
-	c.budget += fee
-	C26Market.add_budget(c, to, -fee)
+	C26Market.add_budget(c, c.club, fee, "loans_in")
+	C26Market.add_budget(c, to, -fee, "loans_out")
 	C26Moves._moved(c, c.club, to, p, fee, until)
 	return c.transfers[-1]
 

@@ -518,7 +518,9 @@ static func budget_of(c: C26Career, id: String) -> int:
 	return int(c.budgets[id])
 
 
-static func add_budget(c: C26Career, id: String, amount: int) -> void:
+## kind: what it is for, for the club's accounts (C26Books).
+static func add_budget(c: C26Career, id: String, amount: int, kind := "other") -> void:
+	C26Books.note(c, id, kind, amount)
 	if id == c.club:
 		c.budget += amount
 	elif id != "":
@@ -1038,8 +1040,8 @@ static func _computer_move(c: C26Career, seller_id: String, name: String, buyer_
 		p.role = 1 if int(p.position) == 0 else 0
 	p.name = own_name(buyer, String(p.name))
 	buyer.players.append(p)
-	add_budget(c, buyer_id, -fee)
-	add_budget(c, seller_id, fee)
+	add_budget(c, buyer_id, -fee, "buys")
+	add_budget(c, seller_id, fee, "sales")
 	_restrength(c, seller_id)
 	_restrength(c, buyer_id)
 	var deal := {"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": seller_id, "to": buyer_id, "fee": fee}
@@ -1239,8 +1241,8 @@ static func buy(c: C26Career, club: String, index: int, offer := -1, years := -1
 	p.role = 1 if int(p.position) == 0 else 0
 	p.name = own_name(mine, String(p.name))
 	mine.players.append(p)
-	c.budget -= fee
-	add_budget(c, club, fee)
+	add_budget(c, c.club, -fee, "buys")
+	add_budget(c, club, fee, "sales")
 	_restrength(c, club)
 	_restrength(c, c.club)
 	c.transfers.append({"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": club, "to": c.club, "fee": fee})
@@ -1310,8 +1312,8 @@ static func sell(c: C26Career, index: int) -> Dictionary:
 	p.role = 1 if int(p.position) == 0 else 0
 	p.name = own_name(theirs, String(p.name))
 	theirs.players.append(p)
-	c.budget += fee
-	add_budget(c, buyer, -fee)
+	add_budget(c, c.club, fee, "sales")
+	add_budget(c, buyer, -fee, "buys")
 	_restrength(c, buyer)
 	_restrength(c, c.club)
 	c.transfers.append({"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": c.club, "to": buyer, "fee": fee})

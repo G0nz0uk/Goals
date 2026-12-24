@@ -34,6 +34,9 @@ static func near(card: Rect2, d: Dictionary, u: float, mouse: Vector2) -> int:
 
 
 static func draw(ci: CanvasItem, card: Rect2, d: Dictionary, u: float, mouse := Vector2(-1, -1)) -> void:
+	if d.has("kind"):   # a club's money (24 Dec)
+		ModernMoneyChart.draw(ci, card, d, u, mouse)
+		return
 	ModernStyle.box(ci, card, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
 	ModernStyle.text(ci, Rect2(card.position.x + 20 * u, card.position.y + 14 * u, card.size.x - 40 * u, 28 * u), String(d.get("title", "")), 19 * u, ModernStyle.TEXT, 0)
 	var p := plot(card, u)

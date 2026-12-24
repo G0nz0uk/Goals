@@ -208,7 +208,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board", "c26_finances", "c26_money",
 				"c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])

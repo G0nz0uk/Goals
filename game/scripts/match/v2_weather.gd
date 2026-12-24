@@ -40,10 +40,11 @@ var _base := Weather.CLEAR
 var _change := {}              # {kind: "shower"/"stop", from, to (progress; to -1: for good)}
 var amount := 1.0              # how much of the sky's rain or snow falls now (0-1)
 var sun := 1.0                 # how strong the shadows are now (0-1)
-## 24 Dec (owner: "I've yet to see the weather change during a game so wet to dry or dry to wet"): more often (was 30 and 35 in 100), a
+## 24 Dec (owner: "I've yet to see the weather change during a game so wet to dry or dry to wet"): a
 ## muddy day too, and the pitch goes with it: wetness() soaks it in a shower and dries it after; the sun comes out when the rain stops.
-const SHOWER := 0.45
-const STOPS := 0.5
+## Later on 24 Dec (owner: half the matches "is probably too frequent"): about one in four (was 45 and 50 in 100 in 1.3.30).
+const SHOWER := 0.25
+const STOPS := 0.3
 const SOAK := 0.06             # of the match, from the first drops to a wet pitch
 const DRY := 0.2               # and from the last to a dry one
 const CHANGE_EASE := 0.04      # progress over which it starts or stops

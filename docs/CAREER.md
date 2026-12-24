@@ -51,6 +51,14 @@ Nations League and qualifying** turns both off.
 matches until their country is out. Your career page says who is going, two match days before (Options > Teams and career >
 **Africa Cup in the winter**).
 
+**Every club's money** (the **Finances** page, from your career page, the board's page or any club's page):
+- What came in and went out this season, what the wages are against the other clubs', what the board decided and what the manager did.
+- Three graphs: the money through the season, where it comes from and goes, and season by season.
+- **All clubs** lists a whole division: money, wages, sponsors, transfers and who is losing money. Choose a club to see its page.
+- **Your owners** run a business: each summer they take a fifth of the season's profit, and three quarters of whatever is over a quarter of your squad's value.
+  Money made on transfers is left for you to spend the next summer; what you still haven't used a year later counts as spare. They leave enough for the wages, and the board's page says what they'd take. Options has a switch for it (**Your owners take money out**).
+- Clubs in the leagues abroad only have their transfers followed. A career you've already started is counted from the day you open it in this version.
+
 **Building up your ground** (the **Stadium** page): the smaller the ground, the easier it is. Every job brings in more money at home
 matches, and the page says about how much. New seats open next season, one job at a time.
 - **Under 35,000 seats** you build one stand at a time (left, right, top end, bottom end), or fill in one corner. Under 12,000 the board

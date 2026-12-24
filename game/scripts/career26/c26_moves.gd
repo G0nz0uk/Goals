@@ -115,8 +115,8 @@ static func loan_in(c: C26Career, club: String, index: int, until: String) -> Di
 	p.role = 1 if int(p.position) == 0 else 0
 	p.name = C26Market.own_name(mine, String(p.name))
 	mine.players.append(p)
-	c.budget -= fee
-	C26Market.add_budget(c, club, fee)
+	C26Market.add_budget(c, c.club, -fee, "loans_out")
+	C26Market.add_budget(c, club, fee, "loans_in")
 	_moved(c, club, c.club, p, fee, until)
 	return {"ok": true, "error": "", "fee": fee, "name": String(p.name)}
 

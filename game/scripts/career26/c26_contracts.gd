@@ -442,7 +442,7 @@ static func _join(c: C26Career, id: String, index: int, n: int) -> Dictionary:
 	p.role = 1 if int(p.position) == 0 else 0
 	p.name = C26Market.own_name(sq, String(p.name))
 	sq.players.append(p)
-	C26Market.add_budget(c, id, -fee)
+	C26Market.add_budget(c, id, -fee, "signing")
 	C26Market._restrength(c, id)
 	var deal := {"season": c.season.s.label, "day": int(c.season.s.day), "player": p.name, "from": from, "to": id, "fee": 0, "free": true}
 	if id == c.club or from == c.club or _tier(c, id) < C26Pyramid.FIRST:   # the part-timers' comings and goings aren't kept
@@ -625,7 +625,7 @@ static func release(c: C26Career, index: int) -> Dictionary:
 	var cost := release_cost(c, p)
 	if cost > c.budget:
 		return {"ok": false, "error": "PAYING HIM OFF COSTS %s" % C26Market.money(cost)}
-	c.budget -= cost
+	C26Market.add_budget(c, c.club, -cost, "payoffs")
 	_leave(c, c.club, sq, p, _tier(c, c.club))
 	C26Market._restrength(c, c.club)
 	return {"ok": true, "error": "", "name": String(p.name), "cost": cost}

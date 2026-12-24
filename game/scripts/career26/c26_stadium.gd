@@ -158,7 +158,8 @@ static func heated(c: C26Career) -> bool:
 static func fit(c: C26Career, id: String) -> bool:
 	for p in extras(c):
 		if p.id == id and c.budget >= int(p.cost) and C26Board.ground_refusal(c, int(p.cost), false) == "":
-			c.budget -= int(p.cost)
+			C26Market.add_budget(c, c.club, -int(p.cost), "building")
+			C26Books.decided(c, c.club, {"what": "ground", "text": String(p.text), "cost": int(p.cost)})
 			if id == "heat":
 				c.stadium["heat"] = true
 			else:
@@ -195,7 +196,8 @@ static func build(c: C26Career, id: String) -> bool:
 		return false
 	for p in plans(c):
 		if p.id == id and c.budget >= int(p.cost) and C26Board.ground_refusal(c, int(p.cost)) == "":
-			c.budget -= int(p.cost)
+			C26Market.add_budget(c, c.club, -int(p.cost), "building")
+			C26Books.decided(c, c.club, {"what": "ground", "text": String(p.text), "cost": int(p.cost)})
 			c.stadium["jobs"] = jobs(c)
 			c.stadium["building"] = int(p.seats)
 			c.stadium["job"] = id
@@ -253,5 +255,6 @@ static func _takes(c: C26Career, seats: int, extra: int) -> int:
 static func home_match(c: C26Career) -> void:
 	var money := gate(c) + extras_earn(c)
 	if money > 0:
-		c.budget += money
+		C26Market.add_budget(c, c.club, gate(c), "gates")
+		C26Market.add_budget(c, c.club, money - gate(c), "adverts")
 		c.stadium["earned"] = int(c.stadium.get("earned", 0)) + money

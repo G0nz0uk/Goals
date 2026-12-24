@@ -145,6 +145,10 @@ else { Write-Output ([regex]::Match($scout, 'SCOUT: .*').Value.Trim()) }
 $years = & $Godot --headless --path $game --quit-after 900000 --script res://tests/career_years.gd -- 1 3 Scotland strongest 2>&1 | Out-String
 if ($years -match 'SCRIPT ERROR' -or $years -notmatch 'YEARS: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL career years:`n$years"; $code = 1 }
 else { Write-Output ([regex]::Match($years, 'YEARS: .*').Value.Trim()) }
+# Every club's accounts add up, all through a season with deals, building and wages (tests/finance_probe.gd).
+$money = & $Godot --headless --path $game --quit-after 900000 --script res://tests/finance_probe.gd -- 1 1 England middle 2>&1 | Out-String
+if ($money -match 'SCRIPT ERROR' -or $money -notmatch 'FINANCES: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL finances:`n$money"; $code = 1 }
+else { Write-Output ([regex]::Match($money, 'FINANCES: .*').Value.Trim()) }
 # The career's board and who'd join whom (tests/board_probe.gd).
 $board = & $Godot --headless --path $game --quit-after 900000 --script res://tests/board_probe.gd 2>&1 | Out-String
 if ($board -match 'SCRIPT ERROR' -or $board -notmatch 'BOARD: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL the board:`n$board"; $code = 1 }
