@@ -33,6 +33,16 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 30 December 2026, late: whole seasons and spreadsheets tried out (in 1.3.45)
+
+- The owner: "do full league, cup and career testing", close to the real teams, and "someone exporting the csv ... if they edit the names and players". Eight careers at once, 36 seasons, half with the game's names and half
+  with the owner's CSV; every country's league and cups; 40 of each tournament. All finished. First Division, 15 seasons each: Manchester Blue and North London Red win 13, their real selves 14.
+- Found by comparing the two: C26Career.start gave every edited club its best eleven's strength against the listed eleven's (West London Blue +26%, any edit at all). Best against best now; clubs_probe checks it.
+- TeamCsv.open and separator: semicolons, tabs, UTF-16 and Windows' own letters. Players' names may have 17 letters (Teams.PLAYER_NAME): six of the game's have more than 15, so an untouched export changed six teams.
+- A league abroad's table in a career shows the player's own club names (it had the game's).
+- CountryComps.going_up: second teams stay below the level C26Seconds.SIDES gives them, as in the career (Northern Dragons B had gone up).
+- The owner: "redo the videos if they contain names". Both in build/video (git-ignored): the same moves filmed again with 1.3.37's code and only the names shown changed, scarves too; the pages from 1.3.45.
+
 ## 30 December 2026, night: names of the game's own, skills nudged (in 1.3.45)
 
 - The owner, of the names in 1.3.43: "too close". tools/alter_names.py now changes two to four letters of each surname (Hiram Hano) and swaps the first name for another with the same initial and length,
@@ -52,7 +62,7 @@
 - Two older faults found on the way: a Second Division club in the cup final could have a play-off the same day (the first play-offs are on the Friday now), and errors in the log when an English career
   started with edited squads.
 - Pictures for the front page: `--ground=by_club --printed-boards` with `--smoke`, or the ground is the original's with its real sponsors on the boards.
-- The owner: "remove the release for now until we are happy", then "keep the main one saved on github but hidden". 1.3.45 is a draft release; the project is private.
+- The owner: "remove the release for now until we are happy", then "keep the main one saved on github but hidden". 1.3.45 is a draft release; the project itself is public again since 30 Dec.
 - Still real: the 1993 teams read from the player's own disks, "Wembley" (the original's pitch), the clubs' ids inside the data ("grimsby_town"), never shown, and the titles of sources and recordings in the credits.
 - Older notes have the new names in them too, quotations included.
 

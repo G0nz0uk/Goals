@@ -135,13 +135,22 @@ static func final_tables(l: League) -> Array:
 	return out
 
 
+## Who goes up from a division (0 the top): its first clubs, but no second team above the level it may play at (C26Seconds.SIDES; 30 Dec:
+## Northern Dragons B went up to the top division): the next club goes instead, never one that is going down.
+static func going_up(end: Dictionary, i: int) -> Array:
+	var may := (end.order as Array).slice(0, end.order.size() - end.down).filter(func(t):
+		return i >= int(C26Seconds.SIDES.get(String(t.spec).get_slice(":", 1), ["", 0])[1]))
+	return may.slice(0, end.up)
+
+
 ## The next season: the clubs moved, and your club in its new division.
 static func next_season(l: League) -> void:
 	var ends := final_tables(l)
 	l.honours.append({"season": l.season, "title": String(ends[l.division].title), "champion": String(ends[l.division].order[0].name), "place": l.place_of_human()})
-	var next := ends.map(func(e): return (e.order as Array).slice(e.up, e.order.size() - e.down))
+	var ups := range(ends.size()).map(func(i): return going_up(ends[i], i))
+	var next := range(ends.size()).map(func(i): return (ends[i].order as Array).slice(0, ends[i].order.size() - ends[i].down).filter(func(t): return not t in ups[i]))
 	for i in ends.size() - 1:
-		next[i] += (ends[i + 1].order as Array).slice(0, ends[i + 1].up)
+		next[i] += ups[i + 1]
 		next[i + 1] = (ends[i].order as Array).slice(ends[i].order.size() - ends[i].down) + next[i + 1]
 	for i in ends.size():
 		l.ladder[i].teams = next[i]

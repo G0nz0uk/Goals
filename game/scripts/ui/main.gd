@@ -1988,10 +1988,10 @@ func _import_any(path: String) -> String:
 		var w := C26Teams.import_world(path, palette)
 		return "Squads imported: %d clubs%s%s" % [r.matched, ("; other countries: %d teams in %d lists" % [w.teams, w.lists]) if w.ok else "",
 			("; not matched: " + ", ".join(r.unmatched)) if not r.unmatched.is_empty() else ""]
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f := TeamCsv.open(path)
 	if f == null:
 		return "Can't open " + path.get_file()
-	var columns := Array(f.get_csv_line()).map(func(c): return String(c).strip_edges().trim_prefix("\ufeff").to_lower())
+	var columns := Array(f.get_csv_line(TeamCsv.separator(f))).map(func(c): return String(c).strip_edges().trim_prefix("\ufeff").to_lower())
 	f.close()
 	if "name" in columns and "yours" in columns:
 		var n := AlteredClubs.import_names(path)
@@ -3165,7 +3165,7 @@ func _c26_abroad_table(c: C26Career, i: int) -> Control:
 	for k in tb.size():
 		var r: Dictionary = tb[k]
 		var europe := "up" if k < 4 else ""
-		list.rows.append({"cells": [k + 1, String(lg.names.get(r.team, r.team)).to_upper(), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts],
+		list.rows.append({"cells": [k + 1, c.name_of(String(r.team)).to_upper(), r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts],
 			"mine": false, "zone": europe, "form": r.form})
 	list.footer = ["%s: QUICK RESULTS, GREEN THE TOP FOUR" % String(lg.country).to_upper()]
 	list.buttons = [["division", "OTHER DIVISION"], ["scorers", "TOP SCORERS"], ["form", "IN FORM"], ["exit", "EXIT"]]

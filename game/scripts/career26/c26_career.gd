@@ -168,11 +168,14 @@ static func start(pack: Dictionary, club_id: String, seed := 0, squads := {}) ->
 		if c.strength.has(id):
 			c.strength_base[id] = [C26Squads.strength(squads[id]), float(c.strength[id])]
 	# Edited clubs start with their edited squads, the strength following the skills' change as
-	# a transfer's does (so the reference strengths still place them).
+	# a transfer's does (so the reference strengths still place them): the best eleven now against the best eleven before.
+	# (Until 30 Dec it was against the listed eleven, so a club with only its name changed came out up to a third stronger.)
 	for id in edited:
 		c.squads[id] = edited[id]
 		if c.strength.has(id):
-			C26Market._restrength(c, id)
+			var before := C26Squads.strength(C26Market.best_eleven(squads[id], {}))
+			if before > 0.0:
+				c.strength[id] = float(c.strength[id]) * pow(C26Squads.strength(C26Market.best_eleven(edited[id], {})) / before, c.strength_power)
 	var part_time := C26Pyramid.squads(pack, bool(Settings.get_value("teams", "career_edits"))) if C26Pyramid.has(c) or C26Lower.has(c) else {}
 	if C26Lower.has(c):
 		part_time = C26Seconds.tidy(pack, part_time, squads)

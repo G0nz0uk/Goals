@@ -28,7 +28,9 @@ Everything is on one page, Extras > **Import and export**.
    - name, position, shirt, kits, manager and looks. `weekly_wage` is for reading only.
 2. Change it in Excel or LibreOffice and save it as CSV. Leave the `list`, `file`, `team` and
    `player` columns as they are: they say which player each row is.
-3. **Import** and choose the file. Only what you changed is kept, on top of the game's squads.
+   - Names can be up to 17 letters for a player and 19 for a club or a manager; longer ones are cut.
+   - Any of Excel's kinds of CSV will do (commas, semicolons, "CSV UTF-8" or "Unicode text").
+3. **Import** and choose the file. A figure or position that can't be right is left out, and the game says which line. Only what you changed is kept, on top of the game's squads.
 
 New 2026/27 careers start from your changes when Options > Career > Your edited squads is on; a
 career already started keeps its own squads.

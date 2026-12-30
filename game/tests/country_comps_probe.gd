@@ -90,6 +90,18 @@ func _init() -> void:
 		weak.record(f, 3 if weak.teams[x.home].spec == worst else 0, 3 if weak.teams[x.away].spec == worst else 0)
 	CountryComps.next_season(weak)
 	check(weak.division == 0 and weak.season == 3, "and straight back up")
+	# A second team stays below the top division, and the next club goes up instead.
+	var pt := CountryComps.league("Portugal", 0, "", levels, 50)
+	var ends2 := CountryComps.final_tables(pt)
+	var b: Array = ends2[1].order.filter(func(t): return String(t.spec).ends_with(":Northern Dragons B"))
+	check(b.size() == 1, "Northern Dragons B are in Portugal's second division")
+	ends2[1].order.erase(b[0])
+	ends2[1].order.push_front(b[0])
+	var ups := CountryComps.going_up(ends2[1], 1)
+	check(ups.size() == ends2[1].up and not b[0] in ups and ups[0] == ends2[1].order[1], "champions, but they stay down")
+	pt.play_to(-1, rng)
+	CountryComps.next_season(pt)
+	check(not pt.ladder[0].teams.any(func(t): return String(t.spec).get_slice(":", 1) in C26Seconds.SIDES), "no second team in the top division")
 	# One division only.
 	var small := CountryComps.league("San Marino", 0, "", levels, 2)
 	small.play_to(-1, rng)

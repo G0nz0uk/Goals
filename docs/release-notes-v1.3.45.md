@@ -12,6 +12,13 @@ A fan-made, unofficial port of Goal! (Amiga, 1993), written by Claude (Anthropic
 - **Every player's skills are a point or two different** (out of 200). Every player's and team's overall is exactly as it was.
 - **To use names of your own:** Extras > Import and export. `teams.csv` has the clubs and players, and `names.csv`, new, the leagues, cups and grounds. Edited players are now used in careers abroad too.
 
+## Put right
+
+- **Edited clubs are as strong as their players again:** in a career, any change to a club, even only its name, made it up to a third stronger.
+- **Spreadsheets are read however Excel saves them:** with commas, semicolons or tabs, and with accents. An export read back unchanged changes nothing.
+- **Your own club names are in the tables of leagues abroad too.**
+- **A country's league without a career:** a club's second team no longer goes up into the top division.
+
 ## Good to know
 
 - Put the new file in place of the old one: your saves and careers carry on. A career already started keeps its clubs' and players' names and skills; its leagues and cups get the new names.

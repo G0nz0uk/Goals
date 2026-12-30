@@ -175,17 +175,18 @@ static func shown(text: String) -> String:
 
 ## names.csv: "name" (the game's) and "yours". {ok, count}. An empty "yours" is left as the game has it.
 static func import_names(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f := TeamCsv.open(path)
 	if f == null:
 		return {"ok": false, "count": 0}
-	var head := Array(f.get_csv_line()).map(func(h): return String(h).strip_edges().trim_prefix("﻿").to_lower())
+	var by := TeamCsv.separator(f)
+	var head := Array(f.get_csv_line(by)).map(func(h): return String(h).strip_edges().trim_prefix("﻿").to_lower())
 	var a := head.find("name")
 	var b := head.find("yours")
 	if a < 0 or b < 0:
 		return {"ok": false, "count": 0}
 	var rows := []
 	while not f.eof_reached():
-		var r := f.get_csv_line()
+		var r := f.get_csv_line(by)
 		if r.size() > maxi(a, b) and r[a].strip_edges().length() >= 5 and r[b].strip_edges() != "" and r[a].strip_edges() != r[b].strip_edges():
 			rows.append([r[a].strip_edges(), r[b].strip_edges()])
 	rows.sort_custom(func(x, y): return x[0].length() > y[0].length())

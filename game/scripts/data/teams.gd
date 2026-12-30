@@ -22,6 +22,11 @@ static var _loaded := false
 static var changes := 0          # goes up when an edit may have changed (AlteredClubs.yours)
 
 
+## The most letters in a player's name: a few of the game's own have 17 ("A.SAMARDALIAN II"), and cutting them at 15 made an export
+## read back unchanged count as six changed teams (30 Dec).
+const PLAYER_NAME := 17
+
+
 static func pack() -> Dictionary:
 	if not _loaded:
 		_loaded = true
@@ -147,7 +152,7 @@ static func apply(t: TeamFile.Team, e: Dictionary) -> void:
 			continue
 		var p := t.players[i]
 		var pe: Dictionary = e.players[key]
-		if pe.has("name"): p.name = str(pe.name).left(15)
+		if pe.has("name"): p.name = str(pe.name).left(PLAYER_NAME)
 		if pe.has("position"):
 			p.position = clampi(int(pe.position), 0, 3)
 			p.overall = 0   # edited: the player file's overall no longer fits him (PlayerRating)

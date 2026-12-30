@@ -154,16 +154,75 @@ static func _row(list: String, file: String, key: String, t: TeamFile.Team, k: i
 	return row
 
 
+## A spreadsheet's file ready to read, whatever program saved it: Excel's plain "CSV" has the accents in Windows' own letters and its
+## "Unicode text" is UTF-16, so those are put into UTF-8 in a copy first.
+static func open(path: String) -> FileAccess:
+	var b := FileAccess.get_file_as_bytes(path)
+	var text := ""
+	if b.size() > 1 and ((b[0] == 0xFF and b[1] == 0xFE) or (b[0] == 0xFE and b[1] == 0xFF)):
+		text = b.get_string_from_utf16()
+	elif not _is_utf8(b):
+		var out := PackedByteArray()
+		for v in b:
+			if v < 0x80:
+				out.append(v)
+			else:
+				out.append_array(String(WINDOWS.get(v, char(v))).to_utf8_buffer())
+		text = out.get_string_from_utf8()
+	if text == "":
+		return FileAccess.open(path, FileAccess.READ)
+	DirAccess.make_dir_recursive_absolute(READ_AS.get_base_dir())
+	var f := FileAccess.open(READ_AS, FileAccess.WRITE)
+	if f == null:
+		return null
+	f.store_string(text.trim_prefix("\ufeff"))
+	f.close()
+	return FileAccess.open(READ_AS, FileAccess.READ)
+
+
+const READ_AS := "user://packs/_reading.csv"
+const WINDOWS := {0x8A: "Š", 0x8C: "Œ", 0x8E: "Ž", 0x91: "'", 0x92: "'", 0x93: "'", 0x94: "'", 0x96: "-", 0x97: "-", 0x9A: "š", 0x9C: "œ", 0x9E: "ž", 0x9F: "Ÿ"}
+
+
+static func _is_utf8(b: PackedByteArray) -> bool:
+	var i := 0
+	while i < b.size():
+		var v := b[i]
+		if v < 0x80:
+			i += 1
+			continue
+		var more := 1 if v >= 0xC2 and v < 0xE0 else (2 if v >= 0xE0 and v < 0xF0 else (3 if v >= 0xF0 and v < 0xF5 else 0))
+		if more == 0 or i + more >= b.size():
+			return false
+		for k in more:
+			if (b[i + 1 + k] & 0xC0) != 0x80:
+				return false
+		i += more + 1
+	return true
+
+
+## What the columns are parted by: a comma, or in much of Europe (where a comma is the decimal point) a semicolon; or a tab.
+static func separator(f: FileAccess) -> String:
+	var line := f.get_line()
+	f.seek(0)
+	var best := ","
+	for s in [";", "\t"]:
+		if line.count(s) > line.count(best):
+			best = s
+	return best
+
+
 ## Reads a CSV written by export_all (columns found by their header names, so a spreadsheet may
 ## reorder them or leave some out) and saves the differences as edits.
 ## {ok, teams (changed), rows, errors: ["line 12: ..."]}.
 static func import_file(path := "") -> Dictionary:
 	if path == "":
 		path = default_path() if FileAccess.file_exists(default_path()) or not FileAccess.file_exists(PATH) else PATH
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f := open(path)
 	if f == null:
 		return {"ok": false, "teams": 0, "rows": 0, "errors": ["can't read %s" % ProjectSettings.globalize_path(path)]}
-	var head := f.get_csv_line()
+	var by := separator(f)
+	var head := f.get_csv_line(by)
 	var col := {}
 	for i in head.size():
 		col[head[i].strip_edges().to_lower()] = i
@@ -179,7 +238,7 @@ static func import_file(path := "") -> Dictionary:
 	var line := 1
 	var first := false
 	while not f.eof_reached():
-		var r := f.get_csv_line()
+		var r := f.get_csv_line(by)
 		line += 1
 		if r.size() <= 1 and (r.is_empty() or r[0].strip_edges() == ""):
 			continue
@@ -272,14 +331,14 @@ static func _apply_player(t: TeamFile.Team, field: Callable, has: Callable, line
 		return errs
 	var p := t.players[int(idx)]
 	var expected := AlteredNames.of(String(field.call("was")))
-	if expected != "" and not p.name.to_upper() in [expected, String(field.call("player_name")).to_upper().left(15)]:
+	if expected != "" and not p.name.to_upper() in [expected, String(field.call("player_name")).to_upper().left(Teams.PLAYER_NAME)]:
 		errs.append("line %d: %s's place in %s has %s in it now, so it was left out" % [line, expected, t.name, p.name])
 		return errs
 	var was := [p.position, p.skills.duplicate()]
 	var rating_was := PlayerRating.of(p)
 	var overall_was := p.overall
 	if field.call("player_name") != "":
-		p.name = String(field.call("player_name")).to_upper().left(15)
+		p.name = String(field.call("player_name")).to_upper().left(Teams.PLAYER_NAME)
 	var pos := String(field.call("position")).to_upper()
 	if pos != "":
 		if pos in POSITIONS:

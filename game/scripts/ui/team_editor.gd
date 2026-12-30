@@ -366,7 +366,7 @@ func _apply_cell(it: TreeItem, tc: int) -> void:
 	var col: int = _cols[tc]
 	var p := _team.players[int(it.get_metadata(0))]
 	match col:
-		0: p.name = it.get_text(tc).left(15)
+		0: p.name = it.get_text(tc).left(Teams.PLAYER_NAME)
 		1:
 			p.position = int(it.get_range(tc))
 			p.overall = 0   # the player file's overall no longer fits him (PlayerRating)

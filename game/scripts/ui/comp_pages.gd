@@ -340,14 +340,15 @@ func _league_end() -> Control:
 		list.rows.append({"text": String(e.title).to_upper(), "heading": true})
 		list.rows.append({"text": "Champions: " + String(order[0].name), "mine": mine.call(order.slice(0, 1))})
 		if int(e.up) > 0:
-			_long(list, "Up: ", order.slice(0, int(e.up)), names, mine)
+			_long(list, "Up: ", CountryComps.going_up(e, i), names, mine)
 		if int(e.down) > 0:
 			_long(list, "Down: ", order.slice(order.size() - int(e.down)), names, mine)
 	var place := l.place_of_human()
 	if place > 0:
 		var zone := l.zone(place - 1)
+		var mine_up := CountryComps.going_up(ends[l.division], l.division).any(func(t): return bool(t.human))
 		list.footer = ["You finished number %d in the %s%s" % [place, String(l.ladder[l.division].title), ": champions" if place == 1 else ""]
-			+ ("" if zone == "" or (zone == "up" and l.division == 0) else (", and go up" if zone == "up" else ", and go down"))]
+			+ ("" if zone == "" or (zone == "up" and l.division == 0) else ((", and go up" if mine_up else ", but a club's second team can't go up") if zone == "up" else ", and go down"))]
 	list.buttons = [["next", "SEASON %d" % (l.season + 1)], ["back", "BACK TO THE TABLE"]]
 	list.chosen.connect(func(id: String):
 		if id == "next":
