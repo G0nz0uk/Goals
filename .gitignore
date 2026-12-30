@@ -1,0 +1,42 @@
+# Godot
+game/.godot/
+*.import
+export/
+build/
+
+# Original game data must never be committed
+*.adf
+*.ADF
+*.adz
+*.dms
+*.ipf
+*.hdf
+*.lha
+*.lzh
+*.zip
+Disk.*
+disk.*
+*.rom
+kick*
+extracted/
+captures/
+
+# Recordings of the original game (screenshots of copyrighted graphics): never commit
+reference/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# The owner's 2026/27 pack and OpenSWOS squads: bundled in his own builds only, never committed
+game/data/football/
+
+# Claude Code worktrees (temporary working copies)
+.claude/worktrees/
+
+# Recorded crowd sounds (ZapSplat and others): bundled in the owner's builds only, never
+# committed (their licences don't allow sharing the raw files)
+crowd sounds/
+game/audio/crowd/
+game/audio/crowd_new/
+game/audio/music/

@@ -1,0 +1,820 @@
+{
+ "_about": [
+  "v2 club strengths (owner, 5 Dec 2026: 'you can just ask AI for answers and use to build').",
+  "These are another AI's predicted 2026/27 final tables and player values, pasted by the owner: opinions, not data.",
+  "Edit any line: leagues give each club's predicted points (names as the 2026/27 team lists spell them);",
+  "the game fits each club's strength so its average points in the career's quick results match.",
+  "players: transfer values in pounds for the named player (the in-game name, as the squads spell it).",
+  "Left out: anyone with the same name as another player in the squads.",
+  "6 Dec: players' values updated from the owner's market-value list (EUR at 0.86 to the pound)."
+ ],
+ "leagues": {
+  "First Division": {
+   "points": {
+    "North London Red": 86,
+    "Manchester Blue": 83,
+    "Merseyside Red": 75,
+    "West London Blue": 69,
+    "Sussex Blue": 65,
+    "Tyneside": 61,
+    "North London White": 59,
+    "Dorset Red": 57,
+    "West London Bees": 55,
+    "Birmingham Claret": 53,
+    "Yorkshire White": 50,
+    "Merseyside Blue": 46,
+    "Humber Tigers": 44,
+    "Manchester Red": 42,
+    "Nottingham Red": 40,
+    "West London White": 38,
+    "Coventry Sky": 36,
+    "Suffolk Blue": 32,
+    "South London Eagles": 30,
+    "Wearside": 28
+   }
+  },
+  "Spain 1": {
+   "points": {
+    "Catalonia Blue": 96,
+    "Madrid White": 90,
+    "Madrid Red": 82,
+    "Seville Green": 67,
+    "Bilbao Red": 62,
+    "Castellon Yellow": 58,
+    "San Sebastian Blue": 55,
+    "Seville Red": 53,
+    "Cantabria Green": 49,
+    "Vitoria Blue": 46,
+    "Catalonia White": 45,
+    "Pamplona Red": 43,
+    "Vigo Sky": 42,
+    "Madrid Sash": 41,
+    "Valencia White": 39,
+    "Galicia Blue": 37,
+    "South Madrid Blue": 36,
+    "Valencia Blue": 33,
+    "Alicante Green": 30,
+    "Costa Blue": 21
+   }
+  },
+  "France 1": {
+   "points": {
+    "Paris Blue": 86,
+    "Provence White": 68,
+    "Riviera Red": 64,
+    "Flanders Red": 61,
+    "Paris Navy": 59,
+    "Rhone White": 57,
+    "Riviera Black": 54,
+    "Brittany White": 52,
+    "Artois Gold": 50,
+    "Brittany Red": 47,
+    "Garonne Violet": 44,
+    "Alsace Blue": 42,
+    "Brittany Orange": 39,
+    "Sarthe Red": 35,
+    "Burgundy White": 33,
+    "Champagne Blue": 30,
+    "Anjou Black": 25,
+    "Normandy Sky": 15
+   }
+  },
+  "Italy 1": {
+   "points": {
+    "Milano Blue": 87,
+    "Rome Sky": 84,
+    "Rome Red": 81,
+    "Milano Red": 78,
+    "Lake Blue": 69,
+    "Turin White": 66,
+    "Naples Blue": 63,
+    "Bergamo Blue": 59,
+    "Emilia Red": 56,
+    "Ciociaria Yellow": 51,
+    "Turin Maroon": 46,
+    "Liguria Red": 44,
+    "Florence Violet": 42,
+    "Sardinia Red": 40,
+    "Brianza Red": 37,
+    "Friuli White": 35,
+    "Salento Yellow": 34,
+    "Emilia Green": 32,
+    "Emilia Yellow": 29,
+    "Lagoon Orange": 25
+   }
+  }
+ },
+ "players": [
+  {
+   "name": "LUISMI YAMIC",
+   "club": "Catalonia Blue",
+   "value": 189000000
+  },
+  {
+   "name": "KHALIS MBALLO",
+   "club": "Madrid White",
+   "value": 172000000
+  },
+  {
+   "name": "EIVIND MOULAND",
+   "club": "MANCHESTER BLUE",
+   "value": 189000000
+  },
+  {
+   "name": "MARDINHA",
+   "club": "Catalonia Blue",
+   "value": 75000000
+  },
+  {
+   "name": "DERRI",
+   "club": "Catalonia Blue",
+   "value": 129000000
+  },
+  {
+   "name": "MICHELE ODINE",
+   "club": "Munich Red",
+   "value": 155000000
+  },
+  {
+   "name": "JILI BELLINSKIC",
+   "club": "Madrid White",
+   "value": 138000000
+  },
+  {
+   "name": "OUCASSE SAMBALE",
+   "club": "Paris Blue",
+   "value": 85000000
+  },
+  {
+   "name": "KOVICIUS JUNIOR",
+   "club": "Madrid White",
+   "value": 112000000
+  },
+  {
+   "name": "HIRAM HANO",
+   "club": "Munich Red",
+   "value": 65000000
+  },
+  {
+   "name": "DWIGHT RONE",
+   "club": "NORTH LONDON RED",
+   "value": 103000000
+  },
+  {
+   "name": "BORJAN SUKI",
+   "club": "NORTH LONDON RED",
+   "value": 95000000
+  },
+  {
+   "name": "K.KHANOVSKHELIA",
+   "club": "Paris Blue",
+   "value": 120000000
+  },
+  {
+   "name": "JAIR CEVER",
+   "club": "Paris Blue",
+   "value": 120000000
+  },
+  {
+   "name": "JANIK MURIANI",
+   "club": "Munich Red",
+   "value": 110000000
+  },
+  {
+   "name": "FERLAND MARTZ",
+   "club": "MERSEYSIDE RED",
+   "value": 100000000
+  },
+  {
+   "name": "CADE MANCER",
+   "club": "WEST LONDON BLUE",
+   "value": 95000000
+  },
+  {
+   "name": "JUSTIN ALVANOV",
+   "club": "Madrid Red",
+   "value": 95000000
+  },
+  {
+   "name": "DAOUDA BOUA",
+   "club": "Paris Blue",
+   "value": 103000000
+  },
+  {
+   "name": "F.VALLANDE",
+   "club": "Madrid White",
+   "value": 95000000
+  },
+  {
+   "name": "WALLACE SANOVA",
+   "club": "NORTH LONDON RED",
+   "value": 90000000
+  },
+  {
+   "name": "MAICON MAIRADO",
+   "club": "WEST LONDON BLUE",
+   "value": 86000000
+  },
+  {
+   "name": "AUGUSTINE ALAK",
+   "club": "MERSEYSIDE RED",
+   "value": 95000000
+  },
+  {
+   "name": "NURI MENKOV",
+   "club": "Paris Blue",
+   "value": 70000000
+  },
+  {
+   "name": "A.BALLINI",
+   "club": "Milano Blue",
+   "value": 70000000
+  },
+  {
+   "name": "BRIAN MARRANDEN",
+   "club": "MANCHESTER RED",
+   "value": 45000000
+  },
+  {
+   "name": "AYMANE HAMIRO",
+   "club": "Paris Blue",
+   "value": 70000000
+  },
+  {
+   "name": "VILMER ALICHEN",
+   "club": "Istanbul Red",
+   "value": 65000000
+  },
+  {
+   "name": "PIET FORON",
+   "club": "MANCHESTER BLUE",
+   "value": 70000000
+  },
+  {
+   "name": "ARIF BALER",
+   "club": "Madrid White",
+   "value": 86000000
+  },
+  {
+   "name": "D.STOROSTRAI",
+   "club": "MERSEYSIDE RED",
+   "value": 85000000
+  },
+  {
+   "name": "NUMA MAT",
+   "club": "Lake Blue",
+   "value": 70000000
+  },
+  {
+   "name": "POL CARASSI",
+   "club": "Catalonia Blue",
+   "value": 86000000
+  },
+  {
+   "name": "FERRAN POPER",
+   "club": "Catalonia Blue",
+   "value": 95000000
+  },
+  {
+   "name": "MATTIEL",
+   "club": "NORTH LONDON RED",
+   "value": 65000000
+  },
+  {
+   "name": "T.BOUSTEIS",
+   "club": "Madrid White",
+   "value": 25000000
+  },
+  {
+   "name": "G.MANNARAMBA",
+   "club": "MANCHESTER BLUE",
+   "value": 45000000
+  },
+  {
+   "name": "KEREM YANDIN",
+   "club": "Turin White",
+   "value": 70000000
+  },
+  {
+   "name": "A.SCHAYAMANI",
+   "club": "Madrid White",
+   "value": 65000000
+  },
+  {
+   "name": "BRIAN GUIJANIER",
+   "club": "NORTH LONDON RED",
+   "value": 65000000
+  },
+  {
+   "name": "NUMA MILLIERS",
+   "club": "Bilbao Red",
+   "value": 60000000
+  },
+  {
+   "name": "HANS ALINIKE",
+   "club": "MERSEYSIDE RED",
+   "value": 70000000
+  },
+  {
+   "name": "JACEK SHARDION",
+   "club": "MANCHESTER BLUE",
+   "value": 65000000
+  },
+  {
+   "name": "R.GRAMANDERTH",
+   "club": "MERSEYSIDE RED",
+   "value": 65000000
+  },
+  {
+   "name": "M.MARIMANDI",
+   "club": "NORTH LONDON RED",
+   "value": 70000000
+  },
+  {
+   "name": "DANILHO SAVEN",
+   "club": "Rome Red",
+   "value": 40000000
+  },
+  {
+   "name": "YUE GIOLANNE",
+   "club": "Madrid White",
+   "value": 103000000
+  },
+  {
+   "name": "ELIJAH ALLESSON",
+   "club": "Manchester Blue",
+   "value": 103000000
+  },
+  {
+   "name": "MURPHY MANERS",
+   "club": "West London Blue",
+   "value": 103000000
+  },
+  {
+   "name": "EVER MARRANDER",
+   "club": "Manchester Blue",
+   "value": 103000000
+  },
+  {
+   "name": "REGIS CHANNI",
+   "club": "Manchester Blue",
+   "value": 95000000
+  },
+  {
+   "name": "BASTIEN BARDONI",
+   "club": "Merseyside Red",
+   "value": 86000000
+  }
+ ],
+ "europe_elo": {
+  "_about": [
+   "ClubElo ratings, 5 December 2026 (clubelo.com, the owner's screenshot of its top 20; Catalonia Blue 2043 and North London Red 2037 checked on the page).",
+   "Names as the 2026/27 team lists spell them. Each listed club's players' skills are set so its team rating runs from 85 (the 20th) to 96 (the 1st), by its Elo; every other club in a 2026/27 club list is held to 84 at most."
+  ],
+  "clubs": {
+   "Catalonia Blue": 2043,
+   "North London Red": 2037,
+   "Munich Red": 2028,
+   "Madrid White": 1998,
+   "Manchester Blue": 1996,
+   "Paris Blue": 1991,
+   "Milano Blue": 1951,
+   "Merseyside Red": 1941,
+   "Madrid Red": 1916,
+   "Ruhr Yellow": 1901,
+   "Sussex Blue": 1893,
+   "Birmingham Claret": 1889,
+   "Dorset Red": 1886,
+   "West London Blue": 1881,
+   "Rhine Black": 1879,
+   "West London Bees": 1872,
+   "Rome Red": 1871,
+   "Tyneside": 1866,
+   "Lisbon Red": 1860,
+   "Lisbon Green": 1853
+  }
+ },
+ "fastest": {
+  "_about": [
+   "Top speeds in the First Division 2026/27 (the owner's screenshot of the league's list). Each player's pace is set from his best speed: 200 for 36.21 km/h, a point less for each 0.1 km/h slower; every other First Division player's pace is held below the slowest of them."
+  ],
+  "list": "First Division 2026/27",
+  "players": [
+   {
+    "name": "HAYDEN MARDEL",
+    "club": "Tyneside",
+    "kmh": 36.21
+   },
+   {
+    "name": "ANTOINE ALANNE",
+    "club": "Tyneside",
+    "kmh": 36.2
+   },
+   {
+    "name": "BASTIEN BARDONI",
+    "club": "Merseyside Red",
+    "kmh": 35.93
+   },
+   {
+    "name": "M.VAN DE JEV",
+    "club": "North London White",
+    "kmh": 35.84
+   },
+   {
+    "name": "ADILSON SAMANYA",
+    "club": "Manchester Blue",
+    "kmh": 35.74
+   },
+   {
+    "name": "KORAY SCHINO",
+    "club": "West London Bees",
+    "kmh": 35.65
+   },
+   {
+    "name": "TIDJANY BARDO",
+    "club": "Merseyside Blue",
+    "kmh": 35.5
+   }
+  ]
+ },
+ "player_ratings": {
+  "_about": [
+   "The world's best players' ratings (owner, 6 Dec), worked out from his lists (a top-ten ranking, a market-value list, the 2026 Ballon d'Or) and his player file's own. v2's judgement of them together. Names altered (tools/alter_names.py)."
+  ],
+  "players": [
+   {
+    "name": "LUISMI YAMIC",
+    "club": "Catalonia Blue",
+    "rating": 93
+   },
+   {
+    "name": "KHALIS MBALLO",
+    "club": "Madrid White",
+    "rating": 93
+   },
+   {
+    "name": "HIRAM HANO",
+    "club": "Munich Red",
+    "rating": 92
+   },
+   {
+    "name": "EIVIND MOULAND",
+    "club": "Manchester Blue",
+    "rating": 92
+   },
+   {
+    "name": "MICHELE ODINE",
+    "club": "Munich Red",
+    "rating": 91
+   },
+   {
+    "name": "RONDI",
+    "club": "Catalonia Blue",
+    "rating": 90
+   },
+   {
+    "name": "OUCASSE SAMBALE",
+    "club": "Paris Blue",
+    "rating": 90
+   },
+   {
+    "name": "JILI BELLINSKIC",
+    "club": "Madrid White",
+    "rating": 90
+   },
+   {
+    "name": "DERRI",
+    "club": "Catalonia Blue",
+    "rating": 90
+   },
+   {
+    "name": "MATINHO",
+    "club": "Paris Blue",
+    "rating": 89
+   },
+   {
+    "name": "K.KHANOVSKHELIA",
+    "club": "Paris Blue",
+    "rating": 89
+   },
+   {
+    "name": "POL CARASSI",
+    "club": "Catalonia Blue",
+    "rating": 88
+   },
+   {
+    "name": "JAIR CEVER",
+    "club": "Paris Blue",
+    "rating": 88
+   },
+   {
+    "name": "KOVICIUS JUNIOR",
+    "club": "Madrid White",
+    "rating": 88
+   },
+   {
+    "name": "DWIGHT RONE",
+    "club": "North London Red",
+    "rating": 88
+   },
+   {
+    "name": "MARDINHA",
+    "club": "Catalonia Blue",
+    "rating": 88
+   },
+   {
+    "name": "BRIAN MARRANDEN",
+    "club": "Manchester Red",
+    "rating": 88
+   },
+   {
+    "name": "F.VALLANDE",
+    "club": "Madrid White",
+    "rating": 88
+   },
+   {
+    "name": "CADE MANCER",
+    "club": "West London Blue",
+    "rating": 87
+   },
+   {
+    "name": "BORJAN SUKI",
+    "club": "North London Red",
+    "rating": 87
+   },
+   {
+    "name": "JUSTIN ALVANOV",
+    "club": "Madrid Red",
+    "rating": 87
+   },
+   {
+    "name": "DAOUDA BOUA",
+    "club": "Paris Blue",
+    "rating": 86
+   },
+   {
+    "name": "ELIJAH ALLESSON",
+    "club": "Manchester Blue",
+    "rating": 86
+   },
+   {
+    "name": "MURPHY MANERS",
+    "club": "West London Blue",
+    "rating": 86
+   },
+   {
+    "name": "EVER MARRANDER",
+    "club": "Manchester Blue",
+    "rating": 86
+   },
+   {
+    "name": "REGIS CHANNI",
+    "club": "Manchester Blue",
+    "rating": 86
+   },
+   {
+    "name": "FERRAN POPER",
+    "club": "Catalonia Blue",
+    "rating": 86
+   },
+   {
+    "name": "ARIF BALER",
+    "club": "Madrid White",
+    "rating": 86
+   },
+   {
+    "name": "BASTIEN BARDONI",
+    "club": "Merseyside Red",
+    "rating": 86
+   },
+   {
+    "name": "MAICON MAIRADO",
+    "club": "West London Blue",
+    "rating": 86
+   },
+   {
+    "name": "YUE GIOLANNE",
+    "club": "Madrid White",
+    "rating": 85
+   }
+  ]
+ },
+ "fifa_ranking": {
+  "_about": [
+   "FIFA men's world ranking, 25 November 2026 (all 211), points as the owner pasted them (12 Dec 2026), names as the national team lists write them (Turkey, Rep. of Ireland, Taiwan ...). Used by ClubStrength.targets for the national teams: rating 90 for the 1st's points, a point less per 30 points (ClubStrength.FIFA_TOP, FIFA_PER_POINT)."
+  ],
+  "points": {
+   "Spain": 2004,
+   "Argentina": 1966,
+   "France": 1951,
+   "England": 1939,
+   "Portugal": 1801,
+   "Brazil": 1801,
+   "Morocco": 1791,
+   "Belgium": 1790,
+   "Netherlands": 1774,
+   "Colombia": 1736,
+   "Germany": 1730,
+   "Switzerland": 1726,
+   "Mexico": 1724,
+   "Italy": 1717,
+   "Croatia": 1714,
+   "USA": 1714,
+   "Japan": 1685,
+   "Senegal": 1680,
+   "Norway": 1651,
+   "Uruguay": 1644,
+   "Denmark": 1622,
+   "Austria": 1602,
+   "Iran": 1598,
+   "Ecuador": 1593,
+   "Canada": 1586,
+   "Egypt": 1580,
+   "Australia": 1577,
+   "Ivory Coast": 1566,
+   "Nigeria": 1564,
+   "South Korea": 1560,
+   "Paraguay": 1560,
+   "Algeria": 1558,
+   "Turkey": 1556,
+   "Sweden": 1549,
+   "Russia": 1546,
+   "Ukraine": 1531,
+   "Hungary": 1515,
+   "Poland": 1506,
+   "DR Congo": 1503,
+   "Greece": 1502,
+   "Wales": 1501,
+   "Cameroon": 1496,
+   "Mali": 1485,
+   "Scotland": 1485,
+   "Panama": 1482,
+   "Serbia": 1471,
+   "Slovakia": 1469,
+   "South Africa": 1469,
+   "Slovenia": 1462,
+   "Venezuela": 1462,
+   "Chile": 1459,
+   "Peru": 1455,
+   "Czechia": 1451,
+   "Saudi Arabia": 1444,
+   "Costa Rica": 1440,
+   "Rep. of Ireland": 1439,
+   "Bosnia-Herzegovina": 1431,
+   "Romania": 1430,
+   "Burkina Faso": 1422,
+   "Uzbekistan": 1418,
+   "Qatar": 1409,
+   "Iraq": 1401,
+   "Northern Ireland": 1395,
+   "Tunisia": 1393,
+   "Albania": 1388,
+   "UAE": 1386,
+   "Jamaica": 1377,
+   "Honduras": 1373,
+   "Ghana": 1367,
+   "Iceland": 1361,
+   "Cape Verde": 1360,
+   "Jordan": 1358,
+   "North Macedonia": 1339,
+   "Georgia": 1336,
+   "Finland": 1335,
+   "Israel": 1329,
+   "Montenegro": 1325,
+   "Kosovo": 1322,
+   "Bolivia": 1316,
+   "Guinea": 1305,
+   "Curacao": 1300,
+   "Oman": 1298,
+   "Angola": 1293,
+   "New Zealand": 1283,
+   "Benin": 1282,
+   "Haiti": 1273,
+   "Gabon": 1270,
+   "Syria": 1269,
+   "Uganda": 1269,
+   "Thailand": 1258,
+   "Zambia": 1252,
+   "Palestine": 1251,
+   "Bulgaria": 1247,
+   "Belarus": 1246,
+   "China": 1246,
+   "Bahrain": 1244,
+   "Guatemala": 1234,
+   "Mozambique": 1231,
+   "Vietnam": 1228,
+   "Tajikistan": 1220,
+   "El Salvador": 1212,
+   "Kyrgyzstan": 1208,
+   "Luxembourg": 1205,
+   "Trinidad and Tobago": 1202,
+   "Comoros": 1201,
+   "Libya": 1192,
+   "Gambia": 1186,
+   "Equatorial Guinea": 1185,
+   "Madagascar": 1182,
+   "Armenia": 1181,
+   "Lebanon": 1173,
+   "Tanzania": 1171,
+   "Togo": 1170,
+   "Niger": 1169,
+   "Kenya": 1169,
+   "Indonesia": 1167,
+   "Estonia": 1165,
+   "Mauritania": 1162,
+   "Kazakhstan": 1161,
+   "Guinea-Bissau": 1159,
+   "North Korea": 1151,
+   "Sudan": 1150,
+   "Faroe Islands": 1150,
+   "Azerbaijan": 1145,
+   "Rwanda": 1145,
+   "Zimbabwe": 1144,
+   "Cyprus": 1138,
+   "Suriname": 1138,
+   "Namibia": 1136,
+   "Malawi": 1127,
+   "Sierra Leone": 1126,
+   "Nicaragua": 1108,
+   "Malaysia": 1103,
+   "Kuwait": 1103,
+   "Philippines": 1096,
+   "Dominican Republic": 1095,
+   "Congo": 1094,
+   "Burundi": 1085,
+   "Botswana": 1083,
+   "Guyana": 1083,
+   "India": 1080,
+   "Turkmenistan": 1079,
+   "Liberia": 1078,
+   "Ethiopia": 1072,
+   "Latvia": 1067,
+   "Lithuania": 1064,
+   "Lesotho": 1064,
+   "Yemen": 1059,
+   "Singapore": 1057,
+   "Central African Rep": 1050,
+   "Solomon Islands": 1036,
+   "Hong Kong": 1035,
+   "Fiji": 1033,
+   "St Kitts and Nevis": 1033,
+   "Puerto Rico": 1031,
+   "New Caledonia": 1026,
+   "Moldova": 1019,
+   "Tahiti": 1019,
+   "Myanmar": 1008,
+   "Vanuatu": 1006,
+   "Malta": 1004,
+   "Cuba": 998,
+   "St Lucia": 990,
+   "Antigua and Barbuda": 990,
+   "St Vincent": 981,
+   "Eswatini": 979,
+   "Papua New Guinea": 969,
+   "Grenada": 969,
+   "Afghanistan": 968,
+   "South Sudan": 949,
+   "Bermuda": 944,
+   "Maldives": 936,
+   "Andorra": 931,
+   "Barbados": 928,
+   "Montserrat": 922,
+   "Cambodia": 921,
+   "Taiwan": 919,
+   "Nepal": 915,
+   "Mauritius": 906,
+   "Chad": 897,
+   "Belize": 894,
+   "Bangladesh": 893,
+   "Aruba": 890,
+   "Dominica": 886,
+   "Sri Lanka": 886,
+   "Eritrea": 882,
+   "Laos": 880,
+   "Cook Islands": 878,
+   "Samoa": 876,
+   "Mongolia": 874,
+   "American Samoa": 872,
+   "Bhutan": 871,
+   "Macau": 858,
+   "Sao Tome": 855,
+   "Djibouti": 854,
+   "Brunei": 846,
+   "Pakistan": 845,
+   "Tonga": 836,
+   "Somalia": 826,
+   "Gibraltar": 826,
+   "Cayman Islands": 825,
+   "Timor-Leste": 823,
+   "Guam": 820,
+   "Turks and Caicos": 806,
+   "Seychelles": 796,
+   "US Virgin Islands": 795,
+   "Liechtenstein": 783,
+   "Bahamas": 772,
+   "British Virgin Is.": 753,
+   "Anguilla": 737,
+   "San Marino": 713
+  }
+ }
+}

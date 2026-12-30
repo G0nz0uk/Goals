@@ -1,0 +1,1285 @@
+{
+ "about": "v2: where clubs abroad are (latitude, longitude, to a few miles, from memory) and the middle of each regional division, for the division a relegated club goes into (C26Lower.moves)",
+ "countries": {
+  "Germany": {
+   "groups": {
+    "Germany 4 North": [
+     53.3,
+     9.2
+    ],
+    "Germany 4 North-East": [
+     52.0,
+     13.0
+    ],
+    "Germany 4 West": [
+     51.5,
+     7.5
+    ],
+    "Germany 4 South-West": [
+     49.6,
+     8.9
+    ],
+    "Germany 4 Bavaria": [
+     48.8,
+     11.6
+    ]
+   },
+   "clubs": {
+    "Bavaria Green": [
+     48.4,
+     10.9
+    ],
+    "Munich Red": [
+     48.1,
+     11.6
+    ],
+    "Weser Green": [
+     53.1,
+     8.8
+    ],
+    "Ruhr Yellow": [
+     51.5,
+     7.5
+    ],
+    "Saarland White": [
+     49.3,
+     7.1
+    ],
+    "Main Black": [
+     50.1,
+     8.7
+    ],
+    "Black Forest Red": [
+     48.0,
+     7.8
+    ],
+    "Hamburg Blue": [
+     53.6,
+     10.0
+    ],
+    "Neckar Blue": [
+     49.3,
+     8.8
+    ],
+    "Cologne Goats": [
+     50.9,
+     7.0
+    ],
+    "Saxony Bulls": [
+     51.3,
+     12.4
+    ],
+    "Rhine Black": [
+     51.0,
+     7.0
+    ],
+    "Lower Rhine White": [
+     51.2,
+     6.4
+    ],
+    "Main Red": [
+     50.0,
+     8.3
+    ],
+    "Westphalia Blue": [
+     51.7,
+     8.8
+    ],
+    "Ruhr Blue": [
+     51.6,
+     7.1
+    ],
+    "Swabia White": [
+     48.8,
+     9.2
+    ],
+    "Berlin Red": [
+     52.5,
+     13.6
+    ],
+    "Swabia Red": [
+     48.7,
+     10.2
+    ],
+    "Palatinate Red": [
+     49.4,
+     7.8
+    ],
+    "1.fc Mardaberg": [
+     52.1,
+     11.6
+    ],
+    "Franconia Red": [
+     49.4,
+     11.1
+    ],
+    "Arm. Bielesens": [
+     52.0,
+     8.5
+    ],
+    "Ruhr City Blue": [
+     51.5,
+     7.2
+    ],
+    "Burgstadt 98": [
+     49.9,
+     8.7
+    ],
+    "Saxony Yellow": [
+     51.0,
+     13.7
+    ],
+    "E. Brianschweir": [
+     52.3,
+     10.5
+    ],
+    "Eversia Corthes": [
+     51.8,
+     14.3
+    ],
+    "Brouthes Marth": [
+     49.5,
+     11.0
+    ],
+    "Lower Saxony Red": [
+     52.4,
+     9.7
+    ],
+    "Berlin Blue": [
+     52.5,
+     13.2
+    ],
+    "Baltic Blue": [
+     54.3,
+     10.1
+    ],
+    "Marcsruzer": [
+     49.0,
+     8.4
+    ],
+    "Ostarrick": [
+     52.3,
+     8.1
+    ],
+    "Hamburg Brown": [
+     53.6,
+     10.0
+    ],
+    "Lower Saxony Green": [
+     52.4,
+     10.8
+    ],
+    "1.fc Hauxbrucken": [
+     49.2,
+     7.0
+    ],
+    "Alemannia Aucken": [
+     50.8,
+     6.1
+    ],
+    "F. Dundeldord": [
+     51.3,
+     6.7
+    ],
+    "Fortuna Bold": [
+     50.9,
+     7.0
+    ],
+    "Hansa Bortick": [
+     54.1,
+     12.1
+    ],
+    "Hamanse": [
+     52.4,
+     9.6
+    ],
+    "Neckar Blue II": [
+     49.3,
+     8.8
+    ],
+    "Ingelstont 04": [
+     48.7,
+     11.5
+    ],
+    "Marn Porensburg": [
+     49.0,
+     12.1
+    ],
+    "MSV Weimburg": [
+     51.4,
+     6.8
+    ],
+    "Berpen": [
+     52.7,
+     7.3
+    ],
+    "Preussen Mungton": [
+     51.9,
+     7.6
+    ],
+    "Rot-Weing Eston": [
+     51.5,
+     7.0
+    ],
+    "Sonneston-Gr.": [
+     49.0,
+     9.4
+    ],
+    "Swabia White II": [
+     48.8,
+     9.2
+    ],
+    "Berg": [
+     51.9,
+     8.5
+    ],
+    "Viktoria Bold": [
+     51.0,
+     7.0
+    ],
+    "Weldham Manchead": [
+     49.5,
+     8.5
+    ],
+    "Lesen Biestadon": [
+     50.1,
+     8.3
+    ],
+    "Burzh. Bachers": [
+     49.8,
+     9.9
+    ]
+   }
+  },
+  "Spain": {
+   "groups": {
+    "Spain 3 Group 1": [
+     42.2,
+     -5.5
+    ],
+    "Spain 3 Group 2": [
+     39.5,
+     -1.0
+    ],
+    "Spain 4 Group 1": [
+     43.2,
+     -5.5
+    ],
+    "Spain 4 Group 2": [
+     42.0,
+     -0.3
+    ],
+    "Spain 4 Group 3": [
+     38.7,
+     -0.2
+    ],
+    "Spain 4 Group 4": [
+     37.3,
+     -5.3
+    ],
+    "Spain 4 Group 5": [
+     40.3,
+     -3.8
+    ]
+   },
+   "clubs": {
+    "Vitoria Blue": [
+     42.8,
+     -2.7
+    ],
+    "Bilbao Red": [
+     43.3,
+     -2.9
+    ],
+    "Madrid Red": [
+     40.4,
+     -3.6
+    ],
+    "Catalonia Blue": [
+     41.4,
+     2.1
+    ],
+    "Seville Green": [
+     37.4,
+     -6.0
+    ],
+    "Vigo Sky": [
+     42.2,
+     -8.7
+    ],
+    "Galicia Blue": [
+     43.4,
+     -8.4
+    ],
+    "Alicante Green": [
+     38.3,
+     -0.7
+    ],
+    "Catalonia White": [
+     41.3,
+     2.1
+    ],
+    "South Madrid Blue": [
+     40.3,
+     -3.7
+    ],
+    "Valencia Blue": [
+     39.5,
+     -0.4
+    ],
+    "Costa Blue": [
+     36.7,
+     -4.4
+    ],
+    "Pamplona Red": [
+     42.8,
+     -1.6
+    ],
+    "Cantabria Green": [
+     43.5,
+     -3.8
+    ],
+    "Madrid Sash": [
+     40.4,
+     -3.7
+    ],
+    "Madrid White": [
+     40.5,
+     -3.7
+    ],
+    "San Sebastian Blue": [
+     43.3,
+     -2.0
+    ],
+    "Seville Red": [
+     37.4,
+     -6.0
+    ],
+    "Valencia White": [
+     39.5,
+     -0.4
+    ],
+    "Castellon Yellow": [
+     39.9,
+     -0.1
+    ],
+    "Allanese": [
+     39.0,
+     -1.9
+    ],
+    "Asporia": [
+     36.8,
+     -2.4
+    ],
+    "Andorra": [
+     42.5,
+     1.5
+    ],
+    "Burgen": [
+     42.3,
+     -3.7
+    ],
+    "Cadon": [
+     36.5,
+     -6.3
+    ],
+    "Basteston": [
+     40.0,
+     0.0
+    ],
+    "Casta Fortuna": [
+     42.2,
+     -8.7
+    ],
+    "Bouta": [
+     35.9,
+     -5.3
+    ],
+    "Pordina": [
+     37.9,
+     -4.8
+    ],
+    "Eiran": [
+     43.2,
+     -2.5
+    ],
+    "Allesse": [
+     38.5,
+     -0.8
+    ],
+    "Porona": [
+     42.0,
+     2.8
+    ],
+    "Branova": [
+     37.2,
+     -3.6
+    ],
+    "Las Pallan": [
+     28.1,
+     -15.4
+    ],
+    "Maranes": [
+     40.3,
+     -3.8
+    ],
+    "Millanca": [
+     39.6,
+     2.7
+    ],
+    "Real Avieda": [
+     43.4,
+     -5.9
+    ],
+    "Real Sofiedon B": [
+     43.3,
+     -2.0
+    ],
+    "Real Villavolis": [
+     41.6,
+     -4.8
+    ],
+    "Maradeld": [
+     41.5,
+     2.1
+    ],
+    "Sporting Gaton": [
+     43.5,
+     -5.6
+    ],
+    "Tonerese": [
+     28.5,
+     -16.3
+    ],
+    "AD Marina": [
+     38.9,
+     -6.3
+    ],
+    "Aranes Club": [
+     43.3,
+     -3.0
+    ],
+    "Baravillo CF": [
+     43.3,
+     -3.0
+    ],
+    "CD Monia": [
+     40.0,
+     -6.5
+    ],
+    "CD Extremarana": [
+     38.7,
+     -6.4
+    ],
+    "CD Lano": [
+     43.0,
+     -7.6
+    ],
+    "CD Maraches": [
+     42.7,
+     -2.9
+    ],
+    "CP Camarano": [
+     39.5,
+     -6.4
+    ],
+    "Casturan Fionese": [
+     42.6,
+     -5.6
+    ],
+    "Monteverna CF": [
+     42.4,
+     -8.6
+    ],
+    "Racing Berron": [
+     43.5,
+     -8.2
+    ],
+    "Real Aviber Ingestrian": [
+     43.6,
+     -5.9
+    ],
+    "Real Acion Club": [
+     43.3,
+     -1.8
+    ],
+    "SD Porfordadina": [
+     42.5,
+     -6.6
+    ],
+    "UD Portones": [
+     42.5,
+     -2.4
+    ],
+    "UD Eadense": [
+     42.3,
+     -7.9
+    ],
+    "Unioneston de Hamaranca": [
+     41.0,
+     -5.7
+    ],
+    "Hamona CF": [
+     41.5,
+     -5.7
+    ],
+    "AD Asporton": [
+     40.3,
+     -3.8
+    ],
+    "Aguiden FC": [
+     37.4,
+     -1.6
+    ],
+    "Alvericas CF": [
+     36.1,
+     -5.5
+    ],
+    "Astequese CF": [
+     37.0,
+     -4.6
+    ],
+    "CD Beriel": [
+     40.3,
+     -1.1
+    ],
+    "CE Eirona": [
+     41.4,
+     2.2
+    ],
+    "CF Roya Maradaporda": [
+     40.5,
+     -3.9
+    ],
+    "FC Casterena": [
+     37.6,
+     -1.0
+    ],
+    "Limnaston de Marranova": [
+     41.1,
+     1.2
+    ],
+    "Herjuver CF": [
+     38.4,
+     -0.5
+    ],
+    "Juvester de Porredolines": [
+     36.6,
+     -4.5
+    ],
+    "Real Fien CF": [
+     37.8,
+     -3.8
+    ],
+    "Real Mancia CF": [
+     38.0,
+     -1.1
+    ],
+    "Real Maranova": [
+     41.6,
+     -0.9
+    ],
+    "SD Questa": [
+     42.1,
+     -0.4
+    ],
+    "UD Imina": [
+     38.9,
+     1.4
+    ],
+    "UE Bans Undrey": [
+     41.4,
+     2.2
+    ]
+   }
+  },
+  "France": {
+   "groups": {
+    "France 4 Group A": [
+     49.0,
+     4.0
+    ],
+    "France 4 Group B": [
+     47.6,
+     -1.5
+    ],
+    "France 4 Group C": [
+     45.0,
+     4.7
+    ]
+   },
+   "clubs": {
+    "Anjou Black": [
+     47.5,
+     -0.5
+    ],
+    "Burgundy White": [
+     47.8,
+     3.6
+    ],
+    "Brittany White": [
+     48.4,
+     -4.5
+    ],
+    "Normandy Sky": [
+     49.5,
+     0.2
+    ],
+    "Sarthe Red": [
+     48.0,
+     0.2
+    ],
+    "Artois Gold": [
+     50.4,
+     2.8
+    ],
+    "Flanders Red": [
+     50.6,
+     3.1
+    ],
+    "Brittany Orange": [
+     47.7,
+     -3.4
+    ],
+    "Rhone White": [
+     45.8,
+     5.0
+    ],
+    "Provence White": [
+     43.3,
+     5.4
+    ],
+    "Riviera Red": [
+     43.7,
+     7.4
+    ],
+    "Riviera Black": [
+     43.7,
+     7.2
+    ],
+    "Paris Navy": [
+     48.8,
+     2.3
+    ],
+    "Paris Blue": [
+     48.8,
+     2.3
+    ],
+    "Brittany Red": [
+     48.1,
+     -1.7
+    ],
+    "Alsace Blue": [
+     48.6,
+     7.8
+    ],
+    "Garonne Violet": [
+     43.6,
+     1.4
+    ],
+    "Champagne Blue": [
+     48.3,
+     4.1
+    ],
+    "Annese": [
+     45.9,
+     6.1
+    ],
+    "Boulinge": [
+     50.7,
+     1.6
+    ],
+    "Chestont Foot 63": [
+     45.8,
+     3.1
+    ],
+    "Domon Fco": [
+     47.3,
+     5.1
+    ],
+    "Ea Guingers": [
+     48.6,
+     -3.2
+    ],
+    "Grenesse Foot 38": [
+     45.2,
+     5.7
+    ],
+    "Lorraine Maroon": [
+     49.1,
+     6.2
+    ],
+    "Porthellier HSC": [
+     43.6,
+     3.8
+    ],
+    "Sanca-Porriane": [
+     48.7,
+     6.2
+    ],
+    "Loire Yellow": [
+     47.3,
+     -1.5
+    ],
+    "Hau": [
+     43.3,
+     -0.3
+    ],
+    "Scarlet Star": [
+     48.9,
+     2.3
+    ],
+    "Rosen AF": [
+     44.4,
+     2.6
+    ],
+    "Loire Green": [
+     45.5,
+     4.4
+    ],
+    "Sochead": [
+     47.5,
+     6.8
+    ],
+    "Stade Havillais": [
+     48.1,
+     -0.8
+    ],
+    "Champagne Red": [
+     49.2,
+     4.0
+    ],
+    "Usl Dunterree": [
+     51.0,
+     2.4
+    ],
+    "Arians SC": [
+     49.9,
+     2.3
+    ],
+    "SC Aubisse Air Bel": [
+     43.3,
+     5.6
+    ],
+    "SC Barria": [
+     42.7,
+     9.4
+    ],
+    "Bough-en-Trense Parannes 01": [
+     46.2,
+     5.2
+    ],
+    "SM Cion": [
+     49.2,
+     -0.4
+    ],
+    "AS Marnes": [
+     43.6,
+     7.0
+    ],
+    "US Pordarneau": [
+     47.9,
+     -3.9
+    ],
+    "FC Sloury 91": [
+     48.6,
+     2.4
+    ],
+    "Sandee FC La Ronte-sur-Yon": [
+     46.7,
+     -1.4
+    ],
+    "Le Puy-en-Valey FC": [
+     45.0,
+     3.9
+    ],
+    "US Alleens": [
+     47.9,
+     1.9
+    ],
+    "Paran 13 Atletico": [
+     48.8,
+     2.4
+    ],
+    "Nuovilla Royer Petromone": [
+     49.4,
+     1.1
+    ],
+    "FC Royer 1899": [
+     49.4,
+     1.1
+    ],
+    "US Brionvilla Lubiranes": [
+     49.4,
+     6.2
+    ],
+    "Vilanciannes FC": [
+     50.4,
+     3.5
+    ],
+    "FC Bersielles": [
+     48.8,
+     2.1
+    ],
+    "FC Villanzanche-Beaulinais": [
+     46.0,
+     4.7
+    ]
+   }
+  },
+  "Italy": {
+   "groups": {
+    "Italy 3 Group A": [
+     45.5,
+     10.0
+    ],
+    "Italy 3 Group B": [
+     43.0,
+     12.0
+    ],
+    "Italy 3 Group C": [
+     40.8,
+     16.0
+    ],
+    "Italy 4 Group A": [
+     44.6,
+     8.2
+    ],
+    "Italy 4 Group B": [
+     45.5,
+     10.2
+    ],
+    "Italy 4 Group C": [
+     45.7,
+     12.3
+    ],
+    "Italy 4 Group D": [
+     45.1,
+     9.5
+    ],
+    "Italy 4 Group E": [
+     43.6,
+     11.2
+    ],
+    "Italy 4 Group F": [
+     43.1,
+     13.4
+    ],
+    "Italy 4 Group G": [
+     41.2,
+     12.5
+    ],
+    "Italy 4 Group H": [
+     40.8,
+     16.5
+    ],
+    "Italy 4 Group I": [
+     37.9,
+     14.9
+    ]
+   },
+   "clubs": {
+    "Bergamo Blue": [
+     45.7,
+     9.7
+    ],
+    "Emilia Red": [
+     44.5,
+     11.3
+    ],
+    "Sardinia Red": [
+     39.2,
+     9.1
+    ],
+    "Lake Blue": [
+     45.8,
+     9.1
+    ],
+    "Florence Violet": [
+     43.8,
+     11.3
+    ],
+    "Ciociaria Yellow": [
+     41.6,
+     13.3
+    ],
+    "Liguria Red": [
+     44.4,
+     8.9
+    ],
+    "Milano Blue": [
+     45.5,
+     9.1
+    ],
+    "Turin White": [
+     45.1,
+     7.6
+    ],
+    "Rome Sky": [
+     41.9,
+     12.5
+    ],
+    "Salento Yellow": [
+     40.4,
+     18.2
+    ],
+    "Milano Red": [
+     45.5,
+     9.1
+    ],
+    "Brianza Red": [
+     45.6,
+     9.3
+    ],
+    "Naples Blue": [
+     40.8,
+     14.2
+    ],
+    "Emilia Yellow": [
+     44.8,
+     10.3
+    ],
+    "Rome Red": [
+     41.9,
+     12.5
+    ],
+    "Emilia Green": [
+     44.5,
+     10.8
+    ],
+    "Turin Maroon": [
+     45.0,
+     7.7
+    ],
+    "Friuli White": [
+     46.1,
+     13.2
+    ],
+    "Lagoon Orange": [
+     45.4,
+     12.4
+    ],
+    "Emezzo": [
+     43.5,
+     11.9
+    ],
+    "Astoni": [
+     42.9,
+     13.6
+    ],
+    "Avillana": [
+     40.9,
+     14.8
+    ],
+    "Beresente": [
+     41.1,
+     14.8
+    ],
+    "Casporese": [
+     44.1,
+     10.1
+    ],
+    "Maranzano": [
+     38.9,
+     16.6
+    ],
+    "Berena": [
+     44.1,
+     12.2
+    ],
+    "Bradonese": [
+     45.1,
+     10.0
+    ],
+    "Aspoli": [
+     43.7,
+     11.0
+    ],
+    "Verona Yellow": [
+     45.4,
+     11.0
+    ],
+    "Buse Stonia": [
+     40.7,
+     14.5
+    ],
+    "Castona": [
+     45.2,
+     10.8
+    ],
+    "Porena": [
+     44.6,
+     10.9
+    ],
+    "Sanova": [
+     45.4,
+     11.9
+    ],
+    "Sicily Pink": [
+     38.1,
+     13.3
+    ],
+    "Tuscany Blue": [
+     43.7,
+     10.4
+    ],
+    "Liguria Blue": [
+     44.4,
+     8.9
+    ],
+    "Sartiron": [
+     46.5,
+     11.3
+    ],
+    "Vilanna": [
+     45.5,
+     11.5
+    ],
+    "Virtus Almella": [
+     44.3,
+     9.3
+    ],
+    "Albinovense": [
+     45.7,
+     9.8
+    ],
+    "Albiese Balano": [
+     45.5,
+     9.2
+    ],
+    "Armillano V.": [
+     45.5,
+     11.3
+    ],
+    "Carna": [
+     44.8,
+     10.9
+    ],
+    "Villadella": [
+     45.6,
+     11.8
+    ],
+    "Porenzano": [
+     45.5,
+     10.5
+    ],
+    "Colomina Weld.": [
+     46.1,
+     12.2
+    ],
+    "Coltone Hamanese": [
+     45.7,
+     9.2
+    ],
+    "Piano Estonio": [
+     45.5,
+     9.5
+    ],
+    "Turin White NG": [
+     45.1,
+     7.6
+    ],
+    "Lerno": [
+     45.9,
+     9.4
+    ],
+    "Hamezzano": [
+     45.6,
+     10.3
+    ],
+    "Novano": [
+     45.4,
+     8.6
+    ],
+    "Ostivalette F.": [
+     45.6,
+     10.1
+    ],
+    "Portonettese": [
+     45.4,
+     9.7
+    ],
+    "Pro Bermella": [
+     45.3,
+     8.4
+    ],
+    "Berate": [
+     45.7,
+     9.3
+    ],
+    "Treste": [
+     46.1,
+     11.1
+    ],
+    "Tremina": [
+     45.7,
+     12.2
+    ],
+    "Union Grancia": [
+     45.5,
+     10.2
+    ],
+    "Bergamo Blue U23": [
+     45.7,
+     9.7
+    ],
+    "Campicasse": [
+     41.6,
+     14.7
+    ],
+    "Forda": [
+     44.2,
+     12.0
+    ],
+    "Grostese": [
+     42.8,
+     11.1
+    ],
+    "Lubbia": [
+     43.4,
+     12.6
+    ],
+    "Beadonia M.": [
+     42.0,
+     12.7
+    ],
+    "Hamina": [
+     41.5,
+     12.9
+    ],
+    "Juverno": [
+     43.5,
+     10.3
+    ],
+    "Ostiugate": [
+     41.7,
+     12.3
+    ],
+    "Parania": [
+     43.1,
+     12.4
+    ],
+    "Pestona": [
+     42.5,
+     14.2
+    ],
+    "Fielese": [
+     42.8,
+     11.7
+    ],
+    "Pinese": [
+     42.6,
+     14.1
+    ],
+    "Juverna": [
+     44.4,
+     12.2
+    ],
+    "Burgiana": [
+     44.7,
+     10.6
+    ],
+    "Hamberedentese": [
+     42.9,
+     13.9
+    ],
+    "Sporia": [
+     44.1,
+     9.8
+    ],
+    "Marres": [
+     40.7,
+     8.6
+    ],
+    "Gano": [
+     44.3,
+     8.4
+    ],
+    "Vis Perano": [
+     43.9,
+     12.9
+    ],
+    "Akhamara": [
+     40.8,
+     16.6
+    ],
+    "Aunice Porignova": [
+     41.3,
+     15.9
+    ],
+    "Mara": [
+     41.1,
+     16.9
+    ],
+    "Marnesta": [
+     41.3,
+     16.3
+    ],
+    "Hamarana": [
+     40.0,
+     18.2
+    ],
+    "Carestona": [
+     41.1,
+     14.3
+    ],
+    "Hamaria": [
+     37.5,
+     15.1
+    ],
+    "Conese": [
+     40.7,
+     14.7
+    ],
+    "Conesta": [
+     39.3,
+     16.3
+    ],
+    "Bromona": [
+     39.1,
+     17.1
+    ],
+    "Forria": [
+     41.5,
+     15.5
+    ],
+    "Bouggiano": [
+     40.9,
+     14.2
+    ],
+    "Milano Blue U23": [
+     45.5,
+     9.1
+    ],
+    "Manovali": [
+     41.0,
+     17.3
+    ],
+    "Wicarna": [
+     40.6,
+     15.6
+    ],
+    "Poresta": [
+     40.6,
+     15.8
+    ],
+    "Sabersitano": [
+     40.7,
+     14.8
+    ],
+    "Sanoya": [
+     40.8,
+     14.5
+    ],
+    "Shamarese": [
+     40.8,
+     14.5
+    ],
+    "Porrense": [
+     40.6,
+     14.4
+    ]
+   }
+  }
+ }
+}
