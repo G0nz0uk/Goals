@@ -33,6 +33,27 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 31 December 2026: fans, stripes, imports in a career, the woodwork in the highlights (in 1.3.45)
+
+- "Fans facing wrong way at the bottom again": they were drawn from behind, but with their hands over their seat backs and a band of skin under the hair, so they seemed to face us; easiest seen with few fans in.
+  crowd.gdshader: what a fan does in front of him is hidden by his back now, and only his neck shows. Every ground's bottom stand, both views.
+- "Stripy pitches carry on outside the pitch": V2Stands.rough() is the pitch's grass without its stripes, past the rail of a non-league ground and in a league ground's corners with trees. tests/stands_probe.gd.
+- "If I import then all works ... but not in the career mode even if I start a new one": the career itself did have the players, but the pages where a club is chosen showed the game's own names and players (C26Squads.at_start now).
+  Also wrong: small clubs only in the English Cup had made-up players (C26NonLeague.edited), non-league clubs with names over 19 letters kept the game's name, and another country's lower divisions kept the old players until the game was
+  restarted. Checked with the owner's CSV: all of a new English career's clubs. A career already started still keeps its players' names and skills. clubs_probe has checks.
+- Highlights: shots off the bar and posts, in order with the goals (option "Shots off the bar and posts", match/highlights_woodwork, on). None if it goes in within about a second: the goal's clip shows it. "Highlights" itself was there, on.
+
+## 30 December 2026, night: much longer testing (in 1.3.45)
+
+- The owner: "can you do much longer thorough testing". Six careers of 25 seasons (England three times, Germany, Spain, Scotland), four seasons in each of 30 other countries, twelve careers from 1.3.7 to 1.3.43
+  carried on for three seasons, 310 matches in the real engine and tests/soak_probe.gd's busy manager; half with the owner's CSV.
+- Clubs abroad grew without end (players of 88 or more: 24, 207 after ten seasons, 2,241 after 22): they hardly buy or sell. C26Ages._keep_level holds each near its level in the world file.
+- C26Stadium.overall and base picked every club's side for one ground (C26Market.all_squads): one_squad now. A day in the tenth season: 2.7 seconds before, 0.2 after. The clubs abroad's squads are worked out a few at
+  a time on the career's page (C26Abroad.warm).
+- A career opened again played on differently: strengths are to six places, the save keeps the order things are in, an under 21 called up counts in the wages at once, and C26Career.from_dict forgets what was known of the
+  clubs abroad. Checked by playing the same season straight through and opened again every few days. tests/abroad_probe.gd has a check for each.
+- Left as it is: in careers past about fifteen seasons the top division's players at home average some five points more than at the start. Saves grow to about 10 MB in 25 seasons.
+
 ## 30 December 2026, late: whole seasons and spreadsheets tried out (in 1.3.45)
 
 - The owner: "do full league, cup and career testing", close to the real teams, and "someone exporting the csv ... if they edit the names and players". Eight careers at once, 36 seasons, half with the game's names and half

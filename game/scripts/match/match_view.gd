@@ -69,6 +69,7 @@ var replay_test_at := 0
 ## before the full-time screen. Enter skips to the next goal, Esc skips them all.
 const HIGHLIGHT_BEFORE := 220
 const HIGHLIGHT_SPEED := 0.5
+const WOODWORK_BEFORE := 150      # updates before the bar or post is hit
 var _hl_swapped := false          # the view's ends at full time, put back after the highlights
 var _highlights: Array = []        # [{clip: Array of history entries, text}]
 var _hl_index := -1                # the clip playing, -1 none
@@ -77,6 +78,10 @@ var _hl_horizontal := false        # the view the match was played in
 var _hl_history: Array = []        # the match's own history while they play
 var _clip_due := -1                # the update the next clip is taken at
 var _clip_text := ""
+var _wood_waits := false          # a ball has come off the bar or a post, its clip still to be kept (match/highlights_woodwork)
+var _wood_goals := 0              # the goals there had been
+var _wood_text := ""
+var _wood_left := 0
 var _seen_goal_frame := -1
 var replay_test_done := false
 var viewing := false          # playing a saved replay; the simulation never runs
@@ -1346,6 +1351,8 @@ func _physics_step() -> void:
 		return
 	var test_hl := flow.state == MatchFlow.State.FULL_TIME and not _hl_done and "--test-highlights" in OS.get_cmdline_user_args()
 	if _break_layer == null and (flow.screen_due() or test_hl) and not _lan_ready:
+		if flow.state == MatchFlow.State.FULL_TIME and _wood_waits:
+			_keep_woodwork()   # hit just before the whistle
 		if flow.state == MatchFlow.State.FULL_TIME and not _hl_done and not _highlights.is_empty() and not viewing \
 				and not Lan.active() and Settings.get_value("match", "highlights") and (smoke_frames == 0 or "--test-highlights" in OS.get_cmdline_user_args()):
 			_hl_done = true
@@ -1680,6 +1687,7 @@ func _physics_step() -> void:
 		sound.play(int(request[0]), effect)
 		if int(request[1]) in [39, 40, 41, 42]:
 			flow.crowd_events.append(["post"])   # the ball off the post or bar: the stadium crowd's swell
+			_note_woodwork(int(request[1]) in [39, 41])
 	_v2_sounds(advance)
 	_hear()
 	if _sound_keys:
@@ -1713,6 +1721,11 @@ func _physics_step() -> void:
 			flow.last_toucher = [0, 9]
 			model.ball_motion.position_fixed = Vector2i(456, 2) * 65536
 			model.ball_motion.velocity_fixed = Vector2i(0, -4 * 65536)
+		if a.begins_with("--test-post=") and model.frame == int(a.get_slice("=", 1)):   # tests: off a post then
+			flow.last_toucher = [0, 9]
+			model.ball_motion.position_fixed = Vector2i(408, 6) * 65536
+			model.ball_motion.height_fixed = 0
+			model.ball_motion.velocity_fixed = Vector2i(0, -5 * 65536)
 	if _paper_on:
 		_paper_tick()
 	if _referee_on:
@@ -4141,6 +4154,37 @@ func _keep_highlight() -> void:
 			# end): the view is turned at the change of ends, and a first-half goal played back
 			# at full time was drawn the second half's way round. Each clip keeps its own.
 			_highlights.append({"clip": clip, "text": _clip_text, "swapped": _ends_swapped})
+	if _wood_waits:
+		_wood_left -= 1   # not by the frame, which stands still at a restart and begins again at a kick-off
+		if _wood_left <= 0 or flow.goals.size() > _wood_goals:
+			_keep_woodwork()
+
+
+## v2 option match/highlights_woodwork (the owner, 31 Dec: "can you include shots that hit the bar or post"): the ball has come off the bar
+## or a post in play. One clip for a ball that comes off twice, and none if it goes in soon after: the goal's shows it.
+func _note_woodwork(bar: bool) -> void:
+	if flow.in_shootout() or flow.state in [MatchFlow.State.GOAL, MatchFlow.State.HALF_TIME, MatchFlow.State.FULL_TIME] or _wood_waits or not Settings.get_value("match", "highlights_woodwork"):
+		return
+	_wood_waits = true
+	_wood_goals = flow.goals.size()
+	_wood_left = MatchFlow.REPLAY_AFTER
+	var who: Array = flow.last_toucher
+	if int(who[1]) == 0 and int(flow._before_keeper[0]) == 1 - int(who[0]) and int(flow._before_keeper[1]) > 0:
+		who = flow._before_keeper   # the keeper's fingers were on it last
+	var name := flow._player_name(int(who[0]), int(who[1])) if int(who[0]) >= 0 and int(who[1]) >= 0 else ""
+	var team := "  (%s)" % String(flow.names[int(who[0])]) if name != "" else ""
+	_wood_text = "%d'  OFF THE %s  %s%s" % [flow.goal_minute({"half": flow.half, "elapsed": flow.period_length() - int(flow.clock.elapsed_counter)}), "BAR" if bar else "POST", name, team]
+
+
+func _keep_woodwork() -> void:
+	_wood_waits = false
+	if flow.goals.size() > _wood_goals:
+		return
+	var clip := history.slice(maxi(history.size() - WOODWORK_BEFORE - MatchFlow.REPLAY_AFTER + _wood_left, 0))
+	if clip.size() > 10:
+		_highlights.append({"clip": clip, "text": _wood_text, "swapped": _ends_swapped})
+		if smoke_frames > 0:
+			print("highlight kept: %s, %d updates" % [_wood_text, clip.size()])
 
 
 ## The next highlight, or back to the match (its full-time screen) after the last.

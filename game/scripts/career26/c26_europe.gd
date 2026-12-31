@@ -75,7 +75,7 @@ static func forget() -> void:
 	_left = null
 	for x in [_leagues, _seconds]:
 		x.clear()
-	for x in [_squads, _names, _country, _below]:
+	for x in [_squads, _names, _country, _below, _began]:
 		x.clear()
 
 
@@ -314,14 +314,23 @@ static func strength_for(pairs: Array, figure: float) -> float:
 ## A foreign club's strength today: the world file's side on the career's scale, moved on as the career's own clubs are
 ## (C26Career.strength_now) by its eleven now.
 static var _began := {}   # club id -> [squad figure, eleven's average] in the world file
+static func _start(id: String) -> Array:
+	if not _began.has(id):
+		var sq := C26Market.best_eleven(squad(id), {})
+		_began[id] = [C26Squads.strength(sq), C26Moves.eleven_average(sq)]
+	return _began[id]
+
+
+## The average rating a club's eleven has in the world file, 0 for a club not in it.
+static func first_eleven(id: String) -> float:
+	return float(_start(id)[1]) if is_foreign(id) else 0.0
+
+
 static func power_of(c: C26Career, pairs: Array, id: String) -> float:
 	var now: Dictionary = c.squads[id] if c.squads.has(id) else C26Abroad.squad(c, id)
 	if c.curve.is_empty():
 		return strength_for(pairs, C26Squads.strength(now))
-	if not _began.has(id):
-		var sq := C26Market.best_eleven(squad(id), {})
-		_began[id] = [C26Squads.strength(sq), C26Moves.eleven_average(sq)]
-	var start := strength_for(pairs, float(_began[id][0]))
+	var start := strength_for(pairs, float(_start(id)[0]))
 	for x in c.scale:   # an English club abroad: its own strength, not its neighbours' (Manchester Blue came out level with Merseyside Red)
 		if x.size() > 3 and x[3] == id:
 			start = float(x[1])

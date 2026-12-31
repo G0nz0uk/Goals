@@ -146,7 +146,9 @@ static func yours(name: String) -> String:
 		for key in edits:
 			if edits[key].has("name") and String(key).begins_with("c26_"):
 				_yours[String(key).get_slice(":", 1)] = String(edits[key].name)
-	return String(_yours.get(name, name)) if not _yours.is_empty() else name
+	if _yours.is_empty():
+		return name
+	return String(_yours.get(name, _yours.get(name.left(19).strip_edges(), name)))   # the lists have only 19 letters of the longest (31 Dec)
 
 
 ## Text for the screen, with the player's own names for the leagues, cups and grounds in it.

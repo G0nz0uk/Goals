@@ -58,6 +58,7 @@ static func call_up(c: C26Career) -> Array:
 
 static func _in(c: C26Career, p: Dictionary) -> String:
 	p.youth = true
+	c._bills.erase(c.club)   # his wages count from this week, not from when the career is next opened (30 Dec)
 	if C26Contracts.has(c):
 		p.until = c.year + 1
 	else:

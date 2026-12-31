@@ -188,6 +188,7 @@ static func _around() -> Array:
 			_on("Highlights", "highlights", "Every goal again in slow motion. Enter: the next, H or B: the other view, Esc: skip them."),
 			_pick("Highlights are seen", "highlights_view", [["same", "As the match was played"], ["other", "From the other view"], ["both", "Both, one after the other"]], "Up the screen, or across it.",
 				["match/highlights", [true], "highlights on"]),
+			_on("Shots off the bar and posts", "highlights_woodwork", "With the goals, in the order they happened.", ["match/highlights", [true], "highlights on"]),
 			_on("Lifting the trophy", "trophy_scene", "Your squad lifts it when you win a tournament, or a cup or league in a career.")]]]
 
 

@@ -118,7 +118,7 @@ static var _squads_key := ""
 static func squads(p: Dictionary) -> Dictionary:
 	if not p.get("lower", false):
 		return {}
-	var key := "%s|%s|%d" % [p.id, TeamBase.stamp(), C26World._cached_stamp]
+	var key := "%s|%s|%d|%d|%s" % [p.id, TeamBase.stamp(), C26World._cached_stamp, Teams.changes, Settings.get_value("teams", "career_edits")]
 	if key == _squads_key:
 		return _squads
 	var out := {}

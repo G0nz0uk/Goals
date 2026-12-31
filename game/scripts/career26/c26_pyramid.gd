@@ -130,7 +130,7 @@ static func place(c: C26Career, id: String) -> void:
 	var rating := C26Moves.eleven_average(sq)
 	if c.curve.size() != 2 or rating <= 0.0:
 		return
-	c.strength[id] = exp(float(c.curve[0]) + float(c.curve[1]) * rating)
+	c.strength[id] = roundf(exp(float(c.curve[0]) + float(c.curve[1]) * rating) * 1000000.0) / 1000000.0   # as C26Career.strength_now
 	c.strength_base[id] = [C26Squads.strength(sq), c.strength[id], rating]
 
 

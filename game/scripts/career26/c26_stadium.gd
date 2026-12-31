@@ -62,7 +62,7 @@ static func base(c: C26Career, id := "") -> int:
 		return Stadiums.guess(name)
 	# Estimated from the side's overall once, then kept: the squad changes, the ground doesn't.
 	if int(g.get("base", 0)) <= 0:
-		g["base"] = Stadiums.estimate(C26Squads.team_for(club, name, C26Market.all_squads(c)))
+		g["base"] = Stadiums.estimate(C26Squads.team_for(club, name, C26Market.one_squad(c, club)))
 	return int(g.base)
 
 
@@ -256,7 +256,7 @@ static func _judge(c: C26Career, seats: int, id := "") -> String:
 
 
 static func overall(c: C26Career, id := "") -> int:
-	return PlayerRating.team_overall(C26Squads.team_for(_id(c, id), c.name_of(_id(c, id)), C26Market.all_squads(c)))
+	return PlayerRating.team_overall(C26Squads.team_for(_id(c, id), c.name_of(_id(c, id)), C26Market.one_squad(c, _id(c, id))))
 
 
 ## What the new seats take at a home match, as full as a ground that size usually is.

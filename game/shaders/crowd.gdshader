@@ -607,13 +607,31 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at, bool scarf_only) {
 		paint(col, sd_circle(f, nc + vec2(-1.7, 0.2), 0.4), skin);
 		paint(col, sd_circle(f, nc + vec2(1.7, 0.2), 0.4), skin);
 	}
+	// From behind (the owner, 31 Dec: "fans facing wrong way at the bottom again"): what he does in front of him is hidden by his back.
+	// The hands in his lap, clapping or round a scarf were drawn over it, and with the skin under his hair he seemed to face us.
+	bool behind = view == 1;
+	if (behind) {
+		if (jointed) {
+			arm(col, f, vec2(-2.0, 4.4), hl, -1.0, sleeve, skin, grain);
+			arm(col, f, vec2(2.0, 4.4), hr, 1.0, sleeve, skin, grain);
+		} else {
+			paint(col, sd_capsule(f, vec2(-2.0, 4.4), hl, 0.72), tone(sleeve, 0.5));
+			paint(col, sd_capsule(f, vec2(2.0, 4.4), hr, 0.72), tone(sleeve, -0.5));
+			paint(col, sd_circle(f, hl, 0.68), skin);
+			paint(col, sd_circle(f, hr, 0.68), skin);
+		}
+	}
 	paint(col, sd_box(f, vec2(0.0, 5.7), vec2(2.5, 2.1), 1.1), tone(shirt, -f.x / 2.5 * 0.8 - (f.y - 5.7) / 2.1 * 0.5));
+	if (behind && !jointed) {   // his upper arms, at his sides
+		if (hl.y > 4.4) paint(col, sd_capsule(f, vec2(-2.2, 4.6), vec2(-2.3, 6.4), 0.55), tone(sleeve, 0.5));
+		if (hr.y > 4.4) paint(col, sd_capsule(f, vec2(2.2, 4.6), vec2(2.3, 6.4), 0.55), tone(sleeve, -0.5));
+	}
 	if (winter && view == 0 && abs(f.x) < px * 0.6 && f.y > 4.2 && f.y < 9.0) col = shirt * 0.5;   // its zip
 	if (wrapped) neck_scarf(col, f, vec2(0.0, 3.95), 1.75, wrap_a, wrap_b, view == 0);
-	if (jointed) {
+	if (!behind && jointed) {
 		arm(col, f, vec2(-2.0, 4.4), hl, -1.0, sleeve, skin, grain);
 		arm(col, f, vec2(2.0, 4.4), hr, 1.0, sleeve, skin, grain);
-	} else {
+	} else if (!behind) {
 		paint(col, sd_capsule(f, vec2(-2.0, 4.4), hl, 0.72), tone(sleeve, 0.5));
 		paint(col, sd_capsule(f, vec2(2.0, 4.4), hr, 0.72), tone(sleeve, -0.5));
 	}
@@ -641,13 +659,14 @@ void slot(inout vec3 col, vec2 q, ivec2 id, vec2 at, bool scarf_only) {
 		if (dh < 0.0) face_front(col, rel, skin, cheer);
 		if (special >= 0) spectacles(col, rel, special, false);
 	} else {
-		paint(col, dh, rel.y > 1.0 ? skin : tone(hc, lit(f, nc, 1.75)));
+		if (!woman) paint(col, sd_box(f, nc + vec2(0.0, 1.8), vec2(0.5, 0.5), 0.1), skin * 0.85);   // the back of his neck, no wider
+		paint(col, dh, tone((bits & 32) != 0 && rel.y > 0.9 ? hair : hc, lit(f, nc, 1.75)));
 		if (woman) paint(col, sd_box(f, nc + vec2(0.0, 1.6), vec2(1.65, 1.6), 0.8), tone(hair, lit(f, nc, 1.75)));
 		if (cap && dh < 0.0 && rel.y < -0.35) col = tone(cap_colour, lit(f, nc, 1.75));
 		paint(col, sd_box(q, vec2(0.0, 8.1), vec2(3.0, 1.2), 0.4), seat_colour);
 	}
 	if ((bits & 32) != 0) paint(col, sd_circle(f, nc + vec2(0.0, -1.9), 0.6), bobble);
-	if (!jointed) {
+	if (!jointed && (!behind || on_head > 0.5)) {
 		paint(col, sd_circle(f, hl, 0.68), skin);
 		paint(col, sd_circle(f, hr, 0.68), skin);
 	}

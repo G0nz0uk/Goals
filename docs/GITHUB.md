@@ -461,6 +461,19 @@ gh release list
   release is published, on the newest commit of `--target`.
 - There was no 1.3.44: its work went into this one. Claude did these, the owner asking.
 
+**To put a newer build in the hidden release** (31 Dec, after `tools/export.ps1` has made it):
+
+```
+git add -A
+git commit
+gh release upload v1.3.45 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber
+gh release edit v1.3.45 --notes-file docs/release-notes-v1.3.45.md
+```
+
+- `git commit` keeps the changes on this computer only. `git push` then puts them on GitHub, where anybody can read them, as the project is public.
+- `--clobber` replaces the files there with the new ones; `gh release edit` changes the notes. The release stays a draft.
+- Do `git push` before showing the release to everybody: its tag goes on the newest commit on GitHub, which should be the one the files were made from.
+
 **To show it to everybody** (the project has to be public too, or they can't see any of it):
 
 ```

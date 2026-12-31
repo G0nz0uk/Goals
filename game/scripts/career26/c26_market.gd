@@ -296,9 +296,10 @@ static func squad(c: C26Career, id: String) -> Dictionary:
 static var _pack_cache := {}
 static var _pack_cache_id := ""
 static func _pack_squads(c: C26Career) -> Dictionary:
-	if _pack_cache_id != c.pack_id:
+	var key := "%s|%d|%s" % [c.pack_id, Teams.changes, Settings.get_value("teams", "career_edits")]   # another country's have your edits in them
+	if _pack_cache_id != key:
 		_pack_cache = C26Squads.load_squads(c.pack_id)
-		_pack_cache_id = c.pack_id
+		_pack_cache_id = key
 	return _pack_cache
 
 
@@ -315,6 +316,13 @@ static func all_squads(c: C26Career) -> Dictionary:
 		if id != c.club or not c.unavailable(id).is_empty():
 			out[id] = match_squad(c, id)
 	return out
+
+
+## all_squads with one club only, for what needs no other (30 Dec: every club's side was picked for each home match at a ground that had
+## been built on, and a day in the tenth season took seconds).
+static func one_squad(c: C26Career, id: String) -> Dictionary:
+	var sq := match_squad(c, id)
+	return {id: sq} if not sq.is_empty() else {}
 
 
 ## A club's squad for a match: each injured first-eleven player swaps shirt and role with the

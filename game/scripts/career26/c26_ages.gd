@@ -285,7 +285,26 @@ static func summer_abroad(c: C26Career, id: String, was: Dictionary, year: int) 
 			var young := _made_up(p, int(level) - r.randi_range(int(YOUTH_BELOW[0]), int(YOUTH_BELOW[1])), r.randi_range(17, 19), names, pool, r)
 			young.shirt = C26Market._free_shirt(sq)
 			sq.players.append(young)
-	return C26Market.best_eleven(sq, {})
+	return _keep_level(C26Market.best_eleven(sq, {}), C26Europe.first_eleven(id), r.randf_range(-1.5, 2.0))
+
+
+## Clubs abroad keep near the level the world file has them at, at most `most` over it (a good year or a bad one) and STRAY under (30 Dec): they hardly buy or sell, so nothing else held
+## them, and in ten seasons there were 200 players of 88 or more abroad (24 at the start), in twenty 2,000. Too good: everyone near the
+## eleven's level loses a point at a time; too poor: the eleven gain one.
+const STRAY := 3.0
+static func _keep_level(sq: Dictionary, usual: float, most: float) -> Dictionary:
+	if usual <= 0.0:
+		return sq
+	var moved := false
+	for k in 6:
+		var off := C26Moves.eleven_average(sq) - usual
+		if off <= most and off >= -STRAY:
+			break
+		moved = true
+		for p in sq.players:
+			if (off > 0.0 and PlayerRating.of_dict(p) > usual - 6.0) or (off < 0.0 and int(p.shirt) <= 11 and PlayerRating.of_dict(p) < MOST):
+				shift(p, -1 if off > 0.0 else 1)
+	return C26Market.best_eleven(sq, {}) if moved else sq
 
 
 ## The career's clubs that have a squad, not the clubs from abroad or the cup's (C26NonLeague), in the same order every time.

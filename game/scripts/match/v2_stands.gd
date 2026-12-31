@@ -48,7 +48,47 @@ static func mix(a: int, b: int, t: float) -> int:
 		o |= clampi(int(lerpf((a >> s) & 255, (b >> s) & 255, t)), 0, 255) << s
 	return o
 func grass(x: int, y: int) -> int:
-	return tile[(y % 128) * 128 + x % 128]
+	return tile[(y % 128) * 128 + x % 128] if not is_village or lawn.has_point(Vector2i(x, y)) else rough(x, y)
+
+
+## Grass that isn't the pitch's: no mowing stripes (the owner, 31 Dec: "stripy pitches carry on outside the pitch into the stands area or
+## woods and should not"). The stripes stop at a non-league ground's rail (lawn).
+func rough(x: int, y: int) -> int:
+	return plain[(y % 128) * 128 + x % 128]
+var plain := PackedInt32Array()
+var lawn := Rect2i()
+
+
+## tile without its stripes: the darker one (64 px of the 128) twice over, the second time moved along so that it doesn't repeat so soon.
+## A pitch with no stripes is left as it is.
+const STRIPE_SHOWS := 5.0      # how much lighter (of 255) one half is than the other
+func _make_plain() -> void:
+	plain = tile.duplicate()
+	var light := PackedFloat32Array()      # each line across the stripes
+	light.resize(128)
+	for y in 128:
+		for x in 128:
+			var c := tile[y * 128 + x]
+			light[x if hz else y] += ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 384.0
+	var best := INF
+	var most := -INF
+	var from := 0
+	for s in 128:
+		var sum := 0.0
+		for i in 64:
+			sum += light[(s + i) % 128] / 64.0
+		most = maxf(most, sum)
+		if sum < best:
+			best = sum
+			from = s
+	if most - best < STRIPE_SHOWS:
+		return
+	for y in 128:
+		for x in 128:
+			var across := x if hz else y
+			var along := ((y if hz else x) + (across / 64) * 37) % 128
+			var line := (from + across % 64) % 128
+			plain[y * 128 + x] = tile[along * 128 + line] if hz else tile[line * 128 + along]
 
 ## The picture with EXT more px past each goal.
 func open(img: Image, horizontal: bool) -> void:
@@ -69,6 +109,9 @@ func open(img: Image, horizontal: bool) -> void:
 	for y in 128:
 		for x in 128:
 			tile[(from.y + y) % 128 * 128 + (from.x + x) % 128] = at(from.x + x, from.y + y)
+	_make_plain()
+	var rail_at_ends := Vector2i(RAIL + BEHIND, RAIL) if hz else Vector2i(RAIL, RAIL + BEHIND)
+	lawn = field().grow_individual(rail_at_ends.x, rail_at_ends.y, rail_at_ends.x, rail_at_ends.y)
 
 
 ## The pitch itself on the picture (the sideways picture has less below it and to its right).
@@ -97,11 +140,12 @@ func ends_of(side: int) -> Vector2i:
 func sput(side: int, u: int, v: int, c: int) -> void:
 	var p := spot(side, u, v); put(p.x, p.y, c)
 
-## Everything past the lines back to grass.
+## Everything past the lines back to grass, striped as the pitch is as far as the rail.
 func clear() -> void:
 	var inner := field().grow(3)      # with the lines
 	var pitch_only := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d).get_region(inner)
-	var all := _tiled(func(x: int, y: int): return tile[y * 128 + x], Rect2i(0, 0, w, h), null)
+	var all := _tiled(func(x: int, y: int): return plain[y * 128 + x], Rect2i(0, 0, w, h), null)
+	_tiled(func(x: int, y: int): return grass(x + lawn.position.x, y + lawn.position.y), lawn, all)
 	all.blit_rect(pitch_only, Rect2i(Vector2i.ZERO, inner.size), inner.position)
 	d = all.get_data()
 
@@ -1612,7 +1656,7 @@ func corner_trees(p_wood: String) -> void:
 							var c: int = [0x8c8474, 0x7e7668, 0x989082, 0x857c6c][Wear.hsh(p.x, p.y) % 4]
 							put(p.x, p.y, mix(c, 0xe4ecf4, 0.45) if _snowy() else c)
 							continue
-						put(p.x, p.y, Forest.floor_colour(p.x % 128, p.y % 128, wood, _snowy()) if Wear.noise(p.x, p.y, 14.0, 4) > 0.45 else (grass(p.x, p.y) if _snowy() else Season.grass(grass(p.x, p.y))))
+						put(p.x, p.y, Forest.floor_colour(p.x % 128, p.y % 128, wood, _snowy()) if Wear.noise(p.x, p.y, 14.0, 4) > 0.45 else (rough(p.x, p.y) if _snowy() else Season.grass(rough(p.x, p.y))))
 			for q in Forest.plant(wood, 224 - a0, 0, OUTER.end - b0, hash(wood) % 9973 + near * 977 + end * 331 + int(ground.fronts[near])):
 				var r: float = Forest.SIZES[q[3]] * 1.05
 				if q[0] < r + 5.0 or q[1] < r + 5.0 or Vector2(q[0], q[1]).length() < NO_CORNER + r + 3.0 or absf(q[0] - q[1]) / 1.41421 < 7.0 + r * 0.4:

@@ -72,7 +72,17 @@ static func warm(c: C26Career) -> bool:
 				_scaled_of(c, id)
 	if n == 0:
 		_ready(c)
+		for id in _of:   # and their squads, a summer older for each season gone (5 seconds at once in the tenth)
+			if n < 2 and not c.squads.has(id) and (not _aged.has(id) or _aged_key != _aged_key_of(c)):
+				squad(c, id)
+				n += 1
 	return n > 0
+
+
+## A career was opened: what's known of the clubs abroad is worked out again. The same career's earlier save, opened after a later
+## one, had the strengths of transfers not yet made (30 Dec).
+static func fresh() -> void:
+	_key = ""
 
 
 static func on() -> bool:
@@ -190,11 +200,15 @@ static func changed(c: C26Career, id: String) -> void:
 			lg.power[id] = now
 
 
+static func _aged_key_of(c: C26Career) -> String:
+	return "%s|%s|%d|%s" % [c.pack_id, str(c.rng.seed), int(c.abroad.get("since", c.year)), C26Ages.on()]
+
+
 ## A club's squad this season as nobody has bought or sold there: the world file's, older.
 static func squad(c: C26Career, id: String) -> Dictionary:
 	if not has(c, id):
 		return C26Europe.squad(id)
-	var key := "%s|%s|%d|%s" % [c.pack_id, str(c.rng.seed), int(c.abroad.get("since", c.year)), C26Ages.on()]
+	var key := _aged_key_of(c)
 	if key != _aged_key:
 		_aged_key = key
 		_aged = {}

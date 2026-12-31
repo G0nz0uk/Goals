@@ -153,6 +153,44 @@ func _init() -> void:
 	check(seasons > 0 and seasons < 6, "Mouland would join Madrid White in %d seasons of 6" % seasons)
 	check(not C26Abroad.leagues(c).any(func(l): return l.country == "England"), "England isn't abroad in England")
 
+	# Fifteen summers abroad (30 Dec): the clubs stay near their own level, and the very best players stay few.
+	var sixth := C26Abroad.clubs(c).filter(func(id): return hash(id) % 9 == 0 or C26Europe.first_eleven(id) >= 82.0)
+	var great := [0, 0]
+	var drift := []
+	for id in sixth:
+		var sq := C26Abroad.squad(c, id)
+		great[0] += sq.players.filter(func(p): return PlayerRating.of_dict(p) >= 88).size()
+		for y in 15:
+			sq = C26Ages.summer_abroad(c, id, sq, 2026 + y)
+		great[1] += sq.players.filter(func(p): return PlayerRating.of_dict(p) >= 88).size()
+		drift.append(absf(C26Moves.eleven_average(sq) - C26Europe.first_eleven(id)))
+	check(sixth.size() > 30 and drift.max() <= 4.0 and great[1] <= great[0] * 3 + 6, "fifteen summers of %d clubs abroad: %.1f points from where they began at most, players of 88 or more %d, then %d" % [sixth.size(), drift.max(), great[0], great[1]])
+	# Opened again (30 Dec): every strength as it was, and an earlier save doesn't know of what was sold after it.
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	for id in c.season.s.divisions[0].teams + c.season.s.divisions[3].teams:
+		C26Market._restrength(c, id)
+	var again: Dictionary = JSON.parse_string(JSON.stringify(c.strength))
+	check(c.season.s.divisions[3].teams.all(func(id): return float(again[id]) == float(c.strength[id])), "strengths come back from a save to the last figure")
+	c = C26Career.from_dict(saved.duplicate(true))
+	var then_ := C26Abroad.strength(c, real)
+	var sold := C26Market._own(c, real)
+	sold.players = sold.players.filter(func(p): return int(p.position) == 0 or int(p.shirt) > 6)
+	C26Abroad.changed(c, real)
+	var after := C26Abroad.strength(c, real)
+	c = C26Career.from_dict(saved.duplicate(true))
+	check(after != then_ and is_equal_approx(C26Abroad.strength(c, real), then_), "an earlier save has Madrid White as good as they were then: %.1f, %.1f with half of them sold, %.1f" % [then_, after, C26Abroad.strength(c, real)])
+
+	C26Career.DIR = "user://_abroad_probe"
+	c.season.s.playoffs = {"Second": {}, "First": {}}
+	c.save("order")
+	check(C26Career.load_slot("order").season.s.playoffs.keys() == ["Second", "First"], "the play-offs are in the same order once opened again")
+	DirAccess.remove_absolute("user://_abroad_probe/order.json")
+	DirAccess.remove_absolute("user://_abroad_probe")
+	var bill := C26Money.bill(c, c.club)
+	for p in C26Market._own(c, c.club).players.slice(6):
+		c.injuries.get_or_add(c.club, {})[String(p.name)] = 3
+	check(not C26Youth.call_up(c).is_empty() and C26Money.bill(c, c.club) > bill, "under 21s called up are paid from that week")
+
 	Settings.set_value("teams", "abroad", false)
 	check(C26Abroad.clubs(c).is_empty(), "the option turns it off")
 	print("ABROAD: %d checks, %d failures" % [checks, failures])

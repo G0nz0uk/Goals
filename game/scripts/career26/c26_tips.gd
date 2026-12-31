@@ -80,7 +80,7 @@ static func _league(c: C26Career, d: Dictionary, power: Array) -> Array:
 	var points := ClubStrength.expected_points(power)
 	var sd := sqrt(SPREAD * 2.0 * (n - 1))
 	# A club's second team can't go up (C26Seconds): the places go to the clubs under it.
-	var barred: Array = d.teams.map(func(id): return C26Seconds.SIDES.has(c.club_name(id)))
+	var barred: Array = d.teams.map(func(id): return C26Seconds.SIDES.has(String(c.clubs[id].name)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(["tips", c.season.s.label, d.name])
 	var count := []

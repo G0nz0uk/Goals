@@ -102,6 +102,11 @@ func stripes(across: bool, look: String) -> void:
 		if beyond in [0x339922, 0x227722]:
 			grass += 1
 			out += int(inside != beyond)
+	# But not past the rail (the owner, 31 Dec): no line of the rough grass is lighter than another.
+	var tones := {}
+	for i in 256:
+		tones[made.grass(f.position.x + i, f.position.y - 100) if across else made.grass(f.position.x - 100, f.position.y + i)] = true
+	check(tones.size() == 1 and made.grass(f.position.x + 70, f.position.y - 30) != made.grass(f.position.x + 134, f.position.y - 30) if across else tones.size() == 1, "%s: no stripes past the rail (%d greens)" % [look, tones.size()])
 	check(grass > 170 and out == 0, "%s: the stripes line up over the line (%d of %d places not)" % [look, out, grass])
 
 

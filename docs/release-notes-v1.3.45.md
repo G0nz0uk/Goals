@@ -11,10 +11,17 @@ A fan-made, unofficial port of Goal! (Amiga, 1993), written by Claude (Anthropic
 - **Player and manager names are changed much further:** another first name and a different surname, not just one letter.
 - **Every player's skills are a point or two different** (out of 200). Every player's and team's overall is exactly as it was.
 - **To use names of your own:** Extras > Import and export. `teams.csv` has the clubs and players, and `names.csv`, new, the leagues, cups and grounds. Edited players are now used in careers abroad too.
+- **Shots off the bar and posts are in the highlights** at full time, with the goals. Options turns them, or all the highlights, off.
 
 ## Put right
 
+- **Imported teams and players show when you choose a career club,** and small cup clubs and those with long names have yours too.
+- **Fans in the bottom stand** no longer look as if they face away from the pitch.
+- **Mown stripes stop at the edge of the ground,** not in the stands and woods.
 - **Edited clubs are as strong as their players again:** in a career, any change to a club, even only its name, made it up to a third stronger.
+- **Players abroad no longer get better every year:** after twenty seasons small clubs abroad had been as good as the biggest.
+- **Long careers are quick again:** a day in the tenth season took seconds.
+- **A career plays on the same after it is closed and opened again,** and an earlier save no longer remembers a later one.
 - **Spreadsheets are read however Excel saves them:** with commas, semicolons or tabs, and with accents. An export read back unchanged changes nothing.
 - **Your own club names are in the tables of leagues abroad too.**
 - **A country's league without a career:** a club's second team no longer goes up into the top division.

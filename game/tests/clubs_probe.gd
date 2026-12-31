@@ -125,6 +125,31 @@ func _spreadsheets() -> void:
 	# The career of the renamed club: as strong as before, with the new names in it (30 Dec: any edit made a club up to a third stronger).
 	var pack := C26Pack.load_pack("england-2026-27")
 	var mine := C26Career.start(pack, "arsenal", 7)
+	check(C26Squads.at_start(pack).arsenal.players[1].name == "JOSÉ ÑANDÚ", "the pages where a club is chosen have the new names too")
+	# A small club that is only in the cup, and one with a longer name than the lists have room for.
+	var small := "c26_non-league_north.tms"
+	var files := C26Teams.files().map(func(f): return f[0]).filter(func(f): return f.begins_with("c26_") and not f.begins_with("c26_w_"))
+	for l in C26NonLeague.leagues():
+		if not String(l[0]) in C26Pyramid.SIDES:
+			small = C26Teams.file_for(String(l[0]))
+			break
+	var little := Teams.original(small)[0]
+	var changed := Teams.load_file(small)[0]
+	changed.players[2].name = "A.TESTMAN"
+	Teams.save_team(small, little, changed)
+	check(small in files and C26NonLeague.edited(pack, little.small_club).get("players", []).any(func(p): return p.name == "A.TESTMAN"), "a cup club's players from the spreadsheet: %s" % little.small_club)
+	check(C26NonLeague.edited(pack, "Nobody Town").is_empty(), "and only a changed club's")
+	var long_one := {}
+	for t in C26Pyramid.pack(pack).teams:
+		if String(t.name).length() > 19 and t.division in C26Pyramid.SIDES + [C26Pyramid.PARENT]:
+			long_one = t
+	var at := C26Teams.file_for(String(long_one.division))
+	for t in Teams.original(at):
+		if t.small_club == String(long_one.name):
+			var to: TeamFile.Team = Teams.load_file(at).filter(func(x): return x.small_club == t.small_club)[0]
+			to.name = "Longtest Town"
+			Teams.save_team(at, t, to)
+	check(AlteredClubs.yours(String(long_one.name)) == "Longtest Town", "a long name changed: %s is %s" % [long_one.name, AlteredClubs.yours(String(long_one.name))])
 	DirAccess.remove_absolute(Teams.EDITS)
 	Teams.reread()
 	var plain_one := C26Career.start(pack, "arsenal", 7)

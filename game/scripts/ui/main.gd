@@ -2278,7 +2278,7 @@ func _c26_country_pack(country: String) -> Dictionary:
 
 ## The squads a career in this pack would start with: the imported ones and the part-timers' (C26Pyramid).
 func _c26_start_squads(pack: Dictionary) -> Dictionary:
-	var out := C26Squads.load_squads(String(pack.get("id", "")))
+	var out := C26Squads.at_start(pack)
 	if pack.get("pyramid", false) or pack.get("lower", false):
 		out = out.duplicate()
 		out.merge(C26Pyramid.squads(pack, bool(Settings.get_value("teams", "career_edits"))))
@@ -2354,7 +2354,7 @@ func _c26_club_div() -> Control:
 		var best_name := ""
 		for t in teams:
 			if t.id == best:
-				best_name = String(t.name)
+				best_name = AlteredClubs.yours(String(t.name))
 		list.rows.append({"text": "%s  ·  %d CLUBS" % [String(d.name).to_upper(), teams.size()],
 			"cells": [{"text": str(int(d.get("tier", k + 1))), "dim": true}, {"text": String(d.name), "bold": true}, {"text": str(teams.size()), "dim": true},
 				{"icon": _c26_shirt(squads_d.get(best, {})), "text": best_name, "dim": true}]})
@@ -2384,7 +2384,7 @@ func _c26_club_list() -> Control:
 	var ids: Array = pack.teams.filter(func(t): return t.division == dname).map(func(t): return t.id)
 	var names := {}
 	for t in pack.teams:
-		names[t.id] = String(t.name).to_upper()
+		names[t.id] = AlteredClubs.yours(String(t.name)).to_upper()
 	var power := {}
 	for id in ids:
 		power[id] = C26Squads.strength(squads[id]) if squads.has(id) else 0.0
@@ -2409,7 +2409,7 @@ func _c26_club_list() -> Control:
 		var real_name := names[id] as String
 		for t in pack.teams:
 			if t.id == id:
-				real_name = String(t.name)
+				real_name = AlteredClubs.yours(String(t.name))
 		if squads.has(id):
 			var value := C26Market.squad_value(squads[id])
 			list.rows.append({"text": "%d  %s  ·  SQUAD %s  ·  BUDGET %s" % [k + 1, names[id], C26Market.money(value), C26Market.money(_c26_start_money(pack, dname, value))],
@@ -2474,7 +2474,7 @@ func _c26_club_preview() -> Control:
 	var in_division := ""
 	for t in pack.get("teams", []):
 		if t.id == _c26_preview:
-			name = String(t.name).to_upper()
+			name = AlteredClubs.yours(String(t.name)).to_upper()
 			division = String(t.division).to_upper()
 			in_division = String(t.division)
 	list.title = name
@@ -2917,7 +2917,7 @@ func _c26_ground(c: C26Career) -> Control:
 	var name := c.name_of(_c26_ground_id)
 	_c26_ground_title(list, name)
 	C26Pyramid.grounds(c)
-	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.all_squads(c)), c, _c26_ground_id)
+	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.one_squad(c, _c26_ground_id)), c, _c26_ground_id)
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(_id: String): _show("c26_clubview"))
 	return list
@@ -2964,10 +2964,10 @@ func _c26_stadium(c: C26Career) -> Control:
 	# The job chosen, as it would look when done (owner, 23 Dec: "does it show what the next upgrade might look like?").
 	var seen := C26Stadium.plans(c).filter(func(p): return p.id == _c26_plan) if building <= 0 else []
 	if "picture" in list and not seen.is_empty():
-		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)), C26Stadium.jobs(c) + [_c26_plan], "", int(c.stadium.get("extra", 0)) + int(seen[0].seats), C26Stadium.base(c))
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c) + [_c26_plan], "", int(c.stadium.get("extra", 0)) + int(seen[0].seats), C26Stadium.base(c))
 		list.picture_note = "How it would look: %s seats. Orange: what you'd have built" % C26View.thousands(now + int(seen[0].seats))
 	elif "picture" in list:
-		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.all_squads(c)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
 		list.picture_note = "Orange: what you have built" if not C26Stadium.jobs(c).is_empty() else ""
 		if building > 0:
 			list.picture_note += ("  ·  " if list.picture_note != "" else "") + "The crane: opens next season"

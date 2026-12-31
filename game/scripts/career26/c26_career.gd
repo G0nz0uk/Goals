@@ -278,10 +278,11 @@ func fit_curve() -> void:
 	curve = [mean.y - xy / xx * mean.x, xy / xx]
 
 
-## The strength now of a club that began at `was` with an eleven averaging `rating`, which averages `now`.
+## The strength now of a club that began at `was` with an eleven averaging `rating`, which averages `now`. To six places: a save keeps
+## no more than fourteen figures, and two clubs as good as level changed places when it was opened again (30 Dec).
 func strength_now(was: float, rating: float, now: float) -> float:
 	var off := log(maxf(was, 1.0)) - float(curve[0]) - float(curve[1]) * rating
-	return exp(float(curve[0]) + float(curve[1]) * now + off * pow(1.0 - FADE, history.size()))
+	return roundf(exp(float(curve[0]) + float(curve[1]) * now + off * pow(1.0 - FADE, history.size())) * 1000000.0) / 1000000.0   # divided, not snapped: the nearest number to what the save says
 
 
 static func _strength_for(id: String, tier: int) -> float:
@@ -1081,6 +1082,7 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(d: Dictionary) -> C26Career:
+	C26Abroad.fresh()
 	var c := C26Career.new()
 	c.pack_id = d.get("pack_id", "")
 	c.club = d.get("club", "")
@@ -1178,7 +1180,7 @@ func save(slot := "slot1") -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(all))
+	f.store_string(JSON.stringify(all, "", false))   # in the order things are in: sorted, a day's play-offs were played in another order once opened again (30 Dec)
 	f.close()
 	if self == _open and path == _open_path:
 		_open_hash = now

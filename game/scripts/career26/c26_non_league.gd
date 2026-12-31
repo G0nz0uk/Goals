@@ -138,7 +138,7 @@ static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 		var plays := {}
 		for d in divisions if not divisions.is_empty() else (c.season.s.divisions if c.season != null else []):
 			for id in d.teams:
-				plays[c.club_name(id)] = true
+				plays[String(c.clubs[id].name)] = true
 		left = left.filter(func(x): return not plays.has(String(x[0])))
 	if C26Pyramid.has(c):   # the leagues below those that play
 		var below := C26Pyramid.pool(c, divisions)
@@ -165,11 +165,44 @@ static func draw(c: C26Career, feeder: Array, divisions := []) -> Array:
 				level = roundi(C26Moves.eleven_average(c.squads[id]))
 				c.clubs[id].village = level < 57
 			c.clubs[id].rating = level
+		else:
+			var mine := edited(c._pack, String(club[0]))
+			if not mine.is_empty():
+				c.squads[id] = C26Market.best_eleven(mine, {})
+				for p in c.squads[id].players:
+					C26Ages.guess_born(p)
+				level = roundi(C26Moves.eleven_average(c.squads[id]))
 		c.strength[id] = _strength(c, club[0], club[1], level)
 		if c.squads.has(id):
 			C26Market.rebase(c, id)
 		out.append(id)
 	return out
+
+
+## The players you gave one of these clubs in the team editor or a spreadsheet, {} for a club you haven't changed (31 Dec: they had
+## made-up ones in a career whatever you had imported).
+static var _edited := {}
+static var _edited_key := ""
+static func edited(pack: Dictionary, name: String) -> Dictionary:
+	if not bool(Settings.get_value("teams", "career_edits")):
+		return {}
+	var key := "%s|%d|%s" % [pack.get("id", ""), Teams.changes, TeamBase.stamp()]
+	if key != _edited_key:
+		_edited_key = key
+		_edited = {}
+		var edits: Dictionary = Teams.pack().teams
+		var files := leagues().map(func(l): return C26Teams.file_for(String(l[0])) + ":")
+		if edits.keys().any(func(k): return files.any(func(f): return String(k).begins_with(f))):
+			for l in lists(pack, C26Squads.load_raw(String(pack.get("id", "")))):
+				for club in l[1]:
+					var at := C26Teams.file_for(String(l[0])) + ":" + String(club[0]).substr(0, 19).strip_edges()
+					if edits.has(at):
+						var sq: Dictionary = club[2]
+						for e in [TeamBase.of(at), edits[at]]:
+							if not e.is_empty():
+								sq = C26Squads.apply_edits(sq, e)
+						_edited[String(club[0])] = sq
+	return (_edited[name] as Dictionary).duplicate(true) if _edited.has(name) else {}
 
 
 ## On the career's own curve of strength against rating (C26Career.fit_curve), so the results it works out know

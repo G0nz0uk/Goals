@@ -370,6 +370,15 @@ static func with_edits(pack: Dictionary, squads: Dictionary) -> Dictionary:
 	return out
 
 
+## The squads a career begun now would start with (C26Career.start), for the pages where the club is chosen: until 31 Dec those showed the
+## game's own players whatever had been imported.
+static func at_start(pack: Dictionary) -> Dictionary:
+	var out := C26Seconds.tidy(pack, load_squads(String(pack.get("id", ""))))
+	if bool(Settings.get_value("teams", "career_edits")):
+		out = out.merged(with_edits(pack, out), true)
+	return out
+
+
 ## A copy of a squad with one team's edits (Teams.apply's fields) applied.
 static func apply_edits(squad: Dictionary, e: Dictionary) -> Dictionary:
 	var team := to_team(squad)
