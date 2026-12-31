@@ -920,6 +920,22 @@ func _career_pages() -> void:
 	await _frames(1)
 	var page = main._screen
 	_check(main._current == "c26_team" and page.team != null and page.team.lineup().size() == 11, "TEAM & TACTICS opens the team")
+	# The reserves are in the list too, down past the bench (31 Dec), and one can be swapped in from his statistics.
+	_check(page._squad.size() == C26Market.squad(c, c.club).players.size() and page._squad.size() > 16, "all the squad in the list (%d)" % page._squad.size())
+	page._hover = "sq0"
+	for i in page._squad.size() - 1:
+		page._move("ui_down")
+	_check(page._hover == "sq%d" % (page._squad.size() - 1) and page._areas().any(func(a): return a[1] == page._hover), "down to the last reserve, in sight (%s)" % page._hover)
+	page._press(page._hover)
+	_check(page._stats_player == page._squad[-1], "a reserve chosen: his statistics")
+	page._press("swap")
+	_check(page._selected == page._squad[-1] and page._hover.begins_with("pk"), "SWAP HIM: picked up on PICK PLAYERS")
+	page._press("pk_ok")
+	page._hover = "sq%d" % (page._squad.size() - 1)
+	page._move("ui_down")
+	_check(page._hover == "tactic_l", "past the last: the tactic (%s)" % page._hover)
+	page._move("ui_up")
+	_check(page._hover == "sq%d" % (page._squad.size() - 1), "and back up to him (%s)" % page._hover)
 	var tactic: int = page.team.default_tactic
 	page._press("tactic_r")
 	var men: Array = page._squad.filter(func(p): return p.position != 0 and not page.own_out.has(p.name.to_upper()))
@@ -1142,6 +1158,22 @@ func _pad_pages() -> void:
 	c = C26Career.current(C26Career.slot)
 	var who := String(C26Market.squad(c, c.club).players[spare].name)
 	_check(main._current == "c26_player" and C26Deals.listing(c, who).is_empty() and main._screen.footer[1].contains("YOUR PRICE"), "choosing him opens his page to set a price: %s" % main._screen.footer[1])
+	# A new contract: one drop-down of how long (31 Dec), and he goes away to think.
+	for i in players.size():
+		if C26Contracts.contract_refusal(c, players[i], c.year + 2) == "" and i != spare:
+			var until := int(players[i].until)
+			main._c26_open_player(c, c.club, i, "c26_sell")
+			await _frames(2)
+			_check(main._screen.top_buttons.size() <= 7 and main._screen.drops.has("contract") and main._screen.drops.contract.options.size() >= 2, "one button for a new contract (%d in the row)" % main._screen.top_buttons.size())
+			main._screen.chosen.emit("contract:1")
+			await _frames(2)
+			c = C26Career.load_slot(C26Career.slot)
+			var asked: Dictionary = C26Market.squad(c, c.club).players[i]
+			_check(int(asked.until) == until and C26Contracts.thinking(c, asked) and main._screen.footer[1].contains("ANSWER") and not main._screen.drops.has("contract"), "he'll think about it: %s" % main._screen.footer[1])
+			break
+	c = C26Career.current(C26Career.slot)
+	main._c26_open_player(c, c.club, spare, "c26_sell")
+	await _frames(2)
 	var worth := C26Deals.worth(c, C26Market.squad(c, c.club).players[spare])
 	main._screen.chosen.emit("price_up")
 	await _frames(2)

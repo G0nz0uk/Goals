@@ -33,7 +33,7 @@ func _card(r: Rect2, side: int, u: float) -> void:
 		draw_texture_rect(_kits[side], Rect2(r.position.x + 20 * u, r.position.y + 16 * u, kit_size, kit_size), false)
 	var tx := r.position.x + 20 * u + kit_size + 14 * u
 	var badge := 70 * u if t else 0.0   # v2 (owner, 8 Dec): the team's overall in a badge
-	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 30 * u - badge, 30 * u), t.name if t else "", 26 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(tx, r.position.y + 18 * u, r.end.x - tx - 30 * u - badge, 30 * u), AlteredClubs.team_name(t) if t else "", 26 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, r.position.y + 48 * u, r.end.x - tx - 30 * u - badge, 22 * u),
 		("HOME" if side == OriginalAssets.home_side() else "AWAY") + "  ·  " + _tactics[side] + ("  ·  Manager: " + t.manager.capitalize() if t and t.manager.strip_edges() != "" else ""), 15 * u, ModernStyle.DIM, 0)
 	if t:

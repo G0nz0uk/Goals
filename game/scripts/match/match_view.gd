@@ -559,7 +559,7 @@ func _ready() -> void:
 	V2Crowd.fan_scale = clampf(float(Settings.get_value("match", "crowd_size")), 0.5, 2.0)
 	var flag_home := OriginalAssets.side_team(OriginalAssets.home_side())
 	var flag_away := OriginalAssets.side_team(1 - OriginalAssets.home_side())
-	V2Crowd.scarves = [flag_home.name if flag_home else "", flag_away.name if flag_away else ""] if not original_look else ["", ""]
+	V2Crowd.scarves = [AlteredClubs.team_name(flag_home) if flag_home else "", AlteredClubs.team_name(flag_away) if flag_away else ""] if not original_look else ["", ""]
 	V2Crowd.winter = OriginalAssets.surface() in ["snow", "thaw"] or Season.now == "winter" and not _village.is_empty()      # wrapped up at a small ground
 	V2Crowd.nations = ["", ""]
 	for k in 2:   # the home end, then the away end
@@ -885,7 +885,7 @@ func _ready() -> void:
 		for side in 2:
 			var named := OriginalAssets.side_team(side)
 			if named and String(named.name).strip_edges() != "":
-				flow.names[side] = String(named.name).strip_edges().to_upper()
+				flow.names[side] = AlteredClubs.team_name(named).strip_edges().to_upper()
 	practice = OriginalAssets.practice if smoke_frames == 0 or _practice_arg else ""
 	OriginalAssets.practice = ""   # this match only
 	flow.practice = practice
@@ -2876,7 +2876,7 @@ func _load_pitch() -> void:
 		var pal := Kits.palette(OriginalBinary.file("master.dex"))
 		for side in 2:
 			var team := OriginalAssets.side_team(side)
-			var nm: String = team.name if team else (flow.names[side] if flow else "")
+			var nm: String = AlteredClubs.team_name(team) if team else (flow.names[side] if flow else "")
 			if side == 0:
 				_led.home_name = _led.clean(nm)
 			else:

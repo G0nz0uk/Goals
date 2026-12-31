@@ -33,6 +33,17 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 31 December 2026, later: the owner's first career with an imported spreadsheet (in 1.3.45)
+
+- "Existing players you offer a new contract need to go away and think about your offer": C26Contracts.offer() now only asks. He answers 2 to 4 match days later (THINKS), on the career's
+  page: signed at the wage he wanted, or no and why. After a no, ask again in the other half of the season (before 31 Dec the reasons held for a whole season). No days left: he answers at
+  once. The Contracts page no longer gives away who would refuse. p.thinking, p.said_no, C26Career.thoughts; contracts_probe.
+- "Pace bar looks odd": a career player's bars began at 124 for pace, so 110 was a dot. Now out of 200, in the colours of Player Statistics.
+- "Can't select reserve players here in list": Team and Tactics lists the whole squad and scrolls (RES), both menu styles. A player's statistics from there have SWAP HIM (modern style).
+- "Hard to read all these ... maybe a dropdown is better": one NEW CONTRACT drop-down for the years. The original style has two buttons: the year, and CONTRACT.
+- The game's own club name on Team and Tactics, and in a career's matches (line-ups, messages, banners, boards, trophies, replays): AlteredClubs.team_name(). A team's `name` stays the game's,
+  as grounds, derbies and faces are found by it. The career's squads have that name in capitals, which yours() didn't know. clubs_probe.
+
 ## 31 December 2026: fans, stripes, imports in a career, the woodwork in the highlights (in 1.3.45)
 
 - "Fans facing wrong way at the bottom again": they were drawn from behind, but with their hands over their seat backs and a band of skin under the hair, so they seemed to face us; easiest seen with few fans in.

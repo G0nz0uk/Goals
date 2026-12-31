@@ -77,7 +77,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _team_name(side: int) -> String:
 	var t := OriginalAssets.side_team(side)
-	return t.name if t else names[side]
+	return AlteredClubs.team_name(t) if t else names[side]
 
 
 ## Where everything goes for the window's size (base 1280 x 720).

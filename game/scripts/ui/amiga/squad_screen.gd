@@ -140,6 +140,7 @@ func _refresh() -> void:
 	if team == null:
 		return
 	_squad = BestLineup.by_number(team)   # v2 (18 Dec): G, D, M, F, numbered in that order
+	_scroll_squad(0)
 	_picks = team.players.duplicate()
 	if Settings.get_value("match", "position_numbers"):   # by position, the best first
 		_picks.sort_custom(func(a, b):
@@ -185,15 +186,19 @@ func _draw_squad() -> void:
 	for i in SQ_ROWS:
 		var y := _sq_y(i)
 		_raised(Rect2(SQ_NO, y, 19, 7), GREY6, GREYA, DARK)
-		_blue(Rect2(SQ_NAME, y, 113, 7), "sq%d" % i)
+		_blue(Rect2(SQ_NAME, y, 113, 7), "sq%d" % (i + _sq_top))
 		_raised(Rect2(SQ_POS, y, 20, 7), GREY6, GREYA, DARK)
 		if i < _squad.size():
-			var p: TeamFile.Player = _squad[i]
+			var p: TeamFile.Player = _squad[i + _sq_top]
 			label(Rect2(SQ_NO, y, 19, 8), str(BestLineup.number(p, team)), GoalFont.Style.SMALL_SILVER)
 			var starred := PlayerFaces.star_colour(PlayerRating.of(p)).a > 0.0
 			label(Rect2(SQ_NAME + 2, y, 101 if starred else 109, 8), p.name.to_upper() + Captains.mark(p, team), GoalFont.Style.SMALL_ORANGE, Color.WHITE, false, true)
 			PlayerFaces.star(self, Vector2(SQ_NAME + 108, y + 3.5), 3.5, PlayerRating.of(p), Time.get_ticks_msec() / 1000.0)
 			label(Rect2(SQ_POS, y, 20, 8), _pos_letter(p), GoalFont.Style.SMALL_SILVER)
+	if _squad.size() > SQ_ROWS:   # how far down the list this is
+		var track := Rect2(171, _sq_y(0), 3, SQ_ROWS * 9.6)
+		fill_rect(track, DARK)
+		fill_rect(Rect2(track.position + Vector2(0, track.size.y * _sq_top / _squad.size()), Vector2(3, track.size.y * SQ_ROWS / _squad.size())), GREYA)
 	# Right-hand panel: side, kit, formation, tactic, buttons.
 	_raised(Rect2(176, 37, 132, 182), GREY6, GREYA, DARK)
 	_inset(NAME_BAR, BLUE4)
@@ -489,7 +494,7 @@ func _areas() -> Array:
 	match view:
 		View.SQUAD:
 			for i in mini(_squad.size(), SQ_ROWS):
-				out.append([Rect2(SQ_NAME, _sq_y(i), 113, 7), "sq%d" % i])
+				out.append([Rect2(SQ_NAME, _sq_y(i), 113, 7), "sq%d" % (i + _sq_top)])
 			out.append_array([[TACTIC_L, "tactic_l"], [TACTIC_R, "tactic_r"], [EDIT_B, "edit_tactic"], [PICK_B, "pick"], [OK_B, "ok"]])
 		View.PICK:
 			for i in mini(team.players.size() if team else 0, PK_ROWS * 2):
@@ -520,6 +525,9 @@ func _gui_input(event: InputEvent) -> void:
 			_stats_for(id)
 		elif event.button_index == MOUSE_BUTTON_LEFT and id != "":
 			_press(id)
+		elif view == View.SQUAD and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_scroll_squad(-2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 2)
+			_hover = _hit(to_amiga(event.position))
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
 		_stats_for(_hover)
 		accept_event()
@@ -539,6 +547,22 @@ func _gui_input(event: InputEvent) -> void:
 
 func _default_button() -> String:
 	return {View.SQUAD: "ok", View.PICK: "pk_ok", View.STATS: "done"}[view]
+
+
+## v2 (the owner, 31 Dec: "can't select reserve players here in list"): the squad list goes on past the bench to the reserves, scrolling.
+var _sq_top := 0
+
+
+func _scroll_squad(d: int) -> void:
+	_sq_top = clampi(_sq_top + d, 0, maxi(_squad.size() - SQ_ROWS, 0))
+	queue_redraw()
+
+
+## Onto row n of the squad, in sight.
+func _to_squad_row(n: int) -> void:
+	_hover = "sq%d" % n
+	_sq_top = clampi(_sq_top, n - SQ_ROWS + 1, n)
+	_scroll_squad(0)
 
 
 var _last_row := ""   # the squad row left for PICK PLAYERS (right on the list)
@@ -569,7 +593,13 @@ func _move(action: String) -> void:
 		_hover = _last_row if _last_row in ids else (ids[0] if String(ids[0]).begins_with("sq") else _hover)
 	elif view == View.SQUAD and _hover == "ok" and action == "ui_left" and "pick" in ids:
 		_hover = "pick"
+	elif view == View.SQUAD and _hover.begins_with("sq") and int(_hover.substr(2)) + (1 if action == "ui_down" else -1) in range(_squad.size()):
+		_to_squad_row(int(_hover.substr(2)) + (1 if action == "ui_down" else -1))
+	elif view == View.SQUAD and not _hover.begins_with("sq") and not _squad.is_empty() and (_hover in ["", "ok"] and action == "ui_down" or _hover == "tactic_l" and action == "ui_up"):
+		_to_squad_row(0 if action == "ui_down" else _squad.size() - 1)
 	else:
+		if view == View.SQUAD and _hover.begins_with("sq"):   # off an end of the list
+			i = ids.find("tactic_l") - 1 if action == "ui_down" else 0
 		i = i + 1 if action in ["ui_down", "ui_right"] else (i - 1 if i >= 0 else ids.size() - 1)
 		_hover = ids[posmod(i, ids.size())]
 	queue_redraw()
@@ -597,7 +627,12 @@ func _press(id: String) -> void:
 			_refresh()
 		"done":
 			view = _stats_from
-			_hover = ""
+			_hover = "sq%d" % _squad.find(_stats_player) if view == View.SQUAD and _stats_player in _squad else ""   # still on him
+		"swap":   # PICK PLAYERS with him chosen: then the man to change places with
+			view = View.PICK
+			_selected = _stats_player
+			refused = ""
+			_hover = "pk%d" % maxi(_picks.find(_stats_player), 0)
 		"tactic_l", "tactic_r":
 			team.default_tactic = TacticList.next(team.default_tactic, 1 if id == "tactic_r" else -1)
 			if Settings.get_value("match", "best_eleven"):

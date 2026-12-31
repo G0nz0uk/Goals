@@ -2455,7 +2455,7 @@ func _c26_club_ground() -> Control:
 	for t in pack.get("teams", []):
 		if t.id == _c26_preview:
 			name = String(t.name)
-	_c26_ground_title(list, name)
+	_c26_ground_title(list, AlteredClubs.yours(name))
 	C26Pyramid.pack_grounds(pack)
 	_c26_ground_rows(list, C26Squads.team_for(_c26_preview, name, _c26_start_squads(pack)))
 	list.buttons = [["exit", "BACK"]]
@@ -2656,6 +2656,11 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.rows.append({"text": "YOUR BIDS", "heading": true})
 		for b in answers:
 			hub.rows.append({"text": String(b.text), "mine": true})
+	var agreed := C26Contracts.answered(c)
+	if not agreed.is_empty():
+		hub.rows.append({"text": "YOUR CONTRACT OFFERS", "heading": true})
+		for t in agreed:
+			hub.rows.append({"text": t, "mine": true})
 	for t in C26Winter.news(c) + C26Nations.news(c):
 		hub.rows.append({"text": t, "mine": true})
 	var banned: Dictionary = c.suspensions.get(c.club, {})
@@ -3568,7 +3573,7 @@ func _c26_team(c: C26Career) -> Control:
 	if sq.is_empty():
 		return _c26_squad(c)
 	var page: Control = load("res://scripts/ui/modern/modern_squad_screen.gd" if _modern() else "res://scripts/ui/amiga/squad_screen.gd").new()
-	page.own = C26Squads.to_team(sq)
+	page.own = C26Squads.named(C26Squads.to_team(sq))
 	page.own_spec = "c26:" + c.club
 	page.side_name = String(c.season.s.label)
 	for name in c.unavailable(c.club):
@@ -4045,8 +4050,10 @@ func _c26_contracts(c: C26Career) -> Control:
 		var say := "ENDS THIS SUMMER" if last else ""
 		if String(p.get("talked", "")) == String(c.season.s.label):
 			say = "SIGNED THIS SEASON"
-		elif last and C26Contracts.contract_refusal(c, p, int(p.until) + 1) != "":
-			say = "WON'T SIGN NOW"
+		elif C26Contracts.thinking(c, p):
+			say = "THINKING ABOUT YOUR OFFER"
+		elif C26Contracts.said_no(c, p):
+			say = "SAID NO FOR NOW"
 		var pay := C26Market.money(C26Contracts.wage(c, c.club, p))
 		if cols:
 			list.rows.append({"mine": last, "cells": [{"pos": _C26_POS[clampi(int(p.position), 0, 3)]}, {"text": String(p.name), "bold": true}, {"rating": PlayerRating.of_dict(p)},
@@ -4067,7 +4074,7 @@ func _c26_contracts(c: C26Career) -> Control:
 		_c26_note = ""
 		if id == "all":
 			var r := C26Contracts.offer_all(c)
-			_c26_note = "%d SIGNED%s" % [r[0], "" if int(r[1]) == 0 else ", %d WOULDN'T" % r[1]]
+			_c26_note = ("%d WILL THINK ABOUT IT AND ANSWER IN A FEW DAYS" % r[0]) if int(r[0]) > 0 else "NOBODY LEFT TO ASK FOR NOW"
 			c.save(C26Career.slot)
 			_show("c26_contracts")
 			return
@@ -4226,15 +4233,16 @@ const _C26_POSITIONS := ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWARD"]
 
 ## A player's eight skills. Modern style: each a bar across its range in the career's players (C26Squads.RANGE), with no
 ## column titles, so the page's other lines stay as they are (owner, 13 Dec).
+var _c26_until := 0       # the summer a new contract would run to (the original style's button)
 func _c26_skill_rows(list, p: Dictionary) -> void:
 	list.rows.append({"text": "SKILLS", "heading": true})
 	var sk: Array = p.get("skills", [])
 	var bars := _c26_cols(list, [{"title": "", "w": 1.0}, {"title": "", "w": 3.0}])
 	for k in mini(sk.size(), _C26_SKILLS.size()):
 		if bars:
-			var r: Array = C26Squads.RANGE.get(C26Market.SKILLS[k], [0, 255])
-			var f := clampf((float(C26Market.skill(p, k)) - float(r[0]) + 10.0) / (float(r[1]) - float(r[0]) + 10.0), 0.0, 1.0)
-			list.rows.append({"cells": [{"text": _C26_SKILLS[k], "dim": true}, {"bar": f, "text": str(C26Market.skill(p, k)), "colour": ModernList.rating_colour(55 + int(f * 35))}]})
+			# Out of 200, in PLAYER STATISTICS' colours (the owner, 31 Dec: "pace bar looks odd": the scale began at 124, so 110 was a dot).
+			var v := C26Market.skill(p, k)
+			list.rows.append({"cells": [{"text": _C26_SKILLS[k], "dim": true}, {"bar": float(v) / TeamFile.SKILL_MAX, "text": str(v), "colour": ModernStyle.skill_colour(v)}]})
 		else:
 			list.rows.append({"text": "%s  %d" % [_C26_SKILLS[k], C26Market.skill(p, k)]})
 
@@ -4303,6 +4311,8 @@ func _c26_player(c: C26Career) -> Control:
 		var gone := C26Contracts.ending(c, p)
 		list.rows.append({"text": C26Contracts.text(c, p) + ("" if not mine or not C26Contracts.contract_refusal(c, p, int(p.get("until", c.year)) + 1) == ""
 			else "  ·  FOR A NEW ONE HE WANTS %d%% MORE THAN THE USUAL WAGE" % roundi(C26Contracts.rise(c, p) * 100.0)), "mine": gone})
+		if mine and (C26Contracts.thinking(c, p) or C26Contracts.said_no(c, p)):
+			list.rows.append({"text": C26Contracts.contract_refusal(c, p, int(p.until) + 1), "mine": true})
 	var goals := 0
 	for comp in c.season.s.get("scorers", {}):
 		goals += int(c.season.s.scorers[comp].get("%s|%s" % [club, p.name], 0))
@@ -4387,6 +4397,7 @@ func _c26_player(c: C26Career) -> Control:
 		list.buttons = [["club", "HIS CLUB"], ["back", "BACK"]]
 	if not mine and st.for_sale and int(said.get("wanted", 0)) > 0 and sent.is_empty():
 		list.buttons.insert(1, ["their_price", "PAY %s" % C26Market.money(int(said.wanted))])
+	var ends := []   # the summers a new contract could run to
 	if young:
 		list.top_buttons = [["youth_keep", "KEEP IN THE SQUAD"], ["youth_back", "BACK TO THE UNDER 21s"]]
 	if selling and not young and C26Deals.on() and not C26Moves.on_loan(p):
@@ -4398,9 +4409,15 @@ func _c26_player(c: C26Career) -> Control:
 		list.top_buttons.append(["keep", "LET CLUBS BID" if C26Deals.is_kept(c, String(p.name)) else "NOT FOR SALE"])
 		list.top_buttons.append(["list_loan", "OFF THE LOAN LIST" if bool(on_list.get("loan", false)) else "LOAN LIST"])
 	if selling and not young and C26Contracts.has(c) and not C26Moves.on_loan(p):
-		for y in range(maxi(int(p.get("until", c.year)) + 1, c.year + 2), c.year + 1 + C26Contracts.most_years(p) + 1):
-			if y - c.year <= 5:
-				list.top_buttons.append(["sign:%d" % y, "NEW CONTRACT TO %d" % y])
+		# One choice of how long (the owner, 31 Dec: a button for each year was too small to read, "maybe a dropdown is better").
+		ends = range(maxi(int(p.get("until", c.year)) + 1, c.year + 2), c.year + 1 + C26Contracts.most_years(p) + 1).filter(func(y): return y - c.year <= 5 and C26Contracts.contract_refusal(c, p, y) == "")
+		if not ends.is_empty():
+			_c26_until = clampi(_c26_until, ends[0], ends[-1])
+			if list is ModernList:
+				list.top_buttons.append(["contract", "NEW CONTRACT"])
+				list.drops["contract"] = {"options": ["NEW CONTRACT"] + ends.map(func(y): return "OFFER HIM %d YEARS, TO %d" % [y - c.year, y]), "current": 0}
+			else:
+				list.top_buttons.append_array([["until", "TO %d" % _c26_until], ["sign", "CONTRACT"]])
 		list.buttons.insert(0, ["release", "YES, LET HIM GO" if _c26_release == String(p.name) else "RELEASE HIM"])
 	# v2 (13 Dec): loans and the wish list.
 	if not mine and C26Moves.loan_refusal(c, club, index) == "":
@@ -4428,9 +4445,13 @@ func _c26_player(c: C26Career) -> Control:
 			_c26_seasons_back = "c26_player"
 			_show("c26_seasons")
 			return
-		if id.begins_with("sign:"):
-			var r := C26Contracts.offer(c, index, int(id.substr(5)))
-			_c26_note = "%s SIGNS UNTIL %s FOR %s A WEEK" % [r.name, id.substr(5), C26Market.money(int(r.wage))] if r.ok else String(r.error)
+		if id == "until":   # the original style's: a button that goes round the years
+			_c26_until = ends[(ends.find(_c26_until) + 1) % ends.size()]
+			_show("c26_player")
+			return
+		if id == "sign" or (id.begins_with("contract:") and int(id.get_slice(":", 1)) > 0):
+			var r := C26Contracts.offer(c, index, _c26_until if id == "sign" else int(ends[int(id.get_slice(":", 1)) - 1]))
+			_c26_note = String(r.text if r.ok else r.error)
 			c.save(C26Career.slot)
 			_show("c26_player")
 			return

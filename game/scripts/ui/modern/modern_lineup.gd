@@ -22,7 +22,7 @@ func _draw() -> void:
 	draw_rect(at.call(0, 74, 1160, 4), ModernStyle.ACCENT)
 	if _kits[side]:
 		draw_texture_rect(_kits[side], at.call(20, 11, 54, 52), false)
-	ModernStyle.text(self, at.call(88, 8, 560, 58), t.name.to_upper(), 38 * u, ink, 0)
+	ModernStyle.text(self, at.call(88, 8, 560, 58), AlteredClubs.team_name(t).to_upper(), 38 * u, ink, 0)
 	ModernStyle.text(self, at.call(660, 12, 400, 28), match_name, 19 * u, ink, 2)
 	ModernStyle.text(self, at.call(660, 38, 400, 26), _tactics[side], 17 * u, Color(ink, 0.8), 2)
 	PlayerFaces.team_badge(self, at.call(1108, 38, 0, 0).position, 60 * u, PlayerRating.team_overall(t))

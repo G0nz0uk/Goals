@@ -286,6 +286,15 @@ static func short_name(full: String) -> String:
 	return n.substr(0, 15)
 
 
+## A career's team with the player's own name for the club to show (AlteredClubs.team_name; the owner, 31 Dec: "the original names appear").
+## Its `name` stays the game's: grounds, faces, derbies and the like are found by it.
+static func named(t: TeamFile.Team) -> TeamFile.Team:
+	var own := AlteredClubs.yours(t.name)
+	if own != t.name:
+		t.set_meta("shown", own.to_upper())
+	return t
+
+
 ## A squad as a Goal! team for the match (TeamFile.Team).
 static func to_team(squad: Dictionary) -> TeamFile.Team:
 	var t := TeamFile.Team.new()
@@ -323,7 +332,7 @@ static func to_player(p: Dictionary) -> TeamFile.Player:
 ## under the club's name. The stand-in is a v2 choice until made-up squads exist (plan B3).
 static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.Team:
 	if squads.has(id):
-		return to_team(squads[id])
+		return named(to_team(squads[id]))
 	var pool := Teams.load_file("english.tms")
 	var t := TeamFile.Team.new()
 	t.name = name.substr(0, 19)

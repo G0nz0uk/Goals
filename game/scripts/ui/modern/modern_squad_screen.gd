@@ -91,8 +91,8 @@ func _lay_out() -> void:
 			_rects.list = left
 			var rh := (left.size.y - 56 * u) / SQ_ROWS
 			for i in mini(_squad.size(), SQ_ROWS):
-				var id := "sq%d" % i
-				_rects[id] = Rect2(left.position.x + 12 * u, left.position.y + 44 * u + i * rh, left.size.x - 24 * u, rh - 3 * u)
+				var id := "sq%d" % (i + _sq_top)
+				_rects[id] = Rect2(left.position.x + 12 * u, left.position.y + 44 * u + i * rh, left.size.x - (24 if _squad.size() <= SQ_ROWS else 36) * u, rh - 3 * u)
 				_order.append(id)
 			var right := Rect2(left.end.x + 30 * u, top, size.x - m - left.end.x - 30 * u, bottom - top)
 			_rects.side = right
@@ -125,7 +125,11 @@ func _lay_out() -> void:
 		View.STATS:
 			var cw := minf(size.x - 2 * m, 760 * u)
 			_rects.card = Rect2(size.x / 2.0 - cw / 2.0, top, cw, bottom - top - 80 * u)
-			_rects.done = Rect2(size.x / 2.0 - 120 * u, bottom - 60 * u, 240 * u, 52 * u)
+			var swap := _stats_from == View.SQUAD and _stats_player != null
+			_rects.done = Rect2(size.x / 2.0 + (10 if swap else -120) * u, bottom - 60 * u, 240 * u, 52 * u)
+			if swap:
+				_rects.swap = Rect2(size.x / 2.0 - 250 * u, bottom - 60 * u, 240 * u, 52 * u)
+				_order.append("swap")
 			_order.append("done")
 
 
@@ -192,7 +196,7 @@ func _draw() -> void:
 	var u := _u
 	var m := 40 * u
 	var title: String = {View.SQUAD: "Team and Tactics" if own != null else "Pick/View Teams", View.PICK: "Pick Players", View.STATS: "Player Statistics"}[view]
-	var sub: String = {View.SQUAD: (TacticList.name_of(team.default_tactic) + ": " + TacticList.says(team.default_tactic).to_lower()) if team and TacticList.says(team.default_tactic) != "" else ("%s: kept for every match of your career" if own != null else "%s: the squad, the formation and the tactic for this match") % (team.name if team else side_name),
+	var sub: String = {View.SQUAD: (TacticList.name_of(team.default_tactic) + ": " + TacticList.says(team.default_tactic).to_lower()) if team and TacticList.says(team.default_tactic) != "" else ("%s: kept for every match of your career" if own != null else "%s: the squad, the formation and the tactic for this match") % (AlteredClubs.team_name(team) if team else side_name),
 		View.PICK: "Choose a player, then another to swap their places (right-click: his statistics)",
 		View.STATS: "Skills from 0 to 200"}[view]
 	ModernStyle.text(self, Rect2(m, 30 * u, size.x - 2 * m, 46 * u), title, 36 * u, ModernStyle.TEXT, 0)
@@ -212,7 +216,12 @@ func _draw_squad_modern() -> void:
 	ModernStyle.box(self, left, ModernStyle.CARD, 14 * u, ModernStyle.CARD_EDGE, 1.0)
 	var hy := left.position.y + 12 * u
 	var x0 := left.position.x + 12 * u
-	var w := left.size.x - 24 * u
+	var more := _squad.size() > SQ_ROWS
+	var w := left.size.x - (36 if more else 24) * u
+	if more:
+		var track := Rect2(left.end.x - 16 * u, left.position.y + 44 * u, 6 * u, left.size.y - 60 * u)
+		ModernStyle.box(self, track, Color(1, 1, 1, 0.08), 3 * u)
+		ModernStyle.box(self, Rect2(track.position + Vector2(0, track.size.y * _sq_top / _squad.size()), Vector2(track.size.x, track.size.y * SQ_ROWS / _squad.size())), Color(1, 1, 1, 0.4), 3 * u)
 	ModernStyle.text(self, Rect2(x0, hy, 50 * u, 24 * u), "No.", 15 * u, ModernStyle.DIM, 1)
 	# Each player's flag before his name when his country is known (Nations; owner, 7 Dec).
 	var flags := _squad.any(func(q): return Nations.name_of(q) != "")
@@ -220,11 +229,13 @@ func _draw_squad_modern() -> void:
 	ModernStyle.text(self, Rect2(x0 + nx, hy, w - 200 * u, 24 * u), "Player", 15 * u, ModernStyle.DIM, 0)
 	ModernStyle.text(self, Rect2(x0 + w - 130 * u, hy, 60 * u, 24 * u), "Pos", 15 * u, ModernStyle.DIM, 1)
 	ModernStyle.text(self, Rect2(x0 + w - 66 * u, hy, 60 * u, 24 * u), "Ovr", 15 * u, ModernStyle.DIM, 1)
-	for i in mini(_squad.size(), SQ_ROWS):
+	for i in range(_sq_top, mini(_squad.size(), _sq_top + SQ_ROWS)):
 		var id := "sq%d" % i
 		var r: Rect2 = _rects[id]
 		var p: TeamFile.Player = _squad[i]
 		var bench := p.shirt > 11
+		if i == 11 + MatchFlow.BENCH:   # and the reserves
+			draw_rect(Rect2(r.position.x, r.position.y - 3 * u, r.size.x, 2 * u), ModernStyle.DIM)
 		if i == 11:   # the bench starts here
 			draw_rect(Rect2(r.position.x, r.position.y - 3 * u, r.size.x, 2 * u), ModernStyle.ZONES.playoff)
 		if _on(id):
@@ -235,7 +246,7 @@ func _draw_squad_modern() -> void:
 			draw_rect(Rect2(r.position.x, r.position.y + 3 * u, 5 * u, r.size.y - 6 * u), ModernStyle.ZONES.playoff if bench else ModernStyle.ZONES.up)
 		var colour := ModernStyle.DIM if bench else ModernStyle.TEXT
 		var px := r.size.y * 0.62
-		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(BestLineup.number(p, team)) if not bench else "SUB", px if not bench else px * 0.75, ModernStyle.ACCENT, 1)
+		ModernStyle.text(self, Rect2(r.position.x, r.position.y, 50 * u, r.size.y), str(BestLineup.number(p, team)) if not bench else ("SUB" if i < 11 + MatchFlow.BENCH else "RES"), px if not bench else px * 0.75, ModernStyle.ACCENT if i < 11 + MatchFlow.BENCH else ModernStyle.DIM, 1)
 		if flags:
 			var fh := minf(r.size.y * 0.5, 16 * u)
 			Nations.draw_flag(self, Rect2(r.position.x + 60 * u, r.get_center().y - fh / 2.0, fh * 1.5, fh), Nations.name_of(p))
@@ -249,7 +260,7 @@ func _draw_squad_modern() -> void:
 	if _kit:
 		draw_texture_rect(_kit, Rect2(right.position.x + 20 * u, right.position.y + 20 * u, kit_size, kit_size), false)
 	var tx := right.position.x + 20 * u + kit_size + 14 * u
-	ModernStyle.text(self, Rect2(tx, right.position.y + 20 * u, right.end.x - tx - 20 * u, 30 * u), team.name if team else "", 24 * u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, Rect2(tx, right.position.y + 20 * u, right.end.x - tx - 20 * u, 30 * u), AlteredClubs.team_name(team) if team else "", 24 * u, ModernStyle.TEXT, 0)
 	ModernStyle.text(self, Rect2(tx, right.position.y + 50 * u, right.end.x - tx - 20 * u, 22 * u), side_name, 15 * u, ModernStyle.DIM, 0)
 	_draw_pitch_modern(_rects.pitch)
 	for a in [["tactic_l", -1], ["tactic_r", 1]]:
@@ -405,6 +416,8 @@ func _draw_stats_modern() -> void:
 			17 * u, ModernStyle.skill_colour(200), 0)
 		ModernStyle.text(self, Rect2(x + half, by, half, 24 * u), ("Weaknesses: " + ", ".join(worst)) if not worst.is_empty() else "No real weaknesses",
 			17 * u, ModernStyle.skill_colour(0) if not worst.is_empty() else ModernStyle.skill_colour(200), 2)
+	if _rects.has("swap"):
+		ModernStyle.button(self, _rects.swap, "SWAP HIM", u, _on("swap"))
 	ModernStyle.button(self, _rects.done, _t("EditPlayer", 1, "DONE"), u, _on("done"), true)
 
 

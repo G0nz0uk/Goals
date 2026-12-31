@@ -12,7 +12,9 @@ extends RefCounted
 ##    eleven aren't for sale, unless his contract ends in the summer: then he is cheap, as he could soon go for nothing.
 ##  - Other clubs offer new contracts to the men they want to keep, as January's window shuts and again in the summer. The
 ##    rest leave when the season ends: free players (C26Career.free). One who finds no club in a season gives up the game.
-##  - Yours: offer() at any time (he wants more money, may refuse); whoever has none by the summer goes.
+##  - Yours: offer() at any time (he wants more money). He thinks about it for THINKS match days and signs or says no (the owner, 31 Dec:
+##    "need to go away and think about your offer and agree or disagree with it"); after a no, ask again in the other half of the
+##    season. Whoever has none by the summer goes. p.thinking: {until, pay, due, season}; p.said_no: "season|half"; C26Career.thoughts: his answers.
 ##  - Free players sign for any club whose level suits them (level_refusal), the bigger clubs choosing first in the window;
 ##    you can sign one at any time (sign_free). He gets a signing-on fee of some weeks' wages. Part-timers' clubs sign nobody else.
 ##  - Squads stay SMALLEST or more: the youth team makes up the number.
@@ -22,6 +24,7 @@ const PRICE := [0.5, 0.6, 0.85, 1.0, 1.15, 1.3]   # by years left
 const JANUARY := 1.3
 const JANUARY_LAST := 0.45
 const KEEP_SHARE := 4
+const THINKS := [2, 4]              # match days he thinks about a new contract, fewest and most
 const PART_TIME := 0.5
 const SMALLEST := 18
 const STAY_GAP := 8                # computer clubs keep a man rated no more than this under their eleven
@@ -196,7 +199,8 @@ static func signed(c: C26Career, p: Dictionary, to: String) -> void:
 		return
 	p.until = signs_until(c, p, to)
 	p.erase("pay")
-	p.erase("talked")
+	for key in ["talked", "thinking", "said_no"]:
+		p.erase(key)
 
 
 ## Why you can't take him on for that fee: the money left wouldn't pay his wages to the season's end, with everyone else's
@@ -292,7 +296,7 @@ static func _leave(c: C26Career, id: String, sq: Dictionary, p: Dictionary, tier
 	sq.players.erase(p)
 	C26Market._fill_gap(sq, p)
 	var q := p.duplicate(true)
-	for key in ["until", "pay", "talked", "moved", "moved_jan", "loan"]:
+	for key in ["until", "pay", "talked", "thinking", "said_no", "moved", "moved_jan", "loan"]:
 		q.erase(key)
 	q.shirt = 40
 	q.freed = {"from": id, "tier": tier, "year": c.year}
@@ -557,7 +561,7 @@ static func rise(c: C26Career, p: Dictionary) -> float:
 	return snappedf(0.05 + 0.1 * (_h(["rise", String(p.name), c.season.s.label]) % 100) / 99.0 + 0.04 * above, 0.01)
 
 
-## Why he won't sign a new contract now, "" if he would.
+## Why you can't offer him a new contract now, "" if you can. Whether he'd sign is his to say (_his_refusal).
 static func contract_refusal(c: C26Career, p: Dictionary, until: int) -> String:
 	var name := String(p.name).to_upper()
 	if C26Moves.on_loan(p):
@@ -566,32 +570,99 @@ static func contract_refusal(c: C26Career, p: Dictionary, until: int) -> String:
 		return "%s IS SIGNED UNTIL %d ALREADY" % [name, int(p.until)]
 	if String(p.get("talked", "")) == String(c.season.s.label):
 		return "%s HAS SIGNED THIS SEASON: ASK AGAIN NEXT SEASON" % name
+	if thinking(c, p):
+		return "%s IS THINKING ABOUT YOUR OFFER OF A CONTRACT TO %d" % [name, int(p.thinking.until)]
+	if said_no(c, p):
+		return "%s SAID NO TO A NEW CONTRACT: ASK AGAIN %s" % [name, "FROM JANUARY" if C26Approach._half(int(c.season.s.day)) == 0 else "NEXT SEASON"]
 	if until - c.year > most_years(p) + 1:
 		return "THE BOARD WON'T SIGN A MAN OF %d FOR THAT LONG" % C26Ages.age(p)
-	if c.unhappy.has(String(p.name)):
-		return "%s WON'T SIGN: HE %s" % [name, String(c.unhappy[String(p.name)])]
-	var above := PlayerRating.of_dict(p) - C26Moves.eleven_average(C26Market.squad(c, c.club))
-	if above > 6.0 and C26Market._tier_of(c, c.club) > 1 and _h(["bigger", name, c.season.s.label]) % 2 == 0:
-		return "%s WANTS TO SEE WHETHER A BIGGER CLUB COMES FOR HIM" % name
-	if _h(["sign", name, c.season.s.label]) % 10 == 0:
-		return "%s ISN'T READY TO SIGN THIS SEASON" % name
 	return ""
 
 
-## You offer one of your players a new contract, to the summer of `until`. {ok, error, name, wage}.
+static func thinking(c: C26Career, p: Dictionary) -> bool:
+	return p.has("thinking") and String(p.thinking.season) == String(c.season.s.label)
+
+
+static func said_no(c: C26Career, p: Dictionary) -> bool:
+	return String(p.get("said_no", "")) == _now(c)
+
+
+static func _now(c: C26Career) -> String:
+	return "%s|%d" % [c.season.s.label, C26Approach._half(int(c.season.s.day))]
+
+
+## Why he says no, "" if he signs.
+static func _his_refusal(c: C26Career, p: Dictionary) -> String:
+	var name := String(p.name).to_upper()
+	if c.unhappy.has(String(p.name)):
+		return "%s WON'T SIGN: HE %s" % [name, String(c.unhappy[String(p.name)])]
+	var above := PlayerRating.of_dict(p) - C26Moves.eleven_average(C26Market.squad(c, c.club))
+	if above > 6.0 and C26Market._tier_of(c, c.club) > 1 and _h(["bigger", name, _now(c)]) % 2 == 0:
+		return "%s WANTS TO SEE WHETHER A BIGGER CLUB COMES FOR HIM" % name
+	if _h(["sign", name, _now(c)]) % 10 == 0:
+		return "%s ISN'T READY TO SIGN A NEW CONTRACT" % name
+	return ""
+
+
+## You offer one of your players a new contract, to the summer of `until`: he goes away to think. {ok, error, name, wage, text}.
 static func offer(c: C26Career, index: int, until: int) -> Dictionary:
 	var p: Dictionary = C26Market._own(c, c.club).players[index]
 	var no := contract_refusal(c, p, until)
 	if no != "":
 		return {"ok": false, "error": no}
-	p.pay = maxf(1.0 + rise(c, p), float(p.get("pay", 1.0)))   # never a cut: an old man's rise was smaller than his last (20 Dec)
-	p.until = until
-	p.talked = String(c.season.s.label)
-	c._bills.erase(c.club)
-	return {"ok": true, "error": "", "name": String(p.name), "wage": wage(c, c.club, p)}
+	var pay := maxf(1.0 + rise(c, p), float(p.get("pay", 1.0)))   # never a cut: an old man's rise was smaller than his last (20 Dec)
+	var today := int(c.season.s.day)
+	var due := today + int(THINKS[0]) + _h(["thinks", str(c.rng.seed), String(p.name), _now(c)]) % (int(THINKS[1]) - int(THINKS[0]) + 1)
+	p.thinking = {"until": until, "pay": pay, "due": mini(due, int(c.season.s.last_day)), "season": String(c.season.s.label)}
+	var q := p.duplicate()
+	q.pay = pay
+	var out := {"ok": true, "error": "", "name": String(p.name), "wage": wage(c, c.club, q), "text": "%s WILL THINK ABOUT IT AND ANSWER IN A FEW DAYS" % String(p.name).to_upper()}
+	if today >= int(c.season.s.last_day):   # no days left to think in
+		out.text = _answer(c, p)
+	return out
 
 
-## Two years more for everyone whose contract ends this summer and will sign. [signed, refused].
+## Each match day (C26Career._market_day): the answers that are due; all of them when the season ends (C26Career.next_season).
+static func answers(c: C26Career, all := false) -> void:
+	c.thoughts = c.thoughts.filter(func(t): return String(t.season) == String(c.season.s.label))
+	if c.club == "" or not has(c):
+		return
+	var waiting: Array = C26Market.squad(c, c.club).get("players", []).filter(func(p): return p.has("thinking"))
+	if waiting.is_empty():
+		return
+	for p in C26Market._own(c, c.club).players:
+		if not p.has("thinking"):
+			continue
+		if not thinking(c, p) or C26Moves.on_loan(p):   # an offer from another season
+			p.erase("thinking")
+		elif all or int(p.thinking.due) <= int(c.season.s.day):
+			_answer(c, p)
+
+
+## He signs, or says why not: what he says, for the hub too.
+static func _answer(c: C26Career, p: Dictionary) -> String:
+	var offered: Dictionary = p.thinking
+	p.erase("thinking")
+	var text := _his_refusal(c, p)
+	if text == "":
+		p.pay = float(offered.pay)
+		p.until = int(offered.until)
+		p.talked = String(c.season.s.label)
+		c._bills.erase(c.club)
+		text = "%s AGREES: SIGNED UNTIL %d FOR %s A WEEK" % [String(p.name).to_upper(), int(p.until), C26Market.money(wage(c, c.club, p))]
+	else:
+		p.said_no = _now(c)
+		text = "NO NEW CONTRACT: " + text
+	c.thoughts.append({"club": c.club, "player": String(p.name), "season": String(c.season.s.label), "day": int(c.season.s.day), "text": text})
+	return text
+
+
+## What your players have answered since the last match day.
+static func answered(c: C26Career) -> Array:
+	return c.thoughts.filter(func(t): return String(t.club) == c.club and String(t.season) == String(c.season.s.label) and int(t.day) >= int(c.season.s.day) - 1).map(func(t): return String(t.text))
+
+
+## Two years more offered to everyone whose contract ends this summer. [offered, couldn't be].
 static func offer_all(c: C26Career) -> Array:
 	var out := [0, 0]
 	var players: Array = C26Market._own(c, c.club).players

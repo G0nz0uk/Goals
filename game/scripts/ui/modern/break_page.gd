@@ -115,7 +115,7 @@ func _draw() -> void:
 	var u := _u
 	draw_rect(Rect2(Vector2.ZERO, size), Color(backdrop.r, backdrop.g, backdrop.b, maxf(backdrop.a, 0.82)))
 	var t := OriginalAssets.side_team(side)
-	var title := "Heatmap" if mode == "heatmap" else "Team changes: %s" % (t.name if t else "")
+	var title := "Heatmap" if mode == "heatmap" else "Team changes: %s" % (AlteredClubs.team_name(t) if t else "")
 	var left := flow.subs_left(side) if flow.substitutions else 0
 	var sub := "Where each team's players have been, and had the ball most. Both attack up the page" if mode == "heatmap" else \
 		(_said if _said != "" else (("Choose a team-mate to swap places with, or who comes on for him" if _can_go(_off) else "Choose a team-mate to swap places with") if _off >= 0 else
@@ -242,7 +242,7 @@ func _draw_maps() -> void:
 	for s in 2:
 		var r := Rect2(size.x / 2.0 + (-wide - 120 * u if s == OriginalAssets.first_side() else 120 * u), 142 * u, wide, high)
 		var t := OriginalAssets.side_team(s)
-		ModernStyle.text(self, Rect2(r.position.x - 60 * u, r.position.y - 32 * u, r.size.x + 120 * u, 26 * u), (t.name if t else flow.names[s]).to_upper(), 20 * u, ModernStyle.TEXT, 1)
+		ModernStyle.text(self, Rect2(r.position.x - 60 * u, r.position.y - 32 * u, r.size.x + 120 * u, 26 * u), (AlteredClubs.team_name(t) if t else flow.names[s]).to_upper(), 20 * u, ModernStyle.TEXT, 1)
 		_pitch(r)
 		if _maps[s]:
 			draw_texture_rect(_maps[s], r, false)

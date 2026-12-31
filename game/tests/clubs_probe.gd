@@ -150,6 +150,10 @@ func _spreadsheets() -> void:
 			to.name = "Longtest Town"
 			Teams.save_team(at, t, to)
 	check(AlteredClubs.yours(String(long_one.name)) == "Longtest Town", "a long name changed: %s is %s" % [long_one.name, AlteredClubs.yours(String(long_one.name))])
+	# On TEAM & TACTICS and in a match too, though the team is still found by the game's name (31 Dec).
+	var side := C26Squads.team_for("arsenal", mine.name_of("arsenal"), {"arsenal": C26Market.squad(mine, "arsenal")})
+	var again := ReplayStore.team_from(ReplayStore.team_data("c26:arsenal", side))
+	check(side.name.to_upper() == "NORTH LONDON RED" and AlteredClubs.team_name(side) == "TESTVILLE UNITED" and AlteredClubs.team_name(again) == "TESTVILLE UNITED", "a career's team by its new name: %s, %s, %s" % [side.name, AlteredClubs.team_name(side), AlteredClubs.team_name(again)])
 	DirAccess.remove_absolute(Teams.EDITS)
 	Teams.reread()
 	var plain_one := C26Career.start(pack, "arsenal", 7)

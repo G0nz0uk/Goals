@@ -93,10 +93,11 @@ static func team_data(spec: String, t: TeamFile.Team) -> Dictionary:
 		return {}
 	if t.stand_in != "":
 		return {"name": t.name, "stand_in": t.stand_in}
+	var shown := {"shown": AlteredClubs.team_name(t)} if t.has_meta("shown") else {}   # the player's own name for a career's club
 	var players := []
 	for p in t.players:
 		players.append([p.name, p.position, p.shirt, p.role, p.skills, p.overall, p.look])
-	return {"name": t.name, "small_club": t.small_club, "tactic": t.get_meta("numbers_from", t.default_tactic), "kit": t.kit, "players": players}
+	return {"name": t.name, "small_club": t.small_club, "tactic": t.get_meta("numbers_from", t.default_tactic), "kit": t.kit, "players": players}.merged(shown)
 
 
 ## The team back from team_data(), or null when it isn't one.
@@ -128,6 +129,8 @@ static func team_from(d: Dictionary) -> TeamFile.Team:
 		p.overall = clampi(r[5], 0, 99)
 		p.look = Looks.clean(r[6])
 		t.players.append(p)
+	if d.get("shown") is String:
+		t.set_meta("shown", String(d.shown).left(40))
 	return t if t.lineup().size() == 11 else null
 
 

@@ -31,7 +31,7 @@ func setup_team(t: TeamFile.Team, how_many := 11) -> bool:
 	if t == null:
 		return false
 	manager = PlayerFaces.manager_key(t)
-	name = t.name.to_upper()
+	name = AlteredClubs.team_name(t).to_upper()
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	if pal.size() != Kits.COLOURS:
 		return false

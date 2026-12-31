@@ -145,10 +145,17 @@ static func yours(name: String) -> String:
 		_yours.clear()
 		for key in edits:
 			if edits[key].has("name") and String(key).begins_with("c26_"):
-				_yours[String(key).get_slice(":", 1)] = String(edits[key].name)
+				var club := String(key).get_slice(":", 1)
+				_yours[club] = String(edits[key].name)
+				_yours[club.to_upper()] = String(edits[key].name).to_upper()   # a career's squads have it in capitals
 	if _yours.is_empty():
 		return name
 	return String(_yours.get(name, _yours.get(name.left(19).strip_edges(), name)))   # the lists have only 19 letters of the longest (31 Dec)
+
+
+## A team's name for the screen (C26Squads.named).
+static func team_name(t: TeamFile.Team) -> String:
+	return String(t.get_meta("shown", t.name))
 
 
 ## Text for the screen, with the player's own names for the leagues, cups and grounds in it.

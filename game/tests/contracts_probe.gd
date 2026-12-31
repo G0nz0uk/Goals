@@ -70,13 +70,31 @@ func _init() -> void:
 		var q: Dictionary = mine[i]
 		var wage := C26Contracts.wage(c, club, q)
 		var to := mini(int(q.until) + 1, c.year + 5)
+		var had_until := int(q.until)
 		var r := C26Contracts.offer(c, i, to)
-		if r.ok:
+		if not r.ok:
+			check(String(r.error) != "", "or you're told why you can't")
+			continue
+		# He goes away to think about it (31 Dec), and answers on a match day.
+		check(int(q.until) == had_until and C26Contracts.thinking(c, q) and int(q.thinking.due) - day in range(2, 5), "%s thinks about it first" % q.name)
+		check(not C26Contracts.offer(c, i, to + 1).ok, "one offer at a time")
+		C26Contracts.answers(c)
+		check(C26Contracts.thinking(c, q), "no answer the same day")
+		var kept: Dictionary = JSON.parse_string(JSON.stringify(q.thinking))   # as from a saved career
+		q.thinking = kept
+		c.season.s.day = int(kept.due)
+		C26Contracts.answers(c)
+		check(not q.has("thinking") and C26Contracts.answered(c).any(func(t): return t.contains(String(q.name).to_upper())), "%s answers, and the hub says so" % q.name)
+		check(not C26Contracts.offer(c, i, to + 1).ok, "once a season")
+		if int(q.until) == to:
 			signed += 1
-			check(int(q.until) == to and C26Contracts.wage(c, club, q) >= wage and float(q.pay) >= 1.05, "%s: longer, and paid more" % q.name)
-			check(not C26Contracts.offer(c, i, to + 1).ok, "once a season")
+			check(C26Contracts.wage(c, club, q) >= wage and float(q.pay) >= 1.05, "%s: longer, and paid more" % q.name)
+			check(int(r.wage) == C26Contracts.wage(c, club, q), "at the wage he was offered")
 		else:
-			check(String(r.error) != "", "or he says why not")
+			check(int(q.until) == had_until and C26Contracts.said_no(c, q), "or he says no, and nothing changes")
+			c.season.s.day = int(C26Market.WINDOWS[1][0])
+			check(C26Contracts.contract_refusal(c, q, to) == "", "and can be asked again from January")
+		c.season.s.day = day
 	check(signed > mine.size() / 2, "most sign (%d of %d)" % [signed, mine.size()])
 	# Asked again a season later he never takes less.
 	for q in mine:
@@ -84,7 +102,9 @@ func _init() -> void:
 			q.erase("talked")
 			var pay := float(q.pay)
 			q.pay = pay + 0.5
+			q.erase("said_no")
 			if C26Contracts.offer(c, mine.find(q), c.year + 5).ok:
+				C26Contracts.answers(c, true)
 				check(float(q.pay) >= pay + 0.5, "%s: no pay cut" % q.name)
 			q.pay = pay
 	# Letting one go.
