@@ -376,7 +376,7 @@ static func thousands(n: int) -> String:
 ## Who retired from your club in the summer and who came up from the youth team (C26Ages), while the
 ## summer's window is open.
 static func summer_lines(c: C26Career) -> Array:
-	return _summer(c) + _rusty(c)
+	return _summer(c) + C26Training.news(c) + _rusty(c) + (["YOUR ASSISTANT'S REPORT IS IN: SEE SQUAD"] if C26Training.due(c) else [])
 
 
 ## Who has got worse for want of games, while the window he was judged at is open; four at most.
@@ -405,7 +405,7 @@ static func _summer(c: C26Career) -> Array:
 		out.append("FROM THE YOUTH TEAM: %s (%d), OVERALL %d" % [String(e[0]), int(e[1]), int(e[2])])
 	var better: Array = c.summer.get("better", [])
 	for e in better.slice(0, 4):
-		out.append("IMPROVED: %s UP FROM %d TO %d" % [String(e[0]), int(e[1]), int(e[2])])
+		out.append(C26Training._line(e))
 	if better.size() > 4:
 		out.append("AND %d MORE WHO IMPROVED" % (better.size() - 4))
 	return out

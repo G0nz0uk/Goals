@@ -13,6 +13,59 @@ Words used below:
 - **remote**: the copy on GitHub (`origin`).
 - **push / pull**: send your commits to GitHub / fetch GitHub's commits into yours.
 
+## The everyday commands, to learn first
+
+Each has more about it further down. 1.3.45 and 1.3.46 are examples: use the version you're working on.
+
+**1. Save your work and send it to GitHub**
+
+```
+git status                      # what has changed? (safe, changes nothing)
+git add -A                      # pick all the changes
+git commit -m "What changed"    # save a snapshot on this computer
+git push                        # send it to GitHub, where anybody can read it
+```
+
+**2. Test and build the game**
+
+```
+powershell -File tools/run_tests.ps1    # all the tests (over half an hour)
+powershell -File tools/export.ps1       # the Windows and Linux files, in build/
+```
+
+**3. Make a new release, hidden at first**
+
+Change `config/version` in `game/project.godot`, write `docs/release-notes-v1.3.46.md`, do 1 and 2, then:
+
+```
+gh release create v1.3.46 build/Goal-v2.exe build/Goal-v2.x86_64 --title "Goals! 1.3.46" --notes-file docs/release-notes-v1.3.46.md --prerelease --draft --target master
+```
+
+**4. Put newer files and notes in the hidden release**
+
+```
+gh release upload v1.3.46 build/Goal-v2.exe build/Goal-v2.x86_64 --clobber
+gh release edit v1.3.46 --notes-file docs/release-notes-v1.3.46.md
+```
+
+**5. Show it to everybody** (`git push` first: the tag goes on the newest commit on GitHub)
+
+```
+gh release edit v1.3.46 --draft=false    # or Publish release on the website
+git fetch --tags                         # copy the tag GitHub made to this computer
+gh release edit v1.3.46 --draft          # changed your mind: hide it again
+```
+
+**6. Look at releases, or remove an old one**
+
+```
+gh release list
+gh release delete v1.3.45 --yes --cleanup-tag    # the release, its files and its tag, for good
+```
+
+**Which is which:** `git` looks after the code and its history; `gh` looks after what's only on GitHub's website, such as releases.
+Never use `git push --all`: it sends every branch on this computer, private ones too. Plain `git push` sends only the one you're on.
+
 ## How git works, in two minutes
 
 Your work lives in three places, and most commands move changes from one to the next:
@@ -479,6 +532,11 @@ gh release edit v1.3.45 --notes-file docs/release-notes-v1.3.45.md
 ```
 gh release edit v1.3.45 --draft=false
 ```
+
+Or on the website, signed in: **Releases**, the pencil (**Edit**) on the draft, then the green **Publish release** button at the bottom. Above it,
+**Release label** is on **Pre-release** (a test version), as the command that made it had `--prerelease`; choose **None** for a normal release.
+
+Publishing makes the tag on GitHub. `git fetch --tags` then copies it to this computer.
 
 **To hide it again:** `gh release edit v1.3.45 --draft`.
 

@@ -141,6 +141,11 @@ else { Write-Output ([regex]::Match($tips, 'TIPS: .*').Value.Trim()) }
 $ages = & $Godot --headless --path $game --quit-after 900000 --script res://tests/ages_probe.gd 2>&1 | Out-String
 if ($ages -match 'SCRIPT ERROR' -or ($ages -notmatch 'AGES: \d+ checks, 0 failures' -and $ages -notmatch 'AGES: .*skipped')) { Write-Output "FAIL ages:`n$ages"; $code = 1 }
 else { Write-Output ([regex]::Match($ages, 'AGES: .*').Value.Trim()) }
+# Training and the assistant's report on your players (tests/training_probe.gd).
+$training = & $Godot --headless --path $game --quit-after 900000 --script res://tests/training_probe.gd 2>&1 | Out-String
+if ($training -match 'SCRIPT ERROR' -or $training -notmatch 'TRAINING: (\d+ checks, 0 failures|no 2026/27 pack)') { Write-Output "FAIL training:`n$training"; $code = 1 }
+else { Write-Output ([regex]::Match($training, 'TRAINING: .*').Value.Trim()) }
+
 # The career's market abroad, and who the best players would join (tests/abroad_probe.gd).
 $abroad = & $Godot --headless --path $game --quit-after 900000 --script res://tests/abroad_probe.gd 2>&1 | Out-String
 if ($abroad -match 'SCRIPT ERROR' -or $abroad -notmatch 'ABROAD: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL abroad:`n$abroad"; $code = 1 }

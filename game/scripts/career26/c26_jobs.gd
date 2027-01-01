@@ -216,6 +216,7 @@ static func leave(c: C26Career, why: String) -> void:
 	c.unhappy = {}
 	c.summer = {}
 	c.rusty = {}
+	c.training = {}
 	c.wages = {"weeks": int(c.wages.get("weeks", 0))}
 	if not c.jobs.spells.is_empty():
 		c.jobs.spells[-1].to = [String(c.season.s.label), int(c.season.s.day)]

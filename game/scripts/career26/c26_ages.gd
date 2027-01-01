@@ -13,7 +13,7 @@ extends RefCounted
 ##  - Not playing (owner, 19 Dec: "players don't play their over rating can go down and value too"): one who
 ##    started under RUST_SHARE of his side's matches may lose a point as January's window opens
 ##    (january()) and RUST points in the summer; keepers half as often and as much. Boys up to RUST_AGE
-##    only improve at half the pace. Nobody falls this way to more than RUST_FLOOR under his club's eleven.
+##    only improve at half the pace. Training halves these losses (C26Training), and says which skills a rise is in. Nobody falls this way to more than RUST_FLOOR under his club's eleven.
 ##  - Retiring: the chance in RETIRE for his age. Each one's place in the squad goes to a made-up
 ##    player of 17 to 19 in the same position from the club's youth team, so squads stay as big.
 ##  - "born" in a career's squads counts as if the season were always C26Market.SEASON_YEAR: a year
@@ -151,7 +151,7 @@ static func change(p: Dictionary, years: int, played_half: bool, eleven: float, 
 	if idle and years <= RUST_AGE:
 		d *= 0.5
 	elif idle:
-		d -= r.randf_range(RUST[0], RUST[1]) * (0.5 if int(p.position) == 0 else 1.0)
+		d -= r.randf_range(RUST[0], RUST[1]) * (0.5 if int(p.position) == 0 else 1.0) * C26Training.softer()
 	# Already near the top, he climbs slowly (owner, 19 Dec: O'Reilly had gone from 83 to 89 in a summer).
 	return mini(roundi(d), mini(maxi(MOST - rating, 0), maxi(TOP - rating, 0) + TOP_STEP))
 
@@ -199,7 +199,7 @@ static func january(c: C26Career) -> void:
 		var any := false
 		for p in players:
 			var x := r.randf()
-			if age(p) <= RUST_AGE or not rusty(p, starts, most, eleven) or x >= RUST_JANUARY * (0.5 if int(p.position) == 0 else 1.0):
+			if age(p) <= RUST_AGE or not rusty(p, starts, most, eleven) or x >= RUST_JANUARY * (0.5 if int(p.position) == 0 else 1.0) * C26Training.softer():
 				continue
 			var was := PlayerRating.of_dict(p)
 			shift(p, -1)
@@ -220,6 +220,7 @@ static func summer(c: C26Career) -> void:
 	if not on():
 		return
 	var r := _rng(c, "summer")
+	var training := _rng(c, "training summer")   # which skills: its own numbers, as the option only adds to the rules here
 	var starts := _starts(c)
 	c.rusty = {"when": "", "players": []}
 	var names := _names(c)
@@ -235,13 +236,18 @@ static func summer(c: C26Career) -> void:
 			var apps := int(starts.get(String(p.name), 0))
 			var idle := rusty(p, starts, most, level)
 			var was := PlayerRating.of_dict(p)
-			shift(p, change(p, age(p) + 1, most > 0 and apps * 2 >= most, level, r, idle), true)
+			var d := C26Training.less_gained(p, change(p, age(p) + 1, most > 0 and apps * 2 >= most, level, r, idle))
+			var at := []
+			if C26Training.on():
+				at = C26Training.improve(p, d, true, training)
+			else:
+				shift(p, d, true)
 			if retires(p, r):
 				gone.append(p)
 			elif idle and id == c.club and PlayerRating.of_dict(p) < was:
 				c.rusty.players.append([String(p.name), was, PlayerRating.of_dict(p)])
 			elif id == c.club and PlayerRating.of_dict(p) > was:
-				c.summer.better.append([String(p.name), was, PlayerRating.of_dict(p)])
+				c.summer.better.append([String(p.name), was, PlayerRating.of_dict(p), at])
 		for p in gone:
 			players.erase(p)
 			C26Market._fill_gap(sq, p)

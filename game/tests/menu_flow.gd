@@ -209,7 +209,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "comp_teams", "real_country", "real_comp", "real_division", "real_club", "league_end", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_tips", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_news", "c26_deals", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board", "c26_finances", "c26_money",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_tips", "c26_cups", "c26_results", "c26_squad", "c26_assistant", "c26_sell", "c26_team", "c26_fixtures", "c26_news", "c26_deals", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board", "c26_finances", "c26_money",
 				"c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -856,6 +856,36 @@ func _career_2026() -> void:
 		_check(is_instance_valid(x) and x.rows.size() > 0, "%s screen opens" % scr)
 
 
+## The assistant's report from SQUAD (1 Jan 2027), both styles: a much better man among the reserves is to go in, and PUT THEM IN does it.
+func _assistant_report(c: C26Career) -> void:
+	var kept: Dictionary = c.squads.get(c.club, {}).duplicate(true)
+	for style in ["modern", "original"]:
+		Settings.set_value("display", "menu_style", style)
+		var players: Array = C26Market._own(c, c.club).players
+		var sub: Dictionary = players.filter(func(p): return int(p.shirt) > 11 and int(p.position) == 1 and not c.unavailable(c.club).has(String(p.name)))[0]
+		sub.overall = 97
+		var sq := await _show("c26_squad")
+		_check(sq.buttons.any(func(b): return b[0] == "assistant"), "SQUAD has ASSISTANT (%s)" % style)
+		sq.chosen.emit("assistant")
+		await _frames(2)
+		var row: int = main._screen.rows.find_custom(func(r): return String(r.text).begins_with("PUT IN %s" % sub.name))
+		_check(main._current == "c26_assistant" and row >= 0, "he'd put the better man in (%s)" % style)
+		main._screen.row_chosen.emit(maxi(row, 0))
+		await _frames(2)
+		_check(main._current == "c26_player" and String(players[int(main._c26_view.index)].name) == String(sub.name), "choosing him opens his page (%s)" % style)
+		await _show("c26_assistant")
+		main._screen.chosen.emit("agree")
+		await _frames(2)
+		_check(int(sub.shirt) <= 11 and not main._screen.rows.any(func(r): return String(r.text).begins_with("PUT IN %s" % sub.name)), "PUT THEM IN does it (%s)" % style)
+		if kept.is_empty():
+			c.squads.erase(c.club)
+		else:
+			c.squads[c.club] = kept.duplicate(true)
+	Settings.set_value("display", "menu_style", "modern")
+	C26Market._restrength(c, c.club)
+	c.save(C26Career.slot)
+
+
 ## The owner, 1 Jan 2027: NEWS and DEALS for all the divisions, or one chosen from the drop-down, in both menu styles.
 func _news_page(c: C26Career) -> void:
 	var kept := [c.transfers.duplicate(true), c.boards.duplicate(true)]
@@ -967,6 +997,9 @@ func _career_pages() -> void:
 	await _frames(1)
 	var page = main._screen
 	_check(main._current == "c26_team" and page.team != null and page.team.lineup().size() == 11, "TEAM & TACTICS opens the team")
+	await _assistant_report(C26Career.current(C26Career.slot))
+	await _show("c26_team")
+	page = main._screen
 	# The reserves are in the list too, down past the bench (31 Dec), and one can be swapped in from his statistics.
 	_check(page._squad.size() == C26Market.squad(c, c.club).players.size() and page._squad.size() > 16, "all the squad in the list (%d)" % page._squad.size())
 	page._hover = "sq0"

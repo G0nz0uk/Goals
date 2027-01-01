@@ -2118,6 +2118,8 @@ func _c26_screen(screen_name: String) -> Control:
 			return _c26_free_player(c)
 		"c26_contracts":
 			return _c26_contracts(c)
+		"c26_assistant":
+			return _c26_assistant(c)
 		"c26_stadium":
 			return _c26_stadium(c)
 		"c26_ground":
@@ -3528,7 +3530,7 @@ func _c26_squad(c: C26Career, selling := false) -> Control:
 	if selling:
 		list.buttons = ([["sell", "SELL"], ["loan_out", "LOAN OUT"], ["info", "PLAYER"]] if at_once else []) + [["ins_outs", "IN AND OUT"], ["squad", "SQUAD"], ["exit", "BACK"]]
 	else:
-		list.buttons = [["team", "TEAM & TACTICS"]] + ([["contracts", "CONTRACTS"]] if signed else []) + [["ratings", "RATINGS"], ["ins_outs", "IN AND OUT"], ["transfers", "TRANSFERS"], ["exit", "EXIT"]]
+		list.buttons = [["team", "TEAM & TACTICS"]] + ([["assistant", "ASSISTANT"]] if C26Training.reports() else []) + ([["contracts", "CONTRACTS"]] if signed else []) + [["ratings", "RATINGS"], ["ins_outs", "IN AND OUT"], ["transfers", "TRANSFERS"], ["exit", "EXIT"]]
 	list.row_chosen.connect(func(r: int):
 		var i: int = map[r]
 		if i < 0:
@@ -3566,10 +3568,44 @@ func _c26_squad(c: C26Career, selling := false) -> Control:
 			"ins_outs":
 				_c26_moves_back = here
 				_show("c26_ins_outs")
-			"team", "squad", "transfers", "contracts":
+			"team", "squad", "transfers", "contracts", "assistant":
 				_show("c26_" + id)
 			_:
 				_show("c26_transfers" if selling else "c26")
+		pass)
+	return list
+
+
+## The assistant's report on your players (C26Training; the owner, 1 Jan 2027), from SQUAD: choose a player to see him, or make all the
+## changes he'd make to the eleven.
+func _c26_assistant(c: C26Career) -> Control:
+	var list = _c26_list()
+	list.title = "ASSISTANT'S REPORT"
+	list.rows = C26Training.report(c)
+	if C26Training.due(c):
+		C26Training.seen(c)
+		c.save(C26Career.slot)
+	var who: Array = list.rows.map(func(r): return int(r.get("player", -1)))
+	list.selectable = who.any(func(i): return i >= 0)
+	list.footer = [_c26_note if _c26_note != "" else "CHOOSE A PLAYER TO SEE HIS SKILLS AND SEASONS"]
+	_c26_note = ""
+	if not C26Training.changes(c).is_empty():
+		list.top_buttons = [["agree", "PUT THEM IN"]]
+	list.buttons = [["team", "TEAM & TACTICS"], ["exit", "BACK"]]
+	list.row_chosen.connect(func(r: int):
+		if r < who.size() and who[r] >= 0:
+			_c26_open_player(c, c.club, who[r], "c26_assistant"))
+	list.chosen.connect(func(id: String):
+		match id:
+			"agree":
+				var n := C26Training.agree(c)
+				c.save(C26Career.slot)
+				_c26_note = "DONE: %d CHANGE%s TO YOUR ELEVEN" % [n, "" if n == 1 else "S"]
+				_show("c26_assistant")
+			"team":
+				_show("c26_team")
+			_:
+				_show("c26_squad")
 		pass)
 	return list
 

@@ -13,6 +13,8 @@ A fan-made, unofficial port of Goal! (Amiga, 1993), written by Claude (Anthropic
 - **To use names of your own:** Extras > Import and export. `teams.csv` has the clubs and players, and `names.csv`, new, the leagues, cups and grounds. Edited players are now used in careers abroad too.
 - **Shots off the bar and posts are in the highlights** at full time, with the goals. Options turns them, or all the highlights, off.
 - **Your players think about a new contract** for a few days, then sign or say no. One drop-down now has all the lengths.
+- **Your players train all week:** those who don't play lose less, young regulars can improve in January, and the news says which skills got better.
+- **Your assistant reports every month** (Squad > Assistant): who should start, who has improved, who needs games. He can make the changes for you.
 - **News of every division:** choose the News panel on a career's front page for club news, transfers and the leading players, in one division or all, leagues abroad too. Deals has the same choice.
 - **Reserves are in the Team and Tactics list:** scroll down, choose one and swap him in.
 

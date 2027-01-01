@@ -150,8 +150,8 @@ const DEFAULTS := {
 		# board (owner, 18 Dec): the career club's board agree to what you spend (C26Board).
 		"board": true,
 		# wages, ageing (owner, 19 Dec): the career's clubs pay their wages (C26Money); its players grow
-		# older, better or worse, and retire (C26Ages).
-		"wages": true, "owners": true, "other_boards": true, "manager_lift": true, "ageing": true, "abroad": true,
+		# older, better or worse, and retire (C26Ages). training (owner, 1 Jan 2027): C26Training.
+		"wages": true, "owners": true, "other_boards": true, "manager_lift": true, "ageing": true, "training": true, "abroad": true,
 		# non_league, contracts (owner, 19 Dec, for 1.3.8; new careers only): the Non-League Premier, North and South are played
 		# (C26Pyramid); players are under contract for 1 to 5 years and can leave free when it ends (C26Contracts).
 		"non_league": true, "contracts": true,

@@ -33,6 +33,15 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 1 January 2027, later: training and the assistant's report (in 1.3.45)
+
+- The owner: "players will be training all week so won't drop too much, maybe they improve in some places and need to be in the 1st 11 recommended by the assistant". C26Training, option teams/training, on: half the
+  loss for not playing; young regulars averaging 6.5 may gain a point in January, off their summer's rise; half of any rise goes to two skills (never pace). Squad > ASSISTANT: who should start, improved, need games,
+  could go far; PUT THEM IN. Line in the news each month till read. All figures are ours. training_probe.gd, and _assistant_report in menu_flow.gd.
+- Checked for the owner, no change needed: let go of the stick and a player runs on. $1163e slows him by (top speed - speed + 350) / 64 an update, as OriginalLocomotion has it: 0.44 s and 23 px at a top speed of 140, 0.66 s and 62 px
+  at 235. Only pace counts, and quicker men run on further; everyone takes as long to reach his own top speed. He stops dead only when an opponent has the ball and he faces him ($1b0be).
+  Offered, not asked for: better players stopping and turning quicker, as an option.
+
 ## 1 January 2027: news of the other divisions (in 1.3.45)
 
 - "How do I see news and transfer news for the other divisions/leagues?": the career page's NEWS panel opens a page (C26News, _c26_news): clubs without a manager, club news, the latest 12 transfers, and who leads,

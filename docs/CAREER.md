@@ -21,8 +21,14 @@ the one you choose, leagues abroad too. **Transfers > Deals** has every transfer
 **The career's money and years:** every club pays its wages each week, and the board keep back what the rest of the
 season will cost before they set the money for players. Prize money goes by your place and the cups. A player can be
 bought once a season at most. Each summer everyone is a year older: young players improve, older ones fade and retire,
-and the youth team replaces them. Players who hardly play can lose rating and value, in January and in the
+and the youth team replaces them. Players who hardly play can lose a little rating and value, in January and in the
 summer. Options > Career > **Wages** and **Players age and retire** turn these off.
+
+**Training:** the players train all week, so those who don't play lose only half as much. Young regulars (up to 23) who play well may improve in January already,
+which comes off their rise in the summer. A player gets better at particular skills, and the news says which. Options > Career > **Players train all week** turns it off.
+
+**Your assistant's report** is new every month from September: **Squad > Assistant**. He says who should be in your first eleven and why, who has improved, who needs games
+and which youngsters could go far. **Put them in** makes his changes to the eleven. Options > **Assistant** turns him off.
 
 **Predictions:** each season opens with the bookmakers' predictions: who is tipped to go up, for the play-offs and to go down in every division, and the favourites for the cups. The odds are
 worked out from the game's own clubs, not taken from a real firm: 1/2 is likely, 50/1 is not. **Tables > Predictions** shows them again all season, beside where each club is now.

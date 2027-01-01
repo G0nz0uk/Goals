@@ -58,6 +58,7 @@ var boards := {}  # v2 (24 Dec): what the other clubs' boards do (C26Boards)
 var summer := {}
 var free: Array = []   # players without a club (C26Contracts)
 var abroad := {}    # the clubs abroad (C26Abroad): {since, net}
+var training := {}  # who improved in January, and the assistant's report last read (C26Training)
 var rusty := {}     # who has got worse at your club for want of games (C26Ages): {when: "season:window", players: [[name, was, now]]}
 var _bills := {}    # club id -> [division, wages a week] (C26Money.bill), not saved
 var squads := {}
@@ -348,6 +349,7 @@ func _market_day() -> void:
 		C26Board.allowance(self)
 	if int(season.s.day) == int(C26Market.WINDOWS[1][0]):
 		C26Ages.january(self)
+		C26Training.january(self)
 	C26Winter.day(self)   # v2: January's African Finals (23 Dec)
 	C26Nations.day(self)   # v2: the Nations Series's breaks (23 Dec)
 	C26Moves.day(self)   # v2: loans ending, unhappy players (13 Dec)
@@ -1081,7 +1083,7 @@ func to_dict() -> Dictionary:
 		"strength": strength, "history": history, "season": season.s, "rng_seed": str(rng.seed), "rng_state": str(rng.state), "pack": _pack,
 		"budget": budget, "seated": seated, "stadium": stadium, "board": board, "tips": tips, "squads": squads, "transfers": transfers, "talks": talks, "loans": loans, "wishlist": wishlist, "unhappy": unhappy, "player_history": player_history, "records": records, "ballon": ballon,
 		"strength_base": strength_base, "strength_power": strength_power, "scale": scale, "curve": curve, "jobs": jobs, "tournaments": tournaments, "winter": winter, "nations": nations, "budgets": budgets, "injuries": injuries, "suspensions": suspensions, "tired": tired, "referees": referees, "market_done": market_done,
-		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "thoughts": thoughts, "wages": wages, "sponsors": sponsors, "books": books, "boards": boards, "summer": summer, "rusty": rusty, "abroad": abroad, "free": free}
+		"offers": offers, "refused": refused, "listed": listed, "kept": kept, "youth": youth, "bids": bids, "replies": replies, "asks": asks, "answers": answers, "thoughts": thoughts, "wages": wages, "sponsors": sponsors, "books": books, "boards": boards, "summer": summer, "rusty": rusty, "training": training, "abroad": abroad, "free": free}
 
 
 static func from_dict(d: Dictionary) -> C26Career:
@@ -1152,6 +1154,7 @@ static func from_dict(d: Dictionary) -> C26Career:
 	c.boards = d.get("boards", {})
 	c.summer = d.get("summer", {})
 	c.rusty = d.get("rusty", {})
+	c.training = d.get("training", {})
 	c.abroad = d.get("abroad", {"since": c.year, "net": 0})
 	# Careers saved before 19 Dec: the other clubs' best elevens, squads and ages for those without, and wages
 	# from today on (C26Ages, C26Money).

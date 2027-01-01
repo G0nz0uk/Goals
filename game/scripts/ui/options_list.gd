@@ -126,7 +126,7 @@ static func _team_play() -> Array:
 			_on("They go for loose balls", "mates_loose_ball", "The nearest one does while your player is sliding. Off: nobody does until he's up, as in the original."),
 			_on("You can pass back to your goalkeeper", "pass_to_keeper", "He kicks it straight up the pitch. Off: passes only go to outfield players, as in the original."),
 			_on("More tactics to choose from", "new_tactics", "A sweeper, wide wingers, and wingers up with the forwards. Off: only the original's four."),
-			_on("Assistant", "assistant", "He advises you on tactics before the match and at half time.")]],
+			_on("Assistant", "assistant", "He advises you on tactics before the match and at half time. In a career, he reports on your players each month.")]],
 		["Computer teams", [
 			_on("Their defenders close you down", "close_down", "They step out to meet you. Off: only the player nearest the ball chases it, as in the original."),
 			_on("They steady themselves to shoot", "computer_shot_delay", "A fifth of a second on the ball first. Off: they shoot at once, as in the original."),
@@ -271,6 +271,7 @@ static func _career() -> Array:
 			_on("Transfers abroad", "teams/abroad", "You and the computer's clubs can buy from and sell to clubs in other countries.")]],
 		["Players and clubs", [
 			_on("Players age and retire", "teams/ageing", "Each summer they get better or worse, the old ones retire and young ones take their places."),
+			_on("Players train all week", "teams/training", "Those who don't play lose less, young regulars can improve in January, and players get better at particular skills.", ["teams/ageing", [true], "players age and retire on"]),
 			_on("The other clubs' boards act", "teams/other_boards", "They build, sell players to pay the wages, and sack managers. One may ask you to take over."),
 			_on("A new manager's lift", "teams/manager_lift", "A club that changes its manager plays a little better for five matches.", ["teams/other_boards", [true], "the other clubs' boards on"])]],
 		["Internationals", [
