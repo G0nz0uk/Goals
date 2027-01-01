@@ -90,9 +90,9 @@ func _lit(id: String) -> bool:
 	return _hover == id or (_focus == id and has_focus())
 
 
-func _button(id: String, r: Rect2, s: String, primary := false) -> void:
+func _button(id: String, r: Rect2, s: String, primary := false, px := 0.0) -> void:
 	_hotspot(id, r)
-	ModernStyle.button(self, r, s, _u, _lit(id), primary)
+	ModernStyle.button(self, r, s, _u, _lit(id), primary, px)
 
 
 # ---- drawing ----
@@ -129,9 +129,12 @@ func _draw() -> void:
 	# The pages' buttons, then the day's choices.
 	var ny := bottom + 12 * _u
 	var nav := buttons.filter(func(b): return b[0] != "exit")
-	var bw := (size.x - 2 * m - gap * (nav.size() - 1)) / maxf(nav.size(), 1)
+	var close := gap if nav.size() < 10 else 8 * _u
+	var row: Dictionary = _once("row %s" % size, ModernStyle.row.bind(nav.map(func(b): return b[1]), size.x - 2 * m, close, _u, INF, 14.0))
+	var nx := m
 	for i in nav.size():
-		_button(String(nav[i][0]), Rect2(m + i * (bw + gap), ny, bw, 44 * _u), String(nav[i][1]))
+		_button(String(nav[i][0]), Rect2(nx, ny, row.widths[i], 44 * _u), String(nav[i][1]), false, row.px)
+		nx += row.widths[i] + close
 	var y := size.y - 72 * _u
 	_button("exit", Rect2(m, y, 180 * _u, 48 * _u), "EXIT")
 	var aw := minf(260 * _u, (size.x - 2 * m - 180 * _u) / maxf(top_buttons.size(), 1) - gap)   # an offer's four choices went over EXIT

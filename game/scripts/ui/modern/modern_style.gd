@@ -190,14 +190,38 @@ static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT,
 
 
 ## A button: primary ones in the accent colour.
-static func button(ci: CanvasItem, r: Rect2, s: String, u: float, hover: bool, primary := false) -> void:
+static func button(ci: CanvasItem, r: Rect2, s: String, u: float, hover: bool, primary := false, px := 0.0) -> void:   # px: its row's (row)
 	# 13 Dec (owner: highlights hard to see): the chosen button is white with dark text and an
 	# orange ring around it, whatever kind it is.
 	var fill := ACCENT_HOVER if hover else (ACCENT if primary else BUTTON)
 	if hover:
 		box(ci, r.grow(4 * u), Color(0, 0, 0, 0), 11 * u, ACCENT, 2.5 * u)
 	box(ci, r, fill, 8 * u, Color(0, 0, 0, 0), 0.0)
-	text(ci, r.grow(-10 * u), s, 20 * u, DARK_TEXT if primary or hover else TEXT, 1)
+	text(ci, r.grow(-10 * u) if px <= 0.0 else r.grow_individual(-4 * u, 0, -4 * u, 0), s, px if px > 0.0 else 20 * u, DARK_TEXT if primary or hover else TEXT, 1)
+
+
+## A row of buttons with their words all one size (the owner, 1 Jan 2027: "we need all the fonts to be the same size"; each button used to
+## shrink its own): {px, widths}. As wide as each other, `most` at the widest, while the longest word fits; else each as wide as its word
+## needs, and smaller letters for them all only when even that is too much. `least` is the room around a word.
+static func row(words: Array, width: float, gap: float, u: float, most := INF, least := 20.0) -> Dictionary:
+	var n := words.size()
+	if n == 0:
+		return {"px": 20 * u, "widths": []}
+	var room := width - gap * (n - 1)
+	var each := minf(room / n, most)
+	var px := int(20 * u)
+	while true:
+		var wide := words.map(func(s): return font().get_string_size(AlteredClubs.shown(String(s)), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + least * u)
+		if wide.max() <= each:
+			return {"px": float(px), "widths": wide.map(func(_w): return each)}
+		var sum: float = wide.reduce(func(a, b): return a + b, 0.0)
+		if sum <= room:
+			var more := (room - sum) / n if most == INF else minf((room - sum) / n, 30 * u)
+			return {"px": float(px), "widths": wide.map(func(w): return w + more)}
+		if px <= maxi(int(13 * u), 8):   # a very long one (a search): it alone gets smaller (text)
+			return {"px": float(px), "widths": wide.map(func(w): return w * room / sum)}
+		px -= 1
+	return {}
 
 
 ## The Goal! logo from the player's disk (goal.iff), or null.

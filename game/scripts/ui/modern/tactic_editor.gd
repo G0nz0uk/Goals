@@ -133,7 +133,7 @@ func _lay_out() -> void:
 				_areas.append([Rect2(_on_screen(k, spots[k][i]) - Vector2(15, 15) * u, Vector2(30, 30) * u), k + str(i)])
 	var y := size.y - 74 * u
 	var x := size.x / 2.0 - 528 * u
-	for b in [["slot", 320], ["shape", 230], ["reset", 158], ["delete", 112], ["cancel", 100], ["save", 136]]:
+	for b in [["slot", 320], ["shape", 250], ["reset", 158], ["delete", 112], ["cancel", 100], ["save", 136]]:
 		_areas.append([Rect2(x, y, (int(b[1]) - 10) * u, 50 * u), b[0]])
 		x += (int(b[1]) + 0) * u
 

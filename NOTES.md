@@ -44,6 +44,9 @@
 - Found by the tests, with a spreadsheet of the owner's own names imported: in a career small clubs had lost their village grounds, and some grounds were the wrong size. They were looked up by the player's name for the club. Now by
   C26Career.game_name(), rivals and the stadium pages' ground names too; clubs_probe renames every club and compares. The suite itself wants a user folder without packs/edits.json and names.json: some tests look for the
   game's own names, and abroad_probe.gd stops for good when it can't find one.
+- The career page has a NEWS button by TRANSFERS (modern style; the owner had missed the panel's SEE ALL), and a row's words are all one size ("we need all the fonts to be the same size"): ModernStyle.row() gives each
+  button the width its word needs, and smaller letters to the whole row only when that isn't enough. Used by the career page, the lists, the team picker; the tactics editor's one long button is wider.
+  menu_flow checks the rows.
 
 ## 1 January 2027: news of the other divisions (in 1.3.45)
 

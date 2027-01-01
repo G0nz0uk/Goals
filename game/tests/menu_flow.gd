@@ -967,7 +967,8 @@ func _career_pages() -> void:
 	main._screen.chosen.emit("exit")
 	await _frames(2)
 	_check(main._current == "c26_table", "and back to the tables (%s)" % main._current)
-	for pair in [["panel:table", "c26_table"], ["panel:fixtures", "c26_fixtures"], ["panel:news", "c26_news"]]:
+	_button_rows()
+	for pair in [["panel:table", "c26_table"], ["panel:fixtures", "c26_fixtures"], ["panel:news", "c26_news"], ["news", "c26_news"]]:
 		hub = await _show("c26")
 		await _frames(2)
 		var click := InputEventMouseButton.new()
@@ -1475,3 +1476,14 @@ func _faces_in(tr, c: C26Career) -> void:
 		else:
 			same += int(PlayerFaces.head(there[0], PlayerFaces.shirt_of(team), team.name) == PlayerFaces.of(w))
 	_check(tried == 60 and same == tried, "the face and shirt of the match squad (%d of %d)" % [same, tried])
+
+
+## A row's words are one size, big enough to read, and fit their buttons and the row (1 Jan 2027).
+func _button_rows() -> void:
+	var hub := ["SQUAD", "TRANSFERS", "NEWS", "TABLES", "CUPS", "RESULTS", "STATS", "STADIUM", "BOARD", "FINANCES", "HISTORY", "JOBS"]
+	for a in [[hub, 1200.0, 8.0, INF, 14.0, 17], [hub + ["NATIONS"], 1200.0, 8.0, INF, 14.0, 16], [["EXIT"], 1100.0, 12.0, 220.0, 20.0, 20],
+			[["TEAM & TACTICS", "NEW CONTRACT  ▾", "TRANSFER LIST", "NOT FOR SALE", "LOWER PRICE", "LOAN: EITHER", "EXIT"], 1100.0, 12.0, 220.0, 20.0, 15]]:
+		var row := ModernStyle.row(a[0], a[1], a[2], 1.0, a[3], a[4])
+		var total: float = row.widths.reduce(func(x, y): return x + y, 0.0) + a[2] * (a[0].size() - 1)
+		var fits := range(a[0].size()).all(func(i): return ModernStyle.font().get_string_size(a[0][i], HORIZONTAL_ALIGNMENT_LEFT, -1, int(row.px)).x <= row.widths[i] - 8.0)
+		_check(fits and total <= a[1] + 0.5 and row.px >= a[5], "a row of %d buttons: words of %d, %d wide of %d" % [a[0].size(), row.px, total, a[1]])

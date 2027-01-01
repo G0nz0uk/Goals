@@ -2735,8 +2735,10 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.buttons.insert(hub.buttons.size() - 1, ["jobs", "JOBS"])
 	if not c.tournaments.is_empty():
 		hub.buttons.insert(hub.buttons.size() - 1, ["intl", "NATIONS"])
-	if not _modern() and hub.top_buttons.size() < 4:   # the modern page's NEWS panel opens it
+	if not _modern() and hub.top_buttons.size() < 4:   # the modern page has it below
 		hub.top_buttons.append(["news", "NEWS"])
+	elif _modern():   # and a button by TRANSFERS (the owner, 1 Jan 2027: the panel's SEE ALL was easy to miss)
+		hub.buttons.insert(2, ["news", "NEWS"])
 	hub.chosen.connect(func(id: String):
 		match id:
 			"news":

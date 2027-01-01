@@ -54,7 +54,7 @@ var _focus_button := 0
 var _hover_row := -1
 var _focus_row := -1
 var _last_row := -1         # the row the highlight left for the buttons
-var _faces: Array = []     # [[id, Rect2, text, primary]]
+var _faces: Array = []     # [[id, Rect2, text, primary, the size of its row's words]]
 var _u := 1.0
 var _card := Rect2()
 var _row_h := 30.0
@@ -152,17 +152,27 @@ func _layout() -> void:
 	var all: Array = []
 	var gap := 12 * _u
 	if not top_buttons.is_empty():
-		var tw := minf(240 * _u, (w - gap * (top_buttons.size() - 1)) / top_buttons.size())
+		var tops := ModernStyle.row(top_buttons.map(_label), w, gap, _u, 240 * _u)
+		var at := x
 		for i in top_buttons.size():
-			_faces.append([top_buttons[i][0], Rect2(x + i * (tw + gap), 104 * _u, tw, 42 * _u), top_buttons[i][1], true])
+			_faces.append([top_buttons[i][0], Rect2(at, 104 * _u, tops.widths[i], 42 * _u), top_buttons[i][1], true, tops.px])
+			at += tops.widths[i] + gap
 	for b in buttons:
 		all.append([b[0], b[1], false])
-	var bw := minf(220 * _u, (w - gap * (all.size() - 1)) / maxf(all.size(), 1))
-	var total := bw * all.size() + gap * (all.size() - 1)
-	var bx := (size.x - total) / 2.0
+	var row := ModernStyle.row(all.map(_label), w, gap, _u, 220 * _u)
+	var bx: float = (size.x - row.widths.reduce(func(a, b): return a + b, 0.0) - gap * (all.size() - 1)) / 2.0
 	for i in all.size():
-		_faces.append([all[i][0], Rect2(bx + i * (bw + gap), size.y - 40 * _u - bar_h + 8 * _u, bw, bar_h - 16 * _u), all[i][1], all[i][2]])
+		_faces.append([all[i][0], Rect2(bx, size.y - 40 * _u - bar_h + 8 * _u, row.widths[i], bar_h - 16 * _u), all[i][1], all[i][2], row.px])
+		bx += row.widths[i] + gap
 	_focus_button = clampi(_focus_button, 0, maxi(_faces.size() - 1, 0))
+
+
+## What a button says ([id, text ...]): a drop-down's choice, or its own words.
+func _label(b: Array) -> String:
+	if not drops.has(b[0]):
+		return _nice(String(b[1]), true)
+	var dd: Dictionary = drops[b[0]]
+	return _nice(String(dd.options[clampi(int(dd.get("current", 0)), 0, (dd.options as Array).size() - 1)]) + "  ▾", true)
 
 
 func _headed() -> bool:
@@ -285,11 +295,7 @@ func _draw() -> void:
 		var f: Array = _faces[i]
 		var lit := i == _hover_button or (has_focus() and i == _focus_button and _focus_row < 0)
 		draw_set_transform(Vector2(0, (1.0 - ModernStyle.enter(i + 4, _born)) * 24 * _u))
-		var label := String(f[2])
-		if drops.has(f[0]):
-			var dd: Dictionary = drops[f[0]]
-			label = String(dd.options[clampi(int(dd.get("current", 0)), 0, (dd.options as Array).size() - 1)]) + "  ▾"
-		ModernStyle.button(self, f[1], _nice(label, true), _u, lit, f[3] and f[0] == picked)
+		ModernStyle.button(self, f[1], _label([f[0], f[2]]), _u, lit, f[3] and f[0] == picked, f[4])
 		draw_set_transform(Vector2.ZERO)
 		if lit:
 			glow_to = f[1]

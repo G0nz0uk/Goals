@@ -52,6 +52,7 @@ var _list := Rect2()
 var _country_rects: Array = []   # [[i, Rect2]]
 var _tab_rects: Array = []       # [[i, Rect2]]
 var _buttons: Array = []         # [[id, Rect2, text, primary]]
+var _px := 0.0                   # the size of their words (ModernStyle.row)
 var _ratings := {}
 var _counts := {}
 
@@ -168,12 +169,14 @@ func _layout() -> void:
 		# Cup it fills the places left with the division's strongest teams. RANDOM picks from
 		# the division shown (then its country), RANDOM, ANY from every country's teams.
 		var whole := "ADD THESE TEAMS" if _query != "" else ("ADD THIS DIVISION" if grow_to > 0 else "FILL FROM HERE")
-		# Between BACK and DONE, as wide as there is room for.
-		var between := [["whole", whole]] + random + [["clear", "CLEAR"]]
-		var mw := minf(200 * _u, (size.x - 2 * m - 2 * bw - (between.size() + 1) * gap) / between.size())
-		for i in between.size():
-			out.append([between[i][0], Rect2(size.x / 2.0 + (i - between.size() / 2.0) * (mw + gap) + gap / 2.0, y, mw, bh), between[i][1], false])
-		out.append(["done", Rect2(size.x - m - bw, y, bw, bh), "DONE", _marks.size() == want])
+		var all := [["back", "BACK"], ["whole", whole]] + random + [["clear", "CLEAR"], ["done", "DONE"]]
+		var row := ModernStyle.row(all.map(func(b): return b[1]), size.x - 2 * m, gap, _u)
+		_px = row.px
+		out = []
+		var x := m
+		for i in all.size():
+			out.append([all[i][0], Rect2(x, y, row.widths[i], bh), all[i][1], all[i][0] == "done" and _marks.size() == want])
+			x += row.widths[i] + gap
 	else:
 		for i in 3:
 			out.append([random[i][0], Rect2(size.x - m - (3 - i) * 220 * _u - (2 - i) * gap, y, 220 * _u, bh), random[i][1], false])
@@ -290,7 +293,7 @@ func _draw() -> void:
 	for i in _buttons.size():
 		var b: Array = _buttons[i]
 		var lit: bool = _hover == "button:" + b[0] or (_zone == "buttons" and _focus == i and has_focus())
-		ModernStyle.button(self, b[1], b[2], _u, lit, b[3])
+		ModernStyle.button(self, b[1], b[2], _u, lit, b[3], _px)
 
 
 func _card(r: Rect2, i: int) -> void:
