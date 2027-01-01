@@ -2106,6 +2106,8 @@ func _c26_screen(screen_name: String) -> Control:
 			if _c26_club_stats_of == "":
 				_c26_club_stats_of = c.club
 			return _c26_club_season(c)
+		"c26_news":
+			return _c26_news(c)
 		"c26_deals":
 			return _c26_deals(c)
 		"c26_wishlist":
@@ -2731,8 +2733,14 @@ func _c26_hub(c: C26Career) -> Control:
 		hub.buttons.insert(hub.buttons.size() - 1, ["jobs", "JOBS"])
 	if not c.tournaments.is_empty():
 		hub.buttons.insert(hub.buttons.size() - 1, ["intl", "NATIONS"])
+	if not _modern() and hub.top_buttons.size() < 4:   # the modern page's NEWS panel opens it
+		hub.top_buttons.append(["news", "NEWS"])
 	hub.chosen.connect(func(id: String):
 		match id:
+			"news":
+				_c26_news_of = -1
+				_show("c26_news")
+				return
 			"play":
 				_play_c26_match(c, m)
 				return
@@ -3893,6 +3901,8 @@ func _c26_transfers(c: C26Career) -> Control:
 			"deals", "free":
 				_c26_typing = false
 				_c26_sel = -1
+				_c26_deals_of = -1
+				_c26_deals_back = "c26_transfers"
 				_show("c26_" + id)
 				return
 			"wishlist":
@@ -4703,11 +4713,53 @@ func _c26_wishlist(c: C26Career) -> Control:
 	return list
 
 
+## The news of every division and league (C26News; the owner, 1 Jan 2027), all together or one at a time, from the career page's
+## NEWS panel; and the same choice on DEALS. -1: all.
+var _c26_news_of := -1
+var _c26_deals_of := -1
+var _c26_deals_back := "c26_transfers"
+func _c26_news(c: C26Career) -> Control:
+	var list = _c26_list()
+	var leagues := C26News.leagues(c)
+	_c26_news_of = clampi(_c26_news_of, -1, leagues.size() - 1)
+	list.title = "NEWS: %s" % ("ALL DIVISIONS" if _c26_news_of < 0 else String(leagues[_c26_news_of].name).to_upper())
+	list.rows = C26News.rows(c, {} if _c26_news_of < 0 else leagues[_c26_news_of])
+	_c26_league_choice(list, leagues, _c26_news_of)
+	list.buttons = [["deals", "DEALS"], ["exit", "EXIT"]]
+	list.chosen.connect(func(id: String):
+		if id.begins_with("league"):
+			_c26_news_of = _c26_league_chosen(id, _c26_news_of, leagues.size())
+			_show("c26_news")
+		elif id == "deals":
+			_c26_deals_of = _c26_news_of
+			_c26_deals_back = "c26_news"
+			_show("c26_deals")
+		else:
+			_show("c26"))
+	return list
+
+
+## The choice of league: a drop-down, or in the original style a button that goes on to the next.
+func _c26_league_choice(list, leagues: Array, at: int) -> void:
+	list.top_buttons = [["league", "OTHER DIVISION"]]
+	if list is ModernList:
+		list.drops["league"] = {"options": ["ALL DIVISIONS"] + leagues.map(func(l): return String(l.name)), "current": at + 1}
+	else:
+		list.start_button = "league"
+
+
+func _c26_league_chosen(id: String, at: int, n: int) -> int:
+	return int(id.get_slice(":", 1)) - 1 if id.contains(":") else (at + 2) % (n + 1) - 1
+
+
 func _c26_deals(c: C26Career) -> Control:
 	var list = _c26_list()
 	list.title = "DEALS %s" % c.season.s.label
-	var deals := c.transfers.filter(func(t): return t.season == c.season.s.label)
-	deals.reverse()
+	var leagues := C26News.leagues(c)
+	_c26_deals_of = clampi(_c26_deals_of, -1, leagues.size() - 1)
+	if _c26_deals_of >= 0:
+		list.title += ": " + String(leagues[_c26_deals_of].name).to_upper()
+	var deals := C26News.deals(c, null if _c26_deals_of < 0 else leagues[_c26_deals_of].teams)
 	var cols := _c26_cols(list, [{"title": "DATE", "px": 120}, {"title": "PLAYER", "w": 2.4}, {"title": "FROM", "w": 2.2},
 		{"title": "TO", "w": 2.2}, {"title": "FEE", "px": 140, "align": 2}])
 	for t in deals:
@@ -4723,9 +4775,14 @@ func _c26_deals(c: C26Career) -> Control:
 	if deals.is_empty():
 		list.rows.append({"text": "NO DEALS YET THIS SEASON"})
 	list.footer = [C26Market.window_text(c)]
-	list.buttons = [["back", "TRANSFERS"], ["exit", "EXIT"]]
+	_c26_league_choice(list, leagues, _c26_deals_of)
+	list.buttons = [["back", {"c26_news": "NEWS", "c26_stats": "STATS"}.get(_c26_deals_back, "TRANSFERS")], ["exit", "EXIT"]]
 	list.chosen.connect(func(id: String):
-		_show("c26_transfers" if id == "back" else "c26"))
+		if id.begins_with("league"):
+			_c26_deals_of = _c26_league_chosen(id, _c26_deals_of, leagues.size())
+			_show("c26_deals")
+			return
+		_show(_c26_deals_back if id == "back" else "c26"))
 	return list
 
 
@@ -4863,6 +4920,8 @@ func _c26_stats(c: C26Career) -> Control:
 				_show("c26_scorers")
 				return
 			"deals":
+				_c26_deals_of = -1
+				_c26_deals_back = "c26_stats"
 				_show("c26_deals")
 				return
 			_:

@@ -7,6 +7,9 @@ Choose **Career** on the main menu, then **2026/27 season**.
 **The front page:** the table, the news and your next fixtures. Choose the table or the fixtures to open the full page. **Play match**
 plays your next match; **Quick result** works it out for you.
 
+**News of the other divisions:** choose the **News** panel. It has the club news, the latest transfers and the players doing best, for every division or
+the one you choose, leagues abroad too. **Transfers > Deals** has every transfer this season, with the same choice.
+
 **How hard it is:** on a club's page, before **Take the job**, choose how good the computer and the goalkeepers are: Easy, Medium or Hard. The Career 2026/27 menu changes them later.
 
 **Your team:** **Squad** lists your players: choose one to see his skills, this season's figures and his past seasons.

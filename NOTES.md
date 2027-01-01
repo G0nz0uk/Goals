@@ -33,6 +33,13 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
+## 1 January 2027: news of the other divisions (not in a build yet)
+
+- "How do I see news and transfer news for the other divisions/leagues?": the career page's NEWS panel opens a page (C26News, _c26_news): clubs without a manager, club news, the latest 12 transfers, and who leads,
+  scores and is in form, for all the divisions or one from the drop-down, leagues abroad too. DEALS has the same drop-down. Original style: a NEWS button by QUICK RESULT (not while a bid for a player waits with four buttons).
+- Clubs abroad have transfers and figures only: their boards don't act. The career keeps the last 60 club stories of all divisions together (C26Boards.NEWS), so a division's oldest go by the spring.
+- Tests: _news_page in menu_flow.gd, both styles. One random run (monkey.gd, seed 12) crashed in Godot as it closed, after its last line, without having opened NEWS; the same seed again didn't.
+
 ## 31 December 2026, later: the owner's first career with an imported spreadsheet (in 1.3.45)
 
 - "Existing players you offer a new contract need to go away and think about your offer": C26Contracts.offer() now only asks. He answers 2 to 4 match days later (THINKS), on the career's

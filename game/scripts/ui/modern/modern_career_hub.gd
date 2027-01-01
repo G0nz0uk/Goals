@@ -23,7 +23,7 @@ const FORM_COLOURS := {"W": Color8(0x1e, 0x8c, 0x2a), "D": Color8(0x6a, 0x6a, 0x
 
 ## The panels that open a page (owner, 23 Dec: "click on the table window and it also goes into the full table screen and the same for
 ## fixtures"): the highlight's name for each -> the page's id.
-const PANELS := {"panel:table": "table", "panel:fixtures": "fixtures"}
+const PANELS := {"panel:table": "table", "panel:fixtures": "fixtures", "panel:news": "news"}
 
 var _u := 1.0
 var _hot: Array = []
@@ -329,7 +329,7 @@ func _table(r: Rect2) -> void:
 
 ## The club's news, the most pressing first.
 func _news(r: Rect2) -> void:
-	var inner := _panel(r, "NEWS", 1)
+	var inner := _panel(r, "NEWS", 1, "panel:news")
 	var lh := 22 * _u
 	var y := inner.position.y
 	for it in _once("news", _items):

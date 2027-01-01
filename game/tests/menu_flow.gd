@@ -209,7 +209,7 @@ func _run() -> void:
 		Settings.set_value("display", "menu_style", style)
 		for s in ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table",
 				"cup", "cup_design", "cup_table", "comp_teams", "real_country", "real_comp", "real_division", "real_club", "league_end", "career_menu", "career_new", "career", "career_table", "original_options", "options", "replays", "teams",
-				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_tips", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board", "c26_finances", "c26_money",
+				"edit_teams", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_tips", "c26_cups", "c26_results", "c26_squad", "c26_sell", "c26_team", "c26_fixtures", "c26_news", "c26_deals", "c26_transfers", "c26_clubs", "c26_scorers", "c26_stadium", "c26_board", "c26_finances", "c26_money",
 				"c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs", "c26_intl", "match_screen", "intl", "intl_pick", "intl_table"]:
 			var screen := await _show(s)
 			_check(is_instance_valid(screen) and screen.is_inside_tree(), "%s screen opens (%s style)" % [s, style])
@@ -856,6 +856,52 @@ func _career_2026() -> void:
 		_check(is_instance_valid(x) and x.rows.size() > 0, "%s screen opens" % scr)
 
 
+## The owner, 1 Jan 2027: NEWS and DEALS for all the divisions, or one chosen from the drop-down, in both menu styles.
+func _news_page(c: C26Career) -> void:
+	var kept := [c.transfers.duplicate(true), c.boards.duplicate(true)]
+	var leagues := C26News.leagues(c)
+	var label := String(c.season.s.label)
+	var day := int(c.season.s.day)
+	var far := leagues.find_custom(func(l): return int(l.far) >= 0)
+	_check(leagues.size() > c.season.s.divisions.size() and far >= 0, "news: the divisions, then the leagues abroad (%d)" % leagues.size())
+	var ids := [String(leagues[0].teams[0]), String(leagues[1].teams[0]), String(leagues[far].teams[0])]
+	c.transfers = [{"season": label, "day": day, "player": "FIRSTMAN", "from": ids[0], "to": ids[0], "fee": 1000},
+		{"season": label, "day": day, "player": "SECONDMAN", "from": ids[2], "to": ids[1], "fee": 1000},
+		{"season": "1999/00", "day": day, "player": "OLDMAN", "from": ids[0], "to": ids[1], "fee": 1000}]
+	c.boards["news"] = [{"season": label, "day": day, "club": ids[0], "text": "FIRSTSTORY"}, {"season": label, "day": day, "club": ids[1], "text": "SECONDSTORY"}]
+	var has := func(what: String) -> bool:
+		return main._screen.rows.any(func(r): return String(r.get("text", "")).contains(what) or r.get("cells", []).any(func(x): return x is Dictionary and String(x.get("text", "")) == what))
+	for style in ["modern", "original"]:
+		Settings.set_value("display", "menu_style", style)
+		await _show("c26")
+		main._screen.chosen.emit("news")
+		await _frames(2)
+		_check(main._current == "c26_news" and ["FIRSTSTORY", "SECONDSTORY", "FIRSTMAN", "SECONDMAN"].all(has) and not has.call("OLDMAN"), "news: every division's (%s)" % style)
+		if style == "modern":
+			main._screen.chosen.emit("league:2")
+		else:
+			main._screen.chosen.emit("league")
+			await _frames(2)
+			_check(has.call("FIRSTSTORY") and not has.call("SECONDSTORY"), "news: the button goes on to the first division")
+			main._screen.chosen.emit("league")
+		await _frames(2)
+		_check(["SECONDSTORY", "SECONDMAN"].all(has) and not has.call("FIRSTSTORY") and not has.call("FIRSTMAN"), "news: one division's only (%s)" % style)
+		main._screen.chosen.emit("deals")
+		await _frames(2)
+		_check(main._current == "c26_deals" and has.call("SECONDMAN") and not has.call("FIRSTMAN"), "its deals only (%s)" % style)
+		main._screen.chosen.emit("back")
+		await _frames(2)
+		_check(main._current == "c26_news" and has.call("SECONDSTORY"), "and back to its news (%s)" % style)
+	for at in leagues.size():
+		main._screen.chosen.emit("league:%d" % (at + 1))
+		await _frames(1)
+		_check(main._screen.title == "NEWS: " + String(leagues[at].name).to_upper() and main._screen.rows.size() > 1 and has.call("SECONDMAN") == (ids[1] in leagues[at].teams or ids[2] in leagues[at].teams), "news: %s" % main._screen.title)
+	Settings.set_value("display", "menu_style", "modern")
+	c.transfers = kept[0]
+	c.boards = kept[1]
+	c.save(C26Career.slot)
+
+
 ## The owner, 23 Dec: SQUAD to look at players and set the team up, selling under TRANSFERS; left and right along the career page's
 ## bottom row; its table and fixtures panels open their pages.
 func _career_pages() -> void:
@@ -891,7 +937,7 @@ func _career_pages() -> void:
 	main._screen.chosen.emit("exit")
 	await _frames(2)
 	_check(main._current == "c26_table", "and back to the tables (%s)" % main._current)
-	for pair in [["panel:table", "c26_table"], ["panel:fixtures", "c26_fixtures"]]:
+	for pair in [["panel:table", "c26_table"], ["panel:fixtures", "c26_fixtures"], ["panel:news", "c26_news"]]:
 		hub = await _show("c26")
 		await _frames(2)
 		var click := InputEventMouseButton.new()
@@ -905,6 +951,7 @@ func _career_pages() -> void:
 		await _frames(2)
 		_check(main._current == "c26" and main._screen._focus == pair[0], "and back on it (%s)" % main._screen._focus)
 	var c: C26Career = C26Career.current(C26Career.slot)
+	await _news_page(c)
 	var fx := await _show("c26_fixtures")
 	var league: Dictionary = c.season.s.divisions[c.division_index()]
 	_check(fx.rows.size() >= league.rounds.filter(func(r): return r.matches.any(func(x): return x.home == c.club or x.away == c.club)).size() and fx.rows.filter(func(r): return r.get("mine", false)).size() <= 1, "all the club's matches (%d)" % fx.rows.size())
