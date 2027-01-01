@@ -33,7 +33,7 @@
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
 
-## 1 January 2027: news of the other divisions (not in a build yet)
+## 1 January 2027: news of the other divisions (in 1.3.45)
 
 - "How do I see news and transfer news for the other divisions/leagues?": the career page's NEWS panel opens a page (C26News, _c26_news): clubs without a manager, club news, the latest 12 transfers, and who leads,
   scores and is in form, for all the divisions or one from the drop-down, leagues abroad too. DEALS has the same drop-down. Original style: a NEWS button by QUICK RESULT (not while a bid for a player waits with four buttons).
