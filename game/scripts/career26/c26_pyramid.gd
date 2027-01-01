@@ -234,11 +234,11 @@ static func grounds(c: C26Career) -> void:
 		if not c.clubs[id].has("nl"):
 			continue
 		# A known one by its whole name too: the match team's is cut to 19 letters. And yours, with a stand built.
-		var seats := maxi(int(c.clubs[id].get("seats", 0)), Stadiums.proper(c.club_name(id)))
-		if seats <= 0 and id == c.club and not Stadiums.non_league.has(c.name_of(id).substr(0, 19)):
+		var seats := maxi(int(c.clubs[id].get("seats", 0)), Stadiums.proper(c.game_name(id)))
+		if seats <= 0 and id == c.club and not Stadiums.non_league.has(c.game_name(id).substr(0, 19)):
 			seats = C26Stadium.base(c)
 		if seats > 0:
-			Stadiums.grown[c.name_of(id).substr(0, 19)] = seats
+			Stadiums.grown[c.game_name(id).substr(0, 19)] = seats
 
 
 ## The same before a career starts, for the choice of club.

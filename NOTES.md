@@ -41,6 +41,9 @@
 - Checked for the owner, no change needed: let go of the stick and a player runs on. $1163e slows him by (top speed - speed + 350) / 64 an update, as OriginalLocomotion has it: 0.44 s and 23 px at a top speed of 140, 0.66 s and 62 px
   at 235. Only pace counts, and quicker men run on further; everyone takes as long to reach his own top speed. He stops dead only when an opponent has the ball and he faces him ($1b0be).
   Offered, not asked for: better players stopping and turning quicker, as an option.
+- Found by the tests, with a spreadsheet of the owner's own names imported: in a career small clubs had lost their village grounds, and some grounds were the wrong size. They were looked up by the player's name for the club. Now by
+  C26Career.game_name(), rivals and the stadium pages' ground names too; clubs_probe renames every club and compares. The suite itself wants a user folder without packs/edits.json and names.json: some tests look for the
+  game's own names, and abroad_probe.gd stops for good when it can't find one.
 
 ## 1 January 2027: news of the other divisions (in 1.3.45)
 

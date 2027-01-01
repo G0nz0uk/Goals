@@ -359,7 +359,7 @@ static func team_for(id: String, name: String, squads: Dictionary) -> TeamFile.T
 		q.value_set = p.value_set
 		q.nation = p.nation
 		t.players.append(q)
-	return t
+	return named(t)
 
 
 ## The pack's squads with the player's edits (Teams' edits.json: the team editor and CSV

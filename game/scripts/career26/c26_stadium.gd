@@ -52,7 +52,7 @@ static func _ground(c: C26Career, id: String) -> Dictionary:
 static func base(c: C26Career, id := "") -> int:
 	var club := _id(c, id)
 	var g := _ground(c, id)
-	var name := c.name_of(club)
+	var name := c.game_name(club)
 	var listed := Stadiums.capacity(name) if name.to_upper() != "SCARLET STAR" or c.country() != "France" else Stadiums.RED_STAR_PARIS
 	if listed > 0:   # and as big as it has had to grow (C26Pyramid._grow)
 		return maxi(listed, int(c.clubs.get(club, {}).get("seats", 0)))
@@ -93,7 +93,7 @@ static func plans(c: C26Career, id := "") -> Array:
 		var seats := mini(maxi(int(roundf(now * float(p[2]) / 100.0)) * 100, int(p[3])), int((MOST - now) / 100.0) * 100)
 		if seats >= 100:
 			var text := String(p[1])
-			if p[0] == "corner" and Stadiums.parts(c.name_of(_id(c, id)), base(c, id), jobs(c, id)).corners.size() == 4:
+			if p[0] == "corner" and Stadiums.parts(c.game_name(_id(c, id)), base(c, id), jobs(c, id)).corners.size() == 4:
 				text = "BUILD UP A CORNER"   # all four are there (19 Dec)
 			out.append({"id": p[0], "text": text, "seats": seats, "cost": _round(seats * seat_cost(now) * _cheap(c, id), 1000), "earns": _takes(c, now + seats, int(_ground(c, id).get("extra", 0)) + seats, id) - gate(c, id)})
 	return out
@@ -105,7 +105,7 @@ static func _one_level(c: C26Career, id := "") -> Array:
 	var times := func(what: String) -> int: return done.count(what)
 	var least: int = SIDES.map(func(p): return times.call(p[0])).min()
 	var out := SIDES.filter(func(p): return times.call(p[0]) == least)
-	if Stadiums.parts(c.name_of(_id(c, id)), base(c, id), done).corners.size() < 4:
+	if Stadiums.parts(c.game_name(_id(c, id)), base(c, id), done).corners.size() < 4:
 		out.append(ONE_CORNER)
 	return out
 
@@ -256,7 +256,7 @@ static func _judge(c: C26Career, seats: int, id := "") -> String:
 
 
 static func overall(c: C26Career, id := "") -> int:
-	return PlayerRating.team_overall(C26Squads.team_for(_id(c, id), c.name_of(_id(c, id)), C26Market.one_squad(c, _id(c, id))))
+	return PlayerRating.team_overall(C26Squads.team_for(_id(c, id), c.game_name(_id(c, id)), C26Market.one_squad(c, _id(c, id))))
 
 
 ## What the new seats take at a home match, as full as a ground that size usually is.

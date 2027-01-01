@@ -116,7 +116,7 @@ static func _face(c: C26Career, id: String, name: String) -> Texture2D:
 
 
 static func _team(c: C26Career, id: String) -> TeamFile.Team:
-	return C26Squads.team_for(id, c.name_of(id), {id: C26Market.squad(c, id)} if not C26Market.squad(c, id).is_empty() else {})
+	return C26Squads.team_for(id, c.game_name(id), {id: C26Market.squad(c, id)} if not C26Market.squad(c, id).is_empty() else {})
 
 
 ## Everything TrophyScreen.show wants.

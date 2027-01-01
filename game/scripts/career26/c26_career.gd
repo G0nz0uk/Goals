@@ -296,7 +296,7 @@ static func _strength_for(id: String, tier: int) -> float:
 ## The clubs below the divisions played (the Non-League Premier's pool, and the cup's from lower down), for their grounds (Stadiums.is_village):
 ## the match team's name -> the whole one.
 func _village_ground(id: String) -> bool:
-	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.proper(club_name(id)) <= 0
+	return (clubs[id].has("nl") and not clubs[id].has("seats") and Stadiums.proper(game_name(id)) <= 0
 		and int(C26Stadium._ground(self, id).get("extra", 0)) == 0)
 
 
@@ -309,12 +309,18 @@ func non_league() -> Dictionary:
 			small.append_array(d.teams.filter(_village_ground))
 	for id in small:
 		if bool(clubs[id].get("village", true)):
-			out[name_of(id).substr(0, 19)] = name_of(id)
+			out[game_name(id).substr(0, 19)] = game_name(id)
 	return out
 
 
 func name_of(id: String) -> String:
 	return club_name(id).to_upper()
+
+
+## The game's own name for a club, in capitals, whatever the player calls it: grounds, derbies and village pitches are listed by it.
+## With names of the player's own, asking by name_of() found none of them (1 Jan 2027).
+func game_name(id: String) -> String:
+	return (String(clubs[id].get("name", id)) if clubs.has(id) else String(C26Europe._names.get(id, id))).to_upper()
 
 
 func club_name(id: String) -> String:
@@ -389,7 +395,7 @@ func figures_for(matches: Array) -> Dictionary:
 			var sq := C26Boards.lift_squad(self, id, C26Market.match_squad(self, id))
 			var key := str(hash(sq)) if not sq.is_empty() else "stand-in"
 			if not _figures.has(id) or _figures[id][0] != key:
-				var t := C26Squads.to_team(sq) if not sq.is_empty() else C26Squads.team_for(id, name_of(id), {})
+				var t := C26Squads.to_team(sq) if not sq.is_empty() else C26Squads.team_for(id, game_name(id), {})
 				var f := OriginalAssets.sample_from(t, OriginalQuickResult.SPEED) if t.lineup().size() == 11 else {}
 				_figures[id] = [key, f]
 			out[id] = _figures[id][1]

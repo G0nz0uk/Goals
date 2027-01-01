@@ -351,7 +351,7 @@ static func rivals_on() -> bool:
 
 
 static func rivals(c: C26Career, a: String, b: String) -> bool:
-	return rivals_on() and a != "" and b != "" and a != b and Derbies.heat(c.club_name(a), c.club_name(b)) > 0.0
+	return rivals_on() and a != "" and b != "" and a != b and Derbies.heat(c.game_name(a), c.game_name(b)) > 0.0
 
 
 ## Whether the club sells (or lends) him to the other: "" yes, else why not.

@@ -20,6 +20,7 @@ A fan-made, unofficial port of Goal! (Amiga, 1993), written by Claude (Anthropic
 
 ## Put right
 
+- **Small clubs keep their own grounds in a career** when you use club names of your own. Some had been given bigger ones.
 - **Your own club names are on Team and Tactics and in career matches** too.
 - **Skill bars on a career player's page** are out of 200: a slow player's was only a dot.
 - **Imported teams and players show when you choose a career club,** and small cup clubs and those with long names have yours too.

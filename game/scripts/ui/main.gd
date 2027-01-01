@@ -2459,7 +2459,7 @@ func _c26_club_ground() -> Control:
 	for t in pack.get("teams", []):
 		if t.id == _c26_preview:
 			name = String(t.name)
-	_c26_ground_title(list, AlteredClubs.yours(name))
+	_c26_ground_title(list, AlteredClubs.yours(name), name)
 	C26Pyramid.pack_grounds(pack)
 	_c26_ground_rows(list, C26Squads.team_for(_c26_preview, name, _c26_start_squads(pack)))
 	list.buttons = [["exit", "BACK"]]
@@ -2930,17 +2930,17 @@ var _c26_ground_id := ""
 func _c26_ground(c: C26Career) -> Control:
 	var list = _c26_list()
 	var name := c.name_of(_c26_ground_id)
-	_c26_ground_title(list, name)
+	_c26_ground_title(list, name, c.game_name(_c26_ground_id))
 	C26Pyramid.grounds(c)
-	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, name, C26Market.one_squad(c, _c26_ground_id)), c, _c26_ground_id)
+	_c26_ground_rows(list, C26Squads.team_for(_c26_ground_id, c.game_name(_c26_ground_id), C26Market.one_squad(c, _c26_ground_id)), c, _c26_ground_id)
 	list.buttons = [["exit", "BACK"]]
 	list.chosen.connect(func(_id: String): _show("c26_clubview"))
 	return list
 
 
 ## The ground's own name over the club's, where it is known (StadiumNames).
-func _c26_ground_title(list: Control, club: String) -> void:
-	var ground := StadiumNames.of(club)
+func _c26_ground_title(list: Control, club: String, known: String) -> void:   # known: the game's own name for the club
+	var ground := StadiumNames.of(known)
 	if ground == "":
 		list.title = "%s STADIUM" % club.to_upper()
 	elif "subtitle" in list:
@@ -2972,17 +2972,17 @@ func _c26_ground_rows(list: Control, team: TeamFile.Team, c: C26Career = null, i
 var _c26_plan := ""
 func _c26_stadium(c: C26Career) -> Control:
 	var list = _c26_list()
-	_c26_ground_title(list, c.name_of(c.club))
+	_c26_ground_title(list, c.name_of(c.club), c.game_name(c.club))
 	C26Pyramid.grounds(c)
 	var now := C26Stadium.capacity(c)
 	var building := int(c.stadium.get("building", 0))
 	# The job chosen, as it would look when done (owner, 23 Dec: "does it show what the next upgrade might look like?").
 	var seen := C26Stadium.plans(c).filter(func(p): return p.id == _c26_plan) if building <= 0 else []
 	if "picture" in list and not seen.is_empty():
-		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c) + [_c26_plan], "", int(c.stadium.get("extra", 0)) + int(seen[0].seats), C26Stadium.base(c))
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.game_name(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c) + [_c26_plan], "", int(c.stadium.get("extra", 0)) + int(seen[0].seats), C26Stadium.base(c))
 		list.picture_note = "How it would look: %s seats. Orange: what you'd have built" % C26View.thousands(now + int(seen[0].seats))
 	elif "picture" in list:
-		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.name_of(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
+		list.picture = StadiumPicture.for_team(C26Squads.team_for(c.club, c.game_name(c.club), C26Market.one_squad(c, c.club)), C26Stadium.jobs(c), C26Stadium.job(c), int(c.stadium.get("extra", 0)), C26Stadium.base(c))
 		list.picture_note = "Orange: what you have built" if not C26Stadium.jobs(c).is_empty() else ""
 		if building > 0:
 			list.picture_note += ("  ·  " if list.picture_note != "" else "") + "The crane: opens next season"
@@ -3356,7 +3356,7 @@ func _play_c26_match(c: C26Career, m: Dictionary) -> void:
 	OriginalAssets.career_match = false
 	OriginalAssets.side_speed = _career_speeds()
 	OriginalAssets.select_teams("c26:" + c.club, "c26:" + other)
-	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.name_of(c.club), squads), C26Squads.team_for(other, c.name_of(other), squads)]
+	OriginalAssets.match_team = [C26Squads.team_for(c.club, c.game_name(c.club), squads), C26Squads.team_for(other, c.game_name(other), squads)]
 	Stadiums.bonus = {OriginalAssets.match_team[0].name: [C26Stadium.base(c), int(c.stadium.get("extra", 0)), Stadiums.rebuilt(C26Stadium.jobs(c)), C26Stadium.jobs(c)]}
 	var theirs := int(C26Stadium._ground(c, other).get("extra", 0))
 	if theirs > 0:   # what they have built (C26Boards)

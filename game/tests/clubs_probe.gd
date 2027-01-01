@@ -156,9 +156,33 @@ func _spreadsheets() -> void:
 	check(side.name.to_upper() == "NORTH LONDON RED" and AlteredClubs.team_name(side) == "TESTVILLE UNITED" and AlteredClubs.team_name(again) == "TESTVILLE UNITED", "a career's team by its new name: %s, %s, %s" % [side.name, AlteredClubs.team_name(side), AlteredClubs.team_name(again)])
 	DirAccess.remove_absolute(Teams.EDITS)
 	Teams.reread()
+	# Every club renamed (1 Jan 2027: with the owner's spreadsheet in, small clubs lost their village grounds): the grounds and rivals stay.
+	var all_there := C26Career.start(pack, "arsenal", 7)
+	var was := _places(all_there)
+	for id in all_there.clubs:
+		Teams.pack().teams["c26_test.tms:" + String(all_there.clubs[id].name)] = {"name": "Renamed %d" % (hash(id) % 100000)}
+	Teams.changes += 1
+	check(all_there.name_of("arsenal").begins_with("RENAMED"), "every club renamed: %s" % all_there.name_of("arsenal"))
+	var now := _places(all_there)
+	var wrong := was.keys().filter(func(id): return was[id] != now[id])
+	check(was.size() > 130 and was.values().any(func(x): return x[1]) and was.values().any(func(x): return x[3]) and wrong.is_empty(), "all %d have the grounds and rivals they had (%s)" % [was.size(), wrong.slice(0, 5).map(func(id): return [id, was[id], now[id]])])
+	Teams.reread()
 	var plain_one := C26Career.start(pack, "arsenal", 7)
 	check(mine.squads.arsenal.players.any(func(p): return p.name == "JOSÉ ÑANDÚ") and is_equal_approx(mine.strength.arsenal, plain_one.strength.arsenal), "a career with a renamed club: its strength %.1f, %.1f before" % [mine.strength.arsenal, plain_one.strength.arsenal])
 	for x in [path, Teams.EDITS, TeamCsv.READ_AS]:
 		DirAccess.remove_absolute(x)
 	Teams.EDITS = kept
 	Teams.reread()
+
+
+## Each club's seats, whether its ground is a village one, its seats on the STADIUM page, and whether it won't deal with North London Red.
+func _places(c: C26Career) -> Dictionary:
+	C26Pyramid.grounds(c)
+	var squads := C26Market.all_squads(c)
+	var out := {}
+	for id in c.clubs:
+		if bool(c.clubs[id].get("foreign", false)) or not squads.has(id):
+			continue
+		var t := C26Squads.team_for(id, c.game_name(id), squads)
+		out[id] = [Stadiums.seats_of(t), Stadiums.is_village(t), C26Stadium.base(c, id), C26Moves.rivals(c, "arsenal", id)]
+	return out
