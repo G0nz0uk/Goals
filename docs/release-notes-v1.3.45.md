@@ -15,7 +15,7 @@ A fan-made, unofficial port of Goal! (Amiga, 1993), written by Claude (Anthropic
 - **Your players think about a new contract** for a few days, then sign or say no. One drop-down now has all the lengths.
 - **Your players train all week:** those who don't play lose less, young regulars can improve in January, and the news says which skills got better.
 - **Your assistant reports every month** (Squad > Assistant): who should start, who has improved, who needs games. He can make the changes for you.
-- **Buttons in a row have words of one size**, where some were smaller than others, at half time too.
+- **Buttons in a row have words of one size**, where some were smaller than others, on every page and in both menu styles.
 - **Change tactics at any time in a match:** press Start (U). The match waits while you choose.
 - **The bookmakers predict the score** before every match, with the odds.
 - **A career's results are one league or cup at a time,** a line each. Highlight one for its scorers, cards, man of the match and crowd.

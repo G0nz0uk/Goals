@@ -175,6 +175,10 @@ func _layout() -> void:
 	for i in all.size():
 		_faces.append([all[i][0], Rect2(bx, size.y - 40 * _u - bar_h + 8 * _u, row.widths[i], bar_h - 16 * _u), all[i][1], all[i][2], row.px])
 		bx += row.widths[i] + gap
+	if not _faces.is_empty():   # the bar above the rows and the one below: one size for both
+		var px: float = _faces.map(func(f): return f[4]).min()
+		for f in _faces:
+			f[4] = px
 	_focus_button = clampi(_focus_button, 0, maxi(_faces.size() - 1, 0))
 
 

@@ -39,7 +39,9 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await _frames(3)
+	ModernStyle.watched = _button_drawn
 	await _run()
+	await _one_size()
 	print("MENU FLOW: %d checks, %d failures" % [checks, failures])
 	_clear(DIR)
 	get_tree().quit(1 if failures > 0 else 0)
@@ -1534,6 +1536,74 @@ func _results_page() -> void:
 	await _frames(1)
 	_check(main._c26_results_of == groups[0].group and main._screen.rows.size() > 0, "original style: the button goes on to the next league")
 	Settings.set_value("display", "menu_style", "modern")
+
+
+## Every row of buttons has words of one size, on every page (the owner, 2 Jan 2027: "can you check this on all pages"): all those drawn while
+## the pages above were gone through, then the modern pages again in windows of other shapes.
+var _drawn := {}      # page and height on it -> [frame, {words: size}]
+var _uneven := {}     # "page: words size, ..." once each
+var _drawn_n := 0
+func _button_drawn(page: CanvasItem, r: Rect2, words: String, px: int) -> void:
+	_drawn_n += 1
+	var key := "%d:%d" % [page.get_instance_id(), roundi(r.get_center().y)]
+	var now := Engine.get_process_frames()
+	if not _drawn.has(key) or _drawn[key][0] != now:
+		_drawn[key] = [now, {}]
+	var row: Dictionary = _drawn[key][1]
+	row[words] = px
+	if row.values().min() != row.values().max():
+		var at := "%s (%s) %s" % [main._current, String(page.get_script().resource_path).get_file(), page.get_viewport_rect().size]
+		_uneven[at] = ", ".join(row.keys().map(func(w): return "%s %d" % [w, row[w]]))
+
+
+func _one_size() -> void:
+	Settings.set_value("display", "menu_style", "modern")
+	var pages := ["title", "extras", "quit", "practice", "single", "picker", "picker_league", "league", "league_design", "league_table", "cup", "cup_design", "cup_table", "comp_teams", "real_country",
+		"real_comp", "real_division", "real_club", "league_end", "controls", "replays", "c26_menu", "c26_club", "c26_club_div", "c26_club_list", "c26_club_preview", "import_data", "c26", "c26_table", "c26_tips",
+		"c26_cups", "c26_results", "c26_squad", "c26_assistant", "c26_sell", "c26_team", "c26_fixtures", "c26_ins_outs", "c26_news", "c26_deals", "c26_transfers", "c26_filters", "c26_player", "c26_clubs", "c26_clubview",
+		"c26_scorers", "c26_stadium", "c26_ground", "c26_board", "c26_finances", "c26_money", "c26_wishlist", "c26_free", "c26_contracts", "c26_history", "c26_stats", "c26_seasons", "c26_club_season", "c26_jobs",
+		"match_screen", "intl", "intl_pick", "intl_table"]
+	for shape in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1024, 768), Vector2i(1920, 1080)]:
+		get_window().size = shape
+		await _frames(2)
+		for s in pages:
+			var page := await _show(s)
+			if s == "match_screen":
+				page._open_squad(0)
+				await _frames(2)
+				var squad = page.get_child(-1)
+				for id in ["pick", "done", "edit_tactic"]:
+					squad._press(id)
+					await _frames(2)
+				page._open_advice()
+				await _frames(2)
+				for n in 2:
+					var half = main.ModernMatchScreen.new()
+					half.state = 2
+					half.can_heat = true
+					half.can_change = true
+					half.can_advise = true
+					half.can_score = n == 0
+					main._replace(half)
+					await _frames(2)
+				var editor := TacticEditor.new()
+				editor.set_anchors_preset(Control.PRESET_FULL_RECT)
+				main._screen.add_child(editor)
+				await _frames(3)
+		print("  buttons at %s: %s" % [shape, main._screen.size])
+	get_window().size = Vector2i(1280, 800)
+	Settings.set_value("display", "menu_style", "original")
+	for s in pages:
+		var page := await _show(s)
+		if page.get_script() == main.C26List and not page._faces.is_empty():   # one squeeze for all, and room for the words in each
+			var faces: Array = page._faces
+			var fit: bool = faces.all(func(f): return AmigaScreen.words_width(String(f[2]), GoalFont.Style.SMALL_SILVER) * page._squeeze <= f[1].size.x - 3.9 and f[1].end.x <= 303.5 and f[1].position.y > page._row_y(page.visible_rows() - 1) + 8.0)
+			var apart := range(1, faces.size()).all(func(i): return not (faces[i][1] as Rect2).grow(1).intersects(faces[i - 1][1]))
+			_check(fit and apart and page._squeeze >= 0.5, "%s, original style: words of one size in %d buttons (%.2f)" % [s, faces.size(), page._squeeze])
+	Settings.set_value("display", "menu_style", "modern")
+	for at in _uneven:
+		print("  UNEVEN %s: %s" % [at, _uneven[at]])
+	_check(_drawn_n > 500 and _uneven.is_empty(), "each row of buttons has words of one size (%d drawn, %d pages not)" % [_drawn_n, _uneven.size()])
 
 
 func _button_rows() -> void:

@@ -273,6 +273,12 @@ static func pitch_of(choice: String) -> Array:
 func _draw_break() -> void:
 	var words := ["Saving" if saving else _t("MatchState", 0, "Continue"), _t("MatchState", 5, "Match Report"), _t("MatchState", 1, "Quit")]
 	words += ["Heatmap", "Team changes", "Assistant", "Scores"]
+	var ids := _break_ids()
+	var said := ids.map(func(id):
+		var k := BREAK_IDS.find(id)
+		var s := String(words[k]).to_upper()
+		return [fit_lines(s, BREAK_B[k].size.x - 4) if k < 3 else s, BREAK_B[k].size.x])
+	var squeeze := words_squeeze(said, GoalFont.Style.BIG_ORANGE)
 	for i in _break_count():
 		var face: Rect2 = BREAK_B[BREAK_IDS.find(_break_ids()[i])]
 		var o := face.grow(3)
@@ -282,7 +288,7 @@ func _draw_break() -> void:
 		fill_rect(Rect2(o.position, Vector2(3, o.size.y - 1)), LIGHT)
 		var lit: bool = _hover == _break_ids()[i] or (_hover == "" and i == 0)   # CONTINUE lit until another is chosen
 		fill_rect(face, FIELD.lightened(0.15) if lit else FIELD)
-		label(face, fit_lines(String(words[BREAK_IDS.find(_break_ids()[i])]).to_upper(), face.size.x - 4) if i < 3 and _break_ids()[i] in ["resume", "report", "quit"] else String(words[BREAK_IDS.find(_break_ids()[i])]).to_upper(), GoalFont.Style.BIG_ORANGE)
+		label(face, said[i][0], GoalFont.Style.BIG_ORANGE, Color.WHITE, false, false, squeeze)
 
 
 func _break_count() -> int:

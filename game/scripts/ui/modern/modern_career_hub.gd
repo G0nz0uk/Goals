@@ -131,13 +131,14 @@ func _draw() -> void:
 	var nav := buttons.filter(func(b): return b[0] != "exit")
 	var close := gap if nav.size() < 10 else 8 * _u
 	var row: Dictionary = _once("row %s" % size, ModernStyle.row.bind(nav.map(func(b): return b[1]), size.x - 2 * m, close, _u, INF, 14.0))
-	var nx := m
-	for i in nav.size():
-		_button(String(nav[i][0]), Rect2(nx, ny, row.widths[i], 44 * _u), String(nav[i][1]), false, row.px)
-		nx += row.widths[i] + close
 	var y := size.y - 72 * _u
 	var aw := minf(260 * _u, (size.x - 2 * m - 180 * _u) / maxf(top_buttons.size(), 1) - gap)   # an offer's four choices went over EXIT
 	var px: float = _once("day %s" % size, ModernStyle.same.bind([["EXIT", 180 * _u]] + top_buttons.map(func(b): return [b[1], aw]), _u))
+	px = minf(px, row.px)   # both rows the same
+	var nx := m
+	for i in nav.size():
+		_button(String(nav[i][0]), Rect2(nx, ny, row.widths[i], 44 * _u), String(nav[i][1]), false, px)
+		nx += row.widths[i] + close
 	_button("exit", Rect2(m, y, 180 * _u, 48 * _u), "EXIT", false, px)
 	for i in top_buttons.size():
 		var b: Array = top_buttons[top_buttons.size() - 1 - i]

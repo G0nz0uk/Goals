@@ -47,6 +47,7 @@ var scroll := 0
 var _hover := 0
 var _hover_row := -1
 var _faces: Array = []        # [[id, Rect2, text]] laid out
+var _squeeze := 1.0           # all their words'
 
 
 func _ready() -> void:
@@ -57,20 +58,60 @@ func _ready() -> void:
 
 
 func _lay_out() -> void:
+	# All the words one size (the owner, 2 Jan 2027: "check this on all pages"; each button squeezed its own, TRANSFERS to a quarter), and a
+	# row with too many goes over more lines, up from the bottom. Those beside the scroll bar stop short of it.
 	_faces = []
-	for pair in [[top_buttons, 193.0], [buttons, 207.0]]:
-		var list: Array = pair[0]
-		var n := list.size()
-		if n == 0:
+	_squeeze = 1.0
+	var y := 207.0
+	for list: Array in [buttons, top_buttons]:
+		if list.is_empty():
+			y = minf(y, 193.0)
 			continue
-		var w := floorf((274.0 - 6.0 * (n - 1)) / n)
-		for i in n:
-			_faces.append([list[i][0], Rect2(29 + i * (w + 6), pair[1], w, 10), list[i][1]])
+		var most := 1 if top_buttons.is_empty() and not footer.is_empty() else 3   # (the footer's place)
+		var lines := []
+		var squeeze := 0.0
+		for n in range(1, most + 1):
+			var each := ceili(float(list.size()) / n)
+			var cut := range(0, list.size(), each).map(func(a): return list.slice(a, a + each))
+			var s := 1.0
+			for i in cut.size():
+				s = minf(s, _line_squeeze(cut[i], _line_width(y - 14.0 * (cut.size() - 1 - i))))
+			if s > squeeze + 0.05:
+				lines = cut
+				squeeze = s
+			if squeeze >= 0.6:
+				break
+		_squeeze = minf(_squeeze, squeeze)
+		var laid := []
+		for i in lines.size():
+			var at := y - 14.0 * (lines.size() - 1 - i)
+			var wide := _line_width(at)
+			var n: int = lines[i].size()
+			var room := wide - 6.0 * (n - 1)
+			var even := floorf(room / n)
+			var needs: Array = lines[i].map(func(b): return words_width(String(b[1]), GoalFont.Style.SMALL_SILVER) * squeeze + 4.0)
+			var more: float = (room - needs.reduce(func(a, b): return a + b, 0.0)) / n
+			var x := 29.0
+			for k in n:
+				var w: float = even if needs.max() <= even else needs[k] + more
+				laid.append([lines[i][k][0], Rect2(x, at, w, 10), lines[i][k][1]])
+				x += w + 6.0
+		_faces = laid + _faces
+		y -= 14.0 * lines.size()
 	for i in _faces.size():
 		if _faces[i][0] == start_button:
 			_hover = i
 	start_button = ""
 	_hover = clampi(_hover, 0, maxi(_faces.size() - 1, 0))
+
+
+func _line_width(y: float) -> float:
+	return 274.0 if y >= 193.0 else 258.0
+
+
+static func _line_squeeze(line: Array, wide: float) -> float:
+	var words: float = line.reduce(func(sum, b): return sum + words_width(String(b[1]), GoalFont.Style.SMALL_SILVER), 0.0)
+	return minf(1.0, (wide - 6.0 * (line.size() - 1) - 4.0 * line.size()) / maxf(words, 1.0))
 
 
 func _first_y() -> float:
@@ -79,6 +120,8 @@ func _first_y() -> float:
 
 func visible_rows() -> int:
 	var bottom := 180.0 if top_buttons.size() > 0 else (171.0 if footer.size() > 0 else 190.0)   # the footer covered the last row (21 Dec)
+	for f in _faces:
+		bottom = minf(bottom, f[1].position.y - 13.0)
 	return int((bottom - _first_y()) / 9.33) + 1
 
 
@@ -152,7 +195,7 @@ func draw_screen() -> void:
 		fill_rect(Rect2(face.position - Vector2(2, 2), Vector2(face.size.x + 3, 13)), SHADE)
 		fill_rect(Rect2(face.position - Vector2(1, 2), Vector2(face.size.x + 1, 2)), GREEN_HI)
 		fill_rect(face, GREEN.lightened(0.15) if i == _hover else GREEN)
-		label(face.grow_individual(0, 0, 0, 2), _faces[i][2], GoalFont.Style.SMALL_SILVER)
+		label(face.grow_individual(0, 0, 0, 2), _faces[i][2], GoalFont.Style.SMALL_SILVER, Color.WHITE, false, false, _squeeze)
 
 
 func _box(r: Rect2, fill: Color, hi: Color, lo: Color) -> void:

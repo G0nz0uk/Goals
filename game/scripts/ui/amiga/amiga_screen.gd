@@ -230,7 +230,7 @@ func button(face: Rect2, pressed := false, fill := FACE) -> void:
 
 ## Text in an original font, centred in `r` (lines split on \n), at the font's own size.
 ## `right` aligns each line to the right edge of `r` instead, `left` to the left edge.
-func label(r: Rect2, text: String, style := GoalFont.Style.BIG_ORANGE, colour := Color.WHITE, right := false, left := false) -> void:
+func label(r: Rect2, text: String, style := GoalFont.Style.BIG_ORANGE, colour := Color.WHITE, right := false, left := false, most := 1.0) -> void:   # most: its row's squeeze (words_squeeze)
 	text = AlteredClubs.shown(text)
 	if modern():
 		_modern_label(r, text, style, colour, right, left)
@@ -244,12 +244,25 @@ func label(r: Rect2, text: String, style := GoalFont.Style.BIG_ORANGE, colour :=
 		# spacing fits names like HEART OF MIDLOTHIAN into a 90-pixel button), 2 px clear of
 		# each side so it stays off the button's bevel.
 		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x
-		var squeeze := minf(1.0, (r.size.x - 4.0) / maxf(w, 1.0))
+		var squeeze := minf(most, (r.size.x - 4.0) / maxf(w, 1.0))
 		var x := r.end.x - w * squeeze if right else (r.position.x if left else r.get_center().x - w * squeeze / 2.0)
 		draw_set_transform(origin + Vector2(x, 0) * k, 0.0, Vector2(k * squeeze, k))
 		draw_string(font, Vector2(0, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, h, colour)
 		draw_set_transform(origin, 0.0, Vector2(k, k))
 		y += h + 1
+
+
+## How much buttons' words must be squeezed to fit, the same for them all (the owner, 2 Jan 2027: one size on every page). Each [words, width].
+static func words_squeeze(buttons: Array, style: GoalFont.Style) -> float:
+	var out := 1.0
+	for b in buttons:
+		for line in String(b[0]).split("\n"):
+			out = minf(out, (float(b[1]) - 4.0) / maxf(words_width(line, style), 1.0))
+	return out
+
+
+static func words_width(words: String, style: GoalFont.Style) -> float:
+	return GoalFont.get_font(style).get_string_size(AlteredClubs.shown(words), HORIZONTAL_ALIGNMENT_LEFT, -1, 10 if style >= GoalFont.Style.BIG_SILVER else 8).x
 
 
 ## Splits `text` over two lines when it is wider than `width` (the original's menu buttons

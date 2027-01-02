@@ -170,7 +170,7 @@ static func skill_colour(value: int) -> Color:
 
 
 ## Text in a box: align 0 left, 1 centre, 2 right; vertically centred; shrunk to fit the width.
-static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT, align := 0) -> void:
+static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT, align := 0) -> int:   # the size it was drawn at
 	s = AlteredClubs.shown(s)
 	var f := font()
 	var size := int(px)
@@ -187,9 +187,11 @@ static func text(ci: CanvasItem, r: Rect2, s: String, px: float, colour := TEXT,
 	elif align == 2:
 		x = r.end.x - w
 	ci.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, size, colour)
+	return size
 
 
 ## A button: primary ones in the accent colour.
+static var watched := Callable()   # tests (menu_flow): told of every button drawn, (page, rect, words, letters' size)
 static func button(ci: CanvasItem, r: Rect2, s: String, u: float, hover: bool, primary := false, px := 0.0) -> void:   # px: its row's (row)
 	# 13 Dec (owner: highlights hard to see): the chosen button is white with dark text and an
 	# orange ring around it, whatever kind it is.
@@ -197,7 +199,9 @@ static func button(ci: CanvasItem, r: Rect2, s: String, u: float, hover: bool, p
 	if hover:
 		box(ci, r.grow(4 * u), Color(0, 0, 0, 0), 11 * u, ACCENT, 2.5 * u)
 	box(ci, r, fill, 8 * u, Color(0, 0, 0, 0), 0.0)
-	text(ci, r.grow(-10 * u) if px <= 0.0 else r.grow_individual(-4 * u, 0, -4 * u, 0), s, px if px > 0.0 else 20 * u, DARK_TEXT if primary or hover else TEXT, 1)
+	var drawn := text(ci, r.grow(-10 * u) if px <= 0.0 else r.grow_individual(-4 * u, 0, -4 * u, 0), s, px if px > 0.0 else 20 * u, DARK_TEXT if primary or hover else TEXT, 1)
+	if watched.is_valid():
+		watched.call(ci, r, s, drawn)
 
 
 ## A row of buttons with their words all one size (the owner, 1 Jan 2027: "we need all the fonts to be the same size"; each button used to
@@ -218,7 +222,7 @@ static func row(words: Array, width: float, gap: float, u: float, most := INF, l
 		if sum <= room:
 			var more := (room - sum) / n if most == INF else minf((room - sum) / n, 30 * u)
 			return {"px": float(px), "widths": wide.map(func(w): return w + more)}
-		if px <= maxi(int(13 * u), 8):   # a very long one (a search): it alone gets smaller (text)
+		if px <= 8:   # no smaller: a narrow window, or a very long search
 			return {"px": float(px), "widths": wide.map(func(w): return w * room / sum)}
 		px -= 1
 	return {}
@@ -228,7 +232,7 @@ static func row(words: Array, width: float, gap: float, u: float, most := INF, l
 ## the bottom of menus").
 static func same(buttons: Array, u: float) -> float:
 	var px := int(20 * u)
-	while px > maxi(int(11 * u), 8) and buttons.any(func(b): return font().get_string_size(AlteredClubs.shown(String(b[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > float(b[1]) - 12 * u):
+	while px > 8 and buttons.any(func(b): return font().get_string_size(AlteredClubs.shown(String(b[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > float(b[1]) - 12 * u):
 		px -= 1
 	return float(px)
 

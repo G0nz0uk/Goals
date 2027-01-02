@@ -270,8 +270,10 @@ func _draw_squad_modern() -> void:
 		ModernStyle._triangle(self, ar.get_center(), 7 * u, a[1], ModernStyle.TEXT)
 	ModernStyle.text(self, _rects.tactic, TacticList.name_of(team.default_tactic) if team else "?", 24 * u, ModernStyle.TEXT, 1)
 	ModernStyle.button(self, _rects.edit_tactic, "MOVE PLAYERS", u, _on("edit_tactic"))
-	ModernStyle.button(self, _rects.pick, _t("SquadOptions", 25, "PICK PLAYERS"), u, _on("pick"))
-	ModernStyle.button(self, _rects.ok, _t("SquadOptions", 11, "OK"), u, _on("ok"), true)
+	var words := [_t("SquadOptions", 25, "PICK PLAYERS"), _t("SquadOptions", 11, "OK")]
+	var px := ModernStyle.same([[words[0], _rects.pick.size.x], [words[1], _rects.ok.size.x]], u)
+	ModernStyle.button(self, _rects.pick, words[0], u, _on("pick"), false, px)
+	ModernStyle.button(self, _rects.ok, words[1], u, _on("ok"), true, px)
 
 
 func _draw_pitch_modern(pr: Rect2) -> void:

@@ -41,6 +41,10 @@
   attendance. Each result now keeps its crowd (C26Stadium.crowd, the same sums as a played match's); one from before shows what the clubs would draw now. Original style: a button goes to the next
   league, and cards and crowd are a line of their own. About 1 ms more for each result.
 - "Same font size at the bottom of menus": the half-time row uses ModernStyle.row; the career page's EXIT, PLAY ... use ModernStyle.same. The other pages' rows were measured: their words fit at full size.
+- Then "can you check this on all pages": menu_flow now measures every button drawn on every page it opens, in four window shapes (ModernStyle.watched), and the original style's lists.
+  Uneven were: PICK PLAYERS and OK on the squad page in a 4:3 window; rows in a nearly square window (ModernStyle.row gave up too soon); the player and career pages, where the upper row was a
+  size smaller than the lower. In the original style each button squeezed its own words (the career page's TRANSFERS to a quarter of its width): C26List now has one size for a page's buttons, and a
+  crowded row goes over two lines. Half time there too. The pages rebuilt from the original game keep its lettering.
 - "Have a bookies predicted scores before you play": C26Tips.for_match, on the match screen (every match but practice) and the career page. A career's goes by the quick results' expected
   goals, injuries counted; others by the teams' overalls (Tournament.means). The score is the expected goals to the nearest whole one. Shown only: changes no result.
 - "Be able to change tactics at any time in a game": Start or U in play opens the panel at once for the tactic and the match waits (MatchView._sub_live); it used to be booked for the next
