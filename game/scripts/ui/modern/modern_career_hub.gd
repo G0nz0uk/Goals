@@ -136,11 +136,12 @@ func _draw() -> void:
 		_button(String(nav[i][0]), Rect2(nx, ny, row.widths[i], 44 * _u), String(nav[i][1]), false, row.px)
 		nx += row.widths[i] + close
 	var y := size.y - 72 * _u
-	_button("exit", Rect2(m, y, 180 * _u, 48 * _u), "EXIT")
 	var aw := minf(260 * _u, (size.x - 2 * m - 180 * _u) / maxf(top_buttons.size(), 1) - gap)   # an offer's four choices went over EXIT
+	var px: float = _once("day %s" % size, ModernStyle.same.bind([["EXIT", 180 * _u]] + top_buttons.map(func(b): return [b[1], aw]), _u))
+	_button("exit", Rect2(m, y, 180 * _u, 48 * _u), "EXIT", false, px)
 	for i in top_buttons.size():
 		var b: Array = top_buttons[top_buttons.size() - 1 - i]
-		_button(String(b[0]), Rect2(size.x - m - (i + 1) * aw - i * gap, y, aw, 48 * _u), String(b[1]), i == 0)
+		_button(String(b[0]), Rect2(size.x - m - (i + 1) * aw - i * gap, y, aw, 48 * _u), String(b[1]), i == 0, px)
 	if not footer.is_empty():
 		ModernStyle.text(self, Rect2(m + 196 * _u, y, size.x - 2 * m - 196 * _u - top_buttons.size() * (aw + gap), 48 * _u), String(footer[0]), 15 * _u, ModernStyle.ACCENT, 1)
 
@@ -261,7 +262,7 @@ func _next(r: Rect2, f: Dictionary) -> void:
 		("TODAY, " if today else "NEXT MATCH  ·  ") + C26View.date(career, f) + "  ·  " + String(f.comp), 14 * _u, ModernStyle.ACCENT if today else Color(1, 1, 1, 0.75), 1)
 	var fw := 54 * _u
 	var gap := 40 * _u
-	var fy := mid.y - fw / 2 + 8 * _u
+	var fy := mid.y - fw / 2 + 2 * _u
 	var name_w := minf(400 * _u, r.size.x / 2.0 - gap - fw - 30 * _u)
 	for side in 2:
 		var id: String = f.home if side == 0 else f.away
@@ -272,6 +273,9 @@ func _next(r: Rect2, f: Dictionary) -> void:
 		var nr := Rect2(fr.position.x - 14 * _u - name_w, fy, name_w, fw) if side == 0 else Rect2(fr.end.x + 14 * _u, fy, name_w, fw)
 		ModernStyle.text(self, nr, career.name_of(id), 24 * _u, ModernStyle.ACCENT if id == career.club else Color.WHITE, 2 if side == 0 else 0)
 	ModernStyle.text(self, Rect2(mid.x - gap, fy, gap * 2, fw), "v", 24 * _u, Color(1, 1, 1, 0.85), 1)
+	var tip: Dictionary = _once("tip", C26Tips.career_match.bind(career, String(f.home), String(f.away), bool(f.get("tie", {}).get("neutral", false))))
+	ModernStyle.text(self, Rect2(r.position.x + 14 * _u, r.end.y - 25 * _u, r.size.x - 28 * _u, 20 * _u), "BOOKMAKERS PREDICT  %d - %d  ·  HOME %s  ·  DRAW %s  ·  AWAY %s" % [tip.hg, tip.ag,
+		C26Tips.odds(tip.home), C26Tips.odds(tip.draw), C26Tips.odds(tip.away)], 14 * _u, GOLD, 1)
 
 
 func _panel(r: Rect2, heading: String, i: int, id := "") -> Rect2:

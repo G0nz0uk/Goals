@@ -89,6 +89,13 @@ func _action(target: Control, action: String) -> void:
 	target._gui_input(e)
 
 
+func _pressed(action: String) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = true
+	return e
+
+
 ## EDIT TEAMS with a pad (owner, 7 Dec): its own page (no kick-off), the list focused; A on a
 ## team opens the editor; in it A on a number, right raises it, A ends; B closes the editor.
 ## The edit isn't saved (Close without Save).
@@ -1212,9 +1219,11 @@ func _pad_pages() -> void:
 	_check(main._current == "c26_squad" and main._screen._focus_row == row, "B: the squad again, still on him (%d, %d)" % [row, main._screen._focus_row])
 	await _show("c26")
 	var res := await _show("c26_results")
-	res._focus_button = 1
+	res._focus_row = -1
+	res._focus_button = 2   # the league, PREVIOUS, NEXT
 	await _pad_button(JOY_BUTTON_A)
-	_check(main._current == "c26_results" and main._screen._focus_button == 1, "NEXT stays on NEXT")
+	_check(main._current == "c26_results" and main._screen._focus_button == 2, "NEXT stays on NEXT")
+	await _results_page()
 	# The career kept in memory: the same one until its file changes.
 	var kept := C26Career.current(C26Career.slot)
 	_check(kept == C26Career.current(C26Career.slot), "read once")
@@ -1479,9 +1488,57 @@ func _faces_in(tr, c: C26Career) -> void:
 
 
 ## A row's words are one size, big enough to read, and fit their buttons and the row (1 Jan 2027).
+## The results of one competition at a time, and the highlighted one's details (the owner, 2 Jan 2027).
+func _results_page() -> void:
+	var c: C26Career = C26Career.current(C26Career.slot)
+	var groups := C26View.result_groups(c)
+	var own := "league:" + String(c.season.s.divisions[c.division_index()].name)
+	main._c26_results_of = ""
+	main._c26_day = -1
+	await _show("c26_results")
+	_check(main._c26_results_of == own, "results open on your own division (%s)" % main._c26_results_of)
+	var seen := 0
+	for at in groups.size() + 1:
+		main._screen.chosen.emit("league:%d" % at)
+		await _frames(1)
+		var list = main._screen
+		var played: Array = list.rows.filter(func(r): return r.has("m"))
+		var heads: Array = list.rows.filter(func(r): return r.get("heading", false))
+		seen += played.size()
+		if at == 0:
+			_check(played.size() > 0 and list.details, "all competitions: %d results" % played.size())
+			continue
+		var days := C26View.result_days(c, groups[at - 1].group)
+		_check(days.is_empty() and played.is_empty() or heads.size() == 1 and played.size() > 0 and main._c26_day in days, "%s: only its own results (%d)" % [groups[at - 1].name, played.size()])
+		_check(played.all(func(r): return int(r.m.crowd) > 0 and (r.m.details.goals as Array).size() <= int(r.m.hg) + int(r.m.ag) and (r.m.details.motm as Array).size() == 2), "each with a crowd and a man of the match")
+	_check(seen > 0, "%d results seen" % seen)
+	main._screen.chosen.emit("league:0")
+	await _frames(2)
+	var list = main._screen
+	_check(list._focus_row == -1 and list._shown >= 0 and list.rows[list._shown].has("m"), "a league chosen: no row highlighted, the first result's details shown")
+	list._focus_button = 0   # where the drop-down leaves it
+	list._keys(_pressed("ui_down"))
+	await _frames(2)
+	var row: int = list._focus_row
+	_check(row >= 0 and list._shown == row and list.rows[row].has("m"), "down: the first result, and its details")
+	list._keys(_pressed("ui_down"))
+	await _frames(2)
+	_check(list._focus_row > row and list._shown == list._focus_row, "down: the next one's")
+	list._keys(_pressed("ui_right"))
+	await _frames(2)
+	_check(list._focus_row == -1 and list._focus_button >= list.top_buttons.size() and list._shown > row, "on a button the last one's stay")
+	Settings.set_value("display", "menu_style", "original")
+	main._c26_results_of = "all"
+	await _show("c26_results")
+	main._screen.chosen.emit("league")
+	await _frames(1)
+	_check(main._c26_results_of == groups[0].group and main._screen.rows.size() > 0, "original style: the button goes on to the next league")
+	Settings.set_value("display", "menu_style", "modern")
+
+
 func _button_rows() -> void:
 	var hub := ["SQUAD", "TRANSFERS", "NEWS", "TABLES", "CUPS", "RESULTS", "STATS", "STADIUM", "BOARD", "FINANCES", "HISTORY", "JOBS"]
-	for a in [[hub, 1200.0, 8.0, INF, 14.0, 17], [hub + ["NATIONS"], 1200.0, 8.0, INF, 14.0, 16], [["EXIT"], 1100.0, 12.0, 220.0, 20.0, 20],
+	for a in [[hub, 1200.0, 8.0, INF, 14.0, 17], [["CONTINUE", "MATCH REPORT", "HEATMAP", "TEAM CHANGES", "ASSISTANT", "LATEST SCORES", "QUIT"], 1200.0, 14.0, 240.0, 20.0, 18], [hub + ["NATIONS"], 1200.0, 8.0, INF, 14.0, 16], [["EXIT"], 1100.0, 12.0, 220.0, 20.0, 20],
 			[["TEAM & TACTICS", "NEW CONTRACT  ▾", "TRANSFER LIST", "NOT FOR SALE", "LOWER PRICE", "LOAN: EITHER", "EXIT"], 1100.0, 12.0, 220.0, 20.0, 15]]:
 		var row := ModernStyle.row(a[0], a[1], a[2], 1.0, a[3], a[4])
 		var total: float = row.widths.reduce(func(x, y): return x + y, 0.0) + a[2] * (a[0].size() - 1)

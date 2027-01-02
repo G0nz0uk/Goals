@@ -182,6 +182,44 @@ static func _beats(a: float, b: float, legs: int) -> float:
 	return _ties[key]
 
 
+# ---- one match (the owner, 2 Jan 2027: "have a bookies predicted scores before you play") ----
+
+## The score to expect from each side's expected goals, and the chances in 90 minutes: {hg, ag, home, draw, away}. The score is those goals
+## to the nearest whole one, so a favourite at a short price may still be tipped to draw 1-1, as on a real coupon.
+static func score(mean: Vector2) -> Dictionary:
+	var h := ClubStrength._pmf(mean.x)
+	var a := ClubStrength._pmf(mean.y)
+	var out := {"hg": roundi(mean.x), "ag": roundi(mean.y), "home": 0.0, "draw": 0.0, "away": 0.0}
+	for i in h.size():
+		for j in a.size():
+			out["home" if i > j else "draw" if i == j else "away"] += h[i] * a[j]
+	return out
+
+
+## A career's match, by the clubs as they are today: injuries, bans and tired players count.
+static func career_match(c: C26Career, home: String, away: String, neutral: bool) -> Dictionary:
+	var power := c.match_strength()
+	return score(C26Season.means(float(power.get(home, 50.0)), float(power.get(away, 50.0)), neutral))
+
+
+## The match about to be played, whatever it belongs to ({} for practice): a career's by career_match, any other by the two teams' overalls,
+## as the tournaments' quick results are.
+static func for_match() -> Dictionary:
+	if OriginalAssets.practice != "":
+		return {}
+	if not OriginalAssets.c26_match.is_empty():
+		var c := C26Career.current(C26Career.slot)
+		var m: Dictionary = OriginalAssets.c26_match
+		return career_match(c, String(m.home), String(m.away), bool(m.get("neutral", false))) if c != null else {}
+	var at: int = OriginalAssets.home_side()
+	var home := OriginalAssets.side_team(at)
+	var away := OriginalAssets.side_team(1 - at)
+	if home == null or away == null:
+		return {}
+	var edge := 0 if OriginalAssets.intl_match >= 0 and not OriginalAssets.intl_away else Tournament.HOME_EDGE
+	return score(Tournament.means(PlayerRating.team_overall(home) + edge, PlayerRating.team_overall(away)))
+
+
 ## A chance as the bookmakers write it: "7/2", "EVENS"; "-" when it never happened.
 static func odds(chance: float) -> String:
 	if chance <= 0.0:

@@ -35,6 +35,13 @@ var _drop := ""            # the open drop-down's button id
 var _drop_focus := 0
 var _drop_hover := -1
 var selectable := false
+## v2 (the owner, 2 Jan 2027, the results page: "condensed ... highlight the result and see scorers, motm, red or yellow cards"): smaller
+## rows, and a panel under them about the row the highlight is on, for rows with "m" (C26View.day_rows).
+var compact := false
+var details := false
+const DETAILS_H := 106.0
+var _details := Rect2()
+var _shown := -1
 var footer: Array = []
 ## v2 (owner, 18 Dec): a picture beside the rows (a club's ground, StadiumPicture), with a line under it.
 var picture: Texture2D = null
@@ -141,13 +148,17 @@ func _layout() -> void:
 	var tool_h := 50 * _u if not top_buttons.is_empty() else 0.0
 	top += tool_h
 	var bottom := size.y - 40 * _u - bar_h - (24 * _u * footer.size() if not footer.is_empty() else 0.0)
-	_card = Rect2(x, top, w, bottom - top - 16 * _u)
+	_card = Rect2(x, top, w, bottom - top - (16 if not details else 6) * _u)
+	_details = Rect2()
+	if details:
+		_card.size.y -= (DETAILS_H + 8) * _u
+		_details = Rect2(x, _card.end.y + 8 * _u, w, DETAILS_H * _u)
 	_picture = Rect2()
 	if _beside():
 		_card.size.x = w * 0.46
 		_picture = Rect2(_card.end.x + 16 * _u, top, w - _card.size.x - 16 * _u, _card.size.y)
 	# Result cards get taller rows and bigger text (owner, 13 Dec: World Finals scores "too small").
-	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 34) * _u
+	_row_h = (42 if rows.any(func(r): return r is Dictionary and r.has("card")) else 23.5 if compact else 34.0) * _u
 	_faces = []
 	var all: Array = []
 	var gap := 12 * _u
@@ -190,6 +201,11 @@ func _rows_top() -> float:
 
 func _draw() -> void:
 	_layout()
+	if details:
+		if _focus_row >= 0:
+			_shown = _focus_row
+		elif _shown < 0:   # the highlight came back to a button
+			_shown = _last_row if _last_row >= 0 and _last_row < rows.size() else _next_choosable(-1, 1)
 	if _want_row >= 0 and size.y > 0:
 		scroll = clampi(_want_row - 2, 0, maxi(rows.size() - visible_rows(), 0))
 		while scroll > 0 and rows[scroll].has("card") and not rows[scroll].get("first", false):
@@ -279,6 +295,8 @@ func _draw() -> void:
 			ModernStyle.text(self, r.grow_individual(-12 * _u, 0, -12 * _u, 0), _nice(String(row.text), heading), (17 if heading else 18) * _u,
 				ModernStyle.TEXT if not heading else Color(1, 1, 1, 0.92), 0)
 	draw_set_transform(Vector2.ZERO)
+	if details:
+		_draw_details(rows[_shown].get("m", {}) if _shown >= 0 and _shown < rows.size() else {})
 	# Scroll bar.
 	if rows.size() > n:
 		var track := Rect2(_card.end.x - 16 * _u, _card.position.y + 12 * _u, 5 * _u, _card.size.y - 24 * _u)
@@ -416,9 +434,38 @@ func _draw_card_row(row: Dictionary, r: Rect2) -> void:
 					else Rect2(cx + mid + 8 * _u, y, r.end.x - cx - mid - 24 * _u, h))
 
 
+## The panel under the rows: the highlighted result's score, scorers, cards, man of the match and crowd.
+func _draw_details(m: Dictionary) -> void:
+	var r := _details
+	ModernStyle.box(self, r, ModernStyle.CARD, 14 * _u, ModernStyle.CARD_EDGE, 1.0)
+	if m.is_empty():
+		return
+	var d: Dictionary = m.details
+	var mid := 120 * _u      # half the middle column
+	var cx := r.get_center().x
+	var left := Rect2(r.position.x + 16 * _u, r.position.y + 5 * _u, r.size.x / 2.0 - mid - 24 * _u, 30 * _u)
+	var right := Rect2(cx + mid + 8 * _u, left.position.y, left.size.x, left.size.y)
+	var centre := Rect2(cx - mid, left.position.y, mid * 2.0, left.size.y)
+	ModernStyle.text(self, left, _nice(String(m.home), false), 22 * _u, ModernStyle.TEXT, 2)
+	ModernStyle.text(self, right, _nice(String(m.away), false), 22 * _u, ModernStyle.TEXT, 0)
+	ModernStyle.text(self, centre, "%d - %d" % [m.hg, m.ag], 26 * _u, ModernStyle.TEXT, 1)
+	var line := func(box: Rect2, at: float) -> Rect2: return Rect2(box.position.x, r.position.y + at * _u, box.size.x, 24 * _u)
+	var motm: Array = d.get("motm", [])
+	ModernStyle.text(self, line.call(centre, 34), String(m.note), 15 * _u, ModernStyle.ACCENT, 1)
+	if motm.size() == 2:
+		ModernStyle.text(self, line.call(centre, 56), "Man of the match: " + C26View.scorer_name(String(motm[1])), 16 * _u, ModernStyle.TEXT, 1)
+	ModernStyle.text(self, line.call(centre, 78), "Crowd: " + C26View.thousands(int(m.crowd)), 16 * _u, ModernStyle.DIM, 1)
+	for side in 2:
+		var box: Rect2 = left if side == 0 else right
+		ModernStyle.text(self, line.call(box, 34), MatchDetails.side_goals(d, side), 17 * _u, ModernStyle.TEXT, 2 if side == 0 else 0)
+		var cards := (d.get("cards", []) as Array).filter(func(c): return int(c[0]) == side)
+		for at in [56, 78]:   # a second line for a long list
+			cards = cards.slice(_draw_bookings(cards, side, line.call(box, at)))
+
+
 ## A side's bookings in a row: a small yellow or red card, then "Rone 33'"; the home side's
-## against the right edge of its half, the away side's from the left of its own.
-func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
+## against the right edge of its half, the away side's from the left of its own. How many there was room for.
+func _draw_bookings(items: Array, side: int, area: Rect2) -> int:
 	var f := ModernStyle.font()
 	var px := int(17 * _u)
 	var pieces := []
@@ -426,17 +473,18 @@ func _draw_bookings(items: Array, side: int, area: Rect2) -> void:
 	for c in items:
 		var t := "%s %d'" % [C26View.scorer_name(String(c[1])), int(c[2])]
 		var w := 10 * _u + 6 * _u + f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if not pieces.is_empty() and total + w > area.size.x:
+			break   # no room for more
 		pieces.append([t, bool(c[3]), w])
 		total += w + 16 * _u
 	total = maxf(total - 16 * _u, 0.0)
 	var x := maxf(area.end.x - total, area.position.x) if side == 0 else area.position.x
 	for pc in pieces:
-		if x + float(pc[2]) > area.end.x + 1 or x < area.position.x - 1:
-			break   # no room for more
 		var card := Rect2(x, area.get_center().y - 7 * _u, 10 * _u, 14 * _u)
 		ModernStyle.box(self, card, Color8(0xe0, 0x3c, 0x3c) if pc[1] else Color8(0xf5, 0xd0, 0x2a), 2 * _u)
 		ModernStyle.text(self, Rect2(x + 16 * _u, area.position.y, float(pc[2]) - 16 * _u + 2 * _u, area.size.y), String(pc[0]), 17 * _u, ModernStyle.DIM, 0)
 		x += float(pc[2]) + 16 * _u
+	return pieces.size()
 
 
 ## Words as the modern style shows them: headings and buttons in capitals, other rows in
@@ -513,7 +561,7 @@ static func rating_colour(v: int) -> Color:
 
 
 func _draw_cell(cell, r: Rect2, align: int, heading: bool) -> void:
-	var px := (16 if heading else 18) * _u
+	var px := (16.0 if heading or compact else 18.0) * _u
 	if not cell is Dictionary:
 		ModernStyle.text(self, r, _nice(str(cell), false), px, Color(1, 1, 1, 0.92) if heading else ModernStyle.TEXT, align)
 		return
@@ -573,7 +621,7 @@ func _draw_cell(cell, r: Rect2, align: int, heading: bool) -> void:
 			tr.size.x = tr.size.x + 16 * _u - mw
 			var nw := f.get_string_size(_nice(String(d.text), false), HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * _u)).x
 			ModernStyle.text(self, Rect2(tr.position.x + minf(nw, tr.size.x), tr.position.y, mw + 1, tr.size.y), mark, 15 * _u, ModernStyle.ACCENT)
-		ModernStyle.text(self, tr, _nice(String(d.text), false), (19 if bool(d.get("bold", false)) else 17 if bool(d.get("dim", false)) else 18) * _u * (16.0 / 18.0 if heading else 1.0), colour, align)
+		ModernStyle.text(self, tr, _nice(String(d.text), false), (19 if bool(d.get("bold", false)) else 17 if bool(d.get("dim", false)) else 18) * _u * (16.0 / 18.0 if heading or compact else 1.0), colour, align)
 
 
 func _columns(inner: Rect2) -> Array:
@@ -736,6 +784,8 @@ func _gui_input(event: InputEvent) -> void:
 		if h != _hover_button or r != _hover_row:
 			_hover_button = h
 			_hover_row = r
+			if details and h < 0 and r >= 0 and not rows[r].get("heading", false):   # one highlight, and the panel is about it
+				_focus_row = r
 			if h >= 0:   # 13 Dec (owner: the league screen "weird" with the mouse): one highlight, where the pointer is
 				_focus_button = h
 				_focus_row = -1
@@ -750,6 +800,9 @@ func _gui_input(event: InputEvent) -> void:
 			elif selectable:
 				var r := _row_at(event.position)
 				if r >= 0 and not rows[r].get("heading", false):
+					if details:
+						_focus_row = r
+						queue_redraw()
 					row_chosen.emit(r)
 
 

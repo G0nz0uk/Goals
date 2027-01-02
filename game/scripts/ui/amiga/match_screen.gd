@@ -101,6 +101,7 @@ var break_text := "HALF TIME"    # BREAK: the middle slot
 var full_time := false           # BREAK: no QUIT button
 var aggregate := ""              # v2 (17 Dec), a second leg: "AGGREGATE 3-2" (MatchFlow.aggregate_text)
 var motm := ""                   # v2, full time: "MAN OF THE MATCH: NAME (8.4)" (MatchFlow.player_ratings)
+var tip := {}                    # v2, before a match: the bookmakers' prediction (C26Tips.for_match), {} none
 var _text := {}
 var _kits: Array = [null, null]
 var _kit_colour: Array = [Color.WHITE, Color.WHITE]
@@ -141,6 +142,8 @@ func _ready() -> void:
 	surface = maxi(pitches.find("evening" if last == "norm" and Settings.get_value("match", "pitch_evening") else (last if last == "random" else OriginalAssets.surface())), 0)
 	if surface == 0 and OriginalAssets.surface() != "norm":
 		surface = maxi(pitches.find(OriginalAssets.surface()), 0)
+	if state != State.BREAK:
+		tip = C26Tips.for_match()
 	var pal := Kits.palette(OriginalBinary.file("master.dex"))
 	for side in 2:
 		var kit := OriginalAssets.side_kit(side)
@@ -238,6 +241,17 @@ func draw_screen() -> void:
 		State.BREAK: _draw_break()
 	if state == State.BREAK and motm != "":
 		label(Rect2(10, 244, 302, 9), motm, GoalFont.Style.SMALL_ORANGE)  # v2: under the panel
+	if state != State.BREAK and not tip.is_empty():
+		label(Rect2(10, 232, 302, 9), tip_line().to_upper().replace("  ·  ", "  "), GoalFont.Style.SMALL_ORANGE)
+
+
+## "Bookmakers predict 2 - 1  ·  Essex Blue 4/6  ·  Draw 11/4  ·  Devon Green 7/2", the home side first as on the screen.
+func tip_line() -> String:
+	var who := [0, 1].map(func(k):
+		var side: int = k if OriginalAssets.home_side() == 0 else 1 - k
+		var t := OriginalAssets.side_team(side)
+		return AlteredClubs.team_name(t).to_upper() if t else String(names[side]))
+	return "BOOKMAKERS PREDICT  %d - %d  ·  %s %s  ·  DRAW %s  ·  %s %s" % [tip.hg, tip.ag, who[0], C26Tips.odds(tip.home), C26Tips.odds(tip.draw), who[1], C26Tips.odds(tip.away)]
 
 
 ## The pitch's name: the original's from text.eng, v2's surfaces their own (V2Surfaces).

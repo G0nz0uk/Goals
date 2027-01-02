@@ -21,19 +21,19 @@ static func fixtures(c: C26Career, club := "", day := -1) -> Array:
 				if club != "" and m.home != club and m.away != club:
 					continue
 				out.append({"day": int(r.day), "cup": "", "kind": "league", "comp": String(d.name).to_upper(), "home": m.home, "away": m.away,
-					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": [],
-					"goals": m.get("goals", []), "motm": m.get("motm", [])})
+					"played": bool(m.played), "hg": int(m.hg), "ag": int(m.ag), "et": false, "pens": [], "group": "league:" + String(d.name),
+					"goals": m.get("goals", []), "motm": m.get("motm", []), "cards": m.get("cards", []), "crowd": int(m.get("crowd", 0))})
 	for id in s.cups:
 		var cup: Dictionary = s.cups[id]
 		for r in cup.rounds:
 			for t in r.ties:
 				if club != "" and t.get("a", club) != club and t.get("b", club) != club:
 					continue
-				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()], String(id))
+				_tie_legs(out, t, "%s %s" % [_short_cup(String(cup.name)), String(r.name).to_upper()], "cup:" + String(id), String(id))
 	for name in s.playoffs:
 		for st in s.playoffs[name].stages:
 			for t in st.ties:
-				_tie_legs(out, t, "%s %s" % [String(name).to_upper(), String(st.name).to_upper()])
+				_tie_legs(out, t, "%s %s" % [String(name).to_upper(), String(st.name).to_upper()], "po:" + String(name))
 	if club != "" or day >= 0:
 		out = out.filter(func(f): return (club == "" or f.home == club or f.away == club) and (day < 0 or f.day == day))
 	out.sort_custom(func(a, b): return a.day < b.day or (a.day == b.day and int(C26Calendar.CUP_DAYS.get(a.cup, 0)) < int(C26Calendar.CUP_DAYS.get(b.cup, 0))))
@@ -45,14 +45,14 @@ static func date(c: C26Career, f: Dictionary) -> String:
 	return C26Calendar.text(c.season.s, int(f.day), String(f.get("cup", "")))
 
 
-static func _tie_legs(out: Array, t: Dictionary, comp: String, cup := "") -> void:
+static func _tie_legs(out: Array, t: Dictionary, comp: String, group: String, cup := "") -> void:
 	for li in t.legs.size():
 		var l: Dictionary = t.legs[li]
 		var last: bool = li == t.legs.size() - 1
 		out.append({"day": int(l.day), "cup": cup, "kind": "tie", "comp": comp + (" LEG %d" % (li + 1) if t.legs.size() > 1 else ""),
 			"home": l.home, "away": l.away, "played": bool(l.played), "hg": int(l.hg), "ag": int(l.ag),
-			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t,
-			"goals": l.get("goals", []), "motm": l.get("motm", [])})
+			"et": bool(t.et) and last, "pens": t.pens if last and t.winner != "" else [], "tie": t, "group": group,
+			"goals": l.get("goals", []), "motm": l.get("motm", []), "cards": l.get("cards", []), "crowd": int(l.get("crowd", 0))})
 
 
 ## "ENGLISH CUP", "ENGLISH LEAGUE CUP", "ENGLISH SUPER CUP" (the rules' names, upper case, shortened to fit).
@@ -121,18 +121,35 @@ static func club_last(c: C26Career) -> Dictionary:
 	return last
 
 
-## Days that have results, in order.
-static func result_days(c: C26Career) -> Array:
+## What the results page can be narrowed to (the owner, 2 Jan 2027: "a horrible long list, have a drop down to select the league"):
+## every division, then the cups and play-offs with something played. [{group, name}], the group as in fixtures().
+static func result_groups(c: C26Career) -> Array:
+	var out: Array = c.season.s.divisions.map(func(d): return {"group": "league:" + String(d.name), "name": String(d.name)})
+	for id in competitions(c):
+		var group: String = id if id.begins_with("po:") else "cup:" + id
+		if not result_days(c, group).is_empty():
+			out.append({"group": group, "name": C26Teams.nice_name(competition_name(c, id))})
+	return out
+
+
+## Days that have results, in order (group: that competition's only).
+static func result_days(c: C26Career, group := "") -> Array:
 	var days := {}
 	for d in c.season.s.divisions:
+		if group != "" and group != "league:" + String(d.name):
+			continue
 		for r in d.rounds:
 			if not days.has(int(r.day)) and r.matches.any(func(m): return bool(m.played)):
 				days[int(r.day)] = true
 	var ties := []
 	for id in c.season.s.cups:
+		if group != "" and group != "cup:" + String(id):
+			continue
 		for r in c.season.s.cups[id].rounds:
 			ties.append_array(r.ties)
 	for name in c.season.s.playoffs:
+		if group != "" and group != "po:" + String(name):
+			continue
 		for st in c.season.s.playoffs[name].stages:
 			ties.append_array(st.ties)
 	for t in ties:
@@ -144,22 +161,41 @@ static func result_days(c: C26Career) -> Array:
 	return out
 
 
-## A day's results grouped by competition: rows [{text, heading, mine}].
-static func day_rows(c: C26Career, day: int) -> Array:
+## A day's results grouped by competition: rows [{text, heading, mine}]; group: that competition's only. cells: the modern list's, one line
+## a result with what its details panel needs (ModernList.details); else the scorers, and the cards and crowd, are lines of their own.
+static func day_rows(c: C26Career, day: int, group := "", cells := false) -> Array:
 	var rows := []
 	var comp := ""
 	for f in fixtures(c, "", day):
-		if f.day != day or not f.played:
+		if f.day != day or not f.played or (group != "" and f.group != group):
 			continue
 		if f.comp != comp:
 			comp = f.comp
 			rows.append({"text": "%s  (%s)" % [comp, date(c, f)], "heading": true, "mine": false})
 		var mine: bool = f.home == c.club or f.away == c.club
+		if cells:
+			var note := "AET" if f.et else ""
+			if f.pens.size() == 2:
+				note += ("  " if note != "" else "") + "%d-%d pens" % [int(f.pens[0]), int(f.pens[1])]
+			var said := details_line({"goals": f.goals}).strip_edges()
+			rows.append({"text": score_line(c, f), "mine": mine, "m": {"home": c.name_of(f.home), "away": c.name_of(f.away), "hg": f.hg, "ag": f.ag,
+				"note": note if note != "" else "FT", "details": {"goals": f.goals, "cards": f.cards, "motm": f.motm}, "crowd": crowd_of(c, f)},
+				"cells": [c.name_of(f.home), {"text": "%d - %d" % [f.hg, f.ag], "bold": true}, c.name_of(f.away),
+					{"text": ("(%s)  " % note if note != "" else "") + said}]})
+			continue
 		rows.append({"text": score_line(c, f), "heading": false, "mine": mine})
 		var d := details_line(f)
 		if d != "":
 			rows.append({"text": d, "heading": false, "mine": mine, "small": true})
+		if group != "":   # one competition's list is short enough for them
+			var cards := MatchDetails.line({"cards": f.cards})
+			rows.append({"text": "  %sCrowd %s" % [cards + "  ·  " if cards != "" else "", thousands(crowd_of(c, f))], "heading": false, "mine": mine, "small": true})
 	return rows
+
+
+## A played match's crowd: as kept with it, or for one played before it was kept (2 Jan 2027) as the two clubs would draw now.
+static func crowd_of(c: C26Career, f: Dictionary) -> int:
+	return int(f.crowd) if int(f.get("crowd", 0)) > 0 else C26Stadium.crowd(c, f.home, f.away)
 
 
 ## The half-time scores (C26Career.latest_scores) as rows: the competition of the player's match (m, his score so far, home first) before

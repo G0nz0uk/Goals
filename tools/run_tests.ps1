@@ -417,7 +417,7 @@ $custom = & $Godot --headless --path $game --quit-after 900000 --script res://te
 if ($custom -match 'SCRIPT ERROR' -or $custom -notmatch 'CUSTOM TACTICS: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL custom tactics:`n$custom"; $code = 1 }
 else { Write-Output 'custom tactics: kept, moved, played, LAN OK' }
 # Full time (tests/full_time_probe.gd): a career match worked with the pad to full time, CONTINUE, and CONTINUE after the match report.
-foreach ($way in 'continue', 'report', 'tactic') {
+foreach ($way in 'continue', 'report', 'tactic', 'play') {
     $ft = & $Godot --headless --fixed-fps 50 --quit-after 900000 --audio-driver Dummy --path $game res://tests/full_time_probe.tscn -- "way=$way" seed=2 2>&1 | Out-String
     if ($ft -match 'SCRIPT ERROR' -or $ft -notmatch 'FULL TIME: (\d+ checks, 0 failures|skipped)') { Write-Output "FAIL full time ($way):`n$ft"; $code = 1 }
     else { Write-Output "full time ($way): back to the career, the result kept OK" }

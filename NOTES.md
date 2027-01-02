@@ -17,6 +17,7 @@
 - [ ] Play at a non-league ground by a wood (Non-League North and South and below): enough trees, are the leaves and birds right, and is one ground in three about right? And the corner trees at Colchester or Wycombe.
 - [ ] Look at a penalty (the keeper faces the taker now) and the two names at the top of a match: clear enough, or in the way?
 - [ ] Play 1.3.45 on the PC and the Steam Deck and check:
+  - [ ] The results page on the Deck: is the smaller text big enough, and is anything missing from the panel? Tactics with Start while the ball is in play. The bookmakers' score: believable?
   - [ ] Off the woodwork (Options > Team play): too much, too little, enough goals? Do keepers look right on the pitch?
   - [ ] Weather: does it change often enough, can you see the grass get wetter or drier, and is the ball right when it does?
   - [ ] A career's STADIUM page at a small club: the prices, what each job earns, LED boards on one side in a match.
@@ -32,6 +33,21 @@
   - [ ] Both: the referee's figures before a match, his arm with a card, and a few career matches (tired players, substitutes).
   - [ ] Both: dribbling with a player rated 85 or over (too easy now?), and the shaded stand on a sunny day.
   - [ ] PC against Deck over LAN: any lag, or the ball stuck to a player's feet? (Not tried between two machines since 1.3.19.)
+
+## 2 January 2027: results page, half-time buttons, a predicted score, tactics at any time (in 1.3.45)
+
+- The owner: the results page is "a horrible long list". Now one competition at a time from a drop-down (C26View.result_groups; your own division first, "All competitions" is the old list),
+  13 lines on a screen (ModernList.compact), and a panel about the highlighted one (ModernList.details): scorers, cards, man of the match, crowd. "Crowd ascendancy" was read as the
+  attendance. Each result now keeps its crowd (C26Stadium.crowd, the same sums as a played match's); one from before shows what the clubs would draw now. Original style: a button goes to the next
+  league, and cards and crowd are a line of their own. About 1 ms more for each result.
+- "Same font size at the bottom of menus": the half-time row uses ModernStyle.row; the career page's EXIT, PLAY ... use ModernStyle.same. The other pages' rows were measured: their words fit at full size.
+- "Have a bookies predicted scores before you play": C26Tips.for_match, on the match screen (every match but practice) and the career page. A career's goes by the quick results' expected
+  goals, injuries counted; others by the teams' overalls (Tournament.means). The score is the expected goals to the nearest whole one. Shown only: changes no result.
+- "Be able to change tactics at any time in a game": Start or U in play opens the panel at once for the tactic and the match waits (MatchView._sub_live); it used to be booked for the next
+  stoppage. A substitution still waits for one (stick up or down). The button that closes it doesn't play the ball. Not over LAN.
+- Tests: menu_flow (_results_page), tips_probe (_one_match), full_time_probe way=play.
+- With your own edited names in the save folder, two tests fail that pass on a clean one, as they look for the shipped names: run_tests.gd ("two of one name in a list's team")
+  and abroad_probe ("Madrid White"; it then stops on an error and sits idle for minutes, which looks like a hang). The game itself is fine. To do: give run_tests.ps1 a save folder of its own.
 
 ## 1 January 2027, later: training and the assistant's report (in 1.3.45)
 

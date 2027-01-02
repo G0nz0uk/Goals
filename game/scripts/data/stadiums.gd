@@ -709,6 +709,17 @@ static func _between(points: Array, at: int) -> Vector2:
 	return Vector2(lo, hi)
 
 
+## How many come to a ground of `cap` seats: by the two sides' names and overalls.
+static func people_at(cap: int, home: String, away: String, overall: int, theirs: int) -> int:
+	var full := _range(cap, overall)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([home, away])
+	var share := r.randf_range(full.x, full.y)
+	if away != "":   # a big club in town
+		share = minf(share + BIG_VISIT * clampf((theirs - overall - 2) / 8.0, 0.0, 1.0), maxf(full.y, 0.99))
+	return int(round(cap * share / 10.0)) * 10
+
+
 static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 	if home == null:
 		return {"capacity": 0, "attendance": 0, "share": 1.0}
@@ -717,14 +728,5 @@ static func crowd(home: TeamFile.Team, away: TeamFile.Team) -> Dictionary:
 		if int(bonus[home.name][0]) > 0:
 			cap = int(bonus[home.name][0])
 		cap += int(bonus[home.name][1])
-	var overall := PlayerRating.team_overall(home)
-	var full := _range(cap, overall)
-	var lo := full.x
-	var hi := full.y
-	var r := RandomNumberGenerator.new()
-	r.seed = hash([home.name, away.name if away else ""])
-	var share := r.randf_range(lo, hi)
-	if away != null:   # a big club in town
-		share = minf(share + BIG_VISIT * clampf((PlayerRating.team_overall(away) - overall - 2) / 8.0, 0.0, 1.0), maxf(hi, 0.99))
-	var people := int(round(cap * share / 10.0)) * 10
+	var people := people_at(cap, home.name, away.name if away else "", PlayerRating.team_overall(home), PlayerRating.team_overall(away) if away else 0)
 	return {"capacity": cap, "attendance": people, "share": float(people) / float(cap)}

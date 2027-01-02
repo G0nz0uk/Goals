@@ -355,6 +355,8 @@ static func _keep_details(x: Dictionary, extra) -> void:
 			x.motm = extra.motm
 		if not extra.get("cards", []).is_empty():
 			x.cards = extra.cards   # [[side, name, minute, red]] (7 Dec: suspensions)
+		if int(extra.get("crowd", 0)) > 0:
+			x.crowd = int(extra.crowd)
 
 
 ## A quick result for a match (strengths: id -> float).

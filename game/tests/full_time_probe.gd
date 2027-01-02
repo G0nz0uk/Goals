@@ -1,7 +1,7 @@
 extends Node
 ## A career match in the real match scene, worked with a pad's buttons from the kick-off to full time and back to the career
 ## (the owner, 23 Dec: "at the end of the game the continue would not work").
-##   godot --headless --fixed-fps 50 --path game res://tests/full_time_probe.tscn -- [way=continue|tactic|report|heatmap|subs|ask|replay] [cup] [seed=N]
+##   godot --headless --fixed-fps 50 --path game res://tests/full_time_probe.tscn -- [way=continue|tactic|play|report|heatmap|subs|ask|replay] [cup] [seed=N]
 ## Its saves and options are in a folder of its own. Prints "FULL TIME: n checks, m failures".
 
 var dir := "user://full_time_test_%d" % OS.get_process_id()
@@ -114,6 +114,52 @@ func _half_time_tactic(v: Node) -> void:
 	await _frames(20)
 
 
+## The tactic changed while the ball is in play (the owner, 2 Jan 2027): START opens the panel, the match waits, the stick changes it, up
+## books a substitution, and the button that closes it doesn't play the ball.
+func _tactic_in_play(v: Node) -> void:
+	for k in _keys.keys():
+		_key(k, false)
+	_key(KEY_RIGHT, true)   # running as it opens
+	await _frames(4)
+	if v.flow.state != MatchFlow.State.PLAY or v._sub_open:
+		return
+	await _button(JOY_BUTTON_START)
+	var at: int = v.model.frame
+	var was: int = v._tactic
+	var roles = v.model.formation.roles.duplicate(true)
+	_check(v._sub_open and v._sub_live and v.flow.state == MatchFlow.State.PLAY, "START in play opens the tactics: " + _where(v))
+	await _frames(20)
+	_check(v.model.frame == at, "the match waits")
+	_check(v._tactic == was, "the stick held as it opened changes nothing")
+	_key(KEY_RIGHT, false)
+	await _frames(4)
+	_key(KEY_RIGHT, true)
+	await _frames(4)
+	_key(KEY_RIGHT, false)
+	await _frames(4)
+	_check(v._tactic >= 0 and v.model.formation.roles != roles, "right: another tactic, and the side plays it (%s)" % TacticList.name_of(v._tactic))
+	var want: bool = v._sub_wanted
+	_key(KEY_UP, true)
+	await _frames(4)
+	_key(KEY_UP, false)
+	await _frames(4)
+	_check(v._sub_wanted != want and v._sub_open, "up: a substitution booked")
+	_key(KEY_UP, true)
+	await _frames(4)
+	_key(KEY_UP, false)
+	await _frames(4)
+	_key(KEY_K, true)
+	await _frames(12)
+	_check(not v._sub_open and v.model.frame > at and v._fire_wait, "fire: back to the game, and the ball isn't played by it")
+	_key(KEY_K, false)
+	await _frames(3)
+	_check(not v._fire_wait, "until it is let go")
+	_changed += 1
+
+
+var _changed := 0
+
+
 func _view() -> Node:
 	var s := get_tree().current_scene
 	return s if s != null and "flow" in s else null
@@ -161,6 +207,9 @@ func _run(c: C26Career) -> void:
 				_check(false, "half time goes on: " + _where(v))
 				return
 		else:
+			if way == "play" and n % 400 == 399 and _changed < 12 and v.flow.state == MatchFlow.State.PLAY and not v._sub_open and not v.replaying and not v._quit_ask:
+				await _tactic_in_play(v)
+				continue
 			_play(v, n)
 			await get_tree().process_frame
 	for k in _keys.keys():
@@ -168,6 +217,8 @@ func _run(c: C26Career) -> void:
 	print("score %s, fouls %s, injuries %s, subs %d, half times %d" % [v.flow.score, v.flow.discipline.get("fouls"), v.flow.injury_log, v.flow.subs_log.size(), halves])
 	_check(v.flow.state == MatchFlow.State.FULL_TIME and v._break_layer != null, "full time's screen opens: " + _where(v))
 	await _frames(30)
+	if way == "play":
+		_check(_changed >= 6, "%d changes of tactic in play" % _changed)
 	match way:
 		"report":
 			for i in 8:

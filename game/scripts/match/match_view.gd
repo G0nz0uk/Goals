@@ -1177,6 +1177,8 @@ func _record_result() -> String:
 		return "cup_table"
 	if not OriginalAssets.c26_match.is_empty():
 		var m: Dictionary = OriginalAssets.c26_match
+		var ground: int = OriginalAssets.home_side()
+		m.crowd = Stadiums.attendance(OriginalAssets.side_team(ground), OriginalAssets.side_team(1 - ground))   # as the match report said
 		OriginalAssets.c26_match = {}
 		var pens := [0, 0]
 		for g in flow.goals:
@@ -1457,11 +1459,15 @@ func _physics_step() -> void:
 	if "--open-subs" in OS.get_cmdline_user_args() and flow.state == MatchFlow.State.KICK_OFF and not _sub_tested:
 		_sub_tested = true  # screenshots: the substitution panel at the kick-off
 		_toggle_sub_panel()
-	if _sub_wanted and not _sub_open and flow.state in SUB_STATES and not replaying:
+	if "--open-tactics" in OS.get_cmdline_user_args() and flow.state == MatchFlow.State.PLAY and not _sub_tested:
+		_sub_tested = true  # screenshots: the panel in play
+		_toggle_sub_panel()
+	if not _sub_open and not replaying and (_sub_after_replay or _sub_wanted and flow.state in SUB_STATES):
 		_toggle_sub_panel()
 	if not flow.injury_sub_choice.is_empty() and not _sub_open and not replaying:
 		# The injured player's substitute: straight to the bench, for his slot.
 		_sub_open = true
+		_sub_live = false
 		_sub_forced = true
 		_sub_step = 1
 		_sub_off = int(flow.injury_sub_choice.slot)
@@ -1495,6 +1501,9 @@ func _physics_step() -> void:
 		# The match waits. The stick as pressed (not turned with the ends).
 		_sub_input(-direction if _ends_swapped and smoke_frames == 0 else direction, fire)
 		return
+	if _fire_wait:
+		_fire_wait = fire
+		fire = false
 	if save_replay_at > 0 and model.frame == save_replay_at:
 		save_replay_at = 0
 		print("replay saved: ", _save_replay())
@@ -3159,8 +3168,8 @@ func _input(event: InputEvent) -> void:
 			# B: v2 test chip; with the substitution panel open, it closes the panel.
 			JOY_BUTTON_B: key = KEY_H if _hl_index >= 0 else KEY_ESCAPE if _quit_ask else (KEY_U if _sub_open else KEY_L)
 			# Substitutions (owner, 7 Dec): Start or L3. At a stoppage (throw-in, corner, free kick,
-			# goal kick, kick-off) the panel opens; in play or during a replay one is booked for the
-			# next stoppage. Pressed again, it closes or calls it off. (D-pad left was tried and
+			# goal kick, kick-off) the panel opens; in play it opens for the tactic, where one can be booked for
+			# the next stoppage; during a replay it opens after that. Pressed again, it closes. (D-pad left was tried and
 			# dropped: it took over passing left at the kick-off.) Start was the radar size, now R3.
 			JOY_BUTTON_LEFT_STICK, JOY_BUTTON_START:
 				if event.device == controls.device:
@@ -4774,6 +4783,10 @@ const SUB_STATES := [MatchFlow.State.OUT, MatchFlow.State.CORNER, MatchFlow.Stat
 
 
 var _sub_wanted := false
+var _sub_live := false         # v2 (the owner, 2 Jan 2027: "be able to change tactics at any time in a game"): open while the ball is in play, the match waiting: the tactic, and a substitution booked for the next stoppage
+var _sub_after_replay := false # asked for during a replay: opens when it ends
+var _sub_still := false        # the stick was pushed as it opened: it chooses nothing until let go
+var _fire_wait := false        # the button that closed it must be let go before it plays the ball
 var _sub_rated := {}       # the match ratings so far, for the panel (_draw_sub_panel)
 var _sub_rated_at := -1
 
@@ -4786,9 +4799,11 @@ func _toggle_sub_panel() -> void:
 		_sub_forced = false
 		return
 	if _sub_open:
-		_sub_open = false
+		_close_sub_panel()
 		return
-	var why := ""
+	if flow.state == MatchFlow.State.FULL_TIME:
+		_sub_after_replay = false
+		return
 	if Lan.active():
 		_toast = "NO SUBSTITUTIONS OR TACTICS IN LAN GAMES YET"
 		_toast_time = 1.5
@@ -4796,24 +4811,28 @@ func _toggle_sub_panel() -> void:
 	# v2 (owner, 13 Dec: "I should be able to change tactics during a game and at half time"):
 	# the panel opens for the tactic even with no substitutions left.
 	if replaying:
-		# Booked during a replay: the panel opens when play is back at the stoppage.
-		_sub_wanted = true
-		why = "SUBSTITUTION AFTER THE REPLAY"
-	elif not flow.state in SUB_STATES:
-		# Pressed in play (owner, 7 Dec: "how do I sub again as I couldn't do it"): booked, the
-		# panel opens by itself at the next stoppage; pressed again, called off.
-		_sub_wanted = not _sub_wanted
-		why = "SUBSTITUTION AT THE NEXT STOPPAGE" if _sub_wanted else "SUBSTITUTION CALLED OFF"
-	if why != "":
-		_toast = why
+		# Asked for during a replay: the panel opens when that ends; pressed again, called off.
+		_sub_after_replay = not _sub_after_replay
+		_toast = "TACTICS AND SUBSTITUTIONS AFTER THE REPLAY" if _sub_after_replay else "CALLED OFF"
 		_toast_time = 1.5
 		return
+	_sub_after_replay = false
 	_sub_open = true
-	_sub_wanted = false
+	_sub_live = not flow.state in SUB_STATES
+	_sub_still = true
+	if not _sub_live:
+		_sub_wanted = false
 	_sub_step = 0
 	_sub_cursor = 0
 	_sub_last_fire = true   # the button that opened it (pad) must be let go first
 	_sub_last_y = 0
+
+
+func _close_sub_panel() -> void:
+	_sub_open = false
+	if _sub_live:
+		_fire_wait = true
+	_sub_live = false
 
 
 ## Substitutions can be made now (the option on, one left, someone on the bench).
@@ -4838,7 +4857,7 @@ func _set_tactic(i: int, side := 0) -> void:
 
 ## Slots 1-10 still on the pitch (step 0) or the bench (step 1).
 func _sub_choices() -> Array:
-	if not _can_sub():
+	if _sub_live or not _can_sub():
 		return []
 	if _sub_step == 0:
 		var out := []
@@ -4850,10 +4869,15 @@ func _sub_choices() -> Array:
 
 
 func _sub_input(direction: Vector2, fire: bool) -> void:
+	if _sub_still:
+		_sub_still = direction != Vector2.ZERO
+		direction = Vector2.ZERO
 	var choices := _sub_choices()
 	var y := int(signf(direction.y))
 	if y != 0 and y != _sub_last_y and not choices.is_empty():
 		_sub_cursor = posmod(_sub_cursor + y, choices.size())
+	elif _sub_live and y != 0 and y != _sub_last_y and _can_sub():
+		_sub_wanted = not _sub_wanted   # the panel opens by itself at the next stoppage
 	_sub_last_y = y
 	var x := int(signf(direction.x)) if absf(direction.x) > 0.5 else 0
 	if x != 0 and x != _sub_last_x and _sub_step == 0:
@@ -4863,7 +4887,7 @@ func _sub_input(direction: Vector2, fire: bool) -> void:
 		_set_tactic(TacticList.next(_tactic, x))
 	_sub_last_x = x
 	if fire and not _sub_last_fire and choices.is_empty():
-		_sub_open = false   # tactics only: fire closes it
+		_close_sub_panel()   # tactics only: fire closes it
 	elif fire and not _sub_last_fire and not choices.is_empty():
 		if _sub_step == 0:
 			_sub_off = int(choices[_sub_cursor])
@@ -4887,10 +4911,15 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 		_tactic = t.default_tactic if t else 2
 	var head := "SUBSTITUTION - %d LEFT" % flow.subs_left(0) if _can_sub() else ("NO SUBSTITUTES LEFT" if flow.substitutions else "TACTICS")
 	var ask := ("WHO GOES OFF?" if _sub_step == 0 else "WHO COMES ON FOR %s?" % flow._player_name(0, _sub_off)) if _can_sub() else "FIRE: BACK TO THE GAME"
+	if _sub_live:
+		head = "TACTICS"
+		ask = "FIRE: BACK TO THE GAME"
 	if _sub_forced:
 		head = "INJURY - %d SUBSTITUTION%s LEFT" % [flow.subs_left(0), "" if flow.subs_left(0) == 1 else "S"]
 		ask = "%s IS INJURED: WHO COMES ON?" % flow._player_name(0, _sub_off)
 	var lines := [head, ask, "TACTIC  < %s >  STICK LEFT/RIGHT" % TacticList.name_of(_tactic) if _sub_step == 0 else ""]
+	if _sub_live and _can_sub():
+		lines.append("SUB AT NEXT STOPPAGE  < %s >  STICK UP/DOWN" % ("YES" if _sub_wanted else "NO"))
 	# v2 (owner, 21 Dec: "when your player gets injured and you need to choose a sub, you don't see their ratings"): each one's
 	# overall, and for those on the pitch how fit he is and his rating in this match so far, as the half-time page has them.
 	var cols := []   # per line: [fit, overall, match rating] ("" for none)
@@ -4919,12 +4948,12 @@ func _draw_sub_panel(size: Vector2, k: float) -> void:
 		cols.resize(lines.size())
 		cols[-1] = [fit, str(PlayerRating.of(p)), rated]
 	lines.append("")
-	lines.append("STICK: CHOOSE   FIRE: PICK   " + ("B OR U: THE GAME PICKS" if _sub_forced else "START, B OR U: CANCEL"))
+	lines.append("THE MATCH WAITS WHILE YOU CHOOSE" if _sub_live else "STICK: CHOOSE   FIRE: PICK   " + ("B OR U: THE GAME PICKS" if _sub_forced else "START, B OR U: CANCEL"))
 	var line_h := 10.0 * k
 	var box := Rect2(Vector2(size.x / 2.0 - 145.0 * k, size.y / 2.0 - lines.size() * line_h / 2.0 - 6.0 * k), Vector2(290.0 * k, lines.size() * line_h + 12.0 * k))
 	draw_rect(box, Color(0, 0, 0, 0.75))
 	for i in lines.size():
-		var colour := Color(1, 0.85, 0.45) if i < 3 else (Color.WHITE if String(lines[i]).begins_with(">") else Color(0.8, 0.8, 0.8))
+		var colour := Color(1, 0.85, 0.45) if i < (4 if _sub_live else 3) else (Color.WHITE if String(lines[i]).begins_with(">") else Color(0.8, 0.8, 0.8))
 		var y := box.position.y + 6.0 * k + (i + 1) * line_h - 2.0 * k
 		var row: Array = cols[i] if i < cols.size() and cols[i] != null else []
 		draw_string(small, Vector2(box.position.x + 8.0 * k, y), lines[i], HORIZONTAL_ALIGNMENT_LEFT, (box.size.x - 16.0 * k) if row.is_empty() else 180.0 * k, int(8 * k), colour)

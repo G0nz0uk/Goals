@@ -270,6 +270,12 @@ static func _takes(c: C26Career, seats: int, extra: int, id := "") -> int:
 	return int(extra * Stadiums.usual_share(seats, overall(c, id)) * clampf(remap(seats, 2000, 10000, LOW_TICKET, TICKET), LOW_TICKET, TICKET) * local(c, id) / 100.0) * 100
 
 
+## The crowd at a match between two of the career's clubs (2 Jan 2027: the results page shows it), worked out as the played matches' is
+## (Stadiums.crowd). Kept with each result, as the clubs change.
+static func crowd(c: C26Career, home: String, away: String) -> int:
+	return Stadiums.people_at(capacity(c, home), c.game_name(home).substr(0, 19), c.game_name(away).substr(0, 19), overall(c, home), overall(c, away))
+
+
 static func home_match(c: C26Career) -> void:
 	var money := gate(c) + extras_earn(c)
 	if money > 0:

@@ -47,6 +47,7 @@ func _init() -> void:
 		check(absf(tips.reduce(func(a, t): return a + t.win, 0.0) - 1.0) < 0.001 and tips[0].win < 0.6, "%s: one winner, no certainty (%s %s)" % [id, c.name_of(tips[0].id), C26Tips.odds(tips[0].win)])
 	check(before == [c.rng.state, hash(c.season.s), hash(c.strength)], "looking changes nothing in the career")
 	_against_seasons(c, c.division_index())
+	_one_match(c)
 	# The board and the bookmakers agree, and the board say what the place means.
 	for di in c.season.s.divisions.size():
 		var d: Dictionary = c.season.s.divisions[di]
@@ -89,6 +90,29 @@ func _init() -> void:
 	check(g.season.s.divisions.size() > 1 and range(g.season.s.divisions.size()).all(func(k): return not C26Tips.league_rows(g, k).is_empty()) and C26Tips.cups(g).size() >= 1, "Germany's: %s" % C26Tips.yours(g))
 	print("TIPS: %d checks, %d failures" % [checks, failures])
 	quit()
+
+
+## The predicted score and odds of one match (the owner, 2 Jan 2027), against the career's quick results.
+func _one_match(c: C26Career) -> void:
+	var before := [c.rng.state, hash(c.season.s), hash(c.strength)]
+	var teams: Array = c.season.s.divisions[0].teams.duplicate()
+	teams.sort_custom(func(a, b): return float(c.strength[a]) > float(c.strength[b]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var power := c.match_strength()
+	for pair in [[teams[0], teams[-1]], [teams[-1], teams[0]], [teams[9], teams[10]]]:
+		var t := C26Tips.career_match(c, pair[0], pair[1], false)
+		check(absf(t.home + t.draw + t.away - 1.0) < 0.001, "%s v %s: %d-%d, %s, %s, %s" % [c.name_of(pair[0]), c.name_of(pair[1]), t.hg, t.ag, C26Tips.odds(t.home), C26Tips.odds(t.draw), C26Tips.odds(t.away)])
+		var got := [0, 0, 0]
+		for n in 4000:
+			var q := C26Season.quick(float(power[pair[0]]), float(power[pair[1]]), rng, "", false)
+			got[0 if q.hg > q.ag else 1 if q.hg == q.ag else 2] += 1
+		var off := maxf(absf(got[0] / 4000.0 - t.home), maxf(absf(got[1] / 4000.0 - t.draw), absf(got[2] / 4000.0 - t.away)))
+		check(off < 0.04, "the odds are those of 4,000 such matches, the furthest off by %.1f in 100" % (off * 100.0))
+	var best := C26Tips.career_match(c, teams[0], teams[-1], false)
+	check(best.hg > best.ag and best.home > best.away, "the best at home to the worst are tipped to win")
+	check(C26Tips.career_match(c, teams[0], teams[-1], true).home < best.home, "less so at a neutral ground")
+	check(before == [c.rng.state, hash(c.season.s), hash(c.strength)], "and it changes nothing in the career")
 
 
 ## The odds against seasons really played with the career's quick results.

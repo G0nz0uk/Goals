@@ -33,6 +33,11 @@ and which youngsters could go far. **Put them in** makes his changes to the elev
 **Predictions:** each season opens with the bookmakers' predictions: who is tipped to go up, for the play-offs and to go down in every division, and the favourites for the cups. The odds are
 worked out from the game's own clubs, not taken from a real firm: 1/2 is likely, 50/1 is not. **Tables > Predictions** shows them again all season, beside where each club is now.
 
+The career page also has their score and odds for your next match.
+
+**Results** shows one league or cup at a time: choose it from the drop-down at the top, and **Previous** and **Next** for the day. Move the highlight to a result to see
+its scorers, yellow and red cards, man of the match and crowd.
+
 **What the board expect** is the place your squad's strength deserves. Their page says what that means: promotion, the play-offs, or staying up.
 
 **Finding players:** Transfers > **View clubs** goes through the clubs a division or a league abroad at a time. **Skills & filters** looks for

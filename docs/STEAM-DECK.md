@@ -49,7 +49,7 @@ and SD cards (`/run/media`). "Choose folder…" also works if your files are els
 | Y | | action replay |
 | X | | save the replay (while replaying) |
 | L1 / R1 | | zoom out / in (replay: quarter / full speed) |
-| Start or L3 | | substitution: the panel at a stoppage; booked for the next one in play or a replay |
+| Start or L3 | | tactics at any time, and substitutions at a stoppage |
 | R3 | | radar size |
 | View (Back) | | leave the match |
 

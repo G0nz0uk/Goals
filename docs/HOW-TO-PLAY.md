@@ -18,7 +18,7 @@ Options > Controls, where you can also add your own keys and change the pad's fi
 | Chip or lob: tap for a low chip, hold for a higher, longer lob (a bar over the player shows how high) | B | L |
 | Through ball, if you turn it on in Options: hold to send a team-mate running, let go to play it | X | J |
 | Bicycle kick, if you turn it on in Options: press just before a high ball reaches your player | Y (the replay is then on R3, and on Y when play has stopped) | I |
-| Substitutions and tactics (at a stoppage; in play it's booked for the next one) | Start or L3 | U |
+| Tactics at any time, and substitutions at a stoppage | Start or L3 | U |
 | Close the substitution page (or, for an injured player, let the game choose) | B | U |
 | Action replay (again to leave it) | Y | Enter |
 | Save the replay (while replaying) | X | S |
@@ -81,9 +81,10 @@ Set fire button changes the fire button.
 - **Your own tactics:** press **Move players** on Pick/View Teams, the career's Team & Tactics or Team Changes at half time, and
   put each player where you want him. One shape does for both attack and defence: everyone drops back by himself when the other side has
   the ball. Press **Attack and defence** for two pitches, to place each man with the ball and without it. You can keep four.
-- **Substitutions and tactics:** press Start (U) at a stoppage. Pressed while the ball is in
-  play, the change waits for the next stoppage. Stick left and right on the first page changes
-  the tactic. When one of your players is injured, the game stops and asks who comes on.
+- **Tactics and substitutions:** press Start (U) at any time and the match waits. Stick left and right changes
+  the tactic, and fire goes back to the game. At a stoppage you can make a substitution there too. While the ball is in play,
+  stick up or down asks for one at the next stoppage, and the page opens by itself then. During a replay it opens when that ends. Not over LAN yet. When one of your players is injured, the game stops and asks who comes on.
+- **The bookmakers' prediction** is on the page before every match: the score they expect, and the odds of a win for each side or a draw.
 - **Before kick-off** you see both line-ups, then each team on a pitch with its manager, last results and substitutes. Fire goes on to the next; Options can turn either off.
 - **(C)** after a name is the captain: the real one when he plays, otherwise one of the oldest and best in the eleven. It is only shown; it changes nothing in a match.
 - **Computer teams change tactics too:** behind at half time or late on they send more men forward, and late on with a small lead

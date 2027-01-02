@@ -10,6 +10,7 @@ extends "res://scripts/ui/amiga/match_screen.gd"
 
 var _rects := {}       # id -> Rect2 in window pixels, laid out by _lay_out()
 var _u := 1.0
+var _row_px := 20.0    # the break's buttons' words, all one size
 
 
 func _ready() -> void:
@@ -108,12 +109,15 @@ func _lay_out() -> void:
 	_rects.continue = Rect2(cx - 130 * u, by, 260 * u, 52 * u)
 	_rects.fire = Rect2(cx - 250 * u, by - 10 * u, 240 * u, 60 * u)
 	_rects.computer = Rect2(cx + 10 * u, by - 10 * u, 240 * u, 60 * u)
-	var n := _break_count()
-	var gap := 16 * u
-	var bw := minf(240 * u, (size.x - 2 * m - (n - 1) * gap) / n)
-	var bx := cx - (n * bw + (n - 1) * gap) / 2.0
-	for i in n:
-		_rects[_break_ids()[i]] = Rect2(bx + i * (bw + gap), by, bw, 52 * u)
+	# As wide as each word needs, the words all one size (the owner, 2 Jan 2027: QUIT and CONTINUE were bigger than LATEST SCORES).
+	var ids := _break_ids()
+	var gap := 14 * u
+	var row := ModernStyle.row(ids.map(_break_word), size.x - 2 * m, gap, u, 240 * u)
+	_row_px = row.px
+	var bx: float = cx - (row.widths.reduce(func(a, b): return a + b, 0.0) + (ids.size() - 1) * gap) / 2.0
+	for i in ids.size():
+		_rects[ids[i]] = Rect2(bx, by, row.widths[i], 52 * u)
+		bx += row.widths[i] + gap
 	if state != State.BREAK:   # at half time it's one of the row
 		_rects.assistant = Rect2(cx + 150 * u, by, 240 * u, 52 * u)
 	# SELECT REFEREE: two columns of eight, RANDOM below.
@@ -156,6 +160,7 @@ func _draw() -> void:
 	for side in 2:
 		_draw_card(side)
 	_draw_middle()
+	_draw_tip()
 	var choosing := state == State.TOSS and not locked
 	_draw_setting("referee", _t("MatchState", 2, "Referee"), _referee_name(), choosing)
 	_draw_setting("pitch", _t("MatchState", 3, "Pitch"), _surface_name(), choosing)
@@ -169,9 +174,27 @@ func _draw() -> void:
 		State.FIRE:
 			_draw_fire_buttons()
 		State.BREAK:
-			var words := {"resume": "Saving..." if saving else _t("MatchState", 0, "Continue"), "report": _t("MatchState", 5, "Match Report"), "quit": _t("MatchState", 1, "Quit"), "heatmap": "Heatmap", "assistant": "Assistant", "changes": "Team changes", "scores": "Latest scores"}
 			for id in _break_ids():
-				ModernStyle.button(self, _rects[id], String(words[id]).to_upper(), u, _on(id), id == "resume")
+				ModernStyle.button(self, _rects[id], _break_word(id), u, _on(id), id == "resume", _row_px)
+
+
+func _break_word(id: String) -> String:
+	match id:
+		"resume": return "SAVING..." if saving else _t("MatchState", 0, "Continue").to_upper()
+		"report": return _t("MatchState", 5, "Match Report").to_upper()
+		"quit": return _t("MatchState", 1, "Quit").to_upper()
+	return {"heatmap": "HEATMAP", "assistant": "ASSISTANT", "changes": "TEAM CHANGES", "scores": "LATEST SCORES"}[id]
+
+
+## The bookmakers' prediction (the owner, 2 Jan 2027: "have a bookies predicted scores before you play"), between the teams and the settings.
+func _draw_tip() -> void:
+	if tip.is_empty() or state == State.BREAK:
+		return
+	var u := _u
+	var c: Rect2 = _rects.card0
+	var r := Rect2(size.x / 2.0 - 430 * u, c.end.y + 3 * u, 860 * u, 25 * u)
+	ModernStyle.box(self, r, Color(0.03, 0.07, 0.08, 0.72), 8 * u)
+	ModernStyle.text(self, r.grow_individual(-10 * u, 0, -10 * u, 0), tip_line(), 17 * u, ModernStyle.ACCENT, 1)
 
 
 func _draw_card(side: int) -> void:

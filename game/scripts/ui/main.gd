@@ -2015,6 +2015,7 @@ func _import_any(path: String) -> String:
 var _c26_message := ""          # the last import's outcome, on the 2026/27 menu
 var _c26_division := 0          # club choice and tables: the division shown
 var _c26_comp := 0              # cups: the competition shown
+var _c26_results_turned := false
 var _c26_day := -1              # results: the day shown (-1 the latest)
 
 
@@ -3305,21 +3306,49 @@ func _c26_fixtures(c: C26Career) -> Control:
 	return list
 
 
+## One competition's results (the owner, 2 Jan 2027: "a horrible long list, have a drop down to select the league"), your own division's to
+## begin with; in the modern style a line each, and the highlighted one's scorers, cards, man of the match and crowd in a panel.
+var _c26_results_of := ""       # C26View.result_groups' group; "all"
+
 func _c26_results(c: C26Career) -> Control:
-	var days := C26View.result_days(c)
+	var groups := [{"group": "all", "name": "All competitions"}] + C26View.result_groups(c)
+	var at := -1
+	for i in groups.size():
+		if groups[i].group == _c26_results_of:
+			at = i
+	if at < 0:
+		at = maxi(c.division_index(), 0) + 1
+	_c26_results_of = groups[at].group
+	var group: String = "" if at == 0 else String(groups[at].group)
+	var days := C26View.result_days(c, group)
 	var list = _c26_list()
+	list.top_buttons = [["league", "OTHER LEAGUE"]]
+	if list is ModernList:
+		list.drops["league"] = {"options": groups.map(func(g): return String(g.name)), "current": at}
+		list.columns = [{"title": "", "w": 1.5, "align": 2}, {"title": "", "px": 70, "align": 1}, {"title": "", "w": 1.5}, {"title": "", "w": 3.0}]
+		list.compact = true
+		list.details = not days.is_empty()
+		list.selectable = not days.is_empty()
+	else:
+		list.start_button = "league" if _c26_results_turned else ""
+	_c26_results_turned = false
 	list.buttons = [["prev", "PREVIOUS"], ["next", "NEXT"], ["fixtures", "FIXTURES"], ["exit", "EXIT"]]
 	if days.is_empty():
-		list.title = "RESULTS"
+		list.title = "RESULTS" if at == 0 else "RESULTS: " + String(groups[at].name).to_upper()
 		list.rows = [{"text": "NO RESULTS YET"}]
 	else:
-		var i := days.find(_c26_day)
-		if i < 0:
-			i = days.size() - 1
+		var i := days.size() - 1
+		while _c26_day >= 0 and i > 0 and days[i] > _c26_day:   # the day shown, or the last before it with this competition's results
+			i -= 1
 		_c26_day = days[i]
 		list.title = "RESULTS  " + C26Calendar.text(c.season.s, _c26_day)
-		list.rows = C26View.day_rows(c, _c26_day)
+		list.rows = C26View.day_rows(c, _c26_day, group, list is ModernList)
 	list.chosen.connect(func(id: String):
+		if id.begins_with("league"):
+			_c26_results_of = groups[int(id.get_slice(":", 1)) if id.contains(":") else (at + 1) % groups.size()].group
+			_c26_results_turned = true
+			_show("c26_results")
+			return
 		if id == "fixtures":
 			_show("c26_fixtures")
 			return

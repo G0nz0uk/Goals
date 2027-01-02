@@ -801,7 +801,7 @@ func _on_result(m: Dictionary, hg: int, ag: int) -> Dictionary:
 	motm = C26Stats.record(self, m, elevens, events, cards, motm, hg, ag)   # v2: match ratings (13 Dec); the best rated is man of the match (21 Dec)
 	C26Fitness.after(self, m, elevens)
 	C26Referees.record(self, referee, cards, C26Referees.country_of(self, m))
-	return {"goals": events, "motm": motm, "cards": cards}
+	return {"goals": events, "motm": motm, "cards": cards, "crowd": int(m.get("crowd", 0)) if int(m.get("crowd", 0)) > 0 else C26Stadium.crowd(self, String(m.home), String(m.away))}
 
 
 ## The bans from one side's cards in a match ([side, name, minute, red], in order): name ->

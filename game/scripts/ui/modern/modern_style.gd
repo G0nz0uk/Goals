@@ -224,6 +224,15 @@ static func row(words: Array, width: float, gap: float, u: float, most := INF, l
 	return {}
 
 
+## The letters' size for buttons laid out already, each [words, width]: as big as fits them all (the owner, 2 Jan 2027: "same font size at
+## the bottom of menus").
+static func same(buttons: Array, u: float) -> float:
+	var px := int(20 * u)
+	while px > maxi(int(11 * u), 8) and buttons.any(func(b): return font().get_string_size(AlteredClubs.shown(String(b[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > float(b[1]) - 12 * u):
+		px -= 1
+	return float(px)
+
+
 ## The Goal! logo from the player's disk (goal.iff), or null.
 static var _logo: Texture2D
 static func logo() -> Texture2D:
